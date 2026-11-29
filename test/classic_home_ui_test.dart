@@ -1804,4 +1804,29 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('2.0× 字号下有书卡片的经典榜轨道不发生底部溢出', (tester) async {
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    await tester.pumpWidget(
+      _classic(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: ClassicHomeRankRail(
+            title: '排行榜',
+            names: const ['推荐', '完本'],
+            selectedIndex: 0,
+            books: [for (var i = 1; i <= 3; i++) _book(i)],
+            loading: false,
+            onSelect: (_) {},
+            onOpen: (_) {},
+            onMore: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('榜书1'), findsWidgets);
+    expect(find.text('9151万热度'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

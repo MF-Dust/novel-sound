@@ -57,12 +57,10 @@ class ClassicHomeRankRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
+    final titleHeight = (scaler.scale(13) * 1.35 * 2).ceilToDouble();
+    final metaHeight = (scaler.scale(11) * 1.3).ceilToDouble() + 2;
     final railHeight =
-        _rankCoverHeight +
-        8 +
-        scaler.scale(13) * 1.35 * 2 +
-        4 +
-        scaler.scale(11) * 1.3;
+        _rankCoverHeight + 8 + titleHeight + 4 + metaHeight;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -349,6 +347,7 @@ class _RankCard extends StatelessWidget {
         : score != null
         ? homeScoreText(score)
         : '';
+    final titleHeight = (scaler.scale(13) * 1.35 * 2).ceilToDouble();
     return HomePressable(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -361,7 +360,7 @@ class _RankCard extends StatelessWidget {
             _RankCover(item: item, rank: rank),
             const SizedBox(height: 8),
             SizedBox(
-              height: scaler.scale(13) * 1.35 * 2,
+              height: titleHeight,
               child: Text(
                 item.title,
                 maxLines: 2,
@@ -376,14 +375,16 @@ class _RankCard extends StatelessWidget {
             ),
             if (meta.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text(
-                meta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.3,
-                  color: palette.muted,
+              Flexible(
+                child: Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.3,
+                    color: palette.muted,
+                  ),
                 ),
               ),
             ],
