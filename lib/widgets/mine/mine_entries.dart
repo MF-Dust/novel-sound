@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../pages/about_page.dart';
 import '../../pages/cached_books_page.dart';
 import '../../pages/cached_dramas_page.dart';
+import '../../pages/fanqie_account_page.dart';
 import '../../pages/library_backup_page.dart';
 import '../../pages/settings_page.dart';
 import '../../services/app_style_tokens.dart';
@@ -20,6 +21,14 @@ class MineEntries extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FeatureEntry(
+          key: const ValueKey('mine-fanqie-account'),
+          title: '番茄账号',
+          subtitle: '登录并同步账号书架、历史与阅读进度',
+          icon: CupertinoIcons.person_crop_circle,
+          onTap: () => _push(context, const FanqieAccountPage()),
+        ),
+        SizedBox(height: style.entryGap),
         FeatureEntry(
           key: const ValueKey('mine-settings'),
           title: '设置',

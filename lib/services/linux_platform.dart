@@ -85,6 +85,9 @@ class LinuxPlatform with WindowListener {
       if (channel == 'fqapp/local_books' && method == 'pickBookFile') {
         return DesktopPlatform.instance.pickBook();
       }
+      if (channel == 'fqapp/fanqie_account') {
+        return MethodChannel(channel).invokeMethod<dynamic>(method, arguments);
+      }
       throw PlatformException(
         code: 'unsupported_platform',
         message: 'Linux 实验版暂不支持此平台功能',

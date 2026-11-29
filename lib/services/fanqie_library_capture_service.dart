@@ -16,15 +16,38 @@ class FanqieLibraryCaptureService {
     void Function(String) progress, {
     bool? dark,
     bool eink = false,
+    String? cookie,
+    bool persist = true,
   }) async {
+    final session = cookie ?? await login(dark: dark, eink: eink);
+    if (session == null) return null;
+    final run = _Collection(session, request, progress, persist: persist);
+    return ApiClient.instance.withCancellation(request, run.collect);
+  }
+
+  /// Present the official login page and return the in-memory cookie copy.
+  /// Null means the user cancelled or no valid session cookie was found.
+  Future<String?> login({bool? dark, bool eink = false}) async {
     final cookie = await _account.invokeMethod<String>('login', {
       'dark': dark,
       'eink': eink,
     });
-    if (cookie == null || cookie.isEmpty) return null;
-    final run = _Collection(cookie, request, progress);
-    return ApiClient.instance.withCancellation(request, run.collect);
+    return cookie == null || cookie.isEmpty ? null : cookie;
   }
+
+  /// Read the persisted official session without showing a window.
+  Future<String?> session() async {
+    try {
+      final cookie = await _account.invokeMethod<String>('session');
+      return cookie == null || cookie.isEmpty ? null : cookie;
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<void> logout() => _account.invokeMethod<void>('clearSession');
 
   Future<bool> save(FanqieLibraryCapture capture) async =>
       await _files.invokeMethod<bool>('storeFanqieCapture', {
@@ -68,10 +91,15 @@ class _CaptureStorage implements Exception {}
 class _IdentityChanged implements Exception {}
 
 class _Collection {
-  _Collection(this.cookie, this.request, this.progress);
+  _Collection(this.cookie, this.request, this.progress, {this.persist = true});
   final String cookie;
   final BackendRequest request;
   final void Function(String) progress;
+
+  /// When false, keep responses in memory instead of writing part files. The
+  /// account sync only needs one merge, so it must not grow the private
+  /// capture cache on every automatic pull.
+  final bool persist;
   final sources = <Map<String, dynamic>>[];
   final parts = <String>[];
   final pending = <Map<String, dynamic>>[];
@@ -222,6 +250,16 @@ class _Collection {
     final size = utf8.encode(jsonEncode(source)).length;
     if (size > FanqieLibraryCapture.maxBytes - 128 * 1024) {
       throw _CaptureLimit('单个响应超过分卷大小上限；其他已保存的响应保留');
+    }
+    if (!persist) {
+      // In-memory sync has no part files to fall back on, so the whole capture
+      // must stay within the same 16 MB document budget.
+      if (usedBytes + size > FanqieLibraryCapture.maxBytes) {
+        throw _CaptureLimit('本次采集超过 16 MB，未同步；可在“备份与导入”里分卷采集');
+      }
+      usedBytes += size;
+      sources.add(source);
+      return;
     }
     if (pending.isNotEmpty && pendingBytes + size > 4 * 1024 * 1024) {
       await _flush();

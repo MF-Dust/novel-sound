@@ -53,6 +53,8 @@ class MainFlutterWindow: NSWindow {
       case "cancelLogin":
         self.loginWindow?.finish(nil)
         result(nil)
+      case "session":
+        MacAccountWindow.readSessionCookie { result($0) }
       case "clearSession":
         self.loginWindow?.finish(nil)
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
@@ -120,18 +122,37 @@ private final class MacAccountWindow: NSObject, NSWindowDelegate, WKNavigationDe
   @objc private func readCookies() {
     webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
       guard let self = self else { return }
-      let allowed = cookies.filter { cookie in
-        let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
+      let (header, failure) = Self.cookieHeader(from: cookies)
+      if let failure = failure {
+        self.status.stringValue = failure; return
       }
-      guard allowed.contains(where: { ["sessionid", "sessionid_ss", "sid_tt"].contains($0.name) && !$0.value.isEmpty }) else {
-        self.status.stringValue = "尚未取得有效登录态，请先完成官方登录。"; return
-      }
-      let header = allowed.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-      guard header.utf8.count <= 12 * 1024 else {
-        self.status.stringValue = "登录数据过大，请清除会话后重试。"; return
-      }
+      guard let header = header else { return }
       self.finish(header)
+    }
+  }
+
+  /// Shared by the login window and the headless `session` read: only the
+  /// official Fanqie cookies cross the channel, and only when a real session
+  /// cookie is present.
+  private static func cookieHeader(from cookies: [HTTPCookie]) -> (String?, String?) {
+    let allowed = cookies.filter { cookie in
+      let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+      return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
+    }
+    guard allowed.contains(where: { ["sessionid", "sessionid_ss", "sid_tt"].contains($0.name) && !$0.value.isEmpty }) else {
+      return (nil, "尚未取得有效登录态，请先完成官方登录。")
+    }
+    let header = allowed.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+    guard header.utf8.count <= 12 * 1024 else {
+      return (nil, "登录数据过大，请清除会话后重试。")
+    }
+    return (header, nil)
+  }
+
+  static func readSessionCookie(_ completion: @escaping (String?) -> Void) {
+    WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+      let (header, _) = cookieHeader(from: cookies)
+      DispatchQueue.main.async { completion(header) }
     }
   }
 

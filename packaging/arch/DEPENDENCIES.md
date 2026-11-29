@@ -6,8 +6,9 @@ absolute binary, forwarding arguments. No installation hooks, sudo launcher,
 profile rewrites, keyring changes or data deletion are included.
 
 - ELF: GTK3/GLib, Pango/Cairo/gdk-pixbuf/ATK, HarfBuzz, zlib, fontconfig,
-  libsecret, epoxy/GL/EGL/X11 and glibc/libgcc/libstdc++. The native speech
-  bridge directly links libspeechd.so.2 (`libspeechd`). `elf-report.txt` checks
+  libsecret, WebKitGTK 4.1 (`webkit2gtk-4.1`), epoxy/GL/EGL/X11 and
+  glibc/libgcc/libstdc++. The native speech bridge directly links
+  libspeechd.so.2 (`libspeechd`). `elf-report.txt` checks
   every ELF's architecture and loader paths. The runner's system glibc loader
   checks the closure in place with `--list` and a clean loader environment.
   Probe errors, missing libraries and output without dependency resolutions fail.
@@ -25,9 +26,11 @@ profile rewrites, keyring changes or data deletion are included.
   run/configure Speech Dispatcher and a voice backend (e.g. espeak-ng) in your
   own session. The app does not start or reconfigure the daemon. Missing daemon
   remains an explicit speech error. A dependency list cannot prove voice quality.
-- No account/WebKit or Java feature is added. The locked optional JNI plugin
-  builds libdartjni only if a JDK is discoverable; packaging rejects that
-  accidental build input. The packaging toolchain disables optional JNI discovery.
+- The official account login is a WebKitGTK window in the app's own data
+  directory; WebKitGTK 4.1 is a hard runtime dependency. Java is still not a
+  feature: the locked optional JNI plugin builds libdartjni only if a JDK is
+  discoverable; packaging rejects that accidental build input. The packaging
+  toolchain disables optional JNI discovery.
 
 Licenses carried: root GPL text, generated Flutter asset NOTICES.Z,
 Flutter engine notices from the exact SDK, bundled fonts' OFL and asset notices.
@@ -45,3 +48,4 @@ Official references (verify current package metadata when updating the snapshot)
 - https://archlinux.org/packages/extra/x86_64/mpv/
 - https://archlinux.org/packages/extra/x86_64/xdg-user-dirs/
 - https://archlinux.org/packages/extra/x86_64/libspeechd/
+- https://archlinux.org/packages/extra/x86_64/webkit2gtk-4.1/

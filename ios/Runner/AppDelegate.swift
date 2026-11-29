@@ -160,6 +160,10 @@ final class FanqieLoginBridge: NSObject {
         case "cancelLogin":
           active?.finish(nil)
           result(nil)
+        case "session":
+          // Read the persisted WKWebView session without presenting any UI so
+          // the account page can refresh the shelf in the background.
+          readSessionCookie { result($0) }
         case "clearSession":
           clearSession { result(nil) }
         default:
@@ -230,25 +234,46 @@ final class FanqieLoginBridge: NSObject {
       guard let self else { return }
       // 用户在读取途中点了取消:不再弹提示,也不再交回结果。
       guard !self.finished else { return }
-      let scoped = cookies.filter { cookie in
-        let domain = cookie.domain.hasPrefix(".")
-          ? String(cookie.domain.dropFirst()) : cookie.domain
-        return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
-      }
-      let names = ["sessionid", "sessionid_ss", "sid_tt"]
-      let hasLogin = scoped.contains { cookie in
-        names.contains(cookie.name) && !cookie.value.isEmpty
-      }
-      guard hasLogin else {
+      switch Self.cookieHeader(from: cookies) {
+      case .ok(let value):
+        DispatchQueue.main.async { self.finish(value) }
+      case .missing:
         DispatchQueue.main.async { self.alert("尚未取得登录态", "请先在官方页面完成登录与验证,再点「读取书架」。") }
-        return
-      }
-      let value = scoped.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-      guard value.utf8.count <= 12 * 1024 else {
+      case .tooLarge:
         DispatchQueue.main.async { self.alert("登录态过大", "读取失败,请重试。") }
-        return
       }
-      DispatchQueue.main.async { self.finish(value) }
+    }
+  }
+
+  private enum CookieHeader {
+    case ok(String)
+    case missing
+    case tooLarge
+  }
+
+  /// One source of truth for the official-session cookie filter, shared by the
+  /// login window and the headless `session` read.
+  private static func cookieHeader(from cookies: [HTTPCookie]) -> CookieHeader {
+    let scoped = cookies.filter { cookie in
+      let domain = cookie.domain.hasPrefix(".")
+        ? String(cookie.domain.dropFirst()) : cookie.domain
+      return domain == "fanqienovel.com" || domain.hasSuffix(".fanqienovel.com")
+    }
+    let names = ["sessionid", "sessionid_ss", "sid_tt"]
+    let hasLogin = scoped.contains { cookie in
+      names.contains(cookie.name) && !cookie.value.isEmpty
+    }
+    guard hasLogin else { return .missing }
+    let value = scoped.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+    return value.utf8.count <= 12 * 1024 ? .ok(value) : .tooLarge
+  }
+
+  private static func readSessionCookie(_ completion: @escaping (String?) -> Void) {
+    WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+      let value: String?
+      if case .ok(let header) = cookieHeader(from: cookies) { value = header }
+      else { value = nil }
+      DispatchQueue.main.async { completion(value) }
     }
   }
 

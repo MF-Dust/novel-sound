@@ -54,6 +54,7 @@ import 'api_service_page.dart';
 import 'boss_key_settings_page.dart';
 import 'cached_books_page.dart';
 import 'cached_dramas_page.dart';
+import 'fanqie_account_page.dart';
 import 'library_backup_page.dart';
 import 'multi_device_sync_page.dart';
 import 'settings_category_page.dart';
@@ -217,6 +218,15 @@ class _SettingsPageState extends State<SettingsPage> {
         title: '数据',
         subtitle: '多端同步、备份与恢复、缓存与历史',
         items: [
+          SettingsItem(
+            icon: Icons.person,
+            title: '番茄账号',
+            subtitle: '登录并同步书架、历史与阅读进度',
+            onTap: (context, _) => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FanqieAccountPage()),
+            ),
+          ),
           SettingsItem(
             icon: Icons.sync,
             title: '多端同步',

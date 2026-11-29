@@ -63,6 +63,7 @@ class FanqieAccountPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         when (call.method) {
             "login" -> showLogin(result, call.argument<Boolean>("dark"), call.argument<Boolean>("eink") == true)
             "cancelLogin" -> { finish(null); result.success(null) }
+            "session" -> result.success(sessionCookie())
             "clearSession" -> {
                 if (pending != null || clearing) {
                     result.error("LOGIN_BUSY", "登录窗口正在处理", null)

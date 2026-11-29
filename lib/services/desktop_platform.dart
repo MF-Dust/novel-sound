@@ -471,9 +471,15 @@ class DesktopPlatform with WindowListener {
         return _speech(method, args);
       case 'fqapp/fanqie_account':
         if (isMacOSDesktop &&
-            const {'login', 'cancelLogin', 'clearSession'}.contains(method)) {
+            const {
+              'login',
+              'cancelLogin',
+              'session',
+              'clearSession',
+            }.contains(method)) {
           return const MethodChannel('fqapp/macos').invokeMethod(method);
         }
+        if (method == 'session') return DesktopLogin.session();
         if (method == 'login') {
           final context = navigatorKey.currentContext;
           if (context == null) {

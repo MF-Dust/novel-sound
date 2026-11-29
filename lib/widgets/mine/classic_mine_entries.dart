@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../pages/about_page.dart';
 import '../../pages/cached_books_page.dart';
 import '../../pages/cached_dramas_page.dart';
+import '../../pages/fanqie_account_page.dart';
 import '../../pages/library_backup_page.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
@@ -119,6 +120,11 @@ class ClassicMineEntries extends StatelessWidget {
       child: Column(
         children: [
           Divider(height: 1, thickness: 0.6, color: palette.line),
+          ClassicMineEntryRow(
+            icon: LucideIcons.user_round,
+            label: '番茄账号',
+            onTap: () => _push(context, const FanqieAccountPage()),
+          ),
           if (showTools) ...[
             ClassicMineEntryRow(
               icon: LucideIcons.hard_drive_download,

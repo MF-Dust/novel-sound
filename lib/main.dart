@@ -52,6 +52,7 @@ import 'services/boss_key_preferences.dart';
 import 'services/boss_key_service.dart';
 import 'services/network_proxy_preferences.dart';
 import 'services/digg_store.dart';
+import 'services/fanqie_account_service.dart';
 import 'services/drama_channel_preferences.dart';
 import 'services/drama_download_store.dart';
 import 'services/drama_downloader.dart';
@@ -263,6 +264,9 @@ Future<void> _loadLocalData() async {
   ]);
   unawaited(optional(AudioPreferences.instance.load));
   unawaited(optional(DramaFeaturePreferences.instance.load));
+  // 番茄账号的自动同步开关与上次同步时间：只读本地偏好，真正的网络同步
+  // 等后端就绪后由 autoSyncIfDue 触发，失败只记日志。
+  unawaited(optional(FanqieAccountService.instance.initialize));
   // Until the saved profile loads, retain history so a startup write cannot
   // turn old cloud records into deletions.
   LibraryStore.instance.keepHistoryForSync = true;
@@ -375,6 +379,9 @@ class _FqAppState extends State<FqApp> {
   Future<void> _initializeData() async {
     await (widget.initializer ?? _initializeLocalData)();
     if (!_localDataReady.isCompleted) _localDataReady.complete();
+    // Local stores are ready; the service starts the backend itself before the
+    // optional pull, so an automatic sync cannot merge into unopened boxes.
+    unawaited(FanqieAccountService.instance.autoSyncIfDue());
   }
 
   Future<RecentListen?> _loadRecentListenWhenReady() async {

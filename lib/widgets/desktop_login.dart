@@ -40,6 +40,39 @@ class DesktopLogin extends StatefulWidget {
     await _controller.clearCache();
   }
 
+  /// Read the persisted official session without opening a window. Returns
+  /// null when the WebView has no valid Fanqie login or the platform cannot
+  /// read cookies; the account page then asks the user to log in again.
+  static Future<String?> session() async {
+    try {
+      await _initialize();
+      return _cookieHeader(await _controller.getFanqieCookies());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _cookieHeader(Map<String, dynamic> result) {
+    final cookies = (result['cookies'] as List? ?? []).whereType<Map>().where((
+      cookie,
+    ) {
+      final domain = (cookie['domain'] as String? ?? '').replaceFirst(
+        RegExp(r'^\.'),
+        '',
+      );
+      return domain == 'fanqienovel.com' || domain.endsWith('.fanqienovel.com');
+    }).toList();
+    if (!cookies.any(
+      (cookie) =>
+          ['sessionid', 'sessionid_ss', 'sid_tt'].contains(cookie['name']) &&
+          (cookie['value'] as String? ?? '').isNotEmpty,
+    )) {
+      return null;
+    }
+    final value = cookies.map((c) => '${c['name']}=${c['value']}').join('; ');
+    return value.length > 12 * 1024 ? null : value;
+  }
+
   @override
   State<DesktopLogin> createState() => _DesktopLoginState();
 }
@@ -92,27 +125,13 @@ class _DesktopLoginState extends State<DesktopLogin> {
     if (_reading) return;
     setState(() => _reading = true);
     try {
-      final result = await DesktopLogin._controller.getFanqieCookies();
-      final cookies = (result['cookies'] as List? ?? []).whereType<Map>().where(
-        (cookie) {
-          final domain = (cookie['domain'] as String? ?? '').replaceFirst(
-            RegExp(r'^\.'),
-            '',
-          );
-          return domain == 'fanqienovel.com' ||
-              domain.endsWith('.fanqienovel.com');
-        },
-      ).toList();
-      if (!cookies.any(
-        (cookie) =>
-            ['sessionid', 'sessionid_ss', 'sid_tt'].contains(cookie['name']) &&
-            (cookie['value'] as String? ?? '').isNotEmpty,
-      )) {
+      final value = DesktopLogin._cookieHeader(
+        await DesktopLogin._controller.getFanqieCookies(),
+      );
+      if (value == null) {
         if (mounted) setState(() => _hint = '尚未取得有效登录态，请先完成官方登录。');
         return;
       }
-      final value = cookies.map((c) => '${c['name']}=${c['value']}').join('; ');
-      if (value.length > 12 * 1024) throw StateError('cookie size');
       if (mounted) Navigator.pop(context, value);
     } catch (_) {
       if (mounted) setState(() => _hint = '无法读取官方登录态，请重试。');

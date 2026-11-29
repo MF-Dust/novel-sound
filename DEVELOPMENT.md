@@ -1742,6 +1742,9 @@ media_kit 原生纹理插件和 bundle 内 Rust/C 核心，检查创建、实际
 
 在前两批上增加 Speech Dispatcher（构建必需 `speech-dispatcher` pkg-config 和 libspeechd 头文件；
 Arch 运行包 `libspeechd`、`speech-dispatcher`、中文音源如 `espeak-ng`）。
+官方账号登录使用 WebKitGTK 4.1 的小窗口（构建必需 `webkit2gtk-4.1`），
+Cookie 存在应用私有的 `~/.local/share/fqapp/fanqie-web`，与系统浏览器隔离；
+登录窗口只读取 fanqienovel.com 的会话 Cookie，不读取页面内容。
 应用只连接现有 daemon，不自动启动、安装或重配置用户服务。设置页列出真实输出
 模块；初始化选择 zh/cmn 语音，无中文语音、连接/设置失败会返回 TTS_ERROR。
 rate 以 log2 映射到 Speech Dispatcher 的 -100..100；这不是实测倍速保证。
