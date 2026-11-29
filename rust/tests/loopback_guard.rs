@@ -13,7 +13,7 @@ use fqapi_core::dispatch::{dispatch, Request};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-const COMMENT_ADD: &str = "/api/v1/series/123/comments/add?text=x";
+const TEST_READ_ROUTE: &str = "/api/v1/books/123/detail";
 
 async fn comment_server(
     name: &str,
@@ -22,10 +22,9 @@ async fn comment_server(
     MockUpstream,
     std::sync::Arc<fqapi_core::endpoints::Server>,
 ) {
-    let upstream = MockUpstream::start(|_| {
-        MockReply::json(json!({"code": 0, "data": {"comment_info": {"comment_id": "c9"}}}))
-    })
-    .await;
+    let upstream =
+        MockUpstream::start(|_| MockReply::json(json!({"code": 0, "data": {"book_name": "ok"}})))
+            .await;
     let dir = TempDir::new(name);
     let server = build_server(&dir, Some(upstream.origin.clone()), &[], &[], &pool_json(5)).await;
     (dir, upstream, server)
@@ -134,7 +133,7 @@ async fn cross_origin_writes_never_reach_upstream() {
     let client = reqwest::Client::new();
     // Capability-free on purpose: a foreign Origin must still answer 403, so
     // this pins the Origin guard ahead of the session gate.
-    let bare = lb.bare_url(COMMENT_ADD);
+    let bare = lb.bare_url(TEST_READ_ROUTE);
 
     for origin in [
         "https://evil.example".to_string(),
@@ -161,7 +160,7 @@ async fn cross_origin_writes_never_reach_upstream() {
 
     // Positive control: the same write from this listener's own origin, and
     // from a native client that sends no Origin, both go through.
-    let scoped = lb.url(COMMENT_ADD);
+    let scoped = lb.url(TEST_READ_ROUTE);
     for origin in [Some(format!("http://localhost:{}", lb.port)), None] {
         let mut builder = client.post(&scoped);
         if let Some(origin) = &origin {
@@ -188,7 +187,7 @@ async fn oversized_bodies_are_refused_and_moderate_ones_accepted() {
         &format!(
             "POST {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\
              Content-Length: {}\r\nConnection: close\r\n\r\n",
-            lb.scoped_path(COMMENT_ADD),
+            lb.scoped_path(TEST_READ_ROUTE),
             lb.port,
             limit + 1
         ),
@@ -201,7 +200,7 @@ async fn oversized_bodies_are_refused_and_moderate_ones_accepted() {
     // by the adapter without buffering/copying the body into a Vec.
     let client = reqwest::Client::new();
     let response = client
-        .post(lb.url(COMMENT_ADD))
+        .post(lb.url(TEST_READ_ROUTE))
         .body(vec![b' '; 3 * 1024 * 1024])
         .send()
         .await
@@ -290,58 +289,6 @@ async fn read_routes_answer_a_capability_free_local_client() {
         .expect("scoped GET");
     assert_eq!(response.status().as_u16(), 200);
     lb.task.abort();
-}
-
-#[tokio::test]
-async fn a_device_bound_write_without_a_capability_is_refused() {
-    let (_dir, upstream, server) = comment_server("gate-write-no-capability").await;
-    let lb = start_loopback(server).await;
-    let client = reqwest::Client::new();
-
-    // A sibling app on the same phone can reach the listener, so the write
-    // routes must not become a way to post as this installation's device.
-    let response = client
-        .post(lb.bare_url(COMMENT_ADD))
-        .send()
-        .await
-        .expect("bare POST");
-    assert_eq!(response.status().as_u16(), 401);
-    let body: serde_json::Value = response.json().await.expect("json refusal");
-    assert_eq!(body["error"], "session required");
-    assert!(
-        upstream.requests().is_empty(),
-        "no upstream call may be made"
-    );
-
-    // A wrong capability is refused on the same route, exactly, never as a
-    // prefix match. A near-miss prefix is not stripped, so the path reaches the
-    // dispatcher unchanged and 404s; either way nothing reaches upstream.
-    let truncated = &lb.token[..lb.token.len() / 2];
-    let extended = format!("{}0", lb.token);
-    let unrelated = "0".repeat(lb.token.len());
-    for capability in [truncated, extended.as_str(), unrelated.as_str()] {
-        let response = client
-            .post(lb.url_with(capability, COMMENT_ADD))
-            .send()
-            .await
-            .expect("scoped POST");
-        assert_ne!(response.status().as_u16(), 200, "capability {capability:?}");
-        let body: serde_json::Value = response.json().await.expect("json refusal");
-        assert_eq!(body["success"], false, "capability {capability:?}");
-    }
-    assert!(upstream.requests().is_empty());
-
-    // The real capability goes through, so the refusal above is the gate and
-    // not a broken route.
-    let response = client
-        .post(lb.url(COMMENT_ADD))
-        .send()
-        .await
-        .expect("scoped POST");
-    assert_eq!(response.status().as_u16(), 200);
-    assert_eq!(upstream.requests().len(), 1);
-    lb.task.abort();
-    upstream.shutdown();
 }
 
 #[tokio::test]
@@ -488,7 +435,7 @@ async fn lan_mode_refuses_a_foreign_origin_but_accepts_a_lan_one() {
 
     // A cross-site form POST from a foreign page is still refused.
     let response = client
-        .post(format!("http://127.0.0.1:{}{}", lb.port, COMMENT_ADD))
+        .post(format!("http://127.0.0.1:{}{}", lb.port, TEST_READ_ROUTE))
         .header("host", &ok_host)
         .header("origin", "https://evil.example")
         .send()
@@ -498,23 +445,12 @@ async fn lan_mode_refuses_a_foreign_origin_but_accepts_a_lan_one() {
 
     assert!(upstream.requests().is_empty());
 
-    // A matching LAN origin still needs the per-launch capability.
-    let response = client
-        .post(lb.bare_url(COMMENT_ADD))
-        .header("host", &ok_host)
-        .header("origin", format!("http://{ok_host}"))
-        .send()
-        .await
-        .expect("capability-free LAN POST");
-    assert_eq!(response.status().as_u16(), 401);
-    assert!(upstream.requests().is_empty());
-
     // With the capability, the request reaches only the local mock upstream.
     let response = client
         .post(format!(
             "http://127.0.0.1:{}{}",
             lb.port,
-            lb.scoped_path(COMMENT_ADD)
+            lb.scoped_path(TEST_READ_ROUTE)
         ))
         .header("host", &ok_host)
         .header("origin", format!("http://{ok_host}"))

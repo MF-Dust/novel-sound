@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/comment_reply.dart';
-import 'package:fqapp/models/playlet_comment.dart';
 import 'package:fqapp/widgets/detail/detail_reviews.dart';
-import 'package:fqapp/widgets/player/playlet_reply_panel.dart';
 import 'package:fqapp/widgets/reader/reader_illustration.dart';
 
 CommentReply? imageReply({String text = ''}) => CommentReply.fromRaw({
@@ -49,34 +47,4 @@ void main() {
     expect(find.text('配图回复'), findsOneWidget);
     expect(find.byType(ReaderIllustration), findsOneWidget);
   });
-
-  testWidgets(
-    'playlet replies also display images from the shared reply model',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PlayletReplyPanel(
-              seriesId: 'series',
-              comment: const PlayletComment(id: 'parent', text: '剧评'),
-              onBack: () {},
-              loader:
-                  ({
-                    required commentId,
-                    required count,
-                    required cursor,
-                    String refReplyId = '',
-                  }) async => CommentReplyPage(
-                    replies: [imageReply(text: '配图回复')!],
-                    totalCount: 1,
-                  ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('配图回复'), findsOneWidget);
-      expect(find.byType(ReaderIllustration), findsOneWidget);
-    },
-  );
 }

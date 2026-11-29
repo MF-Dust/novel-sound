@@ -38,7 +38,6 @@ void main() {
       () => api.directoryChapters('book'),
       () => api.content('chapter'),
       () => api.content('chapter', tab: '漫画'),
-      () => api.content('chapter', tab: '短剧', mode: 'stream'),
       () => api.contentText('chapter'),
       () => api.bookDetail('book'),
       () => api.homepageRecommend(tabType: 8, offset: 0),
@@ -73,7 +72,7 @@ void main() {
     addTearDown(transport.close);
     final api = ApiClient(client: transport, baseUrl: base);
 
-    for (final tab in ['小说', '漫画', '短剧', '漫剧']) {
+    for (final tab in ['小说', '漫画']) {
       try {
         await api.content('item1', tab: tab);
       } catch (_) {
@@ -81,12 +80,7 @@ void main() {
       }
     }
 
-    expect(paths, [
-      '/api/v1/chapters/item1',
-      '/api/v1/manga/item1',
-      '/api/v1/videos/item1',
-      '/api/v1/videos/item1',
-    ]);
+    expect(paths, ['/api/v1/chapters/item1', '/api/v1/manga/item1']);
   });
 
   test('directory answers the upstream shape without the bridge transform', () {

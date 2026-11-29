@@ -16,7 +16,6 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
-import io.flutter.view.TextureRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,9 +41,7 @@ public class NativePlayerPluginTest {
              })) {
             loopers.when(Looper::getMainLooper).thenReturn(mock(Looper.class));
             FlutterPlugin.FlutterPluginBinding binding = mock(FlutterPlugin.FlutterPluginBinding.class);
-            TextureRegistry textures = mock(TextureRegistry.class);
             when(binding.getBinaryMessenger()).thenReturn(mock(BinaryMessenger.class));
-            when(binding.getTextureRegistry()).thenReturn(textures);
             when(binding.getApplicationContext()).thenReturn(mock(Context.class));
             NativePlayerPlugin plugin = new NativePlayerPlugin();
             plugin.onAttachedToEngine(binding);
@@ -60,7 +57,6 @@ public class NativePlayerPluginTest {
                 // disposal timer has fired, without waiting in wall-clock time.
                 for (Runnable callback : List.copyOf(delayed)) callback.run();
                 for (Runnable callback : List.copyOf(queued)) callback.run();
-                verify(textures, never()).createSurfaceProducer();
             } finally {
                 plugin.onDetachedFromEngine(binding);
             }

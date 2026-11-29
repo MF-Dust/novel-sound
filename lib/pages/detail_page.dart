@@ -11,7 +11,6 @@ import '../models/book_comment.dart';
 import '../models/book_detail.dart';
 import '../models/media_item.dart';
 import '../models/media_description.dart';
-import '../models/series_detail.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
 import '../services/app_theme_style.dart';
@@ -23,12 +22,9 @@ import '../services/chapter_download.dart';
 import '../services/connectivity_status.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
-import '../services/player_history.dart';
-import '../services/platform_capabilities.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
-import '../services/video_catalogue.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/app_ui/content_anchor.dart';
 import '../widgets/detail/classic_detail_directory_section.dart';
@@ -41,7 +37,6 @@ import '../widgets/detail/detail_hero.dart';
 import '../widgets/detail/detail_id_row.dart';
 import '../widgets/detail/detail_reviews.dart';
 import '../widgets/detail/detail_reviews_sheet.dart';
-import '../widgets/detail/detail_sections.dart';
 import '../widgets/detail/detail_states.dart';
 import '../widgets/detail/detail_style.dart';
 import '../widgets/home/home_design.dart';
@@ -53,7 +48,6 @@ import 'audio_page.dart';
 import 'author_page.dart';
 import 'cached_book_reader.dart';
 import 'comic_reader_page.dart';
-import 'player_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
 import 'ai_reading/settings/ai_book_settings_page.dart';
@@ -103,10 +97,6 @@ class DetailPage extends StatefulWidget {
   final Future<List<List<Chapter>>> Function(String bookId, {String tab})?
   directoryLoader;
   final DetailExtrasLoader? extrasLoader;
-
-  /// Series detail (cast list) for short dramas and manju. Only consulted for
-  /// video kinds; other content has no cast.
-  final Future<SeriesDetail> Function(String seriesId)? seriesLoader;
   final ReaderStore? readerStore;
 
   /// Offline chapter cache behind the download action. Injectable so tests can
@@ -126,7 +116,6 @@ class DetailPage extends StatefulWidget {
     this.detailLoader,
     this.directoryLoader,
     this.extrasLoader,
-    this.seriesLoader,
     this.readerStore,
     this.chapterCache,
     this.chapterLoader,
@@ -136,7 +125,7 @@ class DetailPage extends StatefulWidget {
 
   /// 「点击书籍直接进入阅读」（issue #19 第 3 条）：详情页加载出目录后，
   /// 直接按上次进度进阅读器，并用 pushReplacement 顶掉详情页。仅小说/漫画
-  /// 走这条路；听书/短剧仍停留在详情页，加载失败时也停留在详情页。
+  /// 走这条路；听书仍停留在详情页，加载失败时也停留在详情页。
   final bool autoOpenReader;
 
   @override
@@ -146,7 +135,6 @@ class DetailPage extends StatefulWidget {
 class _DetailPageState extends State<DetailPage> {
   Map<String, dynamic>? _detail;
   BookDetail? _bookDetail;
-  SeriesDetail _series = SeriesDetail.empty;
   BookCommentPage _comments = const BookCommentPage();
   bool _commentsLoadingMore = false;
   List<Chapter> _allChapters = [];
@@ -223,27 +211,19 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   bool get _supported => kindLabels.containsKey(widget.item.kind);
-  bool get _isVideo => isVideoKind(widget.item.kind);
   bool get _isAudio => widget.item.kind == 'audio';
   bool get _isManga => widget.item.kind == 'manga';
   bool get _isBook => widget.item.kind == 'book';
   String get _contentId => widget.item.seriesId ?? widget.item.id;
-  String get _chapterUnit => _isVideo
-      ? '集'
-      : _isManga
-      ? '话'
-      : '章';
+  String get _chapterUnit => _isManga ? '话' : '章';
 
-  /// Archives header title per content kind; follows the kind labels (小说详情,
-  /// 短剧详情, etc.).
+  /// Archives header title per content kind; follows the kind labels (小说详情, etc.).
   String get _pageTitle => '${kindLabels[widget.item.kind] ?? '小说'}详情';
 
-  /// Source label on the identity block: the fqapp catalogue is 番茄's, and
-  /// short dramas/manju/comics are not "小说".
+  /// Source label on the identity block: the fqapp catalogue is 番茄's.
   String get _sourceLabel => '番茄${kindLabels[widget.item.kind] ?? '小说'}';
 
   String get _readLabel => switch (widget.item.kind) {
-    'video' || 'manju' => _resumeIndex == null ? '开始观看' : '继续观看',
     'audio' => _resumeIndex == null ? '开始收听' : '继续收听',
     _ => _resumeIndex == null ? '开始阅读' : '继续阅读',
   };
@@ -254,7 +234,6 @@ class _DetailPageState extends State<DetailPage> {
     final index = _resumeIndex;
     if (index == null || _allChapters.isEmpty) return _readLabel;
     final chapter = _allChapters[index.clamp(0, _allChapters.length - 1)];
-    if (_isVideo && !chapter.hasKnownIndex) return '$_readLabel · 当前视频';
     return '$_readLabel · ${_chapterNumber(chapter.title)}';
   }
 
@@ -318,7 +297,7 @@ class _DetailPageState extends State<DetailPage> {
   @override
   void initState() {
     super.initState();
-    _tab = _isVideo ? '短剧' : kindLabels[widget.item.kind] ?? '小说';
+    _tab = kindLabels[widget.item.kind] ?? '小说';
     // A whole-book download outlives this page: coming back re-attaches to the
     // same batch instead of starting a second one.
     final active = WholeBookDownload.active;
@@ -387,7 +366,6 @@ class _DetailPageState extends State<DetailPage> {
         _reviewsError = null;
         _detail = null;
         _bookDetail = null;
-        _series = SeriesDetail.empty;
         _comments = const BookCommentPage();
         _commentsLoadingMore = false;
         _allChapters = const [];
@@ -411,54 +389,17 @@ class _DetailPageState extends State<DetailPage> {
     // 对着骨架屏等到目录请求超时。联网时直接返回，在线路径一次缓存都不查。
     unawaited(_resolveCachedCatalogue(generation));
 
-    final offlineVideo =
-        _isVideo &&
-        widget.detailLoader == null &&
-        widget.directoryLoader == null &&
-        await videoNetworkIsOffline(probe: widget.connectivity);
-    if (!mounted || generation != _loadGeneration) return;
-
-    // Detail and directory are independent. Short-drama IDs sometimes do
-    // not have a legacy book-detail record, but their episode list is still
-    // perfectly playable. Start both before awaiting either so the page waits
-    // for the slower request, not the sum of both request times.
     final detailFuture = _capture(
-      offlineVideo
-          ? Future<Map<String, dynamic>>.error(
-              const ApiException('当前离线，详情暂不可用'),
-            )
-          : (widget.detailLoader ?? ApiClient.instance.detail)(
-              _contentId,
-              tab: _tab,
-            ),
+      (widget.detailLoader ?? ApiClient.instance.detail)(_contentId, tab: _tab),
     );
     final directoryFuture = _capture(
-      _isVideo
-          ? loadVideoCatalogue(
-              seriesId: _contentId,
-              tab: _tab,
-              episodeId: widget.item.episodeId,
-              title: widget.item.title,
-              loader: widget.directoryLoader == null
-                  ? null
-                  : () => widget.directoryLoader!(_contentId, tab: _tab),
-            ).then((episodes) => [episodes])
-          : (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
-              _contentId,
-              tab: _tab,
-            ),
+      (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
+        _contentId,
+        tab: _tab,
+      ),
     );
-    // Reviews and cast are cosmetic: they load alongside and never gate the
-    // page. Each keeps its own inline error so a failure is visible and
-    // retryable in its own section.
-    final extrasFuture = _capture(
-      offlineVideo
-          ? Future.value(const DetailExtras())
-          : _loadExtras(_contentId),
-    );
-    final seriesFuture = _isVideo && !offlineVideo
-        ? _capture((widget.seriesLoader ?? _defaultSeries)(_contentId))
-        : null;
+    // Reviews are cosmetic: they load alongside and never gate the page.
+    final extrasFuture = _capture(_loadExtras(_contentId));
     final detailResult = await detailFuture;
     final directoryResult = await directoryFuture;
     if (!mounted || generation != _loadGeneration) return;
@@ -511,14 +452,6 @@ class _DetailPageState extends State<DetailPage> {
     unawaited(_maybeAutoOpenReader());
 
     await _applyExtras(extrasFuture, generation);
-    if (!mounted || generation != _loadGeneration) return;
-
-    if (seriesFuture == null) return;
-    final series = await seriesFuture;
-    if (!mounted || generation != _loadGeneration) return;
-    if (series.value case final SeriesDetail loaded) {
-      setState(() => _series = loaded);
-    }
   }
 
   /// Applies the review payload or records its own section error.
@@ -658,15 +591,6 @@ class _DetailPageState extends State<DetailPage> {
     } on Exception {
       if (isCurrent()) setState(() => _commentsLoadingMore = false);
     }
-  }
-
-  /// Same offline rule as [_loadExtras]: an injected loader means the caller
-  /// drives its own data.
-  Future<SeriesDetail> _defaultSeries(String seriesId) {
-    if (widget.detailLoader != null || widget.directoryLoader != null) {
-      return Future.value(SeriesDetail.empty);
-    }
-    return ApiClient.instance.seriesDetail(seriesId);
   }
 
   @override
@@ -955,10 +879,6 @@ class _DetailPageState extends State<DetailPage> {
             const SizedBox(height: 24),
             DetailInlineError(message: _detailError!, onRetry: _load),
           ],
-          if (_series.cast.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            DetailCastRow(cast: _series.cast),
-          ],
           if (hasReviews || _reviewsError != null) ...[
             const SizedBox(height: 30),
             KeyedSubtree(
@@ -1003,9 +923,6 @@ class _DetailPageState extends State<DetailPage> {
 
   /// `5 卷 · 146 章` — the one place the catalogue count appears.
   String get _directoryCountLabel {
-    if (_isVideo && !hasCompleteEpisodeCatalogue(_allChapters)) {
-      return _allChapters.isEmpty ? '暂无目录' : '完整目录暂不可用';
-    }
     final volumes = _volumes.where((volume) => volume.title.isNotEmpty).length;
     return '${volumes > 0 ? '$volumes 卷 · ' : ''}${_allChapters.length} $_chapterUnit';
   }
@@ -1014,9 +931,7 @@ class _DetailPageState extends State<DetailPage> {
   /// ported heading; upstream's separate resume box would duplicate it.
   Widget? get _archiveProgress {
     final index = _resumeIndex;
-    if (index == null ||
-        _allChapters.isEmpty ||
-        (_isVideo && !hasCompleteEpisodeCatalogue(_allChapters))) {
+    if (index == null || _allChapters.isEmpty) {
       return null;
     }
     final number = (index + 1).clamp(1, _allChapters.length);
@@ -1341,11 +1256,6 @@ class _DetailPageState extends State<DetailPage> {
                     ),
                   ),
           ),
-          if (_series.cast.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(homeGutter, 18, homeGutter, 0),
-              child: DetailCastRow(cast: _series.cast),
-            ),
           const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1770,11 +1680,6 @@ class _DetailPageState extends State<DetailPage> {
             onExpandedChanged: _setSynopsisExpanded,
           ),
         ],
-        if (_series.cast.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(homeGutter, 18, homeGutter, 0),
-            child: DetailCastRow(cast: _series.cast),
-          ),
       ],
     );
     if (!desktop) return section;
@@ -2202,20 +2107,17 @@ class _DetailPageState extends State<DetailPage> {
     final store = widget.readerStore ?? LibraryStore.instance;
     try {
       final saved = switch (widget.item.kind) {
-        'video' || 'manju' => await PlayerHistory(store).load(_contentId),
         'audio' => await AudioHistory(store).load(_contentId),
         'manga' => await ReaderHistory(
           scopedHistoryStore(store, 'manga'),
         ).load(_contentId),
         _ => await ReaderHistory(store).load(_contentId),
       };
-      if (saved?['kind'] != null &&
-          saved?['kind'] != widget.item.kind &&
-          !(_isVideo && isVideoKind(saved!['kind'].toString()))) {
+      if (saved?['kind'] != null && saved?['kind'] != widget.item.kind) {
         return null;
       }
       // Legacy text-reading records sometimes encode the chapter ID as a number.
-      return !_isVideo && saved != null
+      return saved != null
           ? {
               ...saved,
               if (saved['chapterId'] != null)
@@ -2371,28 +2273,9 @@ class _DetailPageState extends State<DetailPage> {
     ++_openGeneration;
     ++_historyGeneration;
     if (_opening) setState(() => _opening = false);
-    if (_isVideo && !supportsVideoPlayback) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('当前平台暂不支持视频播放')));
-      return;
-    }
     final index = _allChapters.indexWhere((c) => c.itemId == chapter.itemId);
     final startIndex = index < 0 ? 0 : index;
     final page = switch (widget.item.kind) {
-      'video' || 'manju' => PlayerPage(
-        bookId: _contentId,
-        kind: widget.item.kind,
-        title: widget.item.title,
-        cover: widget.item.cover,
-        historyStore: widget.readerStore,
-        eps: _allChapters,
-        startIndex: startIndex,
-        // 搜索→详情页→播放与短剧页同源（kind 已是 video/manju），不传
-        // shortSeries 会让长按面板/弹幕/剧评/已看标记/清晰度整组失效
-        // （它们都挂在 PlayerPage.shortSeries 门上）。
-        shortSeries: true,
-      ),
       'audio' => AudioPage(
         bookId: _contentId,
         title: widget.item.title,

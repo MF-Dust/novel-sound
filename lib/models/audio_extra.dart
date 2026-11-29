@@ -324,13 +324,13 @@ class RelatedWork {
     this.label = '',
   });
 
-  /// `book` for the original novel, `video` for a short-drama adaptation.
+  /// `book` for the original novel.
   final String kind;
   final String id;
   final String title;
   final String cover;
 
-  /// Caption under the title (`原著小说` / `改编短剧`).
+  /// Caption under the title (`原著小说`).
   final String label;
 
   bool get isEmpty => id.isEmpty && title.isEmpty;
@@ -347,13 +347,6 @@ class RelatedWork {
       if (books is List) {
         for (final entry in books) {
           final work = _work(entry, kind: 'book', label: '原著小说');
-          if (work != null) works.add(work);
-        }
-      }
-      final videos = cell['video_data'];
-      if (videos is List) {
-        for (final entry in videos) {
-          final work = _work(entry, kind: 'video', label: '改编短剧');
           if (work != null) works.add(work);
         }
       }

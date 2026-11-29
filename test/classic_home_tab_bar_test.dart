@@ -8,12 +8,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
+import 'package:fqapp/widgets/home/home_tab_bar.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   // 单项宽 46（选中样式 17 × 两字 + 2×6 padding）。
   const itemWidth = 46.0;
+  const sevenCategories = [
+    HomeCategory('推荐'),
+    HomeCategory('小说'),
+    HomeCategory('分类'),
+    HomeCategory('榜单'),
+    HomeCategory('漫画'),
+    HomeCategory('听书'),
+    HomeCategory('短篇'),
+  ];
 
   Widget host({
     required int selected,
@@ -31,6 +41,7 @@ void main() {
             child: ClassicHomeTabBar(
               selectedIndex: selected,
               onSelect: onSelect ?? (_) {},
+              categories: sevenCategories,
             ),
           ),
         ),

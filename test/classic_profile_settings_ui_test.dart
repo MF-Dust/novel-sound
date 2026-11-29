@@ -56,7 +56,6 @@ void main() {
       '主题',
       '阅读',
       '听书',
-      '短剧',
       '数据',
       '服务',
       '关于',
@@ -132,14 +131,14 @@ void main() {
   );
 
   testWidgets(
-    'classic bottom navigation restores four destinations and selection',
+    'classic bottom navigation restores three destinations and selection',
     (tester) async {
       var selected = -1;
       await tester.pumpWidget(
         _app(
           Scaffold(
             bottomNavigationBar: ShellDock(
-              selectedIndex: 2,
+              selectedIndex: 1,
               onSelected: (value) => selected = value,
               overVideo: false,
               staticMaterial: false,
@@ -150,20 +149,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ClassicShellDock), findsOneWidget);
       expect(find.byType(GlassDock), findsNothing);
-      // 自定义 dock（不再用 M3 NavigationBar 的 64×32 icon pill）：四个入口
-      // 齐全，选中高亮落在“书架”。
       expect(find.byType(NavigationBar), findsNothing);
-      for (final label in ['首页', '短剧', '书架', '我的']) {
+      for (final label in ['首页', '书架', '我的']) {
         expect(find.text(label), findsOneWidget);
       }
       final bar = tester.widget<SizedBox>(
         find.byKey(const ValueKey('classic-navigation-bar')),
       );
       expect(bar.height, 56);
-      // 同心圆角：选中背景圆角 24 = 外轮廓 28 − 内缩间距 4；高亮是全局
-      // 唯一的浮动背景块，selectedIndex=2 时落在“书架”位置。形状必须是
-      // 连续曲率 squircle（对齐 PiliPlus FloatingNavigationBar）。
-      // 胶囊 64 → 56 是 issue #478 的收窄。
       final selection = tester.widget<DecoratedBox>(
         find.byKey(const ValueKey('classic-dock-selection')),
       );
@@ -186,7 +179,7 @@ void main() {
       );
       await tester.tap(find.text('我的'));
       await tester.pumpAndSettle();
-      expect(selected, 3);
+      expect(selected, 2);
       expect(tester.takeException(), isNull);
     },
   );

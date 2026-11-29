@@ -1,17 +1,9 @@
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/player_page.dart';
 import 'package:fqapp/services/api_client.dart';
-import 'package:fqapp/services/episode_source_cache.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'support/controlled_player.dart';
 
 void main() {
   group('absoluteUrl scheme allowlist', () {
@@ -47,33 +39,6 @@ void main() {
       );
       const signed = 'https://cdn.example/video.mp4?sign=a%2Fb+xyz';
       expect(api.absoluteUrl(' $signed '), signed);
-    });
-  });
-
-  group('EpisodeSource.fromResponse scheme validation', () {
-    test('rejects local file and content URIs', () {
-      for (final rawUrl in [
-        'file:///data/user/0/com.fqapp.fqapp/files/secret.mp4',
-        'content://com.example/secret',
-      ]) {
-        expect(
-          () => EpisodeSource.fromResponse({
-            'data': {'video_url': rawUrl},
-          }),
-          throwsA(isA<ApiException>()),
-        );
-      }
-    });
-
-    test('keeps a valid https source and its key', () {
-      final source = EpisodeSource.fromResponse({
-        'data': {
-          'video_url': ' https://cdn.example/a.mp4 ',
-          'key_hex': ' 1234 ',
-        },
-      });
-      expect(source.url, 'https://cdn.example/a.mp4');
-      expect(source.keyHex, '1234');
     });
   });
 
@@ -116,58 +81,6 @@ void main() {
       );
     });
   });
-
-  group('player page rejects non-http(s) sources', () {
-    setUp(() {
-      SharedPreferences.setMockInitialValues({});
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('fqapp/native_player'),
-            (call) async => null,
-          );
-    });
-
-    tearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('fqapp/native_player'),
-            null,
-          );
-    });
-
-    testWidgets('does not create a player for a local-file source', (
-      tester,
-    ) async {
-      final player = ControlledNativePlayer();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PlayerPage(
-            bookId: 'book',
-            title: '测试',
-            eps: [Chapter(itemId: '1', title: '第 1 集', volumeName: '')],
-            startIndex: 0,
-            contentLoader: (_) async => {
-              'video_url':
-                  'file:///data/user/0/com.fqapp.fqapp/files/secret.mp4',
-            },
-            playerFactory: () => player,
-          ),
-        ),
-      );
-      await _flush(tester);
-      expect(player.calls.where((call) => call.startsWith('create:')), isEmpty);
-      expect(find.byKey(const ValueKey('player-error')), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await _flush(tester);
-    });
-  });
-}
-
-Future<void> _flush(WidgetTester tester) async {
-  await tester.pump();
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 16));
 }
 
 http.Response _json(Object payload, {int status = 200}) => http.Response(

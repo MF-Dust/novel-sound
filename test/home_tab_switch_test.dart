@@ -40,7 +40,7 @@ void main() {
 
     /// 卡住这个 tab 的请求，用来观察加载中那一帧画的是什么。
     Completer<void>? gate,
-    int gatedTabType = 8,
+    int gatedTabType = 5,
   }) async {
     await tester.binding.setSurfaceSize(surface);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -239,7 +239,8 @@ void main() {
     addTearDown(() => gate.isCompleted ? null : gate.complete());
     await pumpHome(tester, gate: gate);
 
-    // 推荐 → 小说（同 tab_type 的缓存）→ 短剧（未进过、请求被卡住）。
+    // 推荐 → 小说 → 漫画 → 听书（未进过、请求被卡住）。
+    await swipeTab(tester, -260);
     await swipeTab(tester, -260);
     await swipeTab(tester, -260);
 

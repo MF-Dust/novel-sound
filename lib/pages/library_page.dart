@@ -75,17 +75,12 @@ part 'library_shelf_entry.dart';
 part 'library_shelf_views.dart';
 part 'library_shelf_widgets.dart';
 
-/// 顶栏一级 tab 的官方文案（amg.xml 的 SlidingTabLayout；顺序同官方
-/// 书架页：书架 / 历史 / 收藏）。官方还有「圈子」，本地无此功能不设。
-const _tabTitles = ['书架', '浏览历史', '收藏'];
+/// 顶栏一级 tab 的官方文案（书架 / 浏览历史）。
+const _tabTitles = ['书架', '浏览历史'];
 
 /// 经典主题 tab 下划线在两个标签之间滑动所需的时间。它比文字动画长，因为
 /// 下划线要走过一段看得见的距离。
 const _classicUnderlineDuration = Duration(milliseconds: 300);
-
-/// 官方分工：书架 tab 只放书籍类，追剧 / 追漫的视频类只进「收藏」tab
-/// （与短剧页收藏频道同一批 [ShelfStore] 数据）。
-bool _isVideoKind(String kind) => kind == 'video' || kind == 'manju';
 
 /// 「更多」菜单只保留 fqapp 有数据源的入口。版式已移进视图弹层
 /// （design §1.3 #10），菜单不再承载 switchGrid/switchDouble/switchList。
@@ -115,10 +110,6 @@ class LibraryPage extends StatefulWidget {
   /// 空，此时按钮不响应。
   final VoidCallback? onBrowse;
 
-  /// 收藏 tab 空态上的「找短剧」要切到短剧 tab；由 RootShell 注入，测试里
-  /// 可以为空，此时按钮不响应。
-  final VoidCallback? onFindDrama;
-
   /// 离线直读要用的三件外部依赖；都缺省走真实实现，注入后测试可完全离线
   /// （与缓存页、详情页的注入同一套路）。
   final ChapterCache? cacheStore;
@@ -133,20 +124,19 @@ class LibraryPage extends StatefulWidget {
 
   /// 本页在壳层里的下标，用来判断 [shellVisibleTab] 是否指向自己。
   ///
-  /// 独立页面/测试把它设成宿主的下标即可；默认按主壳层的顺序取 2。
+  /// 独立页面/测试把它设成宿主的下标即可；默认按主壳层的顺序取 1。
   final int shellIndex;
 
   const LibraryPage({
     super.key,
     this.onBrowse,
-    this.onFindDrama,
     this.cacheStore,
     this.readerStore,
     this.connectivity,
     this.directoryLoader,
     this.chapterCountLoader,
     this.updateCheckInterval = const Duration(minutes: 10),
-    this.shellIndex = 2,
+    this.shellIndex = 1,
   });
 
   @override
@@ -298,15 +288,8 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   int _todayMinutes = 0;
   List<_ShelfEntry> _shelf = const [];
   List<_ShelfEntry> _browseHistory = const [];
-  List<_ShelfEntry> _collection = const [];
 
-  /// 收藏 tab 的类型筛选：null 全部 / video 短剧 / manju 漫剧（官方还有
-  /// 「其他视频」，本地没有这种 kind，不放空壳胶囊）。
-  String? _collectionFilter;
-
-  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / manga 漫画 /
-  /// video 短剧 / manju 漫剧 / audio 听书。书架 tab 收全部条目,
-  /// 「收藏」tab 仍是视频源的独立视图。
+  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / manga 漫画 / audio 听书。
   String? _shelfKindFilter;
   bool _visible = false;
   final Map<String, int> _latestChapterCounts = {};
@@ -533,24 +516,19 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     };
     setState(() {
       final records = ShelfStore.instance.records();
-      // 书架 tab 收全部条目(小说 / 漫画 / 短剧 / 漫剧 / 听书),媒介区分
-      // 交给 `_shelfKindFilter`;收藏 tab 保留视频源的独立视图。
-      _shelf = _shelfEntries(records, byIdentity);
-      _collection = _shelfEntries([
+      _shelf = _shelfEntries([
         for (final record in records)
-          if (_isVideoKind(record.item.kind)) record,
+          if (!isVideoKind(record.item.kind)) record,
       ], byIdentity);
       _browseHistory = [
-        for (final entry in history) _ShelfEntry.fromHistory(entry),
+        for (final entry in history)
+          if (!isVideoKind(entry['kind']?.toString() ?? ''))
+            _ShelfEntry.fromHistory(entry),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
       // 「已选择 N 本」，也不该把全选判定带偏。
       final available = {
-        for (final entry in switch (_tab) {
-          1 => _browseHistory,
-          2 => _collection,
-          _ => _shelf,
-        })
+        for (final entry in _tab == 1 ? _browseHistory : _shelf)
           entry.selectionKey,
       };
       _selected.removeWhere((key) => !available.contains(key));

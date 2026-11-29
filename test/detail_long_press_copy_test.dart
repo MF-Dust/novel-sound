@@ -6,14 +6,11 @@ import 'package:fqapp/models/book_comment.dart';
 import 'package:fqapp/models/book_detail.dart';
 import 'package:fqapp/models/comment_reply.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/models/series_detail.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/widgets/detail/detail_comment_tile.dart';
 import 'package:fqapp/widgets/detail/detail_description.dart';
 import 'package:fqapp/widgets/detail/detail_hero.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
-import 'package:fqapp/widgets/series_detail/series_detail_hero.dart';
-import 'package:fqapp/widgets/series_detail/series_detail_info.dart';
 
 import 'support/fakes.dart';
 
@@ -179,65 +176,6 @@ void main() {
     expect(
       tester
           .widget<Text>(find.byKey(const Key('detail_description_text')))
-          .maxLines,
-      isNull,
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('短剧剧名与简介走系统菜单复制，点按简介仍展开', (tester) async {
-    mockClipboard(tester);
-    await pumpWidgetUnderTest(
-      tester,
-      Scaffold(
-        body: Column(
-          children: [
-            SeriesDetailHero(
-              title: _title,
-              coverUrl: '',
-              statusLine: '全80集 · 8.7万次播放',
-              categories: const ['都市'],
-              playLabel: '播放',
-              playEnabled: false,
-              onPlay: () {},
-              saved: false,
-              shelfEnabled: true,
-              shelfBusy: false,
-              onToggleShelf: () {},
-            ),
-            SeriesDetailIntroSection(
-              loading: false,
-              failed: false,
-              intro: _description,
-              cast: const <CastMember>[],
-              onRetry: () {},
-            ),
-          ],
-        ),
-      ),
-    );
-
-    await longPressAndCopy(
-      tester,
-      find.byKey(const ValueKey('series-detail-title')),
-    );
-    expect(copied, [_title]);
-
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('series-detail-intro')),
-    );
-    await tester.pumpAndSettle();
-    await longPressAndCopy(
-      tester,
-      find.byKey(const ValueKey('series-detail-intro')),
-    );
-    expect(copied.last, _description);
-
-    await tester.tap(find.byKey(const ValueKey('series-detail-intro')));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('series-detail-intro')))
           .maxLines,
       isNull,
     );

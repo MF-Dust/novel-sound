@@ -157,12 +157,12 @@ void main() {
   testWidgets('the header and meta source follow the content kind', (
     tester,
   ) async {
-    await _pumpDetail(tester, item: _drama);
-    expect(find.text('短剧详情'), findsOneWidget);
+    await _pumpDetail(tester, item: _manga);
+    expect(find.text('漫画详情'), findsOneWidget);
     expect(find.text('小说详情'), findsNothing);
     expect(find.text('图书详情'), findsNothing);
     // The identity meta carries the matching 番茄 source, not 番茄小说.
-    expect(find.textContaining('番茄短剧'), findsOneWidget);
+    expect(find.textContaining('番茄漫画'), findsOneWidget);
     expect(find.textContaining('番茄小说'), findsNothing);
   });
 
@@ -319,12 +319,12 @@ final _book = MediaItem(
   kind: 'book',
 );
 
-final _drama = MediaItem(
-  id: 'drama',
-  title: '短剧标题',
+final _manga = MediaItem(
+  id: 'manga',
+  title: '漫画标题',
   cover: '',
   author: '',
   badge: '',
   ep: '',
-  kind: 'video',
+  kind: 'manga',
 );

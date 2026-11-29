@@ -339,7 +339,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     ReaderChapterTurn? chapterTurn,
   }) async {
     if (widget.chapters.isEmpty) return;
-    _cancelVideoOpen();
     _locationHighlightTimer?.cancel();
     _locationHighlight = null;
     _progressPreviewActive = false;

@@ -147,8 +147,8 @@ void main() {
 
     expect(calls, ['凡人']);
     expect(find.text('凡人修仙传'), findsOneWidget);
-    // 书旗是分段的最后一段，番茄那 6 个分类仍在同一行。
-    for (final label in ['综合', '小说', '短剧', '漫剧', '漫画', '听书']) {
+    // 书旗是分段的最后一段，番茄那 4 个分类仍在同一行。
+    for (final label in ['综合', '小说', '漫画', '听书']) {
       expect(searchSegment(label), findsOneWidget);
     }
   });

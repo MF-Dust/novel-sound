@@ -21,7 +21,7 @@ import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/audio_preferences.dart';
 import 'package:fqapp/services/listening_session.dart';
-import 'package:fqapp/services/playlet_share.dart';
+import 'package:fqapp/services/system_share.dart';
 import 'package:fqapp/services/reader_bookmark_store.dart';
 import 'package:fqapp/services/reader_device.dart';
 import 'package:fqapp/services/reader_preferences.dart';
@@ -36,7 +36,6 @@ import 'package:fqapp/widgets/reader/reader_listen_button.dart';
 import 'package:fqapp/widgets/reader/reader_paged_view.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:fqapp/widgets/reader/reader_toast.dart';
-import 'package:fqapp/widgets/reader/reader_video_button.dart';
 
 import 'support/app_ui_host.dart';
 import 'support/fakes.dart';
@@ -1147,7 +1146,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Linux 在线阅读菜单及设置预览不请求改编剧，仍可听书', (tester) async {
+  testWidgets('阅读菜单及设置预览仍可听书', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final store = AppThemeStyleStore();
@@ -1158,15 +1157,11 @@ void main() {
       tester,
       store,
       audioScope: true,
-      preferences: const {
-        'audio_listen_engine': 'system',
-        'reader_show_video_button': true,
-      },
+      preferences: const {'audio_listen_engine': 'system'},
     );
     AudioPreferences.instance.listenEngine.value = ListenEngine.system;
     await tester.pumpAndSettle();
     await _openControls(tester);
-    expect(find.byType(ReaderVideoButton), findsNothing);
 
     final settings = find.byKey(const ValueKey('reader-settings'));
     await tester.tap(settings);
@@ -1177,7 +1172,6 @@ void main() {
     expect(find.text('25'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭排版设置'));
     await tester.pumpAndSettle();
-    expect(find.byType(ReaderVideoButton), findsNothing);
 
     // Tapping the keyed Padding would miss the 42dp circle it centres.
     final listen = find.byType(ReaderListenButton).hitTestable();
@@ -1196,76 +1190,6 @@ void main() {
     ListeningSession.instance.clear();
     await tester.pumpWidget(const SizedBox.shrink());
   });
-
-  for (final canPlay in [false, true]) {
-    testWidgets('Android 在线阅读菜单匹配改编剧（目录可用：$canPlay）', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      playableVideo = canPlay;
-      final playerCalls = <String>[];
-      if (canPlay) {
-        messenger.setMockMethodCallHandler(
-          const MethodChannel('fqapp/native_player/events'),
-          (_) async => null,
-        );
-        addTearDown(
-          () => messenger.setMockMethodCallHandler(
-            const MethodChannel('fqapp/native_player/events'),
-            null,
-          ),
-        );
-        messenger.setMockMethodCallHandler(playerChannel, (call) async {
-          playerCalls.add(call.method);
-          if (call.method != 'create') return null;
-          await messenger.handlePlatformMessage(
-            'fqapp/native_player/events',
-            const StandardMethodCodec().encodeSuccessEnvelope({
-              'playerId': 71,
-              'type': 'created',
-              'value': 9,
-            }),
-            (_) {},
-          );
-          return {'playerId': 71};
-        });
-      }
-      final store = AppThemeStyleStore();
-      addTearDown(store.dispose);
-      await store.select(AppThemeStyle.classic);
-      await _mountReader(tester, store);
-      await _openControls(tester);
-      expect(
-        apiPaths,
-        contains('/api/v1/books/reader-classic-chrome/video-match'),
-      );
-      final video = find.byType(ReaderVideoButton);
-      expect(video, findsOneWidget);
-      await tester.tap(video);
-
-      if (canPlay) {
-        // Directory parsing and series detail use real isolates.
-        for (var i = 0; i < 100 && !playerCalls.contains('play'); i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 20));
-        }
-        expect(apiPaths, contains('/api/v1/videos/ep1'));
-        expect(playerCalls, containsAllInOrder(['create', 'play']));
-      } else {
-        await tester.pumpAndSettle();
-        expect(find.byType(ReaderPage), findsOneWidget);
-        expect(find.text('改编剧暂时无法打开，请稍后重试'), findsOneWidget);
-      }
-      await tester.pumpWidget(const SizedBox.shrink());
-      if (canPlay) {
-        // Drain stream cancellations and the native player's retired-ID timer.
-        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 31));
-      }
-    });
-  }
 
   for (final size in [
     const Size(320, 560),

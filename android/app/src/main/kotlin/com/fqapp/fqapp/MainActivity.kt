@@ -3,7 +3,6 @@ package com.fqapp.fqapp
 import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
@@ -18,22 +17,12 @@ class MainActivity : FlutterActivity() {
     /** Read by the AI foreground-service bridge; a FGS may only start while this is true. */
     internal var isResumed = false
 
-    override fun getFlutterShellArgs(): FlutterShellArgs =
-        super.getFlutterShellArgs().also {
-            // Runs before the engine/FlutterLoader starts; configureFlutterEngine is
-            // too late to select the process-wide rendering backend.
-            RendererCompatibility.configure(it)
-        }
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        // Native ExoPlayer host for DRM short dramas (CENC streaming decrypt).
+        // Native ExoPlayer host for audiobook playback (CENC streaming decrypt).
         flutterEngine.plugins.add(NativePlayerPlugin())
         flutterEngine.plugins.add(ReaderDevicePlugin())
-        // 全屏播放用 WindowInsetsController 隐藏系统栏；immersiveSticky 在
-        // target SDK 36 的 edge-to-edge 下已不生效（issue #176）。
-        flutterEngine.plugins.add(PlayerSystemUiPlugin())
         flutterEngine.plugins.add(SystemTtsPlugin())
         flutterEngine.plugins.add(SecureKeyPlugin())
         flutterEngine.plugins.add(LocalBookPickerPlugin())
@@ -51,8 +40,6 @@ class MainActivity : FlutterActivity() {
         // 小米澎湃 OS 公平运行内存：收 TRIM/KILL 广播，转发 Dart 处理后回系统。
         flutterEngine.plugins.add(FairMemoryPlugin())
         flutterEngine.plugins.add(AiRequestPlugin())
-        // issue #466:bytevc2 分集转码(内置补丁 ffmpeg)的执行桥。
-        flutterEngine.plugins.add(Bytevc2TranscodePlugin())
 
         hapticsChannel =
             MethodChannel(

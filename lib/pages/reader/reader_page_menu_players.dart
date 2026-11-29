@@ -7,15 +7,6 @@ extension _ReaderPageMenuPlayers on _ReaderPageState {
     context,
     bookId: widget.bookId,
     builder: (context, currentBook) {
-      final match = _videoMatch;
-      // iOS 首版没有原生播放器（见 platform_capabilities.dart），观影入口点了
-      // 只会推出一个起不来的播放页，所以与短剧 tab 一致整体不展示。
-      final video =
-          DramaFeaturePreferences.instance.enabled.value &&
-          supportsVideoPlayback &&
-          _preferences.showVideoButton &&
-          match != null &&
-          match.available;
       final reducedMotion =
           preset.isEink ||
           MediaQuery.disableAnimationsOf(context) ||
@@ -35,24 +26,6 @@ extension _ReaderPageMenuPlayers on _ReaderPageState {
               onOpenBook: currentBook ? () => _setControlsVisible(false) : null,
             ),
           ),
-          if (video)
-            // 73 = 听书钮的下边距 20 + 直径 42 + 两颗钮之间 11 的间隙；两颗
-            // 钮一起缩到 42 后这条留白得跟着收，否则「看」会飘到正文里。
-            Padding(
-              padding: const EdgeInsets.only(right: 16, bottom: 73),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: ReaderVideoButton(
-                  menuVisibility: _controlsVisibility,
-                  preset: preset,
-                  cover: match.covers[match.seriesId] ?? '',
-                  loading: _openingVideo,
-                  onTap: _loading || _error != null
-                      ? null
-                      : () => unawaited(_openReaderVideo()),
-                ),
-              ),
-            ),
           IgnorePointer(
             ignoring: currentBook,
             child: ExcludeSemantics(
@@ -101,7 +74,6 @@ extension _ReaderPageMenuPlayers on _ReaderPageState {
   }
 
   void _loadReaderMenuData() {
-    unawaited(_loadVideoMatch());
     unawaited(_loadReaderTones());
   }
 

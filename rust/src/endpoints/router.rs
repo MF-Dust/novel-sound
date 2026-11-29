@@ -41,8 +41,6 @@ pub fn match_rest_path(path: &str, query: &Params) -> Option<RouteMatch> {
         "audio" => match_audio(tail, query),
         "authors" => match_authors(tail, query),
         "manga" => match_manga(tail, query),
-        "videos" => match_videos(tail, query),
-        "series" => match_series(tail, query),
         "recommend" => match_recommend(tail, query),
         "rank" => match_rank(tail, query),
         "articles" => match_articles(tail, query),
@@ -187,11 +185,10 @@ fn match_books(parts: &[&str], q: &Params) -> Option<RouteMatch> {
                 params: p,
             })
         }
-        "detail" | "tones" | "video-match" => Some(RouteMatch {
+        "detail" | "tones" => Some(RouteMatch {
             api: match parts[1] {
                 "detail" => "book_detail_legacy",
-                "tones" => "tones",
-                _ => "reader_video_match",
+                _ => "tones",
             },
             params: p,
         }),
@@ -359,118 +356,9 @@ fn match_manga(parts: &[&str], q: &Params) -> Option<RouteMatch> {
         return None;
     }
     let mut p = q.clone();
-    if parts[0] == "videos" && parts.len() >= 2 {
-        p.set("pseries_id", parts[1]);
-        return Some(RouteMatch {
-            api: "pseries",
-            params: p,
-        });
-    }
     p.set("item_ids", parts[0]);
     Some(RouteMatch {
         api: "manga",
-        params: p,
-    })
-}
-
-fn match_videos(parts: &[&str], q: &Params) -> Option<RouteMatch> {
-    if parts.is_empty() {
-        return None;
-    }
-    let mut p = q.clone();
-    if parts.len() >= 2 && parts[1] == "detail" {
-        p.set("series_id", parts[0]);
-        return Some(RouteMatch {
-            api: "video_detail",
-            params: p,
-        });
-    }
-    // 弹幕取数以 vid 为 group_id（官方 `DanmakuRequestHelper.java:303,318`），
-    // 剧集 id 只是在 business_param 里当 book_id，所以两者都进 params。
-    if parts.len() >= 2 && parts[1] == "danmaku" {
-        p.set("vid", parts[0]);
-        // 发弹幕走 `comment/add`，与取数分开。
-        if parts.len() >= 3 && parts[2] == "add" {
-            p.set("mode", "danmaku");
-            return Some(RouteMatch {
-                api: "playlet_comment_add",
-                params: p,
-            });
-        }
-        return Some(RouteMatch {
-            api: "playlet_danmaku",
-            params: p,
-        });
-    }
-
-    p.set("video_id", parts[0]);
-    Some(RouteMatch {
-        api: "video",
-        params: p,
-    })
-}
-
-fn match_series(parts: &[&str], q: &Params) -> Option<RouteMatch> {
-    if parts.is_empty() {
-        return None;
-    }
-    let mut p = q.clone();
-    p.set("series_id", parts[0]);
-    if parts.len() == 2 && parts[1] == "related" {
-        return Some(RouteMatch {
-            api: "series_related",
-            params: p,
-        });
-    }
-    // 短剧剧评（`gx1/m.java:168-181`）与短剧分享
-    // （`m0.java:938-957`，`share_type=7`）。
-    if parts.len() >= 2 {
-        match parts[1] {
-            // 发评论与读评论同一条上游，但本地分成两个路由：POST 的
-            // `comments/add` 走写入（`comment/add/v1/`），`comments` 走列表。
-            "comments" => {
-                if parts.len() == 4 && parts[3] == "replies" {
-                    p.set("comment_id", parts[2]);
-                    return Some(RouteMatch {
-                        api: "playlet_comment_replies",
-                        params: p,
-                    });
-                }
-                if parts.len() >= 3 && parts[2] == "add" {
-                    return Some(RouteMatch {
-                        api: "playlet_comment_add",
-                        params: p,
-                    });
-                }
-                return Some(RouteMatch {
-                    api: "playlet_comments",
-                    params: p,
-                });
-            }
-            // 热评与右栏评论计数（`a13/w.java:563-599`）：剧集场景下
-            // group_id 取 vid（调用方给），没有 vid 时退回剧集 id。
-            "hot-comments" => {
-                return Some(RouteMatch {
-                    api: "playlet_hot_comments",
-                    params: p,
-                })
-            }
-            "share" => {
-                // 官方把 seriesId 同时放在 `album_id` 与 `group_id`。
-                p.set("group_id", parts[0]);
-                if p.get_str("album_id").is_empty() {
-                    p.set("album_id", parts[0]);
-                }
-                return Some(RouteMatch {
-                    api: "playlet_share",
-                    params: p,
-                });
-            }
-            _ => {}
-        }
-    }
-    Some(RouteMatch {
-        api: "video_detail",
         params: p,
     })
 }
@@ -482,22 +370,9 @@ fn match_recommend(parts: &[&str], q: &Params) -> Option<RouteMatch> {
             params: q.clone(),
         });
     }
-    if parts[0] == "series-feed" {
-        return Some(RouteMatch {
-            api: "series_feed",
-            params: q.clone(),
-        });
-    }
     if parts[0] == "ugc-stories" {
         return Some(RouteMatch {
             api: "ugc_stories",
-            params: q.clone(),
-        });
-    }
-    // 服务端频道表（`BookstoreTabData.title` / `tab_type`）。
-    if parts[0] == "channels" {
-        return Some(RouteMatch {
-            api: "channel_tabs",
             params: q.clone(),
         });
     }
@@ -541,20 +416,10 @@ fn match_items(parts: &[&str], q: &Params) -> Option<RouteMatch> {
 }
 
 fn match_comments(parts: &[&str], q: &Params) -> Option<RouteMatch> {
-    if parts.is_empty() {
-        return None;
-    }
-    let mut p = q.clone();
-    // 复制链接的短链兜底（`LinkShareItem.java:86-104`）。
-    if parts[0] == "short-url" {
-        return Some(RouteMatch {
-            api: "share_short_url",
-            params: p,
-        });
-    }
     if parts.len() < 2 {
         return None;
     }
+    let mut p = q.clone();
     p.set("comment_id", parts[0]);
     if parts[1] == "replies" {
         return Some(RouteMatch {
@@ -562,18 +427,7 @@ fn match_comments(parts: &[&str], q: &Params) -> Option<RouteMatch> {
             params: p,
         });
     }
-    // 点赞/回复短剧评论（`social/t.java:803-831`、`nx1/d.java:217-231`）。
-    match parts[1] {
-        "digg" => Some(RouteMatch {
-            api: "playlet_comment_digg",
-            params: p,
-        }),
-        "reply" => Some(RouteMatch {
-            api: "playlet_comment_reply",
-            params: p,
-        }),
-        _ => None,
-    }
+    None
 }
 
 /// Router-level device pinning helper (see `device_session.go`).

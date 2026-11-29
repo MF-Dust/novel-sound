@@ -8,12 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/main.dart' as app;
-import 'package:fqapp/services/digg_store.dart';
-import 'package:fqapp/services/drama_download_store.dart';
-import 'package:fqapp/services/player_style_config.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
-import 'package:fqapp/services/swipe_guide_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -35,17 +31,9 @@ void main() {
         await Hive.openBox<dynamic>('read_time');
         await ShelfStore.instance.init();
         await ShelfGroupStore.instance.init();
-        await DiggStore.instance.init();
-        await SwipeGuideStore.instance.init();
-        await SwipeGuideStore.instance.markShown();
         await Hive.openBox<dynamic>('home_feed_cache_v1');
         await Hive.openBox<dynamic>('rank_cache_v1');
         await Hive.openBox<dynamic>('watched_episodes');
-        await Hive.openBox<dynamic>('drama_download_v1');
-        await HiveDramaDownloadStore.instance.warmUp();
-        // Read the bundled player config up front so the asset load never lands
-        // on the fake-async path either.
-        await PlayerStyleConfig.load();
       });
       const channel = MethodChannel('plugins.flutter.io/path_provider');
       final messenger =

@@ -124,27 +124,6 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
         onClearFilters: _clearFilters,
       );
     }
-    if (_tab == 2) {
-      // 只有类型筛选时沿用官方收藏空态文案（暂无短剧 / 暂无漫剧 / 暂无
-      // 收藏内容）；排序 / 阅读状态 / 来源 / 分类把结果筛空时才给
-      // 「清除筛选」出口。
-      final onlyTypeFilter =
-          _activeFilters == 0 && _category == ShelfCategory.all;
-      if (_collection.isEmpty || onlyTypeFilter) {
-        return ShelfCollectionEmptyState(
-          text: switch (_collectionFilter) {
-            'video' => '暂无短剧',
-            'manju' => '暂无漫剧',
-            _ => '暂无收藏内容',
-          },
-          onFindDrama: widget.onFindDrama,
-        );
-      }
-      return ShelfFilteredEmptyState(
-        text: '没有符合筛选的收藏',
-        onClearFilters: _clearFilters,
-      );
-    }
     if (_browseHistory.isEmpty) {
       return const ShelfEmptyHint(text: '未找到相关内容');
     }

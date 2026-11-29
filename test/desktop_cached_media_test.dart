@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fqapp/services/desktop_media.dart';
-import 'package:fqapp/services/drama_download_store.dart';
 
 // Opt in after scripts/verify_windows_media.py generates the CENC fixtures.
 void main() {
@@ -11,7 +10,7 @@ void main() {
   final decryptedPath = Platform.environment['FQAPP_TEST_DECRYPTED_MEDIA'];
 
   test(
-    'Windows cached episodes open and seek through the real CENC core',
+    'Windows cached media opens and seeks through the real CENC core',
     () async {
       final root = await Directory.systemTemp.createTemp('fqapp-缓存 #100%-');
       final client = HttpClient()
@@ -19,28 +18,17 @@ void main() {
       try {
         final encrypted = await File(encryptedPath!).readAsBytes();
         final expected = await File(decryptedPath!).readAsBytes();
-        final sources = <CachedEpisode>[];
+        final sources = <({String url, String keyHex})>[];
         for (var index = 0; index < 6; index++) {
           final file = File('${root.path}/第 ${index + 1} 集.mp4');
           await file.writeAsBytes(encrypted);
-          sources.add(
-            CachedEpisode(
-              seriesId: 'windows-cached-media',
-              itemId: 'episode-$index',
-              title: '第 ${index + 1} 集',
-              index: index,
-              keyHex: '00112233445566778899aabbccddeeff',
-              height: 96,
-              variantName: 'fixture',
-              bytes: encrypted.length,
-              filePath: file.path,
-              cachedAt: 0,
-              auto: true,
-            ),
-          );
+          sources.add((
+            url: file.uri.toString(),
+            keyHex: '00112233445566778899aabbccddeeff',
+          ));
         }
         for (final index in [1, 4, 0, 5, 2, 3, 1]) {
-          final source = sources[index].toSource();
+          final source = sources[index];
           final session = await DesktopMedia.open(source.url, source.keyHex);
           try {
             final request = await client.getUrl(Uri.parse(session.url));

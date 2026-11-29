@@ -74,17 +74,10 @@ void main() {
       expect(catalog.rankId, '7098235271900037133');
     });
 
-    test('reads every rank with its algo', () {
+    test('reads novel ranks and filters out drama boards', () {
       final catalog = RankCatalog.fromHomepagePayload(_homepage());
-      expect(catalog.tabs.map((t) => t.name), [
-        '推荐榜',
-        '完本榜',
-        '巅峰榜',
-        '新书榜',
-        '漫剧榜',
-        '短剧榜',
-      ]);
-      expect(catalog.tabs.map((t) => t.algo), [101, 100, 200, 108, 550, 502]);
+      expect(catalog.tabs.map((t) => t.name), ['推荐榜', '完本榜', '巅峰榜', '新书榜']);
+      expect(catalog.tabs.map((t) => t.algo), [101, 100, 200, 108]);
     });
 
     test('reads the sub-categories', () {
@@ -289,10 +282,10 @@ void main() {
   });
 
   group('Drama boards', () {
-    test('marks the drama tabs in the catalogue', () {
+    test('excludes drama tabs from the parsed catalogue', () {
       final catalog = RankCatalog.fromHomepagePayload(_homepage());
       final drama = catalog.tabs.where((t) => t.isDrama).map((t) => t.name);
-      expect(drama, ['漫剧榜', '短剧榜']);
+      expect(drama, isEmpty);
       expect(catalog.tabs.first.isDrama, isFalse);
     });
 

@@ -45,14 +45,14 @@ void main() {
     }
   });
 
-  testWidgets('分组作用于书架 / 浏览历史 / 收藏三个 tab', (tester) async {
+  testWidgets('分组作用于书架 / 浏览历史两个 tab', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     late String group;
     await tester.runAsync(() async {
       await ShelfStore.instance.add(_item('shelf-book', title: '书架的书'));
       await ShelfStore.instance.add(
-        _item('video-book', title: '收藏的短剧', kind: 'video'),
+        _item('audio-book', title: '书架的听书', kind: 'audio'),
       );
       await LibraryStore.instance.addHistory({
         'id': 'history-book',
@@ -64,18 +64,17 @@ void main() {
       await ShelfGroupStore.instance.assignKeys([
         'book:shelf-book',
         'book:history-book',
-        'video:video-book',
+        'audio:audio-book',
       ], group);
     });
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
     await _chooseCategory(tester, '想读');
-    // 书架 tab 收全部媒介:该分组下的书与短剧同页出现(收藏 tab 仍只放视频)。
     expect(
       _rowKeys(tester),
       unorderedEquals(<String>[
-        'shelf-book-video:video-book',
+        'shelf-book-audio:audio-book',
         'shelf-book-book:shelf-book',
       ]),
     );
@@ -84,11 +83,6 @@ void main() {
     await tester.pumpAndSettle();
     await _chooseCategory(tester, '想读');
     expect(_rowKeys(tester), ['shelf-book-book:history-book']);
-
-    await tester.tap(find.text('收藏'));
-    await tester.pumpAndSettle();
-    await _chooseCategory(tester, '想读');
-    expect(_rowKeys(tester), ['shelf-book-video:video-book']);
     expect(tester.takeException(), isNull);
   });
 

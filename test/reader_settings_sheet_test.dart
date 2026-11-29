@@ -38,11 +38,7 @@ void main() {
       try {
         final changes = await _openSheet(
           tester,
-          initial: const ReaderPreferences(
-            volumeKeyTurn: true,
-            showVideoButton: true,
-            videoChapterSync: true,
-          ),
+          initial: const ReaderPreferences(volumeKeyTurn: true),
           store: store,
           section: style == AppThemeStyle.classic
               ? ReaderSettingsSection.operations
@@ -57,9 +53,6 @@ void main() {
           await openReaderSettingsCategory(tester, 'operations');
         }
         expect(find.text('音量键翻页'), findsNothing);
-        expect(find.text('改编剧'), findsNothing);
-        expect(find.text('阅读器展示「看」悬浮球'), findsNothing);
-        expect(find.text('按阅读章节播放改编剧'), findsNothing);
         expect(find.text('点击区域'), findsOneWidget);
         final row = find.byWidgetPredicate(
           (widget) =>
@@ -70,8 +63,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
         expect(changes, isNotEmpty);
         expect(changes.last.volumeKeyTurn, isTrue);
-        expect(changes.last.showVideoButton, isTrue);
-        expect(changes.last.videoChapterSync, isTrue);
         if (style == AppThemeStyle.classic) {
           await tester.tap(find.byTooltip('关闭排版设置'));
           await tester.pumpAndSettle();
@@ -79,8 +70,6 @@ void main() {
           await closeReaderSettingsSheet(tester);
         }
         expect(changes.last.volumeKeyTurn, isTrue);
-        expect(changes.last.showVideoButton, isTrue);
-        expect(changes.last.videoChapterSync, isTrue);
         expect(tester.takeException(), isNull);
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -97,9 +86,7 @@ void main() {
       );
       expect(find.text('点击区域 · 音量键 · 正文替换'), findsOneWidget);
       await openReaderSettingsCategory(tester, 'operations');
-      expect(find.text('改编剧'), findsOneWidget);
-      expect(find.text('阅读器展示「看」悬浮球'), findsOneWidget);
-      expect(find.text('按阅读章节播放改编剧'), findsOneWidget);
+      expect(find.text('改编剧'), findsNothing);
       final row = find.byWidgetPredicate(
         (widget) =>
             widget is ReaderSettingsSwitchRow && widget.label == '音量键翻页',

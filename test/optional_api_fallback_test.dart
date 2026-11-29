@@ -86,16 +86,6 @@ void main() {
         },
       },
     ),
-    (
-      name: 'series detail',
-      isEmpty: (api) async => (await api.seriesDetail('series')).isEmpty,
-      success: {
-        'code': 0,
-        'data': {
-          'video_data': {'series_id_str': 'series', 'series_title': '剧集'},
-        },
-      },
-    ),
   ];
 
   for (final loader in loaders) {

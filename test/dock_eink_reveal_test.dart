@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/main.dart';
 import 'package:fqapp/models/homepage_page.dart';
 import 'package:fqapp/models/media_item.dart';
-import 'package:fqapp/pages/drama_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/dock_auto_hide.dart';
@@ -54,17 +53,11 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     addTearDown(() => einkModeNotifier.value = false);
-    addTearDown(() => dramaLightPageNotifier.value = false);
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          homeProvider.overrideWith(() => notifier()),
-          dramaProvider.overrideWith(
-            () => notifier(initialTabIndex: dramaTabIndex),
-          ),
-        ],
+        overrides: [homeProvider.overrideWith(() => notifier())],
         child: MaterialApp(home: RootShell(backendStarter: () async {})),
       ),
     );

@@ -217,7 +217,6 @@ class _CategoryPageState extends State<CategoryPage> {
     final category = switch (_tabValue) {
       3 => SearchCategory.audio,
       5 => SearchCategory.manga,
-      6 => SearchCategory.video,
       _ => SearchCategory.book,
     };
     Navigator.of(context).push(

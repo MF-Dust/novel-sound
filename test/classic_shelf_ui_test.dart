@@ -184,9 +184,9 @@ void main() {
     });
 
     for (final (width, scale, columns) in [
-      (360.0, 1.0, 6),
-      (320.0, 1.0, 3),
-      (360.0, 2.0, 3),
+      (360.0, 1.0, 4),
+      (320.0, 1.0, 4),
+      (360.0, 2.0, 4),
     ]) {
       testWidgets(
         'shelf filters fit $columns columns at $width dp and ${scale}x',
@@ -200,14 +200,7 @@ void main() {
           await tester.pumpAndSettle();
 
           final chips = [
-            for (final kind in [
-              'all',
-              'book',
-              'manga',
-              'video',
-              'manju',
-              'audio',
-            ])
+            for (final kind in ['all', 'book', 'manga', 'audio'])
               find.byKey(Key('library-shelf-kind-$kind')),
           ];
           final bounds = chips.map(tester.getRect).toList();
@@ -268,7 +261,7 @@ void main() {
         final style = _style();
         await tester.pumpWidget(_app(style));
         await tester.pumpAndSettle();
-        const kinds = ['all', 'book', 'manga', 'video', 'manju', 'audio'];
+        const kinds = ['all', 'book', 'manga', 'audio'];
         final audio = find.byKey(const Key('library-shelf-kind-audio'));
         await tester.tap(audio);
         await tester.pumpAndSettle();
@@ -287,7 +280,7 @@ void main() {
       },
     );
 
-    for (final initial in [0, 2]) {
+    for (final initial in [0]) {
       for (final swipe in [false, true]) {
         testWidgets('书架${swipe ? '滑动' : '点按'} $initial 到 1 下划线逐帧不越位', (
           tester,
@@ -295,13 +288,9 @@ void main() {
           await _size(tester);
           await tester.pumpWidget(_app(_style(), disableAnimations: false));
           await tester.pumpAndSettle();
-          if (initial == 2) {
-            await tester.tap(find.text('收藏'));
-            await tester.pumpAndSettle();
-          }
           final indicator = find.byKey(const Key('classic-tab-underline'));
           final target = tester.getCenter(find.text('浏览历史')).dx;
-          final direction = initial == 0 ? 1 : -1;
+          const direction = 1;
           var previous = tester.getCenter(indicator).dx;
           if (swipe) {
             // 真分页的吸附阈值是半页（起手还会吃掉一个 touch slop）。
@@ -362,13 +351,13 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    for (final (initial, target) in [(0, 1), (1, 0), (1, 2), (2, 1)]) {
+    for (final (initial, target) in [(0, 1), (1, 0)]) {
       testWidgets('书架连续滑动 $initial 到 $target：邻页接管时不二次入场或纵跳', (tester) async {
         await _size(tester);
         await tester.pumpWidget(_app(_style(), disableAnimations: false));
         await tester.pumpAndSettle();
-        const labels = ['书架', '浏览历史', '收藏'];
-        const notices = ['书架暂无书籍', '未找到相关内容', '暂无收藏内容'];
+        const labels = ['书架', '浏览历史'];
+        const notices = ['书架暂无书籍', '未找到相关内容'];
         // 先记录目标页静止时的位置，确保分页落位后的布局一致。
         await tester.tap(find.text(labels[target]));
         await tester.pumpAndSettle();
@@ -570,7 +559,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('书架'), findsOneWidget);
         expect(find.text('浏览历史'), findsOneWidget);
-        expect(find.text('收藏'), findsOneWidget);
+        expect(find.text('收藏'), findsNothing);
         expect(find.byKey(const Key('library-search-button')), findsOneWidget);
         expect(find.byKey(const Key('library-more-button')), findsOneWidget);
         // The header row is end-aligned; both glyph centers must sit on the
@@ -632,89 +621,6 @@ void main() {
         expect(find.byType(ShelfToolbar), findsNothing);
         expect(find.byType(ShelfCollectionView), findsNothing);
         expect(ShelfViewStore.instance.mode, BookCollectionMode.shelfGrid);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
-
-    testWidgets(
-      'collection empty: manju filter flips the action copy and the notice sits above the screen center',
-      (tester) async {
-        await _size(tester);
-        final style = _style();
-        await tester.pumpWidget(
-          _app(
-            style,
-            page: LibraryPage(
-              cacheStore: MemoryChapterCache(),
-              onFindDrama: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('收藏'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('library-collection-filter-manju')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('暂无漫剧'), findsOneWidget);
-        expect(find.text('找漫剧'), findsOneWidget);
-        expect(find.text('找短剧'), findsNothing);
-        // The header (tabs + toolbar) already takes ~110dp, so the notice
-        // block must not sink below the screen's visual center (450 at this
-        // surface size).
-        final block = tester.getRect(
-          find
-              .ancestor(
-                of: find.byKey(const Key('collection-find-drama-button')),
-                matching: find.byType(Column),
-              )
-              .first,
-        );
-        expect(block.center.dy, lessThan(490));
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
-
-    testWidgets(
-      'collection empty notice keeps one anchor with and without the filter row',
-      (tester) async {
-        await _size(tester);
-        final style = _style();
-        await tester.pumpWidget(
-          _app(
-            style,
-            page: LibraryPage(
-              cacheStore: MemoryChapterCache(),
-              onFindDrama: () {},
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('收藏'));
-        await tester.pumpAndSettle();
-        Rect block() => tester.getRect(
-          find
-              .ancestor(
-                of: find.byKey(const Key('collection-find-drama-button')),
-                matching: find.byType(Column),
-              )
-              .first,
-        );
-        final plainCenter = block().center.dy;
-
-        // The “已筛选 · 清除筛选” row pushes the remaining area down by
-        // 40dp; the compensated anchor must keep the notice on the same
-        // on-screen center as the header-free view.
-        await tester.tap(
-          find.byKey(const Key('library-collection-filter-manju')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('暂无漫剧'), findsOneWidget);
-        final filteredCenter = block().center.dy;
-        expect((filteredCenter - plainCenter).abs(), lessThan(2));
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

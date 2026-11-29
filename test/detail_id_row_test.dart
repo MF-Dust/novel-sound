@@ -100,49 +100,5 @@ void main() {
       );
       expect(find.text('7491705400958405694'), findsOneWidget);
     });
-
-    testWidgets('a short drama shows the series id it loads with', (
-      tester,
-    ) async {
-      // The row must show the same id the page uses for its requests, so that
-      // pasting it back into the `id:` search reopens the same series.
-      final requested = <String>[];
-      await tester.binding.setSurfaceSize(const Size(400, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DetailPage(
-            item: MediaItem(
-              id: '7489902587913972766',
-              seriesId: '7675233261169167422',
-              episodeId: '7489902587913972766',
-              title: '初次沦陷',
-              cover: '',
-              author: '',
-              badge: '',
-              ep: '',
-              kind: 'video',
-            ),
-            readerStore: MemoryReaderStore(),
-            detailLoader: (id, {String tab = '小说'}) async {
-              requested.add(id);
-              return const {};
-            },
-            directoryLoader: (id, {String tab = '小说'}) async {
-              requested.add(id);
-              return [
-                [Chapter(itemId: 'e1', title: '第1集', volumeName: '剧集')],
-              ];
-            },
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // The series id is what the page requests and what the row shows; the
-      // raw item id must not appear.
-      expect(requested.toSet(), {'7675233261169167422'});
-      expect(find.text('7675233261169167422'), findsOneWidget);
-      expect(find.text('7489902587913972766'), findsNothing);
-    });
   });
 }

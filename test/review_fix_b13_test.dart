@@ -12,7 +12,7 @@ import 'package:fqapp/models/book_comment.dart';
 /// throwing `Error`s on non-finite JSON numbers or out-of-range timestamps.
 void main() {
   group('RelatedWork cover parsing', () {
-    test('uses video_data.cover when the other cover fields are absent', () {
+    test('uses book_data.cover when thumb_url is absent', () {
       final works = RelatedWork.fromPayload({
         'data': {
           'cell_data': [
@@ -24,11 +24,9 @@ void main() {
                   'book_name': 'novel',
                   'thumb_url': 'https://example.test/n.jpg',
                 },
-              ],
-              'video_data': [
                 {
-                  'series_id': '2',
-                  'title': 'drama',
+                  'book_id': '2',
+                  'book_name': 'novel 2',
                   'cover': 'https://example.test/v.jpg',
                   'horiz_cover': '',
                 },

@@ -125,7 +125,7 @@ void main() {
     expect(find.byType(MinePage), findsOneWidget);
     final mineState = tester.state(find.byType(MinePage));
     final currentTab = rootTab(tester);
-    expect(currentTab, 3);
+    expect(currentTab, 2);
 
     final chapterLoads = <String>[];
     Future<String> loadChapter(Chapter chapter) async {

@@ -643,9 +643,7 @@ class AudioRelatedRow extends StatelessWidget {
                           ? ColoredBox(
                               color: theme.card,
                               child: Icon(
-                                work.kind == 'video'
-                                    ? LucideIcons.clapperboard
-                                    : LucideIcons.book,
+                                LucideIcons.book,
                                 size: 18,
                                 color: theme.muted,
                               ),
@@ -1545,9 +1543,7 @@ class _AudioIntroCardState extends State<AudioIntroCard> {
                             ? ColoredBox(
                                 color: theme.card,
                                 child: Icon(
-                                  related.kind == 'video'
-                                      ? LucideIcons.clapperboard
-                                      : LucideIcons.book,
+                                  LucideIcons.book,
                                   size: 14,
                                   color: theme.muted,
                                 ),

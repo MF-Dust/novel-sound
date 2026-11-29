@@ -138,7 +138,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     return Tooltip(message: label, child: button);
   }
 
-  /// 一级 tab：上游 `WenkuControls.segments` 三段（书架 / 浏览历史 / 收藏）。
+  /// 一级 tab：上游 `WenkuControls.segments` 两段（书架 / 浏览历史）。
   ///
   /// dense（issue #478）：这一行只是切换器，不是阅读内容；矮 6dp 换给宫格，
   /// 与经典主题下的一级 tab 行同一套紧凑口径。
@@ -147,45 +147,18 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     key: const Key('library-tabs'),
     groupValue: _tab,
     dense: true,
-    children: const {0: Text('书架'), 1: Text('浏览历史'), 2: Text('收藏')},
+    children: const {0: Text('书架'), 1: Text('浏览历史')},
     onValueChanged: (value) {
       if (value != null) _selectTab(value);
     },
   );
 
   /// L2 工具条：分类 / 计数 / 筛选 / 视图。书架 tab 额外带今日已读胶囊；
-  /// 浏览历史不排序不筛来源（design #6），只保留分类；收藏 tab 在工具条
-  /// 下方加 video/manju 类型筛选。
+  /// 浏览历史不排序不筛来源（design #6），只保留分类。
   Widget _toolbar(int count) => LayoutBuilder(
     builder: (context, constraints) {
       final category = ShelfGroupStore.instance.nameOf(_category);
       final active = _activeFilters;
-      if (_tab == 2) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ShelfToolbar(
-              category: category,
-              count: count,
-              activeFilters: active,
-              onCategory: _openCategorySheet,
-              onFilter: _openFilterSheet,
-              onView: () => _openViewSheet(target: ShelfViewTarget.collection),
-              categoryKey: const Key('shelf-category'),
-              filterKey: const Key('shelf-filter'),
-              viewKey: const Key('shelf-view'),
-            ),
-            // 竖向间距链 10 → 8（issue #478）：工具条与筛选行本来就是
-            // 同一组控件，收紧后整块顶部更紧凑，宫格多出 4dp。
-            const SizedBox(height: 8),
-            _CollectionTypeFilter(
-              selected: _collectionFilter,
-              onChanged: (value) => setState(() => _collectionFilter = value),
-            ),
-            _cacheStatus(),
-          ],
-        );
-      }
       // 360dp 下今日已读胶囊 + 分类 + 计数 + 筛选 + 视图放不进一行；把胶囊
       // 移到工具条上方，工具条本身仍保持上游的窄屏计数换行规则。
       final narrow = constraints.maxWidth < 420;
@@ -273,7 +246,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         Expanded(
           child: Center(
             child: AppText(
-              '已选择 ${_selected.length} ${_tab == 2 ? '部' : '本'}',
+              '已选择 ${_selected.length} 本',
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
           ),

@@ -169,93 +169,6 @@ void main() {
     expect(container.read(provider).items.map((item) => item.id), ['a']);
   });
 
-  for (final recommendationAvailable in [true, false]) {
-    test('manju follows search cursors across duplicate and filtered-empty '
-        'pages (recommendation available: $recommendationAvailable)', () async {
-      final offsets = <int>[];
-      final homepageOffsets = <int>[];
-      final provider = NotifierProvider<HomeNotifier, HomeState>(
-        () => HomeNotifier(
-          homepageLoader:
-              ({int tabType = 2, int offset = 0, String? sessionId}) async {
-                expect(tabType, 24);
-                homepageOffsets.add(offset);
-                if (!recommendationAvailable) throw StateError('unavailable');
-                return HomepagePage(
-                  items: [_item('a', kind: 'manju')],
-                  nextOffset: null,
-                  sessionId: null,
-                );
-              },
-          searchLoader: (query, {int page = 1}) async =>
-              throw StateError('wrong search'),
-          manjuSearchLoader: ({int offset = 0}) async {
-            offsets.add(offset);
-            return [
-              SearchTab(
-                title: '短剧',
-                items: switch (offset) {
-                  0 => [_item('a', kind: 'manju')],
-                  17 => [_item('live-action', kind: 'video')],
-                  _ => [_item('b', kind: 'manju')],
-                },
-                hasMore: offset != 23,
-                nextOffset: offset == 0 ? 17 : 23,
-              ),
-            ];
-          },
-        ),
-      );
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(provider.notifier);
-      await _loadTab(notifier, HomeNotifier.tabs.indexOf('漫剧'));
-      if (recommendationAvailable) {
-        expect(offsets, isEmpty);
-        await notifier.loadMore();
-      }
-      expect(container.read(provider).hasMore, isTrue);
-      await notifier.loadMore();
-      expect(container.read(provider).items.map((item) => item.id), ['a']);
-      expect(container.read(provider).hasMore, isTrue);
-      await notifier.loadMore();
-      expect(container.read(provider).items.map((item) => item.id), ['a', 'b']);
-      expect(container.read(provider).hasMore, isFalse);
-      await notifier.loadMore();
-      expect(offsets, [0, 17, 23]);
-      expect(homepageOffsets, [0]);
-    });
-  }
-
-  test('manju stops when an empty search page repeats its cursor', () async {
-    final offsets = <int>[];
-    final provider = NotifierProvider<HomeNotifier, HomeState>(
-      () => HomeNotifier(
-        homepageLoader:
-            ({int tabType = 2, int offset = 0, String? sessionId}) async =>
-                const HomepagePage(
-                  items: [],
-                  nextOffset: null,
-                  sessionId: null,
-                ),
-        searchLoader: (query, {int page = 1}) async => [],
-        manjuSearchLoader: ({int offset = 0}) async {
-          offsets.add(offset);
-          return [
-            SearchTab(title: '短剧', items: [], hasMore: true, nextOffset: 0),
-          ];
-        },
-      ),
-    );
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final notifier = container.read(provider.notifier);
-    await _loadTab(notifier, HomeNotifier.tabs.indexOf('漫剧'));
-    await notifier.loadMore();
-    expect(offsets, [0]);
-    expect(container.read(provider).hasMore, isFalse);
-  });
-
   for (final tabIndex in [0, HomeNotifier.tabs.indexOf('漫画')]) {
     test(
       'tab $tabIndex loads and pages actual manga results independently',
@@ -855,16 +768,17 @@ void main() {
 
     notifier.selectTab(1); // 小说, request still pending.
     expect(requests[2], hasLength(1));
-    notifier.selectTab(2); // 短剧 supersedes it.
-    expect(requests[8], hasLength(1));
+    final audioIndex = HomeNotifier.tabs.indexOf('听书');
+    notifier.selectTab(audioIndex); // 听书 supersedes it.
+    expect(requests[5], hasLength(1));
 
-    requests[8]!.single.complete(
-      HomepagePage(items: [_item('video')], nextOffset: null, sessionId: null),
+    requests[5]!.single.complete(
+      HomepagePage(items: [_item('audio')], nextOffset: null, sessionId: null),
     );
     await _flushMicrotasks();
-    expect(container.read(provider).tabIndex, 2);
-    expect(container.read(provider).items.single.id, 'video');
-    expect(container.read(provider).items.single.kind, 'video');
+    expect(container.read(provider).tabIndex, audioIndex);
+    expect(container.read(provider).items.single.id, 'audio');
+    expect(container.read(provider).items.single.kind, 'audio');
 
     // Completing the older novel request must not change the selected feed.
     requests[2]!.single.complete(
@@ -875,8 +789,8 @@ void main() {
       ),
     );
     await _flushMicrotasks();
-    expect(container.read(provider).tabIndex, 2);
-    expect(container.read(provider).items.single.id, 'video');
+    expect(container.read(provider).tabIndex, audioIndex);
+    expect(container.read(provider).items.single.id, 'audio');
 
     // The canceled novel request must not make an empty cache look loaded.
     notifier.selectTab(1);
@@ -894,26 +808,22 @@ void main() {
   });
 
   test('the home feed keeps the upstream corner badge', () async {
-    // The 漫剧 tab is where the upstream ships badges, and it is also the tab
-    // that rewrites every item's kind. The rewrite used to rebuild MediaItem by
-    // hand and drop the badge, so nothing ever rendered on the home page.
     final provider = NotifierProvider<HomeNotifier, HomeState>(
       () => HomeNotifier(
         homepageLoader:
             ({int tabType = 2, int offset = 0, String? sessionId}) async =>
                 HomepagePage(
-                  items: [_item('manju-1', kind: 'manju', tag: _newTag)],
+                  items: [_item('audio-1', kind: 'audio', tag: _newTag)],
                   nextOffset: null,
                   sessionId: null,
                 ),
         searchLoader: (query, {int page = 1}) async => [],
-        manjuSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(provider.notifier);
-    await _loadTab(notifier, HomeNotifier.tabs.indexOf('漫剧'));
+    await _loadTab(notifier, HomeNotifier.tabs.indexOf('听书'));
 
     final items = container.read(provider).items;
     expect(items, isNotEmpty);
@@ -923,116 +833,6 @@ void main() {
     expect(tag.lightColors, ['#00B876', '#15D791']);
     expect(tag.darkColors, ['#009962', '#11B279']);
   });
-
-  test(
-    'the combined feed takes manju from its own stream, not search',
-    () async {
-      final manjuStreamOffsets = <int>[];
-      final manjuSearchOffsets = <int>[];
-      final provider = NotifierProvider<HomeNotifier, HomeState>(
-        () => HomeNotifier(
-          homepageLoader:
-              ({int tabType = 2, int offset = 0, String? sessionId}) async {
-                if (tabType != 24) {
-                  return const HomepagePage(
-                    items: [],
-                    nextOffset: null,
-                    sessionId: null,
-                  );
-                }
-                manjuStreamOffsets.add(offset);
-                return HomepagePage(
-                  items: [_item('manju-stream', kind: 'manju', tag: _newTag)],
-                  nextOffset: null,
-                  sessionId: null,
-                );
-              },
-          searchLoader: (query, {int page = 1}) async => [],
-          mangaSearchLoader: ({int offset = 0}) async => [],
-          manjuSearchLoader: ({int offset = 0}) async {
-            manjuSearchOffsets.add(offset);
-            return [
-              SearchTab(
-                title: '漫剧',
-                items: [_item('manju-search-$offset', kind: 'manju')],
-                hasMore: offset == 0,
-                nextOffset: 17,
-              ),
-            ];
-          },
-        ),
-      );
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(provider.notifier);
-      await _loadTab(notifier, 0);
-
-      // The stream serves the first screen; search is not consulted for it.
-      expect(manjuStreamOffsets, [0]);
-      expect(manjuSearchOffsets, isEmpty);
-      expect(
-        container.read(provider).items.map((i) => i.id),
-        contains('manju-stream'),
-      );
-      // The badge from the stream survives into the combined feed.
-      final streamed = container
-          .read(provider)
-          .items
-          .firstWhere((i) => i.id == 'manju-stream');
-      expect(streamed.tag?.text, '上新');
-
-      // The 24 stream has no cursor, so paging continues through search.
-      await notifier.loadMore();
-      expect(manjuSearchOffsets, [0]);
-      expect(
-        container.read(provider).items.map((i) => i.id),
-        contains('manju-search-0'),
-      );
-    },
-  );
-
-  test(
-    'the combined feed falls back to manju search when the stream fails',
-    () async {
-      final manjuSearchOffsets = <int>[];
-      final provider = NotifierProvider<HomeNotifier, HomeState>(
-        () => HomeNotifier(
-          homepageLoader:
-              ({int tabType = 2, int offset = 0, String? sessionId}) async {
-                if (tabType == 24) throw StateError('stream unavailable');
-                return const HomepagePage(
-                  items: [],
-                  nextOffset: null,
-                  sessionId: null,
-                );
-              },
-          searchLoader: (query, {int page = 1}) async => [],
-          mangaSearchLoader: ({int offset = 0}) async => [],
-          manjuSearchLoader: ({int offset = 0}) async {
-            manjuSearchOffsets.add(offset);
-            return [
-              SearchTab(
-                title: '漫剧',
-                items: [_item('manju-search', kind: 'manju')],
-                hasMore: false,
-                nextOffset: null,
-              ),
-            ];
-          },
-        ),
-      );
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(provider.notifier);
-      await _loadTab(notifier, 0);
-
-      expect(manjuSearchOffsets, [0]);
-      expect(
-        container.read(provider).items.map((i) => i.id),
-        contains('manju-search'),
-      );
-    },
-  );
 
   group('server tab strip drives the tab identity', () {
     // 服务端 tab_item 有 11 项，与本地 7 项兜底表既不同长也不同序。按下标
@@ -1070,7 +870,6 @@ void main() {
                 },
             searchLoader: (query, {int page = 1}) async => [],
             mangaSearchLoader: ({int offset = 0}) async => [],
-            manjuSearchLoader: ({int offset = 0}) async => [],
           ),
         );
         final container = ProviderContainer();
@@ -1078,14 +877,12 @@ void main() {
         final notifier = container.read(provider.notifier);
         // 首屏「推荐」= tab_type 2。
         await notifier.load();
-        for (final index in [2, 3, 5, 8, 10]) {
+        for (final index in [2, 3, 4, 8, 10]) {
           notifier.selectTab(index);
           await _flushMicrotasks();
         }
 
-        // 每个下标的 tab_type 都来自它自己那一项：推荐 2、经典 11、知识 12、
-        // 看剧 8、漫画 9、商城 15。若退回本地表则会是 2、24、5、16 —— 全部串台。
-        expect(requested, [2, 11, 12, 8, 9, 15]);
+        expect(requested, [2, 11, 12, 5, 9, 15]);
       },
     );
 
@@ -1108,7 +905,6 @@ void main() {
                     ),
             searchLoader: (query, {int page = 1}) async => [],
             mangaSearchLoader: ({int offset = 0}) async => [],
-            manjuSearchLoader: ({int offset = 0}) async => [],
           ),
         );
         final container = ProviderContainer();
@@ -1135,44 +931,42 @@ void main() {
       },
     );
 
-    test('dramaProvider keeps reading the 本地表 even when tabs arrive', () async {
-      // 短剧页的频道条是本地表下标拼的（dramaChannels）。它的 state.tabs 同样
-      // 会被服务端那 11 项填满，若跟着服务端下标解析，它的「短剧」（本地 2）
-      // 就会变成服务端的「经典」。
-      final requested = <int>[];
-      final provider = NotifierProvider<HomeNotifier, HomeState>(
-        () => HomeNotifier(
-          usesLocalTabs: true,
-          initialTabIndex: HomeNotifier.tabs.indexOf('短剧'),
-          homepageLoader:
-              ({int tabType = 2, int offset = 0, String? sessionId}) async {
-                requested.add(tabType);
-                return HomepagePage(
-                  items: [_item('book-$tabType')],
-                  nextOffset: null,
-                  sessionId: null,
-                  tabs: serverTabs,
-                );
-              },
-          searchLoader: (query, {int page = 1}) async => [],
-          mangaSearchLoader: ({int offset = 0}) async => [],
-          manjuSearchLoader: ({int offset = 0}) async => [],
-        ),
-      );
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(provider.notifier);
+    test(
+      'local tab notifier keeps reading the 本地表 even when tabs arrive',
+      () async {
+        final requested = <int>[];
+        final provider = NotifierProvider<HomeNotifier, HomeState>(
+          () => HomeNotifier(
+            usesLocalTabs: true,
+            initialTabIndex: HomeNotifier.tabs.indexOf('听书'),
+            homepageLoader:
+                ({int tabType = 2, int offset = 0, String? sessionId}) async {
+                  requested.add(tabType);
+                  return HomepagePage(
+                    items: [_item('book-$tabType')],
+                    nextOffset: null,
+                    sessionId: null,
+                    tabs: serverTabs,
+                  );
+                },
+            searchLoader: (query, {int page = 1}) async => [],
+            mangaSearchLoader: ({int offset = 0}) async => [],
+          ),
+        );
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final notifier = container.read(provider.notifier);
 
-      await notifier.load();
+        await notifier.load();
 
-      // 本地表「短剧」= tab_type 8，不是服务端下标 2 的「经典」= 11。
-      expect(requested, [8]);
-      expect(notifier.identityOf(HomeNotifier.tabs.indexOf('短剧')), (
-        name: '短剧',
-        kind: 'video',
-        tabType: 8,
-      ));
-    });
+        expect(requested, [5]);
+        expect(notifier.identityOf(HomeNotifier.tabs.indexOf('听书')), (
+          name: '听书',
+          kind: 'audio',
+          tabType: 5,
+        ));
+      },
+    );
   });
 
   test('被取消的加载下次进入会回源', () async {
@@ -1188,14 +982,13 @@ void main() {
         },
         searchLoader: (query, {int page = 1}) async => [],
         mangaSearchLoader: ({int offset = 0}) async => [],
-        manjuSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(provider.notifier);
 
-    final tabIndex = HomeNotifier.tabs.indexOf('短剧');
+    final tabIndex = HomeNotifier.tabs.indexOf('听书');
     notifier.selectTab(tabIndex);
     await _flushMicrotasks();
     expect(calls, 1);
@@ -1230,13 +1023,12 @@ void main() {
         },
         searchLoader: (query, {int page = 1}) async => [],
         mangaSearchLoader: ({int offset = 0}) async => [],
-        manjuSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(provider.notifier);
-    final tabIndex = HomeNotifier.tabs.indexOf('短剧');
+    final tabIndex = HomeNotifier.tabs.indexOf('听书');
 
     // 1) 首次进入，请求在飞时切走 → 被取消，标记 stale。
     notifier.selectTab(tabIndex);
@@ -1277,13 +1069,12 @@ void main() {
             },
         searchLoader: (query, {int page = 1}) async => [],
         mangaSearchLoader: ({int offset = 0}) async => [],
-        manjuSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(provider.notifier);
-    final tabIndex = HomeNotifier.tabs.indexOf('短剧');
+    final tabIndex = HomeNotifier.tabs.indexOf('听书');
 
     await _loadTab(notifier, tabIndex);
     final cellsTabIndex = container.read(provider).cellsTabIndex;
@@ -1312,7 +1103,6 @@ void main() {
             },
         searchLoader: (query, {int page = 1}) async => [],
         mangaSearchLoader: ({int offset = 0}) async => [],
-        manjuSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
@@ -1320,7 +1110,7 @@ void main() {
     final notifier = container.read(provider.notifier);
 
     // 第一次进入：请求一次，成功但没有任何条目。
-    final tabIndex = HomeNotifier.tabs.indexOf('短剧');
+    final tabIndex = HomeNotifier.tabs.indexOf('听书');
     await _loadTab(notifier, tabIndex);
     expect(calls, 1);
     expect(container.read(provider).items, isEmpty);

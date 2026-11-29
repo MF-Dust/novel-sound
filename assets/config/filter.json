@@ -44,10 +44,6 @@
       "enabled": false,
       "js": "filters/item.js"
     },
-    "/api/v1/videos": {
-      "enabled": false,
-      "js": "filters/video.js"
-    },
     "/api/v1/viewer": {
       "enabled": false,
       "js": "filters/viewer.js"

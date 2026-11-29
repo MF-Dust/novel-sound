@@ -1,12 +1,10 @@
 import 'dart:io';
-import 'dart:ui' show Tristate;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/widgets/shelf/shelf_empty.dart';
@@ -44,10 +42,9 @@ void main() {
     home: Scaffold(body: child),
   );
 
-  testWidgets('三种空态与筛选空态统一 34dp 图标、17sp 标题、12sp 说明', (tester) async {
+  testWidgets('空态与筛选空态统一 34dp 图标、17sp 标题、12sp 说明', (tester) async {
     final cases = <(Widget, String)>[
       (const ShelfEmptyState(), '书架暂无书籍'),
-      (const ShelfCollectionEmptyState(text: '暂无收藏内容'), '暂无收藏内容'),
       (const ShelfEmptyHint(text: '未找到相关内容'), '未找到相关内容'),
       (const ShelfFilteredEmptyState(text: '没有符合筛选的书籍'), '没有符合筛选的书籍'),
     ];
@@ -109,38 +106,5 @@ void main() {
     final border = (pill.decoration! as BoxDecoration).border;
     expect(border, isNotNull);
     expect((border! as Border).top.color, Colors.black);
-  });
-
-  testWidgets('收藏 tab 的类型筛选保留生产 Key 且选中态可区分', (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.pumpWidget(const MaterialApp(home: LibraryPage()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('收藏'));
-    await tester.pumpAndSettle();
-
-    final all = find.byKey(const Key('library-collection-filter-all'));
-    final video = find.byKey(const Key('library-collection-filter-video'));
-    expect(all, findsOneWidget);
-    expect(video, findsOneWidget);
-    expect(
-      tester.getSemantics(all).flagsCollection.isSelected,
-      Tristate.isTrue,
-    );
-    expect(
-      tester.getSemantics(video).flagsCollection.isSelected,
-      Tristate.isFalse,
-    );
-
-    await tester.tap(video);
-    await tester.pumpAndSettle();
-    expect(
-      tester.getSemantics(all).flagsCollection.isSelected,
-      Tristate.isFalse,
-    );
-    expect(
-      tester.getSemantics(video).flagsCollection.isSelected,
-      Tristate.isTrue,
-    );
-    handle.dispose();
   });
 }

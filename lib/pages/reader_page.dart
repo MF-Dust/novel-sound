@@ -24,14 +24,8 @@ import '../models/book_detail.dart';
 import 'author_page.dart';
 import '../models/shuqi_book.dart';
 import 'shuqi_detail_page.dart';
-import '../models/reader_video_match.dart';
-import '../models/media_id.dart';
 import '../services/backend_transport.dart' show BackendRequest;
-import '../services/platform_capabilities.dart';
-import '../services/player_history.dart';
-import '../widgets/reader/reader_video_button.dart';
 import '../widgets/reader/reader_listen_button.dart';
-import 'player_page.dart';
 import '../services/api_client.dart';
 import '../services/app_theme.dart';
 import '../services/chapter_cache_store.dart';
@@ -57,11 +51,10 @@ import '../services/fair_memory.dart';
 import '../services/haptic_preferences.dart';
 import '../services/volume_key.dart';
 import '../services/reader_bookmark_store.dart';
-import '../services/playlet_share.dart';
+import '../services/system_share.dart';
 import '../services/reader_full_search.dart';
 import '../services/reader_history.dart';
 import '../services/audio_preferences.dart';
-import '../services/drama_feature_preferences.dart';
 import '../services/reader_preferences.dart';
 import '../services/reader_tap_zones.dart';
 import '../services/reader_underline_store.dart';
@@ -122,7 +115,6 @@ part 'reader/reader_page_progress.dart';
 part 'reader/reader_page_build.dart';
 part 'reader/reader_page_content.dart';
 part 'reader/reader_page_joined_content.dart';
-part 'reader/reader_page_video.dart';
 part 'reader/reader_page_menu_players.dart';
 
 typedef ChapterTextLoader = Future<String> Function(Chapter chapter);
@@ -460,7 +452,6 @@ class _ReaderPageState extends State<ReaderPage>
     if (_routeCurrent != current) {
       _routeCurrent = current;
       if (!current) {
-        _cancelVideoOpen();
         _dismissReaderNotice();
       }
       // The ideas sheet (#57) holds immersive while it is open. Once this
@@ -498,8 +489,6 @@ class _ReaderPageState extends State<ReaderPage>
     _locationHighlightTimer?.cancel();
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
-    _videoMatchRequest?.cancel();
-    _videoOpenRequest?.cancel();
     _controlsVisibility.dispose();
     _readerTonesRequest?.cancel();
     _followPoll.dispose();
@@ -559,7 +548,6 @@ class _ReaderPageState extends State<ReaderPage>
     final resumed = state == AppLifecycleState.resumed;
     if (!resumed && _appActive) {
       _finishChapterPreview();
-      _cancelVideoOpen();
       _stopAutoTurn();
       ++_deviceGeneration;
       unawaited(_device.suspend());

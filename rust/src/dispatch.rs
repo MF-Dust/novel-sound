@@ -173,11 +173,7 @@ pub fn request_body_limit(path: &str) -> Option<usize> {
 /// contract test; the list lives apart from router.rs's route table on
 /// purpose — see
 /// .agents/notes/implemented/bug-fix/2026-09-28-loopback-write-methods.md.
-const DEVICE_BOUND_WRITE_APIS: &[&str] = &[
-    "playlet_comment_add",
-    "playlet_comment_digg",
-    "playlet_comment_reply",
-];
+const DEVICE_BOUND_WRITE_APIS: &[&str] = &[];
 
 /// Whether `path` addresses a device-bound write route.
 ///

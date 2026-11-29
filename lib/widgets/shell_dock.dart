@@ -9,40 +9,28 @@ import 'wenku/src/easy_glass.dart';
 import 'wenku/wenku_ui.dart';
 
 /// 主壳层底部导航：上游 Wenku8 `HomeShell` 的 `GlassDock` + `DockUnderlay`，
-/// 入口换成 fqapp 的首页 / 短剧 / 书架 / 我的。
+/// 入口换成 fqapp 的首页 / 书架 / 我的。
 class ShellDock extends StatelessWidget {
   const ShellDock({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
-    required this.overVideo,
+    this.overVideo = false,
     required this.staticMaterial,
     this.animating = false,
-    this.showDrama = true,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
-
-  /// 短剧推荐频道背后是全屏视频流：dock 按深色外观绘制。
   final bool overVideo;
 
-  /// 背后每帧都在变（视频流）或是 OLED 纯黑画布时，不跑实时折射/模糊，
-  /// 改用上游轻量模式的同色底板。
+  /// OLED 纯黑画布时不跑实时折射/模糊，改用上游轻量模式的同色底板。
   final bool staticMaterial;
 
   final bool animating;
-  final bool showDrama;
-
-  int get _displayIndex =>
-      !showDrama && selectedIndex > 0 ? selectedIndex - 1 : selectedIndex;
-
-  void _selectDisplayIndex(int index) =>
-      onSelected(!showDrama && index > 0 ? index + 1 : index);
 
   static const _items = [
     GlassDockItem(CupertinoIcons.house, '首页'),
-    GlassDockItem(CupertinoIcons.play, '短剧', symbol: ArchiveSymbol.play),
     GlassDockItem(CupertinoIcons.book, '书架', symbol: ArchiveSymbol.shelf),
     GlassDockItem(CupertinoIcons.person_crop_circle, '我的'),
   ];
@@ -73,10 +61,9 @@ class ShellDock extends StatelessWidget {
   Widget _buildShell(BuildContext context) {
     if (AppStyleTokens.of(context).isClassic) {
       return ClassicShellDock(
-        selectedIndex: _displayIndex,
-        onSelected: _selectDisplayIndex,
+        selectedIndex: selectedIndex,
+        onSelected: onSelected,
         overVideo: overVideo,
-        showDrama: showDrama,
       );
     }
     Widget dock = WenkuScope(
@@ -170,14 +157,11 @@ class ShellDock extends StatelessWidget {
               ),
               child: GlassDock(
                 key: const ValueKey('liquid-dock'),
-                selectedIndex: _displayIndex,
+                selectedIndex: selectedIndex,
                 reduceMotion: eink,
-                onSelected: _selectDisplayIndex,
-                onReselected: _selectDisplayIndex,
-                items: [
-                  for (final (index, item) in _items.indexed)
-                    if (showDrama || index != 1) item,
-                ],
+                onSelected: onSelected,
+                onReselected: onSelected,
+                items: _items,
               ),
             ),
           ),

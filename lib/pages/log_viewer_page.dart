@@ -23,7 +23,7 @@ import '../services/app_log.dart';
 import '../services/logging/log_export.dart';
 import '../services/logging/log_viewer_controller.dart';
 import '../services/book_txt_export.dart';
-import '../services/playlet_share.dart';
+import '../services/system_share.dart';
 import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_sheet.dart';

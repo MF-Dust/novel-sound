@@ -11,7 +11,6 @@ import '../models/media_item.dart';
 import '../models/media_id.dart';
 import '../models/search_discovery.dart';
 import '../services/api_client.dart';
-import '../services/drama_feature_preferences.dart';
 import '../services/app_theme_style.dart';
 import '../services/backend_transport.dart';
 import '../services/desktop_platform.dart';
@@ -204,11 +203,7 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   static const _paginationThreshold = 480.0;
-  late final _showDrama = DramaFeaturePreferences.instance.enabled.value;
-  late final _categories = [
-    for (final category in SearchCategory.values)
-      if (_showDrama || !_isDramaKind(category.kind)) category,
-  ];
+  static const _categories = SearchCategory.values;
 
   static bool _isDramaKind(String? kind) => kind == 'video' || kind == 'manju';
   static const _listViewPreference = 'search_list_view';
@@ -948,7 +943,7 @@ class _SearchPageState extends State<SearchPage> {
           final feed = _feeds[index];
           final kind = _categories[index].kind;
           if (item != null &&
-              (_showDrama || !_isDramaKind(item.kind)) &&
+              !_isDramaKind(item.kind) &&
               (kind == null || kind == item.kind)) {
             feed.items.add(item);
           }
@@ -1013,7 +1008,7 @@ class _SearchPageState extends State<SearchPage> {
       setState(() {
         for (final item in page.items) {
           if (item.id.isEmpty ||
-              (!_showDrama && _isDramaKind(item.kind)) ||
+              _isDramaKind(item.kind) ||
               (category.kind != null && item.kind != category.kind)) {
             continue;
           }
@@ -2097,14 +2092,9 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 /// 搜索页的分类页签。
-///
-/// 公开是给分区入口用的：短剧分区的搜索要带上频道语境（漫剧频道落「漫剧」、
-/// 其余频道落「短剧」），[SearchPage.initialCategory] 直接收这个枚举。
 enum SearchCategory {
   general('综合', 1),
   book('小说', 3, 'book'),
-  video('短剧', 11, 'video'),
-  manju('漫剧', 11, 'manju'),
   manga('漫画', 8, 'manga'),
   audio('听书', 2, 'audio');
 
@@ -2116,7 +2106,6 @@ enum SearchCategory {
 
   String get sourceTitle => switch (this) {
     book => '书籍',
-    manju => '短剧',
     _ => title,
   };
 }

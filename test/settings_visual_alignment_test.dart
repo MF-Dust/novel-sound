@@ -49,7 +49,7 @@ void main() {
     expect(find.byType(ArchiveMasthead), findsOneWidget);
     expect(find.byType(FeatureEntry), findsWidgets);
     expect(find.text('设置'), findsOneWidget);
-    for (final title in ['外观', '主题', '阅读', '听书', '短剧', '数据', '服务']) {
+    for (final title in ['外观', '主题', '阅读', '听书', '数据', '服务']) {
       await tester.scrollUntilVisible(
         find.text(title).hitTestable(),
         100,

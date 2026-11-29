@@ -227,30 +227,10 @@ fn rest_paths_match_the_go_route_table() {
             vec![("item_ids", "7097103732478837255")],
         ),
         (
-            "/api/v1/manga/videos/7526874845758376985",
-            vec![],
-            "pseries",
-            vec![("pseries_id", "7526874845758376985")],
-        ),
-        (
-            "/api/v1/videos/7553551995894762521",
-            vec![],
-            "video",
-            vec![("video_id", "7553551995894762521")],
-        ),
-        (
             "/api/v1/recommend/homepage",
             vec![("tab_type", "2")],
             "homepage_recommend",
             vec![("tab_type", "2")],
-        ),
-        (
-            // 服务端频道表（F08）：同一上游路径，但不挑单个 tab，
-            // 客户端要整份 `tab_item`。
-            "/api/v1/recommend/channels",
-            vec![("tab_type", "16")],
-            "channel_tabs",
-            vec![("tab_type", "16")],
         ),
         (
             "/api/v1/rank/7098235271900037133",

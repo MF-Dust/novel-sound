@@ -22,7 +22,6 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.view.Surface;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -35,7 +34,6 @@ import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.EventChannel;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
-import io.flutter.view.TextureRegistry;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -59,8 +57,6 @@ public class NativePlayerCreationTest {
         final List<Player.Listener> listeners = new ArrayList<>();
         final CryptoStream stream = mock(CryptoStream.class);
         final ExoPlayer player = mock(ExoPlayer.class);
-        final TextureRegistry textures = mock(TextureRegistry.class);
-        final TextureRegistry.SurfaceProducer producer = mock(TextureRegistry.SurfaceProducer.class);
         final FlutterPlugin.FlutterPluginBinding binding = mock(FlutterPlugin.FlutterPluginBinding.class);
         final Uri uri = mock(Uri.class);
         final EventChannel.EventSink sink = mock(EventChannel.EventSink.class);
@@ -103,11 +99,7 @@ public class NativePlayerCreationTest {
                 return null;
             }).when(player).addListener(any());
             when(binding.getBinaryMessenger()).thenReturn(mock(BinaryMessenger.class));
-            when(binding.getTextureRegistry()).thenReturn(textures);
             when(binding.getApplicationContext()).thenReturn(mock(Context.class));
-            when(textures.createSurfaceProducer()).thenReturn(producer);
-            when(producer.getSurface()).thenReturn(mock(Surface.class));
-            when(producer.id()).thenReturn(23L);
             when(stream.open(URL, KEY)).thenReturn(7L);
             when(stream.size(7L)).thenReturn(100L);
             plugin = new NativePlayerPlugin(stream, (context, options) -> player);
@@ -199,7 +191,7 @@ public class NativePlayerCreationTest {
             f.dispose();
             f.drain();
             verify(f.stream, never()).open(anyString(), anyString());
-            verifyNoInteractions(f.player, f.textures);
+            verifyNoInteractions(f.player);
             assertTrue(f.events.isEmpty());
         }
     }
@@ -213,7 +205,7 @@ public class NativePlayerCreationTest {
             assertEquals(List.of("error"), f.eventTypes());
             assertEquals("Player creation failed",
                     ((Map<?, ?>) f.events.get(0).get("value")).get("message"));
-            verifyNoInteractions(f.player, f.textures);
+            verifyNoInteractions(f.player);
             verify(f.stream, never()).open(anyString(), anyString());
         }
     }
@@ -242,7 +234,6 @@ public class NativePlayerCreationTest {
                 f.dispose();
                 f.dispose();
                 verify(f.player, times(1)).release();
-                verify(f.producer, times(1)).release();
             }
         }
     }
@@ -255,7 +246,6 @@ public class NativePlayerCreationTest {
             f.drain();
             assertEquals(List.of("error"), f.eventTypes());
             verify(f.player).release();
-            verify(f.producer).release();
         }
     }
 

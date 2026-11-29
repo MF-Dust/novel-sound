@@ -90,7 +90,6 @@ String settingsCategoryCode(String title) => switch (title) {
   '外观' => 'SYSTEM / APPEARANCE',
   '阅读' => 'SYSTEM / READING',
   '听书' => 'SYSTEM / LISTENING',
-  '短剧' => 'SYSTEM / DRAMA',
   '老板键' => 'SYSTEM / BOSS KEY',
   '数据' => 'SYSTEM / STORAGE',
   '服务' => 'SYSTEM / SERVICE',
@@ -197,7 +196,6 @@ abstract final class SettingsCategoryIcons {
   static const appearance = CupertinoIcons.paintbrush;
   static const reading = CupertinoIcons.book;
   static const listening = CupertinoIcons.waveform;
-  static const drama = CupertinoIcons.play_rectangle;
   static const bossKey = CupertinoIcons.eye_slash;
   static const data = CupertinoIcons.folder;
   static const service = CupertinoIcons.wifi;

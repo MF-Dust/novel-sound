@@ -1740,7 +1740,7 @@ class _AudioPageState extends State<AudioPage> {
           author: '',
           badge: work.label,
           ep: '',
-          kind: work.kind == 'video' ? 'video' : 'book',
+          kind: 'book',
         ),
       );
     } catch (_) {

@@ -35,7 +35,6 @@
 -keep class com.fqapp.fqapp.MainActivity { *; }
 -keep class com.fqapp.fqapp.NativePlayerPlugin { *; }
 -keep class com.fqapp.fqapp.ReaderDevicePlugin { *; }
--keep class com.fqapp.fqapp.NativeVideoOutput { *; }
 -keep class com.fqapp.fqapp.ReaderBrightnessSession { *; }
 
 # --- Flutter embedding ---------------------------------------------------

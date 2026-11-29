@@ -315,13 +315,6 @@ void main() {
         download: false,
         action: '开始收听',
       ),
-      (
-        kind: 'video',
-        label: '开始观看',
-        listen: false,
-        download: false,
-        action: '开始观看',
-      ),
     ]) {
       testWidgets('${media.kind} keeps its own primary label and entries', (
         tester,
@@ -338,36 +331,13 @@ void main() {
           find.byKey(const Key('detail_action_下载')),
           media.download ? findsOneWidget : findsNothing,
         );
-        // 漫画/听书/短剧 must not fake a 目录 preview progress bar.
+        // 漫画/听书 must not fake a 目录 preview progress bar.
         expect(
           find.byKey(const Key('detail_preview_chapters')),
           findsOneWidget,
         );
         expect(find.text('全部目录 ›'), findsOneWidget);
         expect(find.text('查看现有章节 ›'), findsNothing);
-        if (media.kind == 'video') {
-          await tester.pumpWidget(const SizedBox.shrink());
-          final partialStore = await _pumpClassic(
-            tester,
-            item: _item(media.kind),
-            chapters: 1,
-            catalogueComplete: false,
-          );
-          addTearDown(partialStore.dispose);
-          expect(find.text('完整目录暂不可用'), findsOneWidget);
-          expect(find.text('查看现有章节 ›'), findsOneWidget);
-          expect(find.text('全部目录 ›'), findsNothing);
-          final action = find.byKey(const Key('detail_directory_button'));
-          expect(tester.widget<HomePressable>(action).semanticLabel, '查看现有章节');
-          await tester.ensureVisible(action);
-          await tester.tap(action);
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('detail_directory_search')),
-            findsOneWidget,
-          );
-          expect(find.text('完整目录暂不可用'), findsWidgets);
-        }
       });
     }
   });
