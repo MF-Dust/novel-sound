@@ -1,12 +1,17 @@
 // Legacy presentation from issue #288, fqapp-backup@f329399.
 // Reads the current application stores; no legacy data or networking is copied.
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../pages/about_page.dart';
 import '../../pages/cached_books_page.dart';
 import '../../pages/fanqie_account_page.dart';
 import '../../pages/library_backup_page.dart';
+import '../../pages/multi_device_sync_page.dart';
+import '../../pages/my_notes_page.dart';
+import '../../services/chapter_cache_store.dart';
+import '../../services/fanqie_account_service.dart';
+import '../../services/sync/multi_device_sync_service.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 
@@ -102,44 +107,102 @@ class _PrimaryTool extends StatelessWidget {
 
 /// 我的 页底部的入口列表。应用设置在标题栏齿轮。
 ///
-/// [showTools] 为 false 时只留「关于」，供手机把两个工具提到摘要下方。
+/// [showTools] 为 false 时省略离线缓存与备份导入，供手机把这两个工具提到摘要下方。
 class ClassicMineEntries extends StatelessWidget {
   final bool showTools;
+  final int? noteCount;
+  final int? cachedBookCount;
+  final int? cachedBytes;
 
-  const ClassicMineEntries({super.key, this.showTools = true});
+  const ClassicMineEntries({
+    super.key,
+    this.showTools = true,
+    this.noteCount,
+    this.cachedBookCount,
+    this.cachedBytes,
+  });
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: homeSectionGap),
-      child: Column(
-        children: [
-          Divider(height: 1, thickness: 0.6, color: palette.line),
-          ClassicMineEntryRow(
-            icon: LucideIcons.user_round,
-            label: '番茄账号',
-            onTap: () => _push(context, const FanqieAccountPage()),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        FanqieAccountService.instance,
+        MultiDeviceSyncService.instance,
+      ]),
+      builder: (context, _) {
+        final account = FanqieAccountService.instance;
+        final sync = MultiDeviceSyncService.instance;
+        return Padding(
+          padding: const EdgeInsets.only(top: homeSectionGap),
+          child: Column(
+            children: [
+              Divider(height: 1, thickness: 0.6, color: palette.line),
+              ClassicMineEntryRow(
+                key: const ValueKey('classic-mine-fanqie-account'),
+                icon: LucideIcons.user_round,
+                label: '番茄账号',
+                trailingText: !account.available
+                    ? '不支持'
+                    : account.busy
+                    ? '同步中'
+                    : account.loggedIn
+                    ? '已登录'
+                    : '未登录',
+                onTap: () => _push(context, const FanqieAccountPage()),
+              ),
+              ClassicMineEntryRow(
+                key: const ValueKey('classic-mine-sync'),
+                icon: LucideIcons.refresh_cw,
+                label: '多端同步',
+                trailingText: sync.busy
+                    ? '同步中'
+                    : sync.enabled
+                    ? '已开启'
+                    : '未配置',
+                onTap: () => _push(context, const MultiDeviceSyncPage()),
+              ),
+              ClassicMineEntryRow(
+                key: const ValueKey('classic-mine-notes'),
+                icon: LucideIcons.bookmark,
+                label: '书签与划线',
+                trailingText: noteCount == null
+                    ? null
+                    : (noteCount! > 0 ? '$noteCount 条' : '暂无'),
+                onTap: () => _push(context, const MyNotesPage()),
+              ),
+              if (showTools) ...[
+                ClassicMineEntryRow(
+                  key: const ValueKey('classic-mine-cache'),
+                  icon: LucideIcons.hard_drive_download,
+                  label: '离线缓存',
+                  trailingText: cachedBookCount == null
+                      ? null
+                      : cachedBookCount! <= 0
+                      ? '暂无缓存'
+                      : (cachedBytes ?? 0) > 0
+                      ? '$cachedBookCount本 · ${formatCacheBytes(cachedBytes!)}'
+                      : '$cachedBookCount本',
+                  onTap: () => _push(context, const CachedBooksPage()),
+                ),
+                ClassicMineEntryRow(
+                  key: const ValueKey('classic-mine-backup'),
+                  icon: LucideIcons.archive_restore,
+                  label: '备份与导入',
+                  onTap: () => _push(context, const LibraryBackupPage()),
+                ),
+              ],
+              ClassicMineEntryRow(
+                key: const ValueKey('classic-mine-about'),
+                icon: LucideIcons.info,
+                label: '关于',
+                trailingText: AboutPage.versionText,
+                onTap: () => _push(context, const AboutPage()),
+              ),
+            ],
           ),
-          if (showTools) ...[
-            ClassicMineEntryRow(
-              icon: LucideIcons.hard_drive_download,
-              label: '离线缓存',
-              onTap: () => _push(context, const CachedBooksPage()),
-            ),
-            ClassicMineEntryRow(
-              icon: LucideIcons.archive_restore,
-              label: '备份与导入',
-              onTap: () => _push(context, const LibraryBackupPage()),
-            ),
-          ],
-          ClassicMineEntryRow(
-            icon: LucideIcons.info,
-            label: '关于',
-            onTap: () => _push(context, const AboutPage()),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -150,12 +213,14 @@ void _push(BuildContext context, Widget page) =>
 class ClassicMineEntryRow extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String? trailingText;
   final VoidCallback onTap;
 
   const ClassicMineEntryRow({
     super.key,
     required this.icon,
     required this.label,
+    this.trailingText,
     required this.onTap,
   });
 
@@ -184,6 +249,24 @@ class ClassicMineEntryRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (trailingText != null && trailingText!.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 150),
+                  child: Text(
+                    trailingText!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.3,
+                      color: palette.muted,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 6),
               Icon(LucideIcons.chevron_right, size: 16, color: palette.muted),
             ],
           ),

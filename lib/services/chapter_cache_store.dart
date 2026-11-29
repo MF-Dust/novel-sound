@@ -160,6 +160,16 @@ class ChapterCacheStore implements ChapterCache {
   @override
   int get chapterCapacity => maxEntries;
 
+  bool get isCatalogReady => EncryptedHive.isBoxOpen(_hive, _catalogBoxName);
+
+  Future<void> warmUp() async {
+    try {
+      await _catalogBox();
+    } catch (_) {
+      _catalogOpening = null;
+    }
+  }
+
   /// Detached (catalogue-only) records untouched for this long are dropped.
   final Duration catalogTtl;
   final ValueNotifier<int> changes = ValueNotifier(0);
@@ -167,7 +177,7 @@ class ChapterCacheStore implements ChapterCache {
   Future<Box<dynamic>>? _opening;
   Future<Box<dynamic>>? _catalogOpening;
   bool _catalogMigrated = false;
-  Future<void> _writes = Future<void>.value();
+  Future<void>? _writes;
   final Map<String, int> _accessTimes = {};
   final _byteCounter = ChapterCacheByteCounter();
   int _lastAccessTime = 0;
@@ -222,13 +232,19 @@ class ChapterCacheStore implements ChapterCache {
   }
 
   Future<T> _enqueue<T>(Future<T> Function() action) {
-    final operation = _writes.then((_) => action());
-    _writes = operation.then<void>(
-      (_) {},
+    final prev = _writes;
+    final operation = (prev ?? Future<void>.value()).then((_) => action());
+    late final Future<void> tail;
+    tail = operation.then<void>(
+      (_) {
+        if (identical(_writes, tail)) _writes = null;
+      },
       onError: (Object _) {
         _opening = null;
+        if (identical(_writes, tail)) _writes = null;
       },
     );
+    _writes = tail;
     return operation;
   }
 

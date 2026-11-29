@@ -206,7 +206,18 @@ class ReaderUnderlineStore {
   final ValueNotifier<int> changes = ValueNotifier(0);
 
   Future<Box<dynamic>>? _opening;
-  Future<void> _writes = Future<void>.value();
+  Future<void>? _writes;
+
+  bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
+
+  Future<void> warmUp() async {
+    if (!hiveReady) return;
+    try {
+      await _box();
+    } catch (_) {
+      _opening = null;
+    }
+  }
 
   static String keyFor({
     required String bookId,
@@ -263,7 +274,8 @@ class ReaderUnderlineStore {
     required T onUnavailable,
     bool failWhenUnavailable = false,
   }) {
-    final operation = _writes.then((_) async {
+    final prev = _writes;
+    final operation = (prev ?? Future<void>.value()).then((_) async {
       final box = await _box();
       if (box == null) {
         if (failWhenUnavailable) {
@@ -273,7 +285,16 @@ class ReaderUnderlineStore {
       }
       return action(box);
     });
-    _writes = operation.then<void>((_) {}, onError: (Object _) {});
+    late final Future<void> tail;
+    tail = operation.then<void>(
+      (_) {
+        if (identical(_writes, tail)) _writes = null;
+      },
+      onError: (Object _) {
+        if (identical(_writes, tail)) _writes = null;
+      },
+    );
+    _writes = tail;
     return operation;
   }
 
@@ -325,6 +346,43 @@ class ReaderUnderlineStore {
         onUnavailable: const [],
         failWhenUnavailable: true,
       );
+
+  Future<
+    ({
+      List<ReaderUnderline> paragraphs,
+      List<ReaderRangeUnderline> ranges,
+    })
+  >
+  loadAll({bool failWhenUnavailable = true}) => _serialize(
+    (box) async {
+      final paragraphs = <ReaderUnderline>[];
+      final ranges = <ReaderRangeUnderline>[];
+      for (final raw in box.values) {
+        final paragraph = ReaderUnderline.fromMap(raw);
+        if (paragraph != null) {
+          paragraphs.add(paragraph);
+          continue;
+        }
+        final range = ReaderRangeUnderline.fromMap(raw);
+        if (range != null) {
+          ranges.add(range);
+          continue;
+        }
+        throw const FormatException('划线记录无法读取');
+      }
+      paragraphs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      ranges.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return (
+        paragraphs: List<ReaderUnderline>.unmodifiable(paragraphs),
+        ranges: List<ReaderRangeUnderline>.unmodifiable(ranges),
+      );
+    },
+    onUnavailable: (
+      paragraphs: const <ReaderUnderline>[],
+      ranges: const <ReaderRangeUnderline>[],
+    ),
+    failWhenUnavailable: failWhenUnavailable,
+  );
 
   Future<void> add(ReaderUnderline underline) => _serialize(
     (box) async {

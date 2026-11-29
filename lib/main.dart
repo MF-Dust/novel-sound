@@ -43,6 +43,7 @@ import 'services/audio_preferences.dart';
 import 'services/backend_service.dart';
 import 'services/boss_key_preferences.dart';
 import 'services/boss_key_service.dart';
+import 'services/chapter_cache_store.dart';
 import 'services/network_proxy_preferences.dart';
 import 'services/fanqie_account_service.dart';
 import 'services/fair_memory.dart';
@@ -52,6 +53,9 @@ import 'services/haptic_preferences.dart';
 import 'services/library_store.dart';
 import 'services/legacy_ui_notice.dart';
 import 'services/rank_cache.dart';
+import 'services/reader_bookmark_store.dart';
+import 'services/reader_underline_store.dart';
+import 'services/reading_goal_preferences.dart';
 import 'services/system_share.dart';
 import 'services/poster_cache.dart';
 import 'services/shelf_group_store.dart';
@@ -218,6 +222,10 @@ Future<void> _loadLocalData() async {
     themeStyleFuture,
   ]);
   unawaited(optional(AudioPreferences.instance.load));
+  unawaited(optional(ReadingGoalPreferences.instance.load));
+  unawaited(optional(ChapterCacheStore.instance.warmUp));
+  unawaited(optional(ReaderBookmarkStore.instance.warmUp));
+  unawaited(optional(ReaderUnderlineStore.instance.warmUp));
   // 番茄账号的自动同步开关与上次同步时间：只读本地偏好，真正的网络同步
   // 等后端就绪后由 autoSyncIfDue 触发，失败只记日志。
   unawaited(optional(FanqieAccountService.instance.initialize));

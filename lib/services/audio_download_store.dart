@@ -226,7 +226,7 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   final ValueNotifier<int> changes = ValueNotifier(0);
 
   Future<Box<dynamic>>? _opening;
-  Future<void> _writes = Future<void>.value();
+  Future<void>? _writes;
 
   @override
   bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
@@ -261,13 +261,21 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   );
 
   Future<T> _serialize<T>(Future<T> Function(Box<dynamic>) action) {
-    final operation = _writes.then((_) async => action(await _box()));
-    _writes = operation.then<void>(
-      (_) {},
+    final prev = _writes;
+    final operation = (prev ?? Future<void>.value()).then(
+      (_) async => action(await _box()),
+    );
+    late final Future<void> tail;
+    tail = operation.then<void>(
+      (_) {
+        if (identical(_writes, tail)) _writes = null;
+      },
       onError: (Object _) {
         _opening = null;
+        if (identical(_writes, tail)) _writes = null;
       },
     );
+    _writes = tail;
     return operation;
   }
 

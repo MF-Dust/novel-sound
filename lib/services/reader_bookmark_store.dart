@@ -90,7 +90,18 @@ class ReaderBookmarkStore {
   final int maxEntries;
   final ValueNotifier<int> changes = ValueNotifier(0);
   Future<Box<dynamic>>? _opening;
-  Future<void> _writes = Future<void>.value();
+  Future<void>? _writes;
+
+  bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
+
+  Future<void> warmUp() async {
+    if (!hiveReady) return;
+    try {
+      await _box();
+    } catch (_) {
+      _opening = null;
+    }
+  }
 
   Future<Box<dynamic>> _box() async {
     if (!hiveReady) throw StateError('书签存储尚未就绪');
@@ -114,8 +125,20 @@ class ReaderBookmarkStore {
   }
 
   Future<T> _serialize<T>(Future<T> Function(Box<dynamic>) action) {
-    final operation = _writes.then((_) async => action(await _box()));
-    _writes = operation.then<void>((_) {}, onError: (Object _) {});
+    final prev = _writes;
+    final operation = (prev ?? Future<void>.value()).then(
+      (_) async => action(await _box()),
+    );
+    late final Future<void> tail;
+    tail = operation.then<void>(
+      (_) {
+        if (identical(_writes, tail)) _writes = null;
+      },
+      onError: (Object _) {
+        if (identical(_writes, tail)) _writes = null;
+      },
+    );
+    _writes = tail;
     return operation;
   }
 
@@ -137,6 +160,25 @@ class ReaderBookmarkStore {
     });
     return List.unmodifiable(records);
   });
+
+  Future<List<ReaderBookmark>> loadAll({bool failWhenUnavailable = true}) {
+    if (!failWhenUnavailable && !hiveReady) return Future.value(const []);
+    return _serialize((box) async {
+      final records = <ReaderBookmark>[];
+      for (final raw in box.values) {
+        final record = ReaderBookmark.fromMap(raw);
+        if (record == null) {
+          throw const FormatException('书签记录无法读取');
+        }
+        records.add(record);
+      }
+      records.sort((a, b) {
+        final order = b.createdAt.compareTo(a.createdAt);
+        return order == 0 ? a.key.compareTo(b.key) : order;
+      });
+      return List.unmodifiable(records);
+    });
+  }
 
   Future<void> add(ReaderBookmark record) => _serialize((box) async {
     if (ReaderBookmark.fromMap(record.toMap()) == null) {
