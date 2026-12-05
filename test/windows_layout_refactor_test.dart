@@ -4,10 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fqapp/models/chapter_media.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/models/rank.dart';
-import 'package:fqapp/pages/comic_reader_page.dart';
 import 'package:fqapp/pages/home_page.dart';
 import 'package:fqapp/pages/home_provider.dart';
 import 'package:fqapp/pages/mine_page.dart';
@@ -24,7 +22,6 @@ import 'package:fqapp/widgets/desktop_shell_scope.dart';
 import 'package:fqapp/widgets/home/home_back_button.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
 import 'support/app_ui_host.dart';
-import 'support/fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -269,48 +266,4 @@ void main() {
       }
     },
   );
-
-  testWidgets('ComicReaderPage sidebar collapses and expands on Windows', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    await tester.binding.setSurfaceSize(const Size(1280, 800));
-    try {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ComicReaderPage(
-            bookId: 'comic-1',
-            title: '测试漫画',
-            startIndex: 0,
-            readerStore: MemoryReaderStore(),
-            cache: MemoryChapterCache(),
-            chapterLoader: (_) async => const <ComicImage>[],
-            chapters: [
-              Chapter(itemId: 'c1', title: '第1话', volumeName: ''),
-              Chapter(itemId: 'c2', title: '第2话', volumeName: ''),
-            ],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(DesktopChapterSidebar), findsOneWidget);
-      await tester.tap(find.byTooltip('收起目录'));
-      await tester.pumpAndSettle();
-      expect(find.byType(DesktopChapterSidebar), findsNothing);
-      expect(
-        find.byKey(const Key('comic-desktop-sidebar-toggle')),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const Key('comic-desktop-sidebar-toggle')));
-      await tester.pumpAndSettle();
-      expect(find.byType(DesktopChapterSidebar), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    } finally {
-      await tester.binding.setSurfaceSize(null);
-      DesktopShellState.reset();
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
 }

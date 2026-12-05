@@ -231,12 +231,13 @@ void main() {
     () async {
       HomeFeedCache.hiveReady = true;
       final cache = HomeFeedCache();
-      await cache.save(3, [_item('kept')], hasMore: true);
+      final audioIndex = HomeNotifier.tabs.indexOf('听书');
+      await cache.save(audioIndex, [_item('kept')], hasMore: true);
 
       final provider = NotifierProvider<HomeNotifier, HomeState>(
         () => HomeNotifier(
           feedCache: cache,
-          initialTabIndex: 3,
+          initialTabIndex: audioIndex,
           homepageLoader:
               ({int tabType = 2, int offset = 0, String? sessionId}) async =>
                   throw StateError('offline'),

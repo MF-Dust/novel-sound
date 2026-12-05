@@ -289,7 +289,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   List<_ShelfEntry> _shelf = const [];
   List<_ShelfEntry> _browseHistory = const [];
 
-  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / manga 漫画 / audio 听书。
+  /// 书架 tab 的媒介类型筛选:null 全部 / book 小说 / audio 听书。
   String? _shelfKindFilter;
   bool _visible = false;
   final Map<String, int> _latestChapterCounts = {};
@@ -518,11 +518,13 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       final records = ShelfStore.instance.records();
       _shelf = _shelfEntries([
         for (final record in records)
-          if (!isVideoKind(record.item.kind)) record,
+          if (record.item.kind != 'manga' && !isVideoKind(record.item.kind))
+            record,
       ], byIdentity);
       _browseHistory = [
         for (final entry in history)
-          if (!isVideoKind(entry['kind']?.toString() ?? ''))
+          if (entry['kind'] != 'manga' &&
+              !isVideoKind(entry['kind']?.toString() ?? ''))
             _ShelfEntry.fromHistory(entry),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着

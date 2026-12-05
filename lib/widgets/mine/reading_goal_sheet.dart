@@ -76,7 +76,7 @@ class _ReadingGoalSheetBodyState extends State<_ReadingGoalSheetBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '统计今日小说、漫画与听书累计时长，用于个人页目标进度提示。',
+          '统计今日小说与听书累计时长，用于个人页目标进度提示。',
           style: TextStyle(fontSize: 13, height: 1.5, color: palette.muted),
         ),
         const SizedBox(height: 16),

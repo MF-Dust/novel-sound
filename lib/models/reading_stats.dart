@@ -146,12 +146,13 @@ List<ReadingRankItem> _rankOf(
     final entry =
         historyById[bookId] ??
         _historyForStatisticsId(bookId, readTimeKinds[bookId]);
+    if (entry['kind'] == 'manga') return;
     byBook[bookId] = ReadingRankItem(entry: entry, minutes: minutes);
   });
   for (final entry in history) {
     if (historySource(entry) == shuqiSourceId) continue;
     final id = historyStatisticsId(entry);
-    if (readTime.containsKey(id)) continue;
+    if (entry['kind'] == 'manga' || readTime.containsKey(id)) continue;
     final existing = byBook[id];
     byBook[id] = ReadingRankItem(
       entry: existing?.entry ?? entry,

@@ -50,7 +50,7 @@ MediaItem? parseMediaIdResult(Map<String, dynamic> payload, String id) {
           raw['book_id']?.toString() == id) {
         item = MediaItem.fromRaw({...raw, 'series_id': id});
       }
-      if (item.id == id) return item;
+      if (item.id == id && item.kind != 'manga') return item;
     }
     for (final key in ['book_info', 'book_data', 'data']) {
       final item = visit(raw[key], depth + 1);

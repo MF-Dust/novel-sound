@@ -13,12 +13,11 @@ class HomeCategory {
 const homeCategories = [
   HomeCategory('推荐'),
   HomeCategory('小说'),
-  HomeCategory('漫画'),
   HomeCategory('听书'),
   HomeCategory('短篇'),
 ];
 
-/// 五个媒介分类固定在顶部；保留名称和下划线，不再重复分区的编号层级。
+/// 首页分类固定在顶部；保留名称和下划线，不再重复分区的编号层级。
 class HomeTabBar extends StatelessWidget {
   static const double sidePadding = 16;
   static const double tabSpacing = 22;

@@ -44,7 +44,6 @@ void main() {
     (kind: 'book', genre: '0', genreType: '0'),
     (kind: 'video', genre: '203', genreType: '2130'),
     (kind: 'manju', genre: '205', genreType: '2150'),
-    (kind: 'manga', genre: '1', genreType: '110'),
     (kind: 'audio', genre: '4', genreType: '1'),
   ]) {
     test('real detail metadata identifies ${sample.kind} by ID', () {
@@ -88,6 +87,18 @@ void main() {
       }
     });
   }
+
+  test('lookup excludes manga instead of opening it as a novel', () {
+    expect(
+      parseMediaIdResult({
+        'book_id': id,
+        'book_name': '作品',
+        'genre': 1,
+        'genre_type': 110,
+      }, id),
+      isNull,
+    );
+  });
 
   test(
     'lookup never fabricates a card or picks recommendations and chapters',

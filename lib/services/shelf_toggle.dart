@@ -5,7 +5,7 @@ import 'shelf_store.dart';
 
 /// 「加入书架」的共用动作（issue #103）。
 ///
-/// 详情页有自己的实现（`detail_page.dart`）。阅读器、漫画阅读器这类没有详情页的
+/// 详情页有自己的实现（`detail_page.dart`）。阅读器这类没有详情页的
 /// 界面也要能加书架，提示语与「书架没起来」的兜底保持一致，所以收在这里。
 bool inShelf(MediaItem item) => ShelfStore.instance.containsItem(item);
 

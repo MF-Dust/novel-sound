@@ -102,62 +102,62 @@ class _ClassicGoalStrip extends StatelessWidget {
         : '今日目标 ${todayMinutes.round()} / $goalMinutes 分钟';
 
     final content = DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.eink ? Colors.white : palette.soft,
-          borderRadius: BorderRadius.circular(10),
-          border: palette.eink
-              ? Border.all(color: Colors.black, width: 0.7)
-              : null,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    reached ? LucideIcons.circle_check : LucideIcons.target,
-                    size: 15,
-                    color: reached ? palette.accentText : palette.muted,
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: reached ? palette.ink : palette.muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  if (onTap != null)
-                    Icon(
-                      LucideIcons.chevron_right,
-                      size: 14,
-                      color: palette.muted,
-                    ),
-                ],
-              ),
-              if (active) ...[
-                const SizedBox(height: 7),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 3,
-                    backgroundColor: palette.eink
-                        ? Colors.black.withValues(alpha: 0.14)
-                        : palette.line,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      palette.eink ? Colors.black : palette.accentText,
+      decoration: BoxDecoration(
+        color: palette.eink ? Colors.white : palette.soft,
+        borderRadius: BorderRadius.circular(10),
+        border: palette.eink
+            ? Border.all(color: Colors.black, width: 0.7)
+            : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  reached ? LucideIcons.circle_check : LucideIcons.target,
+                  size: 15,
+                  color: reached ? palette.accentText : palette.muted,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w500,
+                      color: reached ? palette.ink : palette.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
+                if (onTap != null)
+                  Icon(
+                    LucideIcons.chevron_right,
+                    size: 14,
+                    color: palette.muted,
+                  ),
               ],
+            ),
+            if (active) ...[
+              const SizedBox(height: 7),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 3,
+                  backgroundColor: palette.eink
+                      ? Colors.black.withValues(alpha: 0.14)
+                      : palette.line,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    palette.eink ? Colors.black : palette.accentText,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -106,7 +106,7 @@ class CategoryFront {
     if (rawTabs is List) {
       for (final raw in rawTabs) {
         final tab = CategoryTab.fromRaw(raw);
-        if (tab != null) tabs.add(tab);
+        if (tab != null && tab.value != '5' && tab.name != '漫画') tabs.add(tab);
       }
       tabs.sort(
         (a, b) => (int.tryParse(a.value) ?? 99) - (int.tryParse(b.value) ?? 99),
@@ -133,12 +133,6 @@ class CategoryFront {
       }
     }
     if (dims.isEmpty || tiles.isEmpty) return empty;
-
-    // 官方顶栏还有「漫画」频道（NewCategoryTabType Comic=5），这套身份的
-    // rule.tab 只下发 4 个，按官方顺序在尾部补齐，点击仍走同一端点。
-    const officialTail = [CategoryTab(name: '漫画', value: '5')];
-    final values = tabs.map((t) => t.value).toSet();
-    tabs.addAll(officialTail.where((t) => !values.contains(t.value)));
 
     return CategoryFront(
       tabs: List.unmodifiable(tabs),

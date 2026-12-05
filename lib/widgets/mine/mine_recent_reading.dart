@@ -55,10 +55,7 @@ class MineRecentReading extends StatelessWidget {
         const SizedBox(height: 12),
         for (var i = 0; i < preview.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          _RecentReadingRow(
-            entry: preview[i],
-            onTap: () => onOpen(preview[i]),
-          ),
+          _RecentReadingRow(entry: preview[i], onTap: () => onOpen(preview[i])),
         ],
       ],
     );
@@ -156,7 +153,6 @@ class _RecentReadingRow extends StatelessWidget {
     final time = (entry['time'] as num?)?.toInt() ?? 0;
     final progress = switch (kind) {
       'audio' when episode != null => '听到第${episode + 1}集',
-      'manga' when episode != null => '看到第${episode + 1}话',
       _ when episode != null => '读到第${episode + 1}章',
       _ when epText.isNotEmpty => epText,
       _ => null,

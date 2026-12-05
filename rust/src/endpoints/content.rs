@@ -13,7 +13,7 @@ pub(crate) const CONTENT_FULL_URL: &str = "https://reading.snssdk.com/reading/re
 pub(crate) const CONTENT_BATCH_URL: &str =
     "https://api5-normal-sinfonlineb.fqnovel.com/reading/reader/batch_full/v";
 
-/// Go's `buildContentURL`, shared with the `manga` endpoint (same full/batch
+/// Go's `buildContentURL` (full/batch
 /// reading API; only the post-processing differs).
 pub(crate) fn build_content_url(item_id: &str, api_type: &str) -> String {
     if api_type == "full" {

@@ -7,6 +7,7 @@
 library;
 
 import 'book_detail.dart' show formatCounter, formatWordCount;
+import 'media_item.dart';
 
 /// One work in an author's catalogue.
 class AuthorWork {
@@ -52,6 +53,9 @@ class AuthorWork {
 
   static AuthorWork? fromRaw(dynamic raw) {
     if (raw is! Map) return null;
+    if (MediaItem.fromRaw(Map<String, dynamic>.from(raw)).kind == 'manga') {
+      return null;
+    }
     final id = _string(raw['book_id']);
     final title = _string(raw['book_name']);
     if (id.isEmpty && title.isEmpty) return null;

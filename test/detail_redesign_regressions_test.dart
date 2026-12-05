@@ -108,7 +108,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final kind in ['book', 'audio', 'manga']) {
+  for (final kind in ['book', 'audio']) {
     testWidgets('$kind uses the plain 简介 heading', (tester) async {
       await _pumpBook(
         tester,

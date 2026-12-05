@@ -16,10 +16,6 @@
       "enabled": false,
       "js": "filters/audio.js"
     },
-    "/api/v1/manga": {
-      "enabled": false,
-      "js": "filters/manga.js"
-    },
     "/api/v1/novels": {
       "enabled": false,
       "js": "filters/novel.js"

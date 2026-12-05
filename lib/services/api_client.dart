@@ -43,7 +43,6 @@ class ApiClient {
     BackendTransport? transport,
     String? baseUrl,
     this._timeout = const Duration(seconds: 20),
-    this._comicTimeout = const Duration(seconds: 90),
   }) : _transport =
            transport ??
            (client != null || baseUrl != null
@@ -162,10 +161,6 @@ class ApiClient {
   /// healthy call returns in well under this; a hung child process or a stuck
   /// upstream request must not leave a page spinning forever.
   final Duration _timeout;
-
-  // Encrypted comic chapters are downloaded and decrypted by the backend
-  // before its JSON response is ready, so they need a separate finite limit.
-  final Duration _comicTimeout;
 
   /// Base URL used to resolve backend-relative resources (`/src/...`). It is
   /// read from the transport so a backend restart cannot leave a stale port.
@@ -466,29 +461,13 @@ class ApiClient {
     );
   }
 
-  /// Chapter content route, by content type.
-  ///
-  /// The old `/api/content?tab=` Web bridge dispatched to a different endpoint
-  /// per tab; the v1 routes are addressed directly instead.
-  String _contentUrl(
-    String itemId, {
-    required String tab,
-    String? toneId,
-    String? bookId,
-  }) {
-    final id = Uri.encodeComponent(itemId);
-    return switch (tab) {
-      '漫画' => _url('/api/v1/manga/$id', {'book_id': ?bookId}),
-      _ => _url('/api/v1/chapters/$id', {'tone_id': ?toneId}),
-    };
-  }
+  String _contentUrl(String itemId, {String? toneId}) => _url(
+    '/api/v1/chapters/${Uri.encodeComponent(itemId)}',
+    {'tone_id': ?toneId},
+  );
 
-  Future<Map<String, dynamic>> content(
-    String itemId, {
-    String tab = '小说',
-    String? toneId,
-  }) async {
-    final r = await _get(_contentUrl(itemId, tab: tab, toneId: toneId));
+  Future<Map<String, dynamic>> content(String itemId, {String? toneId}) async {
+    final r = await _get(_contentUrl(itemId, toneId: toneId));
     return _decodeAsync(r);
   }
 
@@ -1071,35 +1050,10 @@ class ApiClient {
     );
   }
 
-  /// Returns comic pages in backend order with absolute HTTP(S) URLs.
-  Future<List<ComicImage>> comicImages(String itemId, {String? bookId}) async {
-    final response = await _get(
-      _contentUrl(itemId, tab: '漫画', bookId: bookId),
-      timeout: _comicTimeout,
-    );
-    final statusCode = response.statusCode;
-    final bodyBytes = response.bodyBytes;
-    final baseUrl = _resourceBase;
-    return Isolate.run(() {
-      try {
-        return parseComicImages(
-          _decodeEnvelope(statusCode, bodyBytes),
-          baseUrl: baseUrl,
-        );
-      } on FormatException catch (error) {
-        throw ApiException(error.message);
-      }
-    });
-  }
-
   /// Text-reader variant that combines JSON decode, nested content lookup and
   /// HTML cleanup in one background-isolate pass.
-  Future<String> contentText(
-    String itemId, {
-    String tab = '小说',
-    Duration? timeout,
-  }) async {
-    final r = await _get(_contentUrl(itemId, tab: tab), timeout: timeout);
+  Future<String> contentText(String itemId, {Duration? timeout}) async {
+    final r = await _get(_contentUrl(itemId), timeout: timeout);
     final statusCode = r.statusCode;
     final bodyBytes = r.bodyBytes;
     return Isolate.run(() {

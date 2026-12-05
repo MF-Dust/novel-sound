@@ -117,7 +117,10 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     );
     setState(() {
       _stats = stats;
-      _shelfBooks = ShelfStore.instance.records().length;
+      _shelfBooks = ShelfStore.instance
+          .records()
+          .where((record) => record.item.kind != 'manga')
+          .length;
       _loading = false;
     });
   }

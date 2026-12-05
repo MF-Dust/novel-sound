@@ -1,5 +1,5 @@
 /// Credential-free projection shared by Android import and the local converter.
-/// Only explicit novel records enter the reader; audio/comic identities differ.
+/// Only explicit novel records enter the reader; audio identities differ.
 library;
 
 import 'media_item.dart';

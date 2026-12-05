@@ -275,16 +275,14 @@ void main() {
     }
 
     // Novel content goes to the chapter route.
-    await api.content(special, tab: '小说', toneId: special);
+    await api.content(special, toneId: special);
     expect(sent.pathSegments[3], special);
     expect(sent.queryParameters['tone_id'], special);
-    await api.contentText(special, tab: '小说');
+    await api.contentText(special);
     expect(sent.pathSegments[3], special);
     expect(sent.fragment, isEmpty);
 
     // Each tab is a distinct route, not a query parameter.
-    await api.content(special, tab: '漫画');
-    expect(sent.path, contains('/api/v1/manga/'));
     await api.homepageRecommend(tabType: 8, offset: 2, sessionId: special);
     expect(sent.queryParameters, {
       'tab_type': '8',

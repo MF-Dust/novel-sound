@@ -1,6 +1,6 @@
 part of 'library_page.dart';
 
-/// 书架 tab 的媒介类型筛选行:全部 / 小说 / 漫画 / 听书。
+/// 书架 tab 的媒介类型筛选行:全部 / 小说 / 听书。
 class _ShelfKindFilter extends StatelessWidget {
   const _ShelfKindFilter({required this.selected, required this.onChanged});
 
@@ -10,12 +10,7 @@ class _ShelfKindFilter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      const kinds = [
-        (null, '全部'),
-        ('book', '小说'),
-        ('manga', '漫画'),
-        ('audio', '听书'),
-      ];
+      const kinds = [(null, '全部'), ('book', '小说'), ('audio', '听书')];
       const gap = 6.0;
       const padding = 9.0;
       final labelWidth = MediaQuery.textScalerOf(context).scale(13) * 2;

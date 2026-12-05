@@ -6,7 +6,7 @@
 /// Backend-relative resources arrive as root-relative paths (`/src/...`), and
 /// `Uri.resolve` reads a leading `/` as "root-relative", which would replace the
 /// whole base path and drop the `/_session/<cap>` segment - leaving every cover,
-/// video, audio and manga request at a 401. Re-anchoring the path under the base
+/// video and audio request at a 401. Re-anchoring the path under the base
 /// keeps the segment.
 ///
 /// A value that already carries a scheme is not a backend-relative resource and

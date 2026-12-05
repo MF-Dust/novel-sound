@@ -223,7 +223,7 @@ void main() {
     expect(neverDecoration.border, isNotNull);
   });
 
-  for (final media in const {'audio': '听书', 'manga': '漫画'}.entries) {
+  for (final media in const {'audio': '听书'}.entries) {
     testWidgets('retained ${media.key} time reopens the original content ID', (
       tester,
     ) async {

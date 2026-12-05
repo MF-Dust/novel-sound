@@ -85,7 +85,7 @@ class HomeCell {
       for (final entry in itemsRaw) {
         if (entry is Map) {
           final item = MediaItemJson.fromJson(Map<String, dynamic>.from(entry));
-          if (item != null) items.add(item);
+          if (item != null && item.kind != 'manga') items.add(item);
         }
       }
     }
@@ -281,7 +281,7 @@ bool _hasIdentity(Map<String, dynamic> map) {
 MediaItem? _itemFrom(dynamic value) {
   if (value is! Map) return null;
   final item = MediaItem.fromRaw(Map<String, dynamic>.from(value));
-  return item.id.isEmpty ? null : item;
+  return item.id.isEmpty || item.kind == 'manga' ? null : item;
 }
 
 int? _intOf(dynamic value) {

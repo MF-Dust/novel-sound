@@ -37,7 +37,6 @@ void main() {
       () => api.directory('book'),
       () => api.directoryChapters('book'),
       () => api.content('chapter'),
-      () => api.content('chapter', tab: '漫画'),
       () => api.contentText('chapter'),
       () => api.bookDetail('book'),
       () => api.homepageRecommend(tabType: 8, offset: 0),
@@ -58,29 +57,6 @@ void main() {
         reason: 'removed Web bridge path came back: $path',
       );
     }
-  });
-
-  test('the composite content routes map tab to its own endpoint', () async {
-    final paths = <String>[];
-    final transport = MockClient((request) async {
-      paths.add(request.url.path);
-      return http.Response.bytes(
-        utf8.encode(jsonEncode({'code': 0, 'data': {}})),
-        200,
-      );
-    });
-    addTearDown(transport.close);
-    final api = ApiClient(client: transport, baseUrl: base);
-
-    for (final tab in ['小说', '漫画']) {
-      try {
-        await api.content('item1', tab: tab);
-      } catch (_) {
-        // Envelope parsing is irrelevant here.
-      }
-    }
-
-    expect(paths, ['/api/v1/chapters/item1', '/api/v1/manga/item1']);
   });
 
   test('directory answers the upstream shape without the bridge transform', () {

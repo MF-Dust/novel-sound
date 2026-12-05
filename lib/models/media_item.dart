@@ -1075,13 +1075,7 @@ List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
   final tabs = data['search_tabs'];
   if (tabs is! List) return [];
 
-  final requestedTitle = const {
-    1: '综合',
-    3: '书籍',
-    11: '短剧',
-    8: '漫画',
-    2: '听书',
-  }[tabType];
+  final requestedTitle = const {1: '综合', 3: '书籍', 11: '短剧', 2: '听书'}[tabType];
   final selected = tabType == null
       ? tabs
       : tabs.where((tab) {
@@ -1092,55 +1086,64 @@ List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
                   requestedTitle != null &&
                   tab['title'] == requestedTitle);
         });
-  final parsed = selected.map((rawTab) {
-    if (rawTab is! Map) return SearchTab(title: '', items: []);
-    final title = (requestedTitle ?? rawTab['title'] ?? '').toString();
-    final rawItems = rawTab['data'];
-    final items = <MediaItem>[];
-    if (rawItems is List) {
-      for (final rawItem in rawItems) {
-        if (rawItem is! Map) continue;
-        final item = Map<String, dynamic>.from(rawItem);
-        final videoData = item['video_data'];
-        if (videoData is List && videoData.isNotEmpty) {
-          for (final child in videoData) {
-            if (child is! Map) continue;
-            final merged = Map<String, dynamic>.from(item);
-            merged.addAll(Map<String, dynamic>.from(child));
-            final media = MediaItem.fromRaw(merged);
-            if (media.id.isNotEmpty) items.add(media);
+  final parsed = selected
+      .where(
+        (tab) =>
+            tab is! Map ||
+            (_asInt(tab['tab_type']) != 8 && tab['title'] != '漫画'),
+      )
+      .map((rawTab) {
+        if (rawTab is! Map) return SearchTab(title: '', items: []);
+        final title = (requestedTitle ?? rawTab['title'] ?? '').toString();
+        final rawItems = rawTab['data'];
+        final items = <MediaItem>[];
+        if (rawItems is List) {
+          for (final rawItem in rawItems) {
+            if (rawItem is! Map) continue;
+            final item = Map<String, dynamic>.from(rawItem);
+            final videoData = item['video_data'];
+            if (videoData is List && videoData.isNotEmpty) {
+              for (final child in videoData) {
+                if (child is! Map) continue;
+                final merged = Map<String, dynamic>.from(item);
+                merged.addAll(Map<String, dynamic>.from(child));
+                final media = MediaItem.fromRaw(merged);
+                if (media.id.isNotEmpty) items.add(media);
+              }
+            } else if (item['book_data'] is List) {
+              final before = items.length;
+              for (final child in item['book_data'] as List) {
+                if (child is! Map) continue;
+                final book = Map<String, dynamic>.from(child);
+                if (!_isSearchMediaNode({'book_data': book})) continue;
+                final merged = Map<String, dynamic>.from(item)
+                  ..addAll(book)
+                  ..['book_data'] = book;
+                final media = MediaItem.fromRaw(merged);
+                if (media.id.isNotEmpty) items.add(media);
+              }
+              // Some legacy cells put the only ID on the parent and use
+              // book_data solely for metadata. Keep that existing fallback.
+              if (items.length == before && _isSearchMediaNode(item)) {
+                final media = MediaItem.fromRaw(item);
+                if (media.id.isNotEmpty) items.add(media);
+              }
+            } else if (_isSearchMediaNode(item)) {
+              final media = MediaItem.fromRaw(item);
+              if (media.id.isNotEmpty) items.add(media);
+            }
           }
-        } else if (item['book_data'] is List) {
-          final before = items.length;
-          for (final child in item['book_data'] as List) {
-            if (child is! Map) continue;
-            final book = Map<String, dynamic>.from(child);
-            if (!_isSearchMediaNode({'book_data': book})) continue;
-            final merged = Map<String, dynamic>.from(item)
-              ..addAll(book)
-              ..['book_data'] = book;
-            final media = MediaItem.fromRaw(merged);
-            if (media.id.isNotEmpty) items.add(media);
-          }
-          // Some legacy cells put the only ID on the parent and use
-          // book_data solely for metadata. Keep that existing fallback.
-          if (items.length == before && _isSearchMediaNode(item)) {
-            final media = MediaItem.fromRaw(item);
-            if (media.id.isNotEmpty) items.add(media);
-          }
-        } else if (_isSearchMediaNode(item)) {
-          final media = MediaItem.fromRaw(item);
-          if (media.id.isNotEmpty) items.add(media);
         }
-      }
-    }
-    return SearchTab(
-      title: title,
-      items: items,
-      hasMore: rawTab['has_more'] is bool ? rawTab['has_more'] as bool : null,
-      nextOffset: _asInt(rawTab['next_offset']),
-    );
-  }).toList();
+        return SearchTab(
+          title: title,
+          items: items.where((item) => item.kind != 'manga').toList(),
+          hasMore: rawTab['has_more'] is bool
+              ? rawTab['has_more'] as bool
+              : null,
+          nextOffset: _asInt(rawTab['next_offset']),
+        );
+      })
+      .toList();
   return separateManjuSearchTabs(parsed);
 }
 
@@ -1172,7 +1175,7 @@ List<SearchTab> separateManjuSearchTabs(List<SearchTab> tabs) {
     result.add(
       SearchTab(
         title: tab.title,
-        items: const {'短剧', '小说', '书籍', '漫画', '听书'}.contains(tab.title)
+        items: const {'短剧', '小说', '书籍', '听书'}.contains(tab.title)
             ? tab.items.where((item) => item.kind != 'manju').toList()
             : tab.items,
         hasMore: tab.hasMore,
@@ -1257,7 +1260,7 @@ List<MediaItem> parseMediaItems(Map<String, dynamic> payload, {String? kind}) {
 
   void add(Map<String, dynamic> raw) {
     final item = MediaItem.fromRaw({...raw, 'kind': ?kind});
-    if (item.id.isEmpty) return;
+    if (item.id.isEmpty || item.kind == 'manga') return;
     final key = '${item.kind}:${item.id}';
     if (seen.add(key)) out.add(item);
   }

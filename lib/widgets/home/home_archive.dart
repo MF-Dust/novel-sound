@@ -216,7 +216,6 @@ String homeFileCode(MediaItem item) {
   final prefix = switch (item.kind) {
     'video' => 'VID',
     'manju' => 'MNJ',
-    'manga' => 'MNG',
     'audio' => 'AUD',
     _ => 'NOV',
   };

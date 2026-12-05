@@ -221,12 +221,6 @@ fn rest_paths_match_the_go_route_table() {
             vec![("author_id", "1988336383174046")],
         ),
         (
-            "/api/v1/manga/7097103732478837255",
-            vec![("show_html", "0")],
-            "manga",
-            vec![("item_ids", "7097103732478837255")],
-        ),
-        (
             "/api/v1/recommend/homepage",
             vec![("tab_type", "2")],
             "homepage_recommend",
@@ -293,7 +287,7 @@ fn rest_paths_that_must_not_match() {
         "/api/v1/",
         "/api/v1/unknown-segment",
         "/api/v1/books",
-        "/api/v1/manga",
+        "/api/v1/manga/7097103732478837255",
         "/health",
         "/src/img.png",
         "?api=content",

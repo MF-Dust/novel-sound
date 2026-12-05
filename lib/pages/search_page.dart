@@ -943,6 +943,7 @@ class _SearchPageState extends State<SearchPage> {
           final feed = _feeds[index];
           final kind = _categories[index].kind;
           if (item != null &&
+              item.kind != 'manga' &&
               !_isDramaKind(item.kind) &&
               (kind == null || kind == item.kind)) {
             feed.items.add(item);
@@ -1008,6 +1009,7 @@ class _SearchPageState extends State<SearchPage> {
       setState(() {
         for (final item in page.items) {
           if (item.id.isEmpty ||
+              item.kind == 'manga' ||
               _isDramaKind(item.kind) ||
               (category.kind != null && item.kind != category.kind)) {
             continue;
@@ -2095,7 +2097,6 @@ class _SearchPageState extends State<SearchPage> {
 enum SearchCategory {
   general('综合', 1),
   book('小说', 3, 'book'),
-  manga('漫画', 8, 'manga'),
   audio('听书', 2, 'audio');
 
   const SearchCategory(this.title, this.tabType, [this.kind]);

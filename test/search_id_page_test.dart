@@ -20,7 +20,7 @@ void main() {
         _app(
           idLoader: (id) async {
             ids.add(id);
-            return _item(id, '精确漫画', 'manga');
+            return _item(id, '精确小说', 'book');
           },
           keywordLoader:
               (query, {required int tabType, required int offset}) async {
@@ -32,8 +32,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(ids, [_id]);
       expect(keywordCalls, 0);
-      expect(find.text('精确漫画'), findsOneWidget);
-      for (final label in ['综合', '小说', '漫画', '听书']) {
+      expect(find.text('精确小说'), findsOneWidget);
+      for (final label in ['综合', '小说', '听书']) {
         expect(searchSegment(label), findsOneWidget);
       }
       expect(find.text('加载更多'), findsNothing);
@@ -42,9 +42,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(searchGridTiles, findsNothing);
       expect(find.text('该分类下没有匹配的作品'), findsOneWidget);
-      await tester.tap(searchSegment('漫画'));
+      await tester.tap(searchSegment('小说'));
       await tester.pumpAndSettle();
-      expect(searchVisibleKinds(tester).single, 'manga');
+      expect(searchVisibleKinds(tester).single, 'book');
       expect(ids, [_id]);
       expect(keywordCalls, 0);
 
@@ -53,7 +53,7 @@ void main() {
       await tester.tap(find.text(_id));
       await tester.pumpAndSettle();
       expect(ids, [_id, _id]);
-      expect(find.text('精确漫画'), findsOneWidget);
+      expect(find.text('精确小说'), findsOneWidget);
     },
   );
 
@@ -135,14 +135,14 @@ void main() {
       _app(
         idLoader: (id) async {
           if (++attempts == 1) throw Exception('网络暂时不可用');
-          return _item(id, '重试成功', 'manga');
+          return _item(id, '重试成功', 'book');
         },
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text(searchRetry), findsOneWidget);
     expect(find.text('未找到该 ID 对应的作品'), findsNothing);
-    await tester.tap(searchSegment('漫画'));
+    await tester.tap(searchSegment('小说'));
     await tester.pumpAndSettle();
     expect(attempts, 1);
     await tester.tap(find.text(searchRetry));
@@ -164,12 +164,12 @@ void main() {
           },
           keywordLoader:
               (query, {required int tabType, required int offset}) async => [
-                // The search stays on the current tab (漫画), and the real
+                // The search stays on the current tab (小说), and the real
                 // loader normalizes the returned tab title to the requested
-                // category, so the stub must return the manga tab.
+                // category, so the stub must return the book tab.
                 SearchTab(
-                  title: '漫画',
-                  items: [_item('new', '新关键词结果', 'manga')],
+                  title: '书籍',
+                  items: [_item('new', '新关键词结果', 'book')],
                   hasMore: false,
                 ),
               ],
@@ -178,13 +178,13 @@ void main() {
       await tester.pump();
       await tester.tap(searchSegment('听书'));
       await tester.pump();
-      await tester.tap(searchSegment('漫画'));
+      await tester.tap(searchSegment('小说'));
       await tester.pump();
       expect(idCalls, 1);
       await tester.enterText(find.byType(TextField), '新关键词');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
-      pending.complete(_item(_id, '过期 ID 结果', 'manga'));
+      pending.complete(_item(_id, '过期 ID 结果', 'book'));
       await tester.pumpAndSettle();
       expect(find.text('新关键词结果'), findsOneWidget);
       expect(find.text('过期 ID 结果'), findsNothing);
@@ -198,7 +198,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         initialQuery: '旧关键词',
-        idLoader: (id) async => _item(id, 'ID 结果', 'manga'),
+        idLoader: (id) async => _item(id, 'ID 结果', 'book'),
         keywordLoader: (query, {required int tabType, required int offset}) =>
             pending.future,
       ),

@@ -136,9 +136,13 @@ class _MinePageState extends State<MinePage> {
             readTimeKinds: store.readTimeKindSnapshot(),
           )
         : ReadingStats.empty;
-    final shelfCount = shelf.isReady ? shelf.records().length : 0;
+    final shelfCount = shelf.isReady
+        ? shelf.records().where((record) => record.item.kind != 'manga').length
+        : 0;
     setState(() {
-      _recentHistory = history;
+      _recentHistory = history
+          .where((entry) => entry['kind'] != 'manga')
+          .toList();
       _stats = stats;
       _shelfCount = shelfCount;
     });
@@ -562,10 +566,7 @@ class _MinePageState extends State<MinePage> {
               statsEntry,
               if (_recentHistory.isNotEmpty) ...[
                 SizedBox(height: style.sectionGap),
-                MineRecentReading(
-                  history: _recentHistory,
-                  onOpen: _openEntry,
-                ),
+                MineRecentReading(history: _recentHistory, onOpen: _openEntry),
               ],
               SizedBox(height: style.entryGap),
               entries,
@@ -625,10 +626,10 @@ class _LocalIdentityPanel extends StatelessWidget {
                       width: 48,
                       height: 48,
                       fit: BoxFit.cover,
-                      cacheWidth:
-                          (48 * MediaQuery.devicePixelRatioOf(context)).ceil(),
-                      cacheHeight:
-                          (48 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                      cacheWidth: (48 * MediaQuery.devicePixelRatioOf(context))
+                          .ceil(),
+                      cacheHeight: (48 * MediaQuery.devicePixelRatioOf(context))
+                          .ceil(),
                       excludeFromSemantics: true,
                     ),
                   ),
@@ -692,7 +693,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '本地阅读档案 · 小说、漫画与听书',
+                          '本地阅读档案 · 小说与听书',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.4,
@@ -773,11 +774,7 @@ class _LocalIdentityPanel extends StatelessWidget {
 }
 
 class _IdentityMetric extends StatelessWidget {
-  const _IdentityMetric({
-    super.key,
-    required this.label,
-    required this.value,
-  });
+  const _IdentityMetric({super.key, required this.label, required this.value});
 
   final String label;
   final String value;

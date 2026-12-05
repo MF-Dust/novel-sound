@@ -15,7 +15,6 @@ import 'home_design.dart';
 String homeKindLabel(String kind) => switch (kind) {
   'video' => '短剧',
   'manju' => '漫剧',
-  'manga' => '漫画',
   'audio' => '听书',
   _ => '小说',
 };
@@ -23,7 +22,6 @@ String homeKindLabel(String kind) => switch (kind) {
 IconData homeKindIcon(String kind) => switch (kind) {
   'video' => LucideIcons.clapperboard,
   'manju' => LucideIcons.film,
-  'manga' => LucideIcons.image,
   'audio' => LucideIcons.headphones,
   _ => LucideIcons.book_open,
 };

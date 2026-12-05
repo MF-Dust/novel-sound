@@ -21,7 +21,6 @@ import '../services/chapter_cache_store.dart';
 import '../services/chapter_download.dart';
 import '../services/connectivity_status.dart';
 import '../services/library_store.dart';
-import '../services/media_history_store.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
@@ -47,7 +46,6 @@ import '../widgets/wenku/wenku_ui.dart';
 import 'audio_page.dart';
 import 'author_page.dart';
 import 'cached_book_reader.dart';
-import 'comic_reader_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
 import 'ai_reading/settings/ai_book_settings_page.dart';
@@ -124,7 +122,7 @@ class DetailPage extends StatefulWidget {
   });
 
   /// 「点击书籍直接进入阅读」（issue #19 第 3 条）：详情页加载出目录后，
-  /// 直接按上次进度进阅读器，并用 pushReplacement 顶掉详情页。仅小说/漫画
+  /// 直接按上次进度进阅读器，并用 pushReplacement 顶掉详情页。仅小说
   /// 走这条路；听书仍停留在详情页，加载失败时也停留在详情页。
   final bool autoOpenReader;
 
@@ -212,10 +210,9 @@ class _DetailPageState extends State<DetailPage> {
 
   bool get _supported => kindLabels.containsKey(widget.item.kind);
   bool get _isAudio => widget.item.kind == 'audio';
-  bool get _isManga => widget.item.kind == 'manga';
   bool get _isBook => widget.item.kind == 'book';
   String get _contentId => widget.item.seriesId ?? widget.item.id;
-  String get _chapterUnit => _isManga ? '话' : '章';
+  String get _chapterUnit => '章';
 
   /// Archives header title per content kind; follows the kind labels (小说详情, etc.).
   String get _pageTitle => '${kindLabels[widget.item.kind] ?? '小说'}详情';
@@ -481,7 +478,7 @@ class _DetailPageState extends State<DetailPage> {
     await _applyExtras(_capture(_loadExtras(_contentId)), generation);
   }
 
-  /// Retries the novel/comic catalogue without restarting unrelated detail and
+  /// Retries the novel catalogue without restarting unrelated detail and
   /// review requests.
   Future<void> _retryDirectory() async {
     if (_directoryRetrying) return;
@@ -1514,7 +1511,7 @@ class _DetailPageState extends State<DetailPage> {
   /// 与资料卡重复的标签,一并去掉。现在内容列随窗口放大(>=1400 给 900,其余
   /// 840),两栏从同一条顶边起算,整组居中而不是内容列居中。
   Widget _desktopBody(HomePalette palette) {
-    if (_isBook || _isManga) return _desktopReadingWorkspace(palette);
+    if (_isBook) return _desktopReadingWorkspace(palette);
     final size = MediaQuery.sizeOf(context);
     final wide = size.width >= 1400;
     final sideWidth = wide ? 360.0 : 320.0;
@@ -2108,9 +2105,6 @@ class _DetailPageState extends State<DetailPage> {
     try {
       final saved = switch (widget.item.kind) {
         'audio' => await AudioHistory(store).load(_contentId),
-        'manga' => await ReaderHistory(
-          scopedHistoryStore(store, 'manga'),
-        ).load(_contentId),
         _ => await ReaderHistory(store).load(_contentId),
       };
       if (saved?['kind'] != null && saved?['kind'] != widget.item.kind) {
@@ -2233,7 +2227,7 @@ class _DetailPageState extends State<DetailPage> {
   Future<void> _maybeAutoOpenReader() async {
     if (!widget.autoOpenReader ||
         _autoOpened ||
-        !(_isBook || _isManga) ||
+        !_isBook ||
         _allChapters.isEmpty) {
       return;
     }
@@ -2284,16 +2278,6 @@ class _DetailPageState extends State<DetailPage> {
         chapters: _allChapters,
         startIndex: startIndex,
         resumeSession: false,
-      ),
-      'manga' => ComicReaderPage(
-        bookId: _contentId,
-        title: widget.item.title,
-        cover: widget.item.cover,
-        readerStore: widget.readerStore,
-        chapters: _allChapters,
-        startIndex: startIndex,
-        // 阅读器内「加入书架」沿用它：书架 key 需要 seriesId/kind 一致（#103）。
-        shelfItem: widget.item,
       ),
       _ => ReaderPage(
         bookDetail: _bookDetail,
@@ -2369,7 +2353,7 @@ class _DetailPageState extends State<DetailPage> {
 }
 
 /// 点书卡片的统一入口：默认进详情页；用户开了设置 → 阅读 →「点书直达阅读器」
-/// 时，详情页加载完目录后自动按上次进度进阅读器（小说/漫画），返回时回到点书
+/// 时，详情页加载完目录后自动按上次进度进阅读器（小说），返回时回到点书
 /// 的页面。听书/短剧与加载失败时仍停留在详情页。
 ///
 /// [entry] 决定用哪条偏好（issue #103）：书架、阅读历史这类「我的书」入口要显式
@@ -2380,6 +2364,7 @@ Future<void> openBookDetail(
   MediaItem item, {
   BookOpenEntry entry = BookOpenEntry.discover,
 }) async {
+  if (item.kind == 'manga') return;
   // 书旗条目走自己的详情页：它的 bookId 是另一套命名空间，番茄的 DetailPage
   // 会拿这个 id 去查番茄接口，必然查不到。
   if (isShuqiItem(item)) {

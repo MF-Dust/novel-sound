@@ -208,7 +208,7 @@ void main() {
     await tester.tap(find.byKey(const Key('search-layout-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('小说 · 200万字 · 9.1分'), findsOneWidget);
-    expect(find.text('漫画 · 暂无评分'), findsOneWidget);
+    expect(find.text('漫画作品'), findsNothing);
   });
 
   testWidgets(
@@ -245,30 +245,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final label in ['综合', '小说', '漫画', '听书']) {
+      for (final label in ['综合', '小说', '听书']) {
         expect(searchSegment(label), findsOneWidget);
       }
-      expect(_visibleKinds(tester), ['book', 'manga', 'audio']);
+      expect(_visibleKinds(tester), ['book', 'audio']);
       expect(requests, [('测试', 1, 0)]);
 
-      for (final category in [
-        ('小说', 'book', 3),
-        ('漫画', 'manga', 8),
-        ('听书', 'audio', 2),
-      ]) {
+      for (final category in [('小说', 'book', 3), ('听书', 'audio', 2)]) {
         await tester.tap(searchSegment(category.$1));
         await tester.pumpAndSettle();
         expect(_visibleKinds(tester), [category.$2]);
         expect(requests.last, ('测试', category.$3, 0));
       }
-      expect(requests.map((request) => request.$2), [1, 3, 8, 2]);
+      expect(requests.map((request) => request.$2), [1, 3, 2]);
 
       await tester.tap(searchSegment('综合'));
       await tester.pumpAndSettle();
-      expect(_visibleKinds(tester), ['book', 'manga', 'audio']);
+      expect(_visibleKinds(tester), ['book', 'audio']);
       expect(
         requests,
-        hasLength(4),
+        hasLength(3),
         reason: 'Completed categories keep their cache',
       );
     },
@@ -400,10 +396,8 @@ void main() {
           if (tabType == 1 && attempts++ == 0) throw Exception('首屏失败');
           return [
             SearchTab(
-              title: tabType == 1 ? '综合' : '漫画',
-              items: [
-                _item('success', '成功作品', kind: tabType == 1 ? 'book' : 'manga'),
-              ],
+              title: tabType == 1 ? '综合' : '书籍',
+              items: [_item('success', '成功作品', kind: 'book')],
               hasMore: false,
             ),
           ];
@@ -411,16 +405,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(searchRetry), findsOneWidget);
-      await tester.tap(searchSegment('漫画'));
+      await tester.tap(searchSegment('小说'));
       await tester.pumpAndSettle();
-      expect(_visibleKinds(tester), ['manga']);
+      expect(_visibleKinds(tester), ['book']);
       expect(find.textContaining('首屏失败'), findsNothing);
       await tester.tap(searchSegment('综合'));
       await tester.pumpAndSettle();
-      expect(requests, [(1, 0), (8, 0)]);
+      expect(requests, [(1, 0), (3, 0)]);
       await tester.tap(find.text(searchRetry));
       await tester.pumpAndSettle();
-      expect(requests, [(1, 0), (8, 0), (1, 0)]);
+      expect(requests, [(1, 0), (3, 0), (1, 0)]);
       expect(_visibleKinds(tester), ['book']);
     },
   );
@@ -464,31 +458,31 @@ void main() {
   testWidgets(
     'out of order category responses keep results and loading isolated',
     (tester) async {
-      final manga = Completer<List<SearchTab>>();
+      final novel = Completer<List<SearchTab>>();
       final audio = Completer<List<SearchTab>>();
       final requests = <int>[];
       await tester.pumpWidget(
         _app((query, {required int tabType, required int offset}) async {
           requests.add(tabType);
-          if (tabType == 8) return manga.future;
+          if (tabType == 3) return novel.future;
           if (tabType == 2) return audio.future;
           return [SearchTab(title: '综合', items: [], hasMore: false)];
         }),
       );
       await tester.pumpAndSettle();
-      await tester.tap(searchSegment('漫画'));
+      await tester.tap(searchSegment('小说'));
       await tester.pump();
       await tester.tap(searchSegment('听书'));
       await tester.pump();
-      manga.complete([
+      novel.complete([
         SearchTab(
-          title: '漫画',
-          items: [_item('manga', '漫画结果', kind: 'manga')],
+          title: '小说',
+          items: [_item('book', '小说结果', kind: 'book')],
           hasMore: false,
         ),
       ]);
       await tester.pump();
-      expect(find.text('漫画结果'), findsNothing);
+      expect(find.text('小说结果'), findsNothing);
       expect(searchFirstPageSkeleton, findsOneWidget);
       audio.complete([
         SearchTab(
@@ -499,10 +493,10 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(find.text('听书结果'), findsOneWidget);
-      await tester.tap(searchSegment('漫画'));
+      await tester.tap(searchSegment('小说'));
       await tester.pumpAndSettle();
-      expect(find.text('漫画结果'), findsOneWidget);
-      expect(requests, [1, 8, 2]);
+      expect(find.text('小说结果'), findsOneWidget);
+      expect(requests, [1, 3, 2]);
     },
   );
 
@@ -573,7 +567,7 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.text(searchRecentHeading), findsOneWidget);
-    for (final label in ['综合', '小说', '漫画', '听书']) {
+    for (final label in ['综合', '小说', '听书']) {
       expect(searchSegment(label), findsOneWidget);
     }
     await tester.tap(find.text('测试'));

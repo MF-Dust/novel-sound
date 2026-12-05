@@ -55,7 +55,8 @@ class HomeFeedCache {
   /// Older builds could rewrite a book recommendation card to `video`; keeping
   /// that snapshot would make the player stream a book id before the refreshed
   /// feed arrives.
-  static const _recordVersion = 2;
+  // Removing a home tab also changes the meaning of cached tab indices.
+  static const _recordVersion = 3;
 
   /// Version of the stream-cell layout written since appended pages moved to
   /// a single trailing block. Existing v2 records have no marker: their flat
@@ -128,7 +129,7 @@ class HomeFeedCache {
       if (entry is Map) {
         try {
           final item = MediaItemJson.fromJson(Map<String, dynamic>.from(entry));
-          if (item != null) items.add(item);
+          if (item != null && item.kind != 'manga') items.add(item);
         } catch (_) {
           // One unreadable card is skipped; the rest still render.
         }

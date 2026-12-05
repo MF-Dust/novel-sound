@@ -208,9 +208,7 @@ pub async fn dispatch(server: &Server, req: &Request) -> Response {
         return Response::json(200, &json!({ "status": "ok", "devices": devices }));
     }
 
-    // static file server for the runtime cache directory (manga images,
-    // clear media, and — via the video hook — CENC-encrypted videos whose
-    // ranges are decrypted on demand, P1-7)
+    // Static cache files, including CENC video ranges decrypted on demand.
     if !ctx.src_dir.is_empty() && (path == "/src" || path.starts_with("/src/")) {
         let rest = path.strip_prefix("/src/").unwrap_or("");
         if let Some(resp) = crate::endpoints::video::serve_src_file(&ctx.src_dir, rest, req).await {

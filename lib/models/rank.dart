@@ -403,6 +403,9 @@ class RankCatalog {
   }
 
   static RankEntry? _entry(Map<String, dynamic> book, int position) {
+    if (MediaItem.fromRaw(Map<String, dynamic>.from(book)).kind == 'manga') {
+      return null;
+    }
     final id = _string(book['book_id']);
     final title = _string(book['book_name']);
     if (id.isEmpty && title.isEmpty) return null;

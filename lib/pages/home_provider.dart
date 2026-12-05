@@ -124,7 +124,6 @@ class _TabFeed {
   int searchPage = 0;
   Map<String, int> searchPages = const {};
   Map<String, int> searchOffsets = const {};
-  bool mangaSearchExhausted = false;
   bool audioSearchExhausted = false;
   final Set<String> seen = {};
   bool recommendExhausted = false;
@@ -146,7 +145,6 @@ class _TabFeed {
     searchPage = 0;
     searchPages = const {};
     searchOffsets = const {};
-    mangaSearchExhausted = false;
     audioSearchExhausted = false;
     seen.clear();
     recommendExhausted = false;
@@ -199,7 +197,6 @@ class _FetchedFeed {
   final int searchPage;
   final Map<String, int> searchPages;
   final Map<String, int> searchOffsets;
-  final bool mangaSearchExhausted;
   final bool audioSearchExhausted;
   final bool searchCanAdvance;
   final bool recommendExhausted;
@@ -214,7 +211,6 @@ class _FetchedFeed {
     required this.searchPage,
     this.searchPages = const {},
     this.searchOffsets = const {},
-    this.mangaSearchExhausted = false,
     this.audioSearchExhausted = false,
     this.searchCanAdvance = false,
     required this.recommendExhausted,
@@ -242,13 +238,8 @@ Future<_Attempt<T>> _attempt<T>(Future<T> future) async {
 /// and feed before the first await, so switching tabs can never redirect a
 /// late response into a different tab's cache.
 class HomeNotifier extends Notifier<HomeState> {
-  static const tabs = ['全部', '小说', '漫画', '听书', '短篇'];
-  static const tabKinds = {
-    '小说': 'book',
-    '漫画': 'manga',
-    '听书': 'audio',
-    '短篇': 'ugc',
-  };
+  static const tabs = ['全部', '小说', '听书', '短篇'];
+  static const tabKinds = {'小说': 'book', '听书': 'audio', '短篇': 'ugc'};
   static const tabTypes = {'小说': 2, '听书': 5};
 
   /// 服务端 `tab_type`（官方 `BookstoreTabType`）→ 卡片种类。
@@ -256,7 +247,6 @@ class HomeNotifier extends Notifier<HomeState> {
     2: 'book', // recommend
     3: 'book', // new_book
     5: 'audio', // audio
-    9: 'manga', // comic
     11: 'book', // classic
     12: 'book', // knowledge2
     15: 'book', // ecom_book
@@ -294,7 +284,6 @@ class HomeNotifier extends Notifier<HomeState> {
   final HomepageLoaderWithIndex _indexedHomepageLoader;
   final SearchTabsLoader _searchLoader;
   final CategorySearchLoader _audioSearchLoader;
-  final CategorySearchLoader _mangaSearchLoader;
 
   /// 拉一页首页流，带上顶栏选中下标——上游按 `tab_index` 决定回哪个分类
   /// 的区块。测试注入的加载器在构造期已适配成同一形状（多余参数被忽略）。
@@ -337,7 +326,6 @@ class HomeNotifier extends Notifier<HomeState> {
     HomepageLoaderWithIndex? indexedHomepageLoader,
     SearchTabsLoader? searchLoader,
     CategorySearchLoader? audioSearchLoader,
-    CategorySearchLoader? mangaSearchLoader,
     HomeFeedCache? feedCache,
     this.initialTabIndex = 0,
     this.usesLocalTabs = false,
@@ -366,13 +354,7 @@ class HomeNotifier extends Notifier<HomeState> {
            (searchLoader == null
                ? _searchAudio
                : ({int offset = 0}) =>
-                     searchLoader('听书', page: offset ~/ 10 + 1)),
-       _mangaSearchLoader =
-           mangaSearchLoader ??
-           (searchLoader == null
-               ? _searchManga
-               : ({int offset = 0}) =>
-                     searchLoader('漫画', page: offset ~/ 10 + 1));
+                     searchLoader('听书', page: offset ~/ 10 + 1));
 
   static Future<List<SearchTab>> _searchAudio({int offset = 0}) =>
       ApiClient.instance.searchTabs('听书', tabType: 2, offset: offset);
@@ -382,16 +364,12 @@ class HomeNotifier extends Notifier<HomeState> {
     return _audioSearchLoader(offset: offset);
   }
 
-  static Future<List<SearchTab>> _searchManga({int offset = 0}) =>
-      ApiClient.instance.searchTabs('漫画', tabType: 8, offset: offset);
-
   Future<List<SearchTab>> _searchByType(
     String name, {
     int page = 1,
     int offset = 0,
   }) => switch (name) {
     '听书' => _requestAudioSearch(offset: offset),
-    '漫画' => _mangaSearchLoader(offset: offset),
     _ => _searchLoader(name, page: page),
   };
 
@@ -788,7 +766,7 @@ class HomeNotifier extends Notifier<HomeState> {
   ///
   /// The official bookstore tab (`tab_type=2`) shows its own blocks and nothing
   /// else, so once the recommendation stream answers we stop there: the former
-  /// cross-media interleave — mixing short drama, manju, manga and audio search
+  /// cross-media interleave — mixing short drama, manju and audio search
   /// results into the same card list — is gone. Those sources keep their own
   /// tabs.
   ///
@@ -820,7 +798,6 @@ class HomeNotifier extends Notifier<HomeState> {
     _Attempt<_FetchedFeed> recommendation,
   ) => _assembleAllSources(
     recommendationFuture: Future.value(recommendation),
-    mangaFuture: _attempt(_mangaSearchLoader()),
     audioFuture: _attempt(_requestAudioSearch()),
     previous: null,
   );
@@ -832,34 +809,18 @@ class HomeNotifier extends Notifier<HomeState> {
   /// 组装都走这一份实现。
   Future<_FetchedFeed> _assembleAllSources({
     required Future<_Attempt<_FetchedFeed>> recommendationFuture,
-    required Future<_Attempt<List<SearchTab>>> mangaFuture,
     required Future<_Attempt<List<SearchTab>>> audioFuture,
     required _TabFeed? previous,
   }) async {
     final initial = previous == null;
     final recommendation = await recommendationFuture;
-    final manga = await mangaFuture;
     final audio = await audioFuture;
-    if (recommendation.value == null &&
-        manga.value == null &&
-        audio.value == null) {
+    if (recommendation.value == null && audio.value == null) {
       throw recommendation.error ??
-          manga.error ??
           audio.error ??
           StateError(initial ? '首页加载失败' : '首页分页失败');
     }
 
-    final mangaItems = _searchItems(
-      manga.value ?? const <SearchTab>[],
-      '漫画',
-      'manga',
-    );
-    final mangaProgress = _searchProgress(
-      manga.value ?? const <SearchTab>[],
-      '漫画',
-      mangaItems,
-      offset: previous?.searchOffsets['漫画'] ?? 0,
-    );
     final audioItems = _searchItems(
       audio.value ?? const <SearchTab>[],
       '听书',
@@ -881,8 +842,7 @@ class HomeNotifier extends Notifier<HomeState> {
     }
     final recommendationItems =
         recommendation.value?.items ?? const <MediaItem>[];
-    final nonAudioGroups = <List<MediaItem>>[recommendationItems, mangaItems];
-    final groups = <List<MediaItem>>[...nonAudioGroups, audioItems];
+    final groups = [recommendationItems, audioItems];
     final recommendationPage = recommendation.value;
     final items = _interleave(groups);
     // 翻页时推荐源失败、其余兜底源也没产出，不能当成一页空「成功」——否则
@@ -902,13 +862,9 @@ class HomeNotifier extends Notifier<HomeState> {
       searchPages: {...?previous?.searchPages, '小说': ?novelPage},
       searchOffsets: {
         ...?previous?.searchOffsets,
-        if (mangaProgress.nextOffset != null) '漫画': mangaProgress.nextOffset!,
         if (audioProgress.nextOffset != null) '听书': audioProgress.nextOffset!,
       },
-      searchCanAdvance: mangaProgress.hasCursor || audioProgress.hasCursor,
-      mangaSearchExhausted:
-          (previous?.mangaSearchExhausted ?? false) ||
-          (manga.value != null && !mangaProgress.hasMore),
+      searchCanAdvance: audioProgress.hasCursor,
       audioSearchExhausted:
           (previous?.audioSearchExhausted ?? false) ||
           (audio.value != null && !audioProgress.hasMore),
@@ -916,9 +872,8 @@ class HomeNotifier extends Notifier<HomeState> {
           recommendationPage?.recommendExhausted ??
           (previous?.recommendExhausted ?? true),
       hasMore:
-          nonAudioGroups.any((group) => group.isNotEmpty) ||
+          recommendationItems.isNotEmpty ||
           recommendationPage?.nextOffset != null ||
-          mangaProgress.hasMore ||
           audioProgress.hasMore,
     );
   }
@@ -1044,13 +999,9 @@ class HomeNotifier extends Notifier<HomeState> {
       ..searchPage = feed.searchPages['小说'] ?? 0
       ..recommendExhausted = feed.recommendExhausted;
     bookFeed.seen.addAll(feed.seen);
-    final mangaOffset = feed.searchOffsets['漫画'] ?? 0;
     final audioOffset = feed.searchOffsets['听书'] ?? 0;
     return _assembleAllSources(
       recommendationFuture: _attempt(_loadNext(1, bookFeed)),
-      mangaFuture: feed.mangaSearchExhausted
-          ? Future.value(const _Attempt<List<SearchTab>>.value([]))
-          : _attempt(_mangaSearchLoader(offset: mangaOffset)),
       audioFuture: feed.audioSearchExhausted
           ? Future.value(const _Attempt<List<SearchTab>>.value([]))
           : _attempt(_requestAudioSearch(offset: audioOffset)),
@@ -1066,7 +1017,9 @@ class HomeNotifier extends Notifier<HomeState> {
     final fresh = <MediaItem>[];
     for (final item in fetched.items) {
       final key = '${item.kind}:${item.id}';
-      if (item.id.isNotEmpty && feed.seen.add(key)) fresh.add(item);
+      if (item.kind != 'manga' && item.id.isNotEmpty && feed.seen.add(key)) {
+        fresh.add(item);
+      }
     }
     feed
       ..items = replace ? fresh : [...feed.items, ...fresh]
@@ -1090,13 +1043,16 @@ class HomeNotifier extends Notifier<HomeState> {
       )
       // 上面改了 cells / 追加列表，拼好的视图必须重算。
       .._viewCache = null
-      ..tabs = fetched.tabs.isNotEmpty ? fetched.tabs : feed.tabs
+      ..tabs = fetched.tabs.isNotEmpty
+          ? fetched.tabs
+                .where((tab) => tab.type != 9 && tab.title != '漫画')
+                .toList()
+          : feed.tabs
       ..offset = fetched.nextOffset ?? feed.offset
       ..sessionId = fetched.sessionId ?? feed.sessionId
       ..searchPage = fetched.searchPage
       ..searchPages = fetched.searchPages
       ..searchOffsets = fetched.searchOffsets
-      ..mangaSearchExhausted = fetched.mangaSearchExhausted
       ..audioSearchExhausted = fetched.audioSearchExhausted
       ..recommendExhausted = fetched.recommendExhausted
       ..hasMore = fetched.hasMore
@@ -1163,7 +1119,6 @@ class HomeNotifier extends Notifier<HomeState> {
       '短剧': 'video',
       '看剧': 'video',
       '漫剧': 'manju',
-      '漫画': 'manga',
       '书籍': 'book',
       '小说': 'book',
     }.entries) {
@@ -1178,7 +1133,7 @@ class HomeNotifier extends Notifier<HomeState> {
     List<MediaItem> items, {
     required int offset,
   }) {
-    if (label != '漫画' && label != '听书') {
+    if (label != '听书') {
       return (hasMore: items.isNotEmpty, nextOffset: null, hasCursor: false);
     }
     for (final tab in tabs) {
@@ -1209,7 +1164,10 @@ class HomeNotifier extends Notifier<HomeState> {
     // 听书卡，这里直接滤掉；过滤必须发生在重标之前，否则卡片一旦被改成
     // book，页面就再也分不出来了。
     return items
-        .where((item) => kind != 'book' || item.kind == 'book')
+        .where(
+          (item) =>
+              item.kind != 'manga' && (kind != 'book' || item.kind == 'book'),
+        )
         .map((item) => item.copyWith(kind: kind))
         .toList(growable: false);
   }

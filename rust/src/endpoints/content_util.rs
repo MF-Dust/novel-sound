@@ -1,4 +1,4 @@
-//! HTML cleanup shared by the content / full / manga / toutiao endpoints.
+//! HTML cleanup shared by the content / full / toutiao endpoints.
 
 use once_cell::sync::Lazy;
 use regex::Regex;

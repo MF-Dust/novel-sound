@@ -237,43 +237,6 @@ void main() {
     semantics.dispose();
   });
 
-  _testWindows('manga workspace uses 話 units and hides book-only actions', (
-    tester,
-  ) async {
-    await _pump(tester, const Size(1366, 768), item: _manga);
-    expect(find.byKey(const Key('desktop_detail_directory')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('desktop_detail_directory')),
-        matching: find.text('1 卷 · 240 话'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('detail_read_button_desktop')), findsOneWidget);
-    expect(find.byKey(const Key('detail_listen_button_desktop')), findsNothing);
-    expect(
-      find.byKey(const Key('detail_download_button_desktop')),
-      findsNothing,
-    );
-    expect(tester.takeException(), isNull);
-    if (_capture) {
-      await tester.runAsync(() async {
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(_boundary),
-        );
-        final image = await boundary.toImage(pixelRatio: 1);
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final file = File(
-          'build/validation/desktop-detail/manga-workspace.png',
-        );
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(bytes!.buffer.asUint8List());
-        image.dispose();
-      });
-    }
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   _testWindows('workspace retries only the failed chapter directory', (
     tester,
   ) async {
@@ -380,8 +343,7 @@ Future<void> _pump(
                   240,
                   (i) => Chapter(
                     itemId: 'chapter-$i',
-                    title:
-                        '第 ${i + 1} ${item?.kind == 'manga' ? '话' : '章'} 故事继续',
+                    title: '第 ${i + 1} 章 故事继续',
                     volumeName: '第一卷',
                   ),
                 ),
@@ -401,16 +363,6 @@ final _book = MediaItem(
   badge: '',
   ep: '',
   kind: 'book',
-);
-
-final _manga = MediaItem(
-  id: 'desktop-detail-manga',
-  title: '云上街角：漫画篇',
-  cover: '',
-  author: '测试漫画家',
-  badge: '',
-  ep: '',
-  kind: 'manga',
 );
 
 class _Observer extends NavigatorObserver {

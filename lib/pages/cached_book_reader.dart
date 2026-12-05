@@ -8,17 +8,13 @@ import '../services/book_updates.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/connectivity_status.dart';
 import '../services/library_store.dart';
-import '../services/media_history_store.dart';
 import '../services/reader_history.dart';
 import '../services/shuqi_reader_source.dart';
-import 'comic_reader_page.dart';
 import 'reader_page.dart';
 
 /// 最近读过且本地还留着目录时直接续读，不等待详情页或网络探测。
 ///
-/// 小说额外要求「上次读到的章节正文仍在缓存」，否则会把用户送进一个读不出
-/// 内容的阅读器；漫画没有正文缓存（图片始终联网取，且带 per-launch 能力值，
-/// 不能落盘），只要求目录缓存存在。
+/// 上次读到的章节正文也必须仍在缓存。
 Future<bool> openRecentBook(
   BuildContext context,
   MediaItem item, {
@@ -30,18 +26,11 @@ Future<bool> openRecentBook(
   // Shelf/history items carry the upstream ID and source. Only the local
   // cache/history lookup uses the source-scoped reader ID.
   if (item.id.startsWith('shuqi:')) return false;
-  if ((kind != 'book' && kind != 'manga') || item.id.isEmpty) return false;
+  if (kind != 'book' || item.id.isEmpty) return false;
   final isShuqi = isShuqiItem(item);
-  if (isShuqi && kind != 'book') return false;
   final readerId = isShuqi ? shuqiReaderId(item.id) : item.id;
-  final isManga = kind == 'manga';
   final store = cache ?? ChapterCacheStore.instance;
-  final baseStore = readerStore ?? LibraryStore.instance;
-  // 漫画进度写在独立作用域里（见 ComicReaderPage 的 scopedHistoryStore），
-  // 用未分作用域的 store 读不到，会误判成「没读过」。
-  final historyStore = isManga
-      ? scopedHistoryStore(baseStore, 'manga')
-      : baseStore;
+  final historyStore = readerStore ?? LibraryStore.instance;
   CachedBook? book;
   int? index;
   try {
@@ -49,10 +38,7 @@ Future<bool> openRecentBook(
     if (saved == null || (saved['kind'] != null && saved['kind'] != kind)) {
       return false;
     }
-    // 漫画没有正文缓存，只能看目录是否存过；小说要求正文还在（下面再判）。
-    book = isManga
-        ? await store.savedCatalogue(readerId)
-        : await store.cachedBook(readerId);
+    book = await store.cachedBook(readerId);
     if (book == null) return false;
     index = resumeEpisodeIndex({
       ...saved,
@@ -60,10 +46,9 @@ Future<bool> openRecentBook(
         'chapterId': saved['chapterId'].toString(),
     }, book.chapters);
     if (index == null) return false;
-    if (!isManga &&
-        !(await store.cachedChapterIds(
-          readerId,
-        )).contains(book.chapters[index].itemId)) {
+    if (!(await store.cachedChapterIds(
+      readerId,
+    )).contains(book.chapters[index].itemId)) {
       return false;
     }
   } catch (_) {
@@ -78,38 +63,26 @@ Future<bool> openRecentBook(
   await Navigator.push<void>(
     context,
     MaterialPageRoute(
-      builder: (_) => isManga
-          ? ComicReaderPage(
-              bookId: item.id,
-              title: title,
-              cover: cover,
-              chapters: cachedBook.chapters,
-              startIndex: startIndex,
-              // 阅读器自己会写默认缓存，注入的缓存供测试与调用方覆盖。
-              readerStore: baseStore,
-              cache: cache,
-              shelfItem: item,
-            )
-          : _RecentBookReader(
-              book: CachedBook(
-                id: readerId,
-                title: title,
-                cover: cover,
-                chapters: cachedBook.chapters,
-              ),
-              startIndex: startIndex,
-              cache: cache,
-              readerStore: baseStore,
-              item: item,
-              // 注入缓存的调用方自带数据，仅显式提供 loader 时联网。
-              directoryLoader:
-                  directoryLoader ??
-                  (cache == null
-                      ? isShuqi
-                            ? (_) => loadShuqiDirectory(item.id)
-                            : loadBookDirectory
-                      : null),
-            ),
+      builder: (_) => _RecentBookReader(
+        book: CachedBook(
+          id: readerId,
+          title: title,
+          cover: cover,
+          chapters: cachedBook.chapters,
+        ),
+        startIndex: startIndex,
+        cache: cache,
+        readerStore: historyStore,
+        item: item,
+        // 注入缓存的调用方自带数据，仅显式提供 loader 时联网。
+        directoryLoader:
+            directoryLoader ??
+            (cache == null
+                ? isShuqi
+                      ? (_) => loadShuqiDirectory(item.id)
+                      : loadBookDirectory
+                : null),
+      ),
     ),
   );
   return true;

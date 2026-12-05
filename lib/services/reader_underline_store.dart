@@ -348,10 +348,7 @@ class ReaderUnderlineStore {
       );
 
   Future<
-    ({
-      List<ReaderUnderline> paragraphs,
-      List<ReaderRangeUnderline> ranges,
-    })
+    ({List<ReaderUnderline> paragraphs, List<ReaderRangeUnderline> ranges})
   >
   loadAll({bool failWhenUnavailable = true}) => _serialize(
     (box) async {

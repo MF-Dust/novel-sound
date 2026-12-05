@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/pages/audio_page.dart';
-import 'package:fqapp/pages/comic_reader_page.dart';
 import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/pages/reader_page.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
@@ -302,10 +301,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final media in [
-    (kind: 'audio', tab: '听书', action: '开始收听'),
-    (kind: 'manga', tab: '漫画', action: '开始阅读'),
-  ]) {
+  for (final media in [(kind: 'audio', tab: '听书', action: '开始收听')]) {
     testWidgets(
       '${media.kind} opens its native page with the selected chapter',
       (tester) async {
@@ -336,15 +332,9 @@ void main() {
         final page = (observer.lastRoute! as MaterialPageRoute).builder(
           context,
         );
-        if (media.kind == 'audio') {
-          expect(page, isA<AudioPage>());
-          expect((page as AudioPage).startIndex, 1);
-          expect(page.bookId, 'book');
-        } else {
-          expect(page, isA<ComicReaderPage>());
-          expect((page as ComicReaderPage).startIndex, 1);
-          expect(page.bookId, 'book');
-        }
+        expect(page, isA<AudioPage>());
+        expect((page as AudioPage).startIndex, 1);
+        expect(page.bookId, 'book');
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
@@ -382,7 +372,6 @@ void main() {
           );
           final index = switch (page) {
             AudioPage() => page.startIndex,
-            ComicReaderPage() => page.startIndex,
             _ => -1,
           };
           expect(index, savedKind == media.kind ? 1 : 0);

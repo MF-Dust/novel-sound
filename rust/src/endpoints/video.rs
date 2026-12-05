@@ -1,35 +1,19 @@
-//! Shared media helpers: CENC decryption, `/src` cache serving/pruning,
+//! Shared media helpers: CENC decryption, `/src` cache serving,
 //! spade content-key derivation, and streaming downloads.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, OnceLock};
 #[cfg(test)]
 use std::time::Duration;
 
 use base64::Engine;
-use once_cell::sync::Lazy;
 use serde_json::{Map, Value};
 #[cfg(test)]
 use tokio::io::AsyncWriteExt;
 
 #[cfg(test)]
 use crate::endpoints::base::UA_WINDOWS_BROWSER;
-
-type CacheLocks = HashMap<PathBuf, Weak<tokio::sync::Mutex<()>>>;
-static VIDEO_CACHE_LOCKS: Lazy<Mutex<CacheLocks>> = Lazy::new(|| Mutex::new(HashMap::new()));
-
-fn cache_entry_lock(path: &Path) -> Arc<tokio::sync::Mutex<()>> {
-    let key = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut locks = VIDEO_CACHE_LOCKS.lock().unwrap_or_else(|e| e.into_inner());
-    locks.retain(|_, lock| lock.strong_count() > 0);
-    if let Some(lock) = locks.get(&key).and_then(Weak::upgrade) {
-        return lock;
-    }
-    let lock = Arc::new(tokio::sync::Mutex::new(()));
-    locks.insert(key, Arc::downgrade(&lock));
-    lock
-}
 
 pub(crate) fn decode_video_model_str(s: &str) -> Option<Map<String, Value>> {
     if s.is_empty() {
@@ -179,137 +163,6 @@ pub(crate) async fn stream_download_to_file_with_cap(
     Ok(total)
 }
 
-/// Downloads the MP4, saves it to src/, and returns the served path.
-const MAX_VIDEO_CACHE_BYTES: i64 = 512 * 1024 * 1024;
-
-struct CacheEntry {
-    path: PathBuf,
-    size: u64,
-    when: std::time::SystemTime,
-}
-
-/// Serializes background prune passes: at most one runs at a time, and a
-/// request that arrives while one is running does not queue another.
-static PRUNE_LOCK: Lazy<tokio::sync::Mutex<()>> = Lazy::new(|| tokio::sync::Mutex::new(()));
-
-/// Requests a cache-eviction pass off the request path.
-///
-/// The pass walks the whole `src_dir` and stats every candidate, so it must
-/// not run on an async worker or hold up the response; it is spawned and
-/// never awaited. At most one pass runs at a time; a request that arrives
-/// while a pass is in flight is skipped (the next download schedules again).
-pub(crate) fn schedule_prune_src_cache(src_dir: &str, keep: PathBuf) {
-    schedule_prune_src_cache_with_budget(src_dir, keep, MAX_VIDEO_CACHE_BYTES);
-}
-
-fn schedule_prune_src_cache_with_budget(src_dir: &str, keep: PathBuf, max_bytes: i64) {
-    let src_dir = src_dir.to_string();
-    tokio::spawn(async move {
-        let Ok(_guard) = PRUNE_LOCK.try_lock() else {
-            return;
-        };
-        let outcome = tokio::task::spawn_blocking(move || {
-            prune_src_cache_with_budget(&src_dir, &keep, max_bytes)
-        })
-        .await;
-        if let Err(err) = outcome {
-            log::warn!("cache prune task failed: {err}");
-        }
-    });
-}
-
-/// Removes the oldest completed cached files once the cache exceeds the
-/// limit. Videos and manga images share `src_dir`, so both count toward the
-/// same budget: manga images are the content-addressed `img_<sha256>.<ext>`
-/// files, and they are evictable like videos (re-downloadable on demand).
-/// In-flight downloads (`.part` / `.tmp`) are never counted or deleted.
-fn prune_src_cache_with_budget(src_dir: &str, keep: &Path, max_bytes: i64) {
-    let Ok(entries) = std::fs::read_dir(src_dir) else {
-        return;
-    };
-    let entries: Vec<(String, PathBuf)> = entries
-        .flatten()
-        .map(|entry| {
-            (
-                entry.file_name().to_string_lossy().into_owned(),
-                entry.path(),
-            )
-        })
-        .collect();
-    let names: HashSet<&str> = entries.iter().map(|(name, _)| name.as_str()).collect();
-    // Key sidecars (`<video>.key`, P1-7) belong to their video entry: one
-    // whose video (or in-flight `.part`) is gone can never serve again.
-    for (name, path) in &entries {
-        if let Some(stem) = name.strip_suffix(".key") {
-            if !names.contains(stem) && !names.contains(format!("{stem}.part").as_str()) {
-                let video = Path::new(src_dir).join(stem);
-                let Ok(_guard) = cache_entry_lock(&video).try_lock_owned() else {
-                    continue;
-                };
-                // The directory snapshot may predate another download's commit.
-                if !video.exists() && !Path::new(src_dir).join(format!("{stem}.part")).exists() {
-                    let _ = std::fs::remove_file(path);
-                }
-            }
-        }
-    }
-    let mut items: Vec<CacheEntry> = Vec::new();
-    let mut total: i64 = 0;
-    for entry in entries.iter().map(|(name, _)| name) {
-        let name = entry.as_str();
-        if name.ends_with(".part") || name.ends_with(".tmp") {
-            continue;
-        }
-        let ext = Path::new(name)
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
-        let is_video = ext == "mp4" || ext == "m4s" || ext == "ts";
-        // Manga images are written as `img_<sha256>.<jpg|png|gif|webp>`; the
-        // `img_` prefix keeps unrelated files out of the eviction set.
-        let is_manga_image = name.starts_with("img_")
-            && (ext == "jpg" || ext == "png" || ext == "gif" || ext == "webp");
-        if !is_video && !is_manga_image {
-            continue;
-        }
-        let path = Path::new(src_dir).join(name);
-        let Ok(meta) = std::fs::metadata(&path) else {
-            continue;
-        };
-        if !meta.is_file() || meta.len() == 0 {
-            continue;
-        }
-        let when = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
-        total += meta.len() as i64;
-        items.push(CacheEntry {
-            path,
-            size: meta.len(),
-            when,
-        });
-    }
-    if total <= max_bytes {
-        return;
-    }
-    items.sort_by_key(|a| a.when);
-    for item in items {
-        if total <= max_bytes {
-            continue;
-        }
-        if item.path.as_path() == keep {
-            continue;
-        }
-        let Ok(_guard) = cache_entry_lock(&item.path).try_lock_owned() else {
-            continue;
-        };
-        if std::fs::remove_file(&item.path).is_ok() {
-            // A video's key sidecar (P1-7) is part of the entry, not a
-            // separate cache citizen.
-            let _ = std::fs::remove_file(key_sidecar_path(&item.path));
-            total -= item.size as i64;
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Encrypted on-disk video cache (P1-7)
 //
@@ -455,7 +308,7 @@ fn cenc_index_for_file(path: &Path) -> Result<Option<Arc<CencIndex>>, String> {
 /// Serves one `/src/*` request for a CENC-encrypted cache file, decrypting
 /// only the requested range. Returns `None` for anything that is not an
 /// encrypted MP4 with a sidecar key question to answer — the caller falls
-/// back to the plain static file path (clear MP4s, manga images, ...).
+/// back to the plain static file path (e.g. clear MP4s).
 pub(crate) async fn serve_src_file(
     src_dir: &str,
     rest: &str,

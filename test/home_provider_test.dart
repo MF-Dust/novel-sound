@@ -23,195 +23,6 @@ void main() {
     HomeFeedCache.hiveReady = false;
   });
 
-  test(
-    'legacy manga search stops on duplicates without a real cursor',
-    () async {
-      final offsets = <int>[];
-      final provider = NotifierProvider<HomeNotifier, HomeState>(
-        () => HomeNotifier(
-          mangaSearchLoader: ({int offset = 0}) async {
-            offsets.add(offset);
-            return [
-              SearchTab(
-                title: '漫画',
-                items: [_item('a', kind: 'manga')],
-              ),
-            ];
-          },
-        ),
-      );
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(provider.notifier);
-      await _loadTab(notifier, HomeNotifier.tabs.indexOf('漫画'));
-      await notifier.loadMore();
-      await notifier.loadMore();
-      expect(offsets, [0, 10]);
-      expect(container.read(provider).hasMore, isFalse);
-    },
-  );
-
-  for (final tabIndex in [0, HomeNotifier.tabs.indexOf('漫画')]) {
-    for (final middlePage in ['duplicate', 'empty', 'filtered']) {
-      test(
-        'manga cursor survives a $middlePage page in tab $tabIndex',
-        () async {
-          final offsets = <int>[];
-          final provider = NotifierProvider<HomeNotifier, HomeState>(
-            () => HomeNotifier(
-              homepageLoader:
-                  ({
-                    int tabType = 2,
-                    int offset = 0,
-                    String? sessionId,
-                  }) async => const HomepagePage(
-                    items: [],
-                    nextOffset: null,
-                    sessionId: null,
-                  ),
-              searchLoader: (query, {int page = 1}) async => [],
-              mangaSearchLoader: ({int offset = 0}) async {
-                offsets.add(offset);
-                return [
-                  SearchTab(
-                    title: '漫画',
-                    items: switch (offset) {
-                      0 => [_item('a', kind: 'manga')],
-                      17 => switch (middlePage) {
-                        'duplicate' => [_item('a', kind: 'manga')],
-                        'filtered' => [_item('other', kind: 'book')],
-                        _ => [],
-                      },
-                      _ => [_item('b', kind: 'manga')],
-                    },
-                    hasMore: offset != 23,
-                    nextOffset: offset == 0 ? 17 : 23,
-                  ),
-                ];
-              },
-            ),
-          );
-          final container = ProviderContainer();
-          addTearDown(container.dispose);
-          final notifier = container.read(provider.notifier);
-          await _loadTab(notifier, tabIndex);
-          await notifier.loadMore();
-          expect(container.read(provider).items.map((item) => item.id), ['a']);
-          expect(container.read(provider).hasMore, isTrue);
-          await notifier.loadMore();
-          expect(container.read(provider).items.map((item) => item.id), [
-            'a',
-            'b',
-          ]);
-          await notifier.loadMore();
-          expect(offsets, [0, 17, 23]);
-          expect(container.read(provider).hasMore, isFalse);
-        },
-      );
-    }
-  }
-
-  for (final nextOffset in [null, -1, 0, 17]) {
-    test(
-      'manga stops on an invalid cursor or explicit exhaustion ($nextOffset)',
-      () async {
-        final offsets = <int>[];
-        final provider = NotifierProvider<HomeNotifier, HomeState>(
-          () => HomeNotifier(
-            mangaSearchLoader: ({int offset = 0}) async {
-              offsets.add(offset);
-              return [
-                SearchTab(
-                  title: '漫画',
-                  items: [_item('a', kind: 'manga')],
-                  hasMore: nextOffset != 17,
-                  nextOffset: nextOffset,
-                ),
-              ];
-            },
-          ),
-        );
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
-        final notifier = container.read(provider.notifier);
-        await _loadTab(notifier, HomeNotifier.tabs.indexOf('漫画'));
-        await notifier.loadMore();
-        expect(offsets, [0]);
-        expect(container.read(provider).hasMore, isFalse);
-      },
-    );
-  }
-
-  test('manga continues after an empty first page', () async {
-    final offsets = <int>[];
-    final provider = NotifierProvider<HomeNotifier, HomeState>(
-      () => HomeNotifier(
-        mangaSearchLoader: ({int offset = 0}) async {
-          offsets.add(offset);
-          return [
-            SearchTab(
-              title: '漫画',
-              items: offset == 0 ? [] : [_item('a', kind: 'manga')],
-              hasMore: offset == 0,
-              nextOffset: 17,
-            ),
-          ];
-        },
-      ),
-    );
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final notifier = container.read(provider.notifier);
-    await _loadTab(notifier, HomeNotifier.tabs.indexOf('漫画'));
-    expect(container.read(provider).hasMore, isTrue);
-    await notifier.loadMore();
-    expect(offsets, [0, 17]);
-    expect(container.read(provider).items.map((item) => item.id), ['a']);
-  });
-
-  for (final tabIndex in [0, HomeNotifier.tabs.indexOf('漫画')]) {
-    test(
-      'tab $tabIndex loads and pages actual manga results independently',
-      () async {
-        final requests = <int>[];
-        final provider = NotifierProvider<HomeNotifier, HomeState>(
-          () => HomeNotifier(
-            homepageLoader:
-                ({int tabType = 2, int offset = 0, String? sessionId}) async =>
-                    const HomepagePage(
-                      items: [],
-                      nextOffset: null,
-                      sessionId: null,
-                    ),
-            searchLoader: (query, {int page = 1}) async {
-              expect(query, isNot('漫画'));
-              return [];
-            },
-            mangaSearchLoader: ({int offset = 0}) async {
-              requests.add(offset);
-              return [
-                SearchTab(
-                  title: '漫画',
-                  items: [_item('manga-$offset', kind: 'manga')],
-                ),
-              ];
-            },
-          ),
-        );
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
-        final notifier = container.read(provider.notifier);
-        await _loadTab(notifier, tabIndex);
-        await notifier.loadMore();
-        expect(requests, [0, 10]);
-        expect(container.read(provider).items.map((item) => item.id), [
-          'manga-0',
-          'manga-10',
-        ]);
-      },
-    );
-  }
-
   for (final tabIndex in [0, 1]) {
     final tabName = HomeNotifier.tabs[tabIndex];
     for (final initiallyEmpty in [false, true]) {
@@ -869,7 +680,6 @@ void main() {
                   );
                 },
             searchLoader: (query, {int page = 1}) async => [],
-            mangaSearchLoader: ({int offset = 0}) async => [],
           ),
         );
         final container = ProviderContainer();
@@ -877,12 +687,12 @@ void main() {
         final notifier = container.read(provider.notifier);
         // 首屏「推荐」= tab_type 2。
         await notifier.load();
-        for (final index in [2, 3, 4, 8, 10]) {
+        for (final index in [2, 3, 4, 8, 9]) {
           notifier.selectTab(index);
           await _flushMicrotasks();
         }
 
-        expect(requested, [2, 11, 12, 5, 9, 15]);
+        expect(requested, [2, 11, 12, 5, 31, 15]);
       },
     );
 
@@ -904,7 +714,6 @@ void main() {
                       ],
                     ),
             searchLoader: (query, {int page = 1}) async => [],
-            mangaSearchLoader: ({int offset = 0}) async => [],
           ),
         );
         final container = ProviderContainer();
@@ -927,7 +736,7 @@ void main() {
           kind: 'book',
           tabType: null,
         ));
-        expect(notifier.identityOf(2), (name: '漫画', kind: 'manga', tabType: 9));
+        expect(container.read(provider).tabs.map((tab) => tab.type), [2, 0]);
       },
     );
 
@@ -950,7 +759,6 @@ void main() {
                   );
                 },
             searchLoader: (query, {int page = 1}) async => [],
-            mangaSearchLoader: ({int offset = 0}) async => [],
           ),
         );
         final container = ProviderContainer();
@@ -981,7 +789,6 @@ void main() {
           return completer.future;
         },
         searchLoader: (query, {int page = 1}) async => [],
-        mangaSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
@@ -1022,7 +829,6 @@ void main() {
           return completer.future;
         },
         searchLoader: (query, {int page = 1}) async => [],
-        mangaSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
@@ -1068,7 +874,6 @@ void main() {
               );
             },
         searchLoader: (query, {int page = 1}) async => [],
-        mangaSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();
@@ -1102,7 +907,6 @@ void main() {
               );
             },
         searchLoader: (query, {int page = 1}) async => [],
-        mangaSearchLoader: ({int offset = 0}) async => [],
       ),
     );
     final container = ProviderContainer();

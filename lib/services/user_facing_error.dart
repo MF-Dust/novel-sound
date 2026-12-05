@@ -8,7 +8,7 @@ import 'backend_transport.dart';
 
 final _hasCuratedText = RegExp(r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]');
 
-/// The message a content page (search, ranks, author, comic, home, detail)
+/// The message a content page (search, ranks, author, home, detail)
 /// shows when a load fails. Raw exceptions can carry signed URLs or backend
 /// response bodies — the rule playback_issue.dart states for the player holds
 /// everywhere: they must never become the on-screen text. A plain English

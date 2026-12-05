@@ -12,7 +12,7 @@ import '../home/home_media_card.dart';
 
 /// 类型 · 进度 · 最近打开日期；缺的项直接省略。
 ///
-/// 进度按媒介换量词：听书「集」、漫画「话」、短剧 / 漫剧「集」、其余「章」。
+/// 进度按媒介换量词：听书 / 短剧 / 漫剧「集」，其余「章」。
 String mineTopBookMeta(Map<String, dynamic> entry) {
   final kind = entry['kind']?.toString() ?? 'book';
   final episode = (entry['episode'] as num?)?.toInt();
@@ -27,7 +27,6 @@ String mineTopBookMeta(Map<String, dynamic> entry) {
 
 String _progressLabel(String kind, int episode) => switch (kind) {
   'audio' => '听到第${episode + 1}集',
-  'manga' => '看到第${episode + 1}话',
   'video' || 'manju' => '看到第${episode + 1}集',
   _ => '读到第${episode + 1}章',
 };

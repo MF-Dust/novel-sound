@@ -462,7 +462,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                   setState(() => _helpExpanded = value),
               children: [
                 Text(
-                  '包含在线小说、听书和漫画的收藏、已保存进度与书架分组。\n\n'
+                  '包含在线小说和听书的收藏、已保存进度与书架分组。旧版漫画记录仍随备份保留。\n\n'
                   '本地 TXT / EPUB 原文件、下载缓存、阅读时长、划线和应用设置需另行保留。\n\n'
                   '导出前请退出阅读或暂停播放，让当前进度保存；更换设备时传输备份文件，再在这里恢复。',
                   style: muted.copyWith(fontSize: 13),

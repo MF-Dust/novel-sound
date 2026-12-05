@@ -16,9 +16,7 @@ import 'package:fqapp/widgets/home/home_rank_shelf.dart';
 import 'package:fqapp/widgets/home/home_skeleton.dart';
 
 void main() {
-  testWidgets('manga and audio tabs show the matching feed after insertion', (
-    tester,
-  ) async {
+  testWidgets('the audio tab shows the matching feed', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 850));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
@@ -62,7 +60,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final label in ['漫画', '听书']) {
+    for (final label in ['听书']) {
       final index = HomeNotifier.tabs.indexOf(label);
       final tab = find.byKey(ValueKey('home_category_$index'));
       await tester.ensureVisible(tab);

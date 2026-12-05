@@ -11,7 +11,7 @@ import 'home_design.dart';
 ///
 /// [scrollable] 为 true 时按 [alignment] 定位（默认居中）并可垂直滚动，
 /// 用于替页面承担滚动：内容区夹在 tab / chip 下面、高度有限时，窄屏大字号
-/// 下的动作按钮仍可达。之前榜单、缓存、日志、漫画和书评弹层各包了一层
+/// 下的动作按钮仍可达。之前榜单、缓存、日志和书评弹层各包了一层
 /// `Center(SingleChildScrollView(...))`，统一收敛到这里。
 class HomeStateView extends StatelessWidget {
   const HomeStateView({

@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 /// The app's single image cache.
 ///
-/// Covers, posters, avatars and comic pages all share one budgeted store
+/// Covers, posters and avatars all share one budgeted store
 /// instead of `DefaultCacheManager`'s defaults (200 objects / 30 days):
 /// 2000 entries, 30 days, and a 256 MiB byte budget that a maintenance sweep
 /// enforces by deleting the least recently modified files. A swept file leaves

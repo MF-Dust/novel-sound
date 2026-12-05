@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 const Map<String, List<Color>> homeFallbackCoverGradients = {
   'video': [Color(0xFF734740), Color(0xFF242428)],
   'manju': [Color(0xFF8B557E), Color(0xFF35283D)],
-  'manga': [Color(0xFF6F6887), Color(0xFF343349)],
   'audio': [Color(0xFF426C78), Color(0xFF233B42)],
 };
 

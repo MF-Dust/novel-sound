@@ -23,7 +23,9 @@ class _FakeBookmarks extends ReaderBookmarkStore {
   List<ReaderBookmark> records = [];
 
   @override
-  Future<List<ReaderBookmark>> loadAll({bool failWhenUnavailable = true}) async {
+  Future<List<ReaderBookmark>> loadAll({
+    bool failWhenUnavailable = true,
+  }) async {
     final sorted = List<ReaderBookmark>.of(records)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return sorted;
@@ -42,10 +44,7 @@ class _FakeUnderlines extends ReaderUnderlineStore {
 
   @override
   Future<
-    ({
-      List<ReaderUnderline> paragraphs,
-      List<ReaderRangeUnderline> ranges,
-    })
+    ({List<ReaderUnderline> paragraphs, List<ReaderRangeUnderline> ranges})
   >
   loadAll({bool failWhenUnavailable = true}) async {
     final p = List<ReaderUnderline>.of(paragraphs)
@@ -110,59 +109,62 @@ void main() {
     expect(prefs.value, 0);
   });
 
-  test('ReaderBookmarkStore and ReaderUnderlineStore loadAll across books', () async {
-    final bookmarkStore = ReaderBookmarkStore(hive: Hive);
-    final underlineStore = ReaderUnderlineStore(hive: Hive);
-    ReaderBookmarkStore.hiveReady = true;
-    ReaderUnderlineStore.hiveReady = true;
+  test(
+    'ReaderBookmarkStore and ReaderUnderlineStore loadAll across books',
+    () async {
+      final bookmarkStore = ReaderBookmarkStore(hive: Hive);
+      final underlineStore = ReaderUnderlineStore(hive: Hive);
+      ReaderBookmarkStore.hiveReady = true;
+      ReaderUnderlineStore.hiveReady = true;
 
-    await bookmarkStore.add(
-      const ReaderBookmark(
-        bookId: 'book-a',
-        chapterId: 'c1',
-        title: '第一章',
-        text: '书签摘录甲',
-        sourceOffset: 10,
-        createdAt: 1000,
-      ),
-    );
-    await bookmarkStore.add(
-      const ReaderBookmark(
-        bookId: 'book-b',
-        chapterId: 'c2',
-        title: '第二章',
-        text: '书签摘录乙',
-        sourceOffset: 20,
-        createdAt: 3000,
-      ),
-    );
-    await underlineStore.add(
-      const ReaderUnderline(
-        bookId: 'book-a',
-        chapterId: 'c1',
-        blockIndex: 1,
-        text: '段落划线甲',
-        createdAt: 2000,
-      ),
-    );
-    await underlineStore.addRange(
-      const ReaderRangeUnderline(
-        bookId: 'book-b',
-        chapterId: 'c2',
-        start: 5,
-        end: 15,
-        text: '选文划线乙',
-        createdAt: 4000,
-      ),
-    );
+      await bookmarkStore.add(
+        const ReaderBookmark(
+          bookId: 'book-a',
+          chapterId: 'c1',
+          title: '第一章',
+          text: '书签摘录甲',
+          sourceOffset: 10,
+          createdAt: 1000,
+        ),
+      );
+      await bookmarkStore.add(
+        const ReaderBookmark(
+          bookId: 'book-b',
+          chapterId: 'c2',
+          title: '第二章',
+          text: '书签摘录乙',
+          sourceOffset: 20,
+          createdAt: 3000,
+        ),
+      );
+      await underlineStore.add(
+        const ReaderUnderline(
+          bookId: 'book-a',
+          chapterId: 'c1',
+          blockIndex: 1,
+          text: '段落划线甲',
+          createdAt: 2000,
+        ),
+      );
+      await underlineStore.addRange(
+        const ReaderRangeUnderline(
+          bookId: 'book-b',
+          chapterId: 'c2',
+          start: 5,
+          end: 15,
+          text: '选文划线乙',
+          createdAt: 4000,
+        ),
+      );
 
-    final allBookmarks = await bookmarkStore.loadAll();
-    expect(allBookmarks.map((e) => e.bookId), ['book-b', 'book-a']);
+      final allBookmarks = await bookmarkStore.loadAll();
+      expect(allBookmarks.map((e) => e.bookId), ['book-b', 'book-a']);
 
-    final allUnderlines = await underlineStore.loadAll();
-    expect(allUnderlines.paragraphs.single.text, '段落划线甲');
-    expect(allUnderlines.ranges.single.text, '选文划线乙');
-  });
+      final allUnderlines = await underlineStore.loadAll();
+      expect(allUnderlines.paragraphs.single.text, '段落划线甲');
+      expect(allUnderlines.ranges.single.text, '选文划线乙');
+    },
+  );
 
   testWidgets(
     'Archive MinePage shows live identity metrics, recent reading, goal picker, and sync/notes entries',
@@ -212,7 +214,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('本地阅读档案 · 小说、漫画与听书'), findsOneWidget);
+      expect(find.text('本地阅读档案 · 小说与听书'), findsOneWidget);
       expect(find.textContaining('短剧'), findsNothing);
       expect(find.byKey(const ValueKey('mine-identity-today')), findsOneWidget);
       expect(find.byKey(const ValueKey('mine-identity-shelf')), findsOneWidget);
@@ -270,214 +272,222 @@ void main() {
     },
   );
 
-  testWidgets('Archive MineEntries navigates to MultiDeviceSyncPage and MyNotesPage', (
-    tester,
-  ) async {
-    final observer = _RouteObserver();
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(
-      MaterialApp(navigatorObservers: [observer], home: const MinePage()),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Archive MineEntries navigates to MultiDeviceSyncPage and MyNotesPage',
+    (tester) async {
+      final observer = _RouteObserver();
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      await tester.pumpWidget(
+        MaterialApp(navigatorObservers: [observer], home: const MinePage()),
+      );
+      await tester.pumpAndSettle();
 
-    final syncEntry = find.byKey(const ValueKey('mine-sync'));
-    await tester.scrollUntilVisible(syncEntry, 120);
-    await tester.ensureVisible(syncEntry);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: syncEntry, matching: find.text('多端同步')),
-    );
-    await tester.pump();
-    final ctx = tester.element(find.byType(MinePage));
-    expect(
-      (observer.lastRoute! as MaterialPageRoute).builder(ctx),
-      isA<MultiDeviceSyncPage>(),
-    );
+      final syncEntry = find.byKey(const ValueKey('mine-sync'));
+      await tester.scrollUntilVisible(syncEntry, 120);
+      await tester.ensureVisible(syncEntry);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: syncEntry, matching: find.text('多端同步')),
+      );
+      await tester.pump();
+      final ctx = tester.element(find.byType(MinePage));
+      expect(
+        (observer.lastRoute! as MaterialPageRoute).builder(ctx),
+        isA<MultiDeviceSyncPage>(),
+      );
 
-    await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byType(MultiDeviceSyncPage))).pop();
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(MultiDeviceSyncPage))).pop();
+      await tester.pumpAndSettle();
 
-    final notesEntry = find.byKey(const ValueKey('mine-notes'));
-    await tester.scrollUntilVisible(notesEntry, 120);
-    await tester.ensureVisible(notesEntry);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: notesEntry, matching: find.text('书签与划线')),
-    );
-    await tester.pump();
-    expect(
-      (observer.lastRoute! as MaterialPageRoute).builder(ctx),
-      isA<MyNotesPage>(),
-    );
-  });
+      final notesEntry = find.byKey(const ValueKey('mine-notes'));
+      await tester.scrollUntilVisible(notesEntry, 120);
+      await tester.ensureVisible(notesEntry);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: notesEntry, matching: find.text('书签与划线')),
+      );
+      await tester.pump();
+      expect(
+        (observer.lastRoute! as MaterialPageRoute).builder(ctx),
+        isA<MyNotesPage>(),
+      );
+    },
+  );
 
-  testWidgets('Classic MinePage shows updated copy, goal strip, and new entries', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(400, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+  testWidgets(
+    'Classic MinePage shows updated copy, goal strip, and new entries',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.createTheme(
-          Brightness.light,
-          style: AppThemeStyle.classic,
-        ),
-        home: const MinePage(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('读书、听书、看漫的时长都会记在这里'), findsOneWidget);
-    expect(find.byKey(const ValueKey('classic-mine-goal-strip')), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('classic-mine-notes')),
-      200,
-    );
-    expect(find.byKey(const ValueKey('classic-mine-sync')), findsOneWidget);
-    expect(find.byKey(const ValueKey('classic-mine-notes')), findsOneWidget);
-  });
-
-  testWidgets('MyNotesPage filters, searches, copies, opens, and deletes notes', (
-    tester,
-  ) async {
-    final bookmarks = _FakeBookmarks()
-      ..records = [
-        const ReaderBookmark(
-          bookId: 'b1',
-          chapterId: 'c1',
-          title: '第一章 风起',
-          text: '书签摘录内容',
-          sourceOffset: 12,
-          createdAt: 2000,
-        ),
-      ];
-    final underlines = _FakeUnderlines()
-      ..paragraphs = [
-        const ReaderUnderline(
-          bookId: 'b2',
-          chapterId: 'c9',
-          blockIndex: 4,
-          text: '段落划线佳句',
-          createdAt: 3000,
-        ),
-      ]
-      ..ranges = [
-        const ReaderRangeUnderline(
-          bookId: 'b1',
-          chapterId: 'c2',
-          start: 1,
-          end: 8,
-          text: '选文划线片段',
-          createdAt: 1000,
-        ),
-      ];
-
-    await tester.runAsync(() async {
-      await ShelfStore.instance.add(
-        MediaItem(
-          id: 'b1',
-          title: '山海经笔记',
-          cover: '',
-          author: '',
-          badge: '',
-          ep: '',
-          kind: 'book',
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.createTheme(
+            Brightness.light,
+            style: AppThemeStyle.classic,
+          ),
+          home: const MinePage(),
         ),
       );
-      await ShelfStore.instance.add(
-        MediaItem(
-          id: 'b2',
-          title: '长安十二时辰',
-          cover: '',
-          author: '',
-          badge: '',
-          ep: '',
-          kind: 'book',
-        ),
-      );
-    });
+      await tester.pumpAndSettle();
 
-    final clipboardLog = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          clipboardLog.add('${(call.arguments as Map)['text']}');
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      expect(find.text('读书、听书、看漫的时长都会记在这里'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('classic-mine-goal-strip')),
+        findsOneWidget,
+      );
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('classic-mine-notes')),
+        200,
+      );
+      expect(find.byKey(const ValueKey('classic-mine-sync')), findsOneWidget);
+      expect(find.byKey(const ValueKey('classic-mine-notes')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MyNotesPage filters, searches, copies, opens, and deletes notes',
+    (tester) async {
+      final bookmarks = _FakeBookmarks()
+        ..records = [
+          const ReaderBookmark(
+            bookId: 'b1',
+            chapterId: 'c1',
+            title: '第一章 风起',
+            text: '书签摘录内容',
+            sourceOffset: 12,
+            createdAt: 2000,
+          ),
+        ];
+      final underlines = _FakeUnderlines()
+        ..paragraphs = [
+          const ReaderUnderline(
+            bookId: 'b2',
+            chapterId: 'c9',
+            blockIndex: 4,
+            text: '段落划线佳句',
+            createdAt: 3000,
+          ),
+        ]
+        ..ranges = [
+          const ReaderRangeUnderline(
+            bookId: 'b1',
+            chapterId: 'c2',
+            start: 1,
+            end: 8,
+            text: '选文划线片段',
+            createdAt: 1000,
+          ),
+        ];
+
+      await tester.runAsync(() async {
+        await ShelfStore.instance.add(
+          MediaItem(
+            id: 'b1',
+            title: '山海经笔记',
+            cover: '',
+            author: '',
+            badge: '',
+            ep: '',
+            kind: 'book',
+          ),
+        );
+        await ShelfStore.instance.add(
+          MediaItem(
+            id: 'b2',
+            title: '长安十二时辰',
+            cover: '',
+            author: '',
+            badge: '',
+            ep: '',
+            kind: 'book',
+          ),
+        );
+      });
+
+      final clipboardLog = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
-        null,
-      ),
-    );
-
-    final observer = _RouteObserver();
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    await tester.pumpWidget(
-      MaterialApp(
-        navigatorObservers: [observer],
-        home: MyNotesPage(
-          bookmarkStore: bookmarks,
-          underlineStore: underlines,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboardLog.add('${(call.arguments as Map)['text']}');
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
 
-    expect(find.text('共 3 条 · 书签 1 · 划线 2'), findsOneWidget);
-    expect(find.text('山海经笔记'), findsNWidgets(2));
-    expect(find.text('长安十二时辰'), findsOneWidget);
+      final observer = _RouteObserver();
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [observer],
+          home: MyNotesPage(
+            bookmarkStore: bookmarks,
+            underlineStore: underlines,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Filter to bookmarks only.
-    await tester.tap(find.byKey(const ValueKey('my-notes-filter-bookmarks')));
-    await tester.pumpAndSettle();
-    expect(find.text('书签摘录内容'), findsOneWidget);
-    expect(find.text('段落划线佳句'), findsNothing);
+      expect(find.text('共 3 条 · 书签 1 · 划线 2'), findsOneWidget);
+      expect(find.text('山海经笔记'), findsNWidgets(2));
+      expect(find.text('长安十二时辰'), findsOneWidget);
 
-    // Filter to underlines and search.
-    await tester.tap(find.byKey(const ValueKey('my-notes-filter-underlines')));
-    await tester.pumpAndSettle();
-    expect(find.text('段落划线佳句'), findsOneWidget);
-    expect(find.text('选文划线片段'), findsOneWidget);
+      // Filter to bookmarks only.
+      await tester.tap(find.byKey(const ValueKey('my-notes-filter-bookmarks')));
+      await tester.pumpAndSettle();
+      expect(find.text('书签摘录内容'), findsOneWidget);
+      expect(find.text('段落划线佳句'), findsNothing);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('my-notes-search')),
-      '长安',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('段落划线佳句'), findsOneWidget);
-    expect(find.text('选文划线片段'), findsNothing);
+      // Filter to underlines and search.
+      await tester.tap(
+        find.byKey(const ValueKey('my-notes-filter-underlines')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('段落划线佳句'), findsOneWidget);
+      expect(find.text('选文划线片段'), findsOneWidget);
 
-    // Copy note text.
-    await tester.tap(find.text('复制'));
-    await tester.pumpAndSettle();
-    expect(clipboardLog, ['段落划线佳句']);
+      await tester.enterText(
+        find.byKey(const ValueKey('my-notes-search')),
+        '长安',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('段落划线佳句'), findsOneWidget);
+      expect(find.text('选文划线片段'), findsNothing);
 
-    // Delete note with confirmation.
-    await tester.tap(find.byTooltip('删除笔记'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('删除'));
-    await tester.pumpAndSettle();
-    expect(underlines.paragraphs, isEmpty);
-    expect(find.text('没有匹配的记录'), findsOneWidget);
+      // Copy note text.
+      await tester.tap(find.text('复制'));
+      await tester.pumpAndSettle();
+      expect(clipboardLog, ['段落划线佳句']);
 
-    // Clear search & switch to all, open remaining book.
-    await tester.tap(find.byTooltip('清空搜索'));
-    await tester.tap(find.byKey(const ValueKey('my-notes-filter-all')));
-    await tester.pumpAndSettle();
-    final openBtn = find.text('打开书籍').first;
-    final ctx = tester.element(find.byType(MyNotesPage));
-    await tester.tap(openBtn);
-    await tester.pump();
-    final page =
-        (observer.lastRoute! as MaterialPageRoute).builder(ctx) as DetailPage;
-    expect(page.item.id, 'b1');
-  });
+      // Delete note with confirmation.
+      await tester.tap(find.byTooltip('删除笔记'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除'));
+      await tester.pumpAndSettle();
+      expect(underlines.paragraphs, isEmpty);
+      expect(find.text('没有匹配的记录'), findsOneWidget);
+
+      // Clear search & switch to all, open remaining book.
+      await tester.tap(find.byTooltip('清空搜索'));
+      await tester.tap(find.byKey(const ValueKey('my-notes-filter-all')));
+      await tester.pumpAndSettle();
+      final openBtn = find.text('打开书籍').first;
+      final ctx = tester.element(find.byType(MyNotesPage));
+      await tester.tap(openBtn);
+      await tester.pump();
+      final page =
+          (observer.lastRoute! as MaterialPageRoute).builder(ctx) as DetailPage;
+      expect(page.item.id, 'b1');
+    },
+  );
 }

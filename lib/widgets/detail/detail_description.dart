@@ -12,7 +12,7 @@ import 'detail_states.dart';
 /// expand/collapse control.
 ///
 /// The heading is a plain `简介` on every kind: the old `书籍简介` read as
-/// nonsense on audio and manga. 档案 keeps the `01 / SYNOPSIS` archive heading;
+/// nonsense on audio. 档案 keeps the `01 / SYNOPSIS` archive heading;
 /// 经典 uses the old 15sp text header, so the classic phone detail page and the
 /// Windows desktop column follow the selected style.
 class DetailDescription extends StatefulWidget {

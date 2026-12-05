@@ -40,7 +40,6 @@ pub fn match_rest_path(path: &str, query: &Params) -> Option<RouteMatch> {
         }),
         "audio" => match_audio(tail, query),
         "authors" => match_authors(tail, query),
-        "manga" => match_manga(tail, query),
         "recommend" => match_recommend(tail, query),
         "rank" => match_rank(tail, query),
         "articles" => match_articles(tail, query),
@@ -349,18 +348,6 @@ fn match_authors(parts: &[&str], q: &Params) -> Option<RouteMatch> {
         });
     }
     None
-}
-
-fn match_manga(parts: &[&str], q: &Params) -> Option<RouteMatch> {
-    if parts.is_empty() {
-        return None;
-    }
-    let mut p = q.clone();
-    p.set("item_ids", parts[0]);
-    Some(RouteMatch {
-        api: "manga",
-        params: p,
-    })
 }
 
 fn match_recommend(parts: &[&str], q: &Params) -> Option<RouteMatch> {

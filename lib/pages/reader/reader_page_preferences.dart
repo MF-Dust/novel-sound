@@ -26,8 +26,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
       _setDesktopSidebarOpen(!_preferences.desktopSidebarOpen);
 
   /// 阅读器自己的书架条目（issue #103）：详情页传了原 item 就用它，否则按本页
-  /// 已有的书籍字段兜底。书架 key 是 `kind:id`，这里固定 'book'——漫画走自己的
-  /// 阅读器（kind 'manga'），两者在书架上本就是两条。
+  /// 已有的书籍字段兜底。书架 key 是 `kind:id`，这里固定 'book'。
   MediaItem get _shelfEntry =>
       widget.shelfItem ??
       MediaItem(

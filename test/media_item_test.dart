@@ -692,49 +692,44 @@ void main() {
     }
   });
 
-  test(
-    'parses the real manga genre pair in raw and wrapped search results',
-    () {
-      for (final codes in [
-        [1, 110],
-        ['1', '110'],
+  test('filters manga cards out of mixed search responses', () {
+    for (final codes in [
+      [1, 110],
+      ['1', '110'],
+    ]) {
+      final raw = {
+        'code': 0,
+        'search_tabs': [
+          {
+            'title': '综合',
+            'tab_type': 1,
+            'data': [
+              {
+                'book_data': [
+                  {
+                    'book_id': '7113804239352105991',
+                    'book_name': '我在精神病院学斩神',
+                    'category': '都市脑洞',
+                    'genre': codes[0],
+                    'genre_type': codes[1],
+                    'is_ebook': '1',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      for (final payload in [
+        raw,
+        {'code': 200, 'data': raw},
       ]) {
-        final raw = {
-          'code': 0,
-          'search_tabs': [
-            {
-              'title': '漫画',
-              'tab_type': 8,
-              'data': [
-                {
-                  'book_data': [
-                    {
-                      'book_id': '7113804239352105991',
-                      'book_name': '我在精神病院学斩神',
-                      'category': '都市脑洞',
-                      'genre': codes[0],
-                      'genre_type': codes[1],
-                      'is_ebook': '1',
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        };
-        for (final payload in [
-          raw,
-          {'code': 200, 'data': raw},
-        ]) {
-          final tab = parseSearchTabs(payload).single;
-          expect(tab.title, '漫画');
-          expect(tab.items.single.kind, 'manga');
-          expect(tab.items.single.id, '7113804239352105991');
-          expect(tab.items.single.title, '我在精神病院学斩神');
-        }
+        final tab = parseSearchTabs(payload).single;
+        expect(tab.title, '综合');
+        expect(tab.items, isEmpty);
       }
-    },
-  );
+    }
+  });
 
   test('publication genres and comic-themed novel titles stay books', () {
     for (final raw in [
@@ -766,9 +761,8 @@ void main() {
         'data': {
           'search_tabs': [
             {
-              // The backend fills empty tabs with unfiltered general hits.
-              'title': '漫画',
-              'tab_type': 8,
+              'title': '综合',
+              'tab_type': 1,
               'data': [
                 {'book_data': raw},
               ],

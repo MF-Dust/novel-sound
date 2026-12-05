@@ -66,7 +66,7 @@ class ArchiveShelfEntry {
 
   /// `作者 · 状态`, or `作者 · 全 N 集` for video entries.
   ///
-  /// fqapp video/manga records do not always store a bare episode count:
+  /// fqapp video records do not always store a bare episode count:
   /// `series_detail_page` writes `episodeLabel` (`全66集`) and `drama_page`
   /// writes `共 N 集`. Only a pure number gets the `全 N 集` wrapper; any other
   /// label is shown verbatim so it never becomes `全全12集集`.
@@ -131,7 +131,6 @@ String? archiveSourceLabel(MediaItem item, {required bool local}) {
   return switch (item.kind) {
     'video' => '短剧',
     'manju' => '漫剧',
-    'manga' => '漫画',
     'audio' => '听书',
     _ => '番茄',
   };

@@ -7,7 +7,7 @@ import 'package:fqapp/services/api_client.dart';
 /// 「全部」降级混排页的等价性基线：首次页（推荐流不可用）与翻页共用同一
 /// 份「多源搜索 + 交错 + 组装」实现，锁定结果顺序、跨页去重、分页游标与错误透传。
 void main() {
-  test('降级首屏按 漫画→听书 交错每个来源', () async {
+  test('推荐流不可用时首屏仍显示听书', () async {
     final provider = _provider(
       homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async => switch (query) {
@@ -22,18 +22,6 @@ void main() {
         ],
         _ => const <SearchTab>[],
       },
-      mangaSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫画',
-          items: [
-            _item('g1', kind: 'manga'),
-            _item('g2', kind: 'manga'),
-            _item('g3', kind: 'manga'),
-          ],
-          hasMore: true,
-          nextOffset: 17,
-        ),
-      ],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -42,13 +30,12 @@ void main() {
 
     final state = container.read(provider);
     expect(state.error, isNull);
-    expect(state.items.map((item) => item.id), ['g1', 'a1', 'g2', 'a2', 'g3']);
+    expect(state.items.map((item) => item.id), ['a1', 'a2']);
     expect(state.hasMore, isTrue);
   });
 
   test('翻页沿用首屏游标并把第二页交错追加（跨页去重）', () async {
     final audioOffsets = <int>[];
-    final mangaOffsets = <int>[];
     final provider = _provider(
       homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async => const <SearchTab>[],
@@ -63,37 +50,18 @@ void main() {
           ),
         ];
       },
-      mangaSearchLoader: ({int offset = 0}) async {
-        mangaOffsets.add(offset);
-        return [
-          SearchTab(
-            title: '漫画',
-            items: offset == 0
-                ? [_item('g1', kind: 'manga')]
-                : [_item('g2', kind: 'manga'), _item('g1', kind: 'manga')],
-            hasMore: offset == 0,
-            nextOffset: offset == 0 ? 17 : null,
-          ),
-        ];
-      },
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(provider.notifier);
 
     await notifier.load();
-    expect(container.read(provider).items.map((item) => item.id), ['g1', 'a1']);
+    expect(container.read(provider).items.map((item) => item.id), ['a1']);
 
     await notifier.loadMore();
 
     expect(audioOffsets, [0, 10]);
-    expect(mangaOffsets, [0, 17]);
-    expect(container.read(provider).items.map((item) => item.id), [
-      'g1',
-      'a1',
-      'g2',
-      'a2',
-    ]);
+    expect(container.read(provider).items.map((item) => item.id), ['a1', 'a2']);
 
     await notifier.loadMore();
     expect(audioOffsets, [0, 10], reason: 'has_more=false 后不得重复拉听书旧页');
@@ -129,12 +97,6 @@ void main() {
               ),
             ]
           : const <SearchTab>[],
-      mangaSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫画',
-          items: [_item('g1', kind: 'manga')],
-        ),
-      ],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -150,7 +112,6 @@ void main() {
     expect(container.read(provider).items.map((item) => item.id), [
       'b1',
       'b2',
-      'g1',
       'a1',
     ]);
   });
@@ -174,21 +135,13 @@ void main() {
           _ => const <SearchTab>[],
         };
       },
-      mangaSearchLoader: ({int offset = 0}) async => [
-        SearchTab(
-          title: '漫画',
-          items: [_item('g1', kind: 'manga')],
-          hasMore: true,
-          nextOffset: 17,
-        ),
-      ],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(provider.notifier);
 
     await notifier.load();
-    expect(container.read(provider).items.map((item) => item.id), ['g1', 'a1']);
+    expect(container.read(provider).items.map((item) => item.id), ['a1']);
     expect(novelPages, [1]);
 
     await notifier.loadMore();
@@ -201,7 +154,6 @@ void main() {
       homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async =>
           throw StateError('$query 搜索失败'),
-      mangaSearchLoader: ({int offset = 0}) async => throw StateError('漫画搜索失败'),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -227,7 +179,6 @@ void main() {
               ]
             : const <SearchTab>[];
       },
-      mangaSearchLoader: ({int offset = 0}) async => throw StateError('漫画搜索失败'),
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -243,7 +194,6 @@ void main() {
     final provider = _provider(
       homepageLoader: _failingHomepage('推荐流不可用'),
       searchLoader: (query, {int page = 1}) async => const <SearchTab>[],
-      mangaSearchLoader: ({int offset = 0}) async => const <SearchTab>[],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -269,7 +219,6 @@ void main() {
         if (query == '小说') throw StateError('小说搜索失败');
         return const <SearchTab>[];
       },
-      mangaSearchLoader: ({int offset = 0}) async => const <SearchTab>[],
     );
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -291,13 +240,11 @@ NotifierProvider<HomeNotifier, HomeState> _provider({
   required HomepageLoader homepageLoader,
   required SearchTabsLoader searchLoader,
   CategorySearchLoader? audioSearchLoader,
-  required CategorySearchLoader mangaSearchLoader,
 }) => NotifierProvider<HomeNotifier, HomeState>(
   () => HomeNotifier(
     homepageLoader: homepageLoader,
     searchLoader: searchLoader,
     audioSearchLoader: audioSearchLoader,
-    mangaSearchLoader: mangaSearchLoader,
   ),
 );
 

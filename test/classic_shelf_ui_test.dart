@@ -184,9 +184,9 @@ void main() {
     });
 
     for (final (width, scale, columns) in [
-      (360.0, 1.0, 4),
-      (320.0, 1.0, 4),
-      (360.0, 2.0, 4),
+      (360.0, 1.0, 3),
+      (320.0, 1.0, 3),
+      (360.0, 2.0, 3),
     ]) {
       testWidgets(
         'shelf filters fit $columns columns at $width dp and ${scale}x',
@@ -200,7 +200,7 @@ void main() {
           await tester.pumpAndSettle();
 
           final chips = [
-            for (final kind in ['all', 'book', 'manga', 'audio'])
+            for (final kind in ['all', 'book', 'audio'])
               find.byKey(Key('library-shelf-kind-$kind')),
           ];
           final bounds = chips.map(tester.getRect).toList();
@@ -261,7 +261,7 @@ void main() {
         final style = _style();
         await tester.pumpWidget(_app(style));
         await tester.pumpAndSettle();
-        const kinds = ['all', 'book', 'manga', 'audio'];
+        const kinds = ['all', 'book', 'audio'];
         final audio = find.byKey(const Key('library-shelf-kind-audio'));
         await tester.tap(audio);
         await tester.pumpAndSettle();

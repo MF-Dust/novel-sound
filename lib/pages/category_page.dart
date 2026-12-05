@@ -13,7 +13,7 @@ import 'search_page.dart';
 
 /// 官方分类页（`BookCategoryActivity`，7.0.9.32 实测形态）：
 ///
-/// * 顶部横向频道 tab（男生/女生/有声书/出版/短剧/漫画；选中黑加粗，未选灰
+/// * 顶部横向频道 tab（男生/女生/有声书/出版/短剧；选中黑加粗，未选灰
 ///   #8C8C8C），左端返回、右端搜索；
 /// * 左侧 88dp 维度栏（热门标签/主题/角色/情节），项高 50dp、14sp 居中，
 ///   **选中橙字、未选黑字**（真机像素取证，无指示条、无底色变化）；
@@ -216,7 +216,6 @@ class _CategoryPageState extends State<CategoryPage> {
   void _openSearch({String? query, String? tag}) {
     final category = switch (_tabValue) {
       3 => SearchCategory.audio,
-      5 => SearchCategory.manga,
       _ => SearchCategory.book,
     };
     Navigator.of(context).push(

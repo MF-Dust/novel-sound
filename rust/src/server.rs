@@ -1,6 +1,6 @@
 //! Loopback HTTP adapter.
 //!
-//! Serves `/src/*` cache resources (manga images, clear media, and
+//! Serves `/src/*` cache resources (clear media and
 //! CENC-encrypted videos decrypted range by range — P1-7) and the
 //! `/api/v1/*` business routes to the same dispatcher the FFI bridge uses,
 //! so there is exactly one business implementation. External readers

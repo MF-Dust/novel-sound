@@ -357,7 +357,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return owner == state.tabIndex ? cells : const [];
   }
 
-  /// 顶栏分类：固定用本地七分类（推荐/小说/短剧/漫剧/漫画/听书/短篇）。
+  /// 顶栏分类：固定用本地分类（推荐/小说/听书/短篇）。
   ///
   /// 2026-10-24 用户决定回退服务端 11 项方案——服务端表没有「短剧/漫剧」，
   /// 跨媒介入口只能本地给；点击身份由 `homeProvider` 的 `usesLocalTabs`
@@ -749,7 +749,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
       if (!isHomeGridBlock(cell)) continue;
       for (final item in homeCellEntries(cell)) {
-        // 以书为主：推荐页的卡片流里混着短剧、漫画和听书，这里只留当前
+        // 以书为主：推荐页的卡片流里混着短剧和听书，这里只留当前
         // 分类的书；其余媒介在自己的分类里出现。
         if (item.kind != kind) continue;
         final key = '${item.kind}:${item.id}';
@@ -762,7 +762,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       // 多个卡片流合并成一个网格：首页只保留一个「为你推荐」段落，块与块
       // 之间的边界对读书的人没有意义。
       //
-      // 只有网格前面还有别的块时才加分区头：短剧/漫剧/漫画/听书这些分类
+      // 只有网格前面还有别的块时才加分区头：听书等分类
       // 没有排行榜，网格就是第一段，再顶着分类名（「短剧」）当标题，等于把
       // 顶栏已经选中的标签又念了一遍。推荐页（tab 0）保留「为你推荐」。
       if (slivers.isNotEmpty || state.tabIndex == 0) {
