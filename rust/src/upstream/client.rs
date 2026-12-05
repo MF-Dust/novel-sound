@@ -92,6 +92,30 @@ pub struct UpstreamRequest {
     pub pin: Option<PinnedDevice>,
 }
 
+/// Rewrites an absolute upstream URL onto `mock_origin`, keeping path and
+/// query — and therefore every signature input — intact, so a local mock
+/// server can answer real signed requests. `None` returns the URL unchanged.
+///
+/// Shared by [UpstreamClient] and the device registrar, which each hold their
+/// own mock-origin seam.
+pub(crate) fn rewrite_to_mock_origin(url: &str, mock_origin: Option<&str>) -> String {
+    let Some(origin) = mock_origin else {
+        return url.to_string();
+    };
+    match url::Url::parse(url) {
+        Ok(parsed) => {
+            let origin = origin.trim_end_matches('/');
+            let mut out = format!("{origin}{}", parsed.path());
+            if let Some(q) = parsed.query() {
+                out.push('?');
+                out.push_str(q);
+            }
+            out
+        }
+        Err(_) => url.to_string(),
+    }
+}
+
 pub struct UpstreamClient {
     http: HttpTransport,
     sign: Manager,
@@ -136,21 +160,7 @@ impl UpstreamClient {
     /// Shared by the request path and the streaming video download, which
     /// bypasses `do_request` with its own client.
     pub(crate) fn effective_url(&self, url: &str) -> String {
-        let Some(origin) = self.mock_origin.as_deref() else {
-            return url.to_string();
-        };
-        match url::Url::parse(url) {
-            Ok(parsed) => {
-                let origin = origin.trim_end_matches('/');
-                let mut out = format!("{origin}{}", parsed.path());
-                if let Some(q) = parsed.query() {
-                    out.push('?');
-                    out.push_str(q);
-                }
-                out
-            }
-            Err(_) => url.to_string(),
-        }
+        rewrite_to_mock_origin(url, self.mock_origin.as_deref())
     }
 
     /// Performs a request with signature injection but no retry of any kind.

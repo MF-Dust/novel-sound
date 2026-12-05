@@ -49,6 +49,13 @@ pub fn build_upstream_url(host: &str, path: &str, params: &[(String, String)]) -
     format!("{}?{}", base, encode_query(params))
 }
 
+/// Go's `url.Values.Set`: replace every existing value for `key`.
+pub(crate) fn set_param(params: &mut Vec<(String, String)>, key: &str, value: impl Into<String>) {
+    let value = value.into();
+    params.retain(|(k, _)| k != key);
+    params.push((key.to_string(), value));
+}
+
 pub fn int_default(raw: &str, def: i64) -> i64 {
     if raw.is_empty() {
         return def;

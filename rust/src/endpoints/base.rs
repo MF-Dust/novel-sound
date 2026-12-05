@@ -194,6 +194,12 @@ pub(crate) fn reading724_params() -> Vec<(String, String)> {
     .collect()
 }
 
+/// [reading724_params] in [`Params`](crate::endpoints::Params) form, for the
+/// handlers that mutate the bag with `Params::set`.
+pub(crate) fn reading724_query() -> crate::endpoints::Params {
+    crate::endpoints::Params::from_pairs(reading724_params())
+}
+
 #[cfg(test)]
 mod reading724_tests {
     use super::*;

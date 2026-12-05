@@ -5,24 +5,12 @@ use futures::future::BoxFuture;
 use serde_json::{json, Map, Value};
 
 use crate::endpoints::base::{
-    dragon_read_headers, dragon_read_json_headers, Upstream, UpstreamMode, UpstreamRequestSpec,
-    HOST_FQNOVEL,
+    dragon_read_headers, dragon_read_json_headers, reading724_params, Upstream, UpstreamMode,
+    UpstreamRequestSpec, HOST_FQNOVEL,
 };
-use crate::endpoints::util::{default_val, int_default, raw_json};
+use crate::endpoints::util::{default_val, int_default, raw_json, set_param};
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
-
-/// Go's url.Values.Set.
-pub(crate) fn set_param(params: &mut Vec<(String, String)>, key: &str, value: impl Into<String>) {
-    let value = value.into();
-    params.retain(|(k, _)| k != key);
-    params.push((key.to_string(), value));
-}
-
-/// reading724Params from content_util.go (shared in `endpoints::base`).
-pub(crate) fn reading_724_params() -> Vec<(String, String)> {
-    crate::endpoints::base::reading724_params()
-}
 
 /// Audio book detail: GET /api/v1/audio/books/{id}.
 const AUDIO_BOOK_DETAIL_PATH: &str = "/reading/bookapi/audio/detail/";
@@ -34,7 +22,7 @@ fn handle_book_detail<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Api
             return Err(ApiError::BadRequest("缺少book_id参数".to_string()));
         }
 
-        let mut p = reading_724_params();
+        let mut p = reading724_params();
         set_param(&mut p, "version", "v3");
         set_param(&mut p, "book_id", book_id);
 
@@ -65,7 +53,7 @@ fn handle_chapter_info<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Ap
         }
         let tone_id = default_val(&params.get_str("tone_id"), "0");
 
-        let mut p = reading_724_params();
+        let mut p = reading724_params();
         set_param(&mut p, "book_id", book_id);
         set_param(&mut p, "item_ids", chapter_id);
         set_param(&mut p, "tone_id", tone_id);

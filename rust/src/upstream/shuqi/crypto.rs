@@ -4,8 +4,9 @@ use std::sync::OnceLock;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
-use md5::{Digest, Md5};
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+
+use crate::crypto::md5_hex;
 
 use super::params::{Device, PUB_ORDER, PUB_PARAMS};
 
@@ -96,13 +97,6 @@ pub fn sign(pairs: &[(String, String)], skey: &str) -> String {
     raw.push_str("skey=");
     raw.push_str(skey);
     md5_hex(&raw)
-}
-
-/// md5 小写 hex。
-pub fn md5_hex(s: &str) -> String {
-    let mut hasher = Md5::new();
-    hasher.update(s.as_bytes());
-    hex::encode(hasher.finalize())
 }
 
 /// `enc` 参数：时间戳取 `[1][3][5][8][6]` 当 key，`key*uid` 取末 5 位再拼 13 位时间戳。

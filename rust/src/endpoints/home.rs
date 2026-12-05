@@ -1,12 +1,13 @@
 //! `homepage_recommend` and `ugc_stories` endpoints.
-//! The `reading724Params` bag lives in `endpoints::base`; the wrapper below
-//! only adapts it to `Params` for this module and `search`.
+//! The `reading724Params` bag lives in `endpoints::base`.
 
 use futures::future::BoxFuture;
 use serde_json::Value;
 
-use crate::endpoints::base::{dragon_read_headers, Upstream, UpstreamMode, UpstreamRequestSpec};
-use crate::endpoints::base::{HOST_FQNOVEL, HOST_FQNOVELA};
+use crate::endpoints::base::{
+    dragon_read_headers, reading724_query, Upstream, UpstreamMode, UpstreamRequestSpec,
+    HOST_FQNOVEL, HOST_FQNOVELA,
+};
 use crate::endpoints::session::{record_device_session, session_id_from_response};
 use crate::endpoints::util::{default_val, raw_json};
 use crate::endpoints::{Ctx, Params, Server, INTERNAL_DEVICE_PIN_KEY};
@@ -15,10 +16,6 @@ use crate::error::{ApiError, ApiResult};
 const HOMEPAGE_RECOMMEND_PATH: &str = "/reading/bookapi/bookmall/tab/v";
 const UGC_STORY_FEED_PATH: &str = "/reading/ugc/feed/cell_data/v";
 
-/// Go's `reading724Params` (content_util.go), in `Params` form.
-pub(crate) fn reading724_params() -> Params {
-    Params::from_pairs(crate::endpoints::base::reading724_params())
-}
 /// 顶栏选中下标 `(tab_index, last_tab_index)`。
 ///
 /// 上游按 `tab_index` 决定回哪个 tab 的 `cell_data`，只带 `tab_type` 不够：
@@ -42,7 +39,7 @@ fn homepage_recommend<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Api
         let (tab_index, last_tab_index) = strip_indexes(params);
         let session_id = params.get_str("session_id");
 
-        let mut p = reading724_params();
+        let mut p = reading724_query();
         p.set("last_search_query_from_rec", "false");
         p.set("ClickedContent", "");
         p.set("client_template", client_template);

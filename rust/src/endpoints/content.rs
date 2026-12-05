@@ -9,11 +9,13 @@ use crate::endpoints::full::get_chapters;
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
 
-const CONTENT_FULL_URL: &str = "https://reading.snssdk.com/reading/reader/full/v/";
-const CONTENT_BATCH_URL: &str =
+pub(crate) const CONTENT_FULL_URL: &str = "https://reading.snssdk.com/reading/reader/full/v/";
+pub(crate) const CONTENT_BATCH_URL: &str =
     "https://api5-normal-sinfonlineb.fqnovel.com/reading/reader/batch_full/v";
 
-fn build_content_url(item_id: &str, api_type: &str) -> String {
+/// Go's `buildContentURL`, shared with the `manga` endpoint (same full/batch
+/// reading API; only the post-processing differs).
+pub(crate) fn build_content_url(item_id: &str, api_type: &str) -> String {
     if api_type == "full" {
         format!(
             "{CONTENT_FULL_URL}?aid=1967&app_name=novelapp&channel=0&device_platform=android&device_id={{device_id}}&device_type=Honor10&item_id={item_id}&os_version=0&version_code=66.9"

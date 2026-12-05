@@ -8,7 +8,7 @@ use crate::endpoints::base::{
     dragon_read_headers, reading724_params, Upstream, UpstreamMode, UpstreamRequestSpec,
     HOST_FQNOVEL,
 };
-use crate::endpoints::util::default_val;
+use crate::endpoints::util::{default_val, set_param};
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
 
@@ -17,17 +17,11 @@ const AUTHOR_BOOKSHELF_PATH: &str = "/reading/ugc/person/bookshelf/v";
 const RANK_PATH: &str = "/reading/bookapi/bookmall/cell/change/v1/";
 const TONES_PATH: &str = "/reading/bookapi/audio/toneinfo/";
 
-/// Go's url.Values.Set: replace every existing value for the key.
-fn set_param(params: &mut Vec<(String, String)>, key: &str, value: &str) {
-    params.retain(|(k, _)| k != key);
-    params.push((key.to_string(), value.to_string()));
-}
-
 /// Go's reading724(overrides): the shared bag with the overrides applied.
 fn reading724(overrides: &[(&str, &str)]) -> Vec<(String, String)> {
     let mut params = reading724_params();
     for (key, value) in overrides {
-        set_param(&mut params, key, value);
+        set_param(&mut params, key, *value);
     }
     params
 }

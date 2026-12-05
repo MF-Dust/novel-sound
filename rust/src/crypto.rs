@@ -27,6 +27,15 @@ pub(crate) fn wipe(buf: &mut [u8]) {
     }
 }
 
+/// Lowercase hex MD5 of `s`: Go's `md5Hex`, the `sig_hash` input of device
+/// registration and the shuqi request signature.
+pub(crate) fn md5_hex(s: &str) -> String {
+    use md5::{Digest, Md5};
+    let mut hasher = Md5::new();
+    hasher.update(s.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
 /// Go's `pkcs7Pad`: pad is always in `1..=block` and equals `block` when the
 /// input is already aligned.
 pub fn pkcs7_pad(data: &[u8], block: usize) -> Vec<u8> {

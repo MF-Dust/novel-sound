@@ -3,7 +3,9 @@
 use futures::future::BoxFuture;
 use serde_json::Value;
 
-use crate::endpoints::base::{dragon_read_headers, Upstream, UpstreamMode, UpstreamRequestSpec};
+use crate::endpoints::base::{
+    dragon_read_headers, reading724_query, Upstream, UpstreamMode, UpstreamRequestSpec,
+};
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
 
@@ -116,7 +118,7 @@ fn search_cue<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<V
         let cue_type = crate::endpoints::util::default_val(&params.get_str("cue_type"), "0");
         let bookstore_tab = crate::endpoints::util::default_val(&params.get_str("tab_type"), "2");
         let tab_name = params.get_str("tab_name");
-        let mut p = crate::endpoints::home::reading724_params();
+        let mut p = reading724_query();
         p.set("cue_type", cue_type);
         p.set("bookstore_tab", bookstore_tab);
         p.set("user_is_login", "0");
@@ -149,7 +151,7 @@ fn search_cue<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<V
 fn hot_search<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
     Box::pin(async move {
         let show_type = crate::endpoints::util::default_val(&params.get_str("show_type"), "472");
-        let mut p = crate::endpoints::home::reading724_params();
+        let mut p = reading724_query();
         p.set("show_type", show_type);
         let spec = UpstreamRequestSpec {
             mode: UpstreamMode::DeviceSigned,
@@ -174,7 +176,7 @@ fn category_front<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResu
     Box::pin(async move {
         let category_tab =
             crate::endpoints::util::default_val(&params.get_str("category_tab"), "1");
-        let mut p = crate::endpoints::home::reading724_params();
+        let mut p = reading724_query();
         p.set("category_tab", category_tab);
         p.set("need_hot", "0");
         p.set("last_chose_tab", "1");

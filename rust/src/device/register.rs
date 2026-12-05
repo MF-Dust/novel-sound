@@ -1,9 +1,8 @@
 //! Network side of device registration.
 
-use md5::{Digest, Md5};
 use serde_json::{json, Value};
 
-use crate::crypto::gzip;
+use crate::crypto::{gzip, md5_hex};
 use crate::device::crypto::*;
 use crate::device::Device;
 use crate::sign::Manager;
@@ -255,21 +254,7 @@ impl Registrar {
     }
 
     fn target(&self, url: &str) -> String {
-        let Some(origin) = self.mock_origin.as_deref() else {
-            return url.to_string();
-        };
-        match url::Url::parse(url) {
-            Ok(parsed) => {
-                let origin = origin.trim_end_matches('/');
-                let mut out = format!("{origin}{}", parsed.path());
-                if let Some(q) = parsed.query() {
-                    out.push('?');
-                    out.push_str(q);
-                }
-                out
-            }
-            Err(_) => url.to_string(),
-        }
+        crate::upstream::client::rewrite_to_mock_origin(url, self.mock_origin.as_deref())
     }
 
     /// Full registration: device_register -> app_alert_check -> privilege
@@ -610,12 +595,6 @@ impl Registrar {
         }
         Err(last_err)
     }
-}
-
-pub fn md5_hex(s: &str) -> String {
-    let mut hasher = Md5::new();
-    hasher.update(s.as_bytes());
-    hex::encode(hasher.finalize())
 }
 
 fn pick_str(v: &Value, keys: &[&str]) -> String {

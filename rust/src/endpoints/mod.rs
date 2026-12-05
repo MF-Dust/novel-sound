@@ -4,6 +4,7 @@
 //! adapter both dispatch through it. Endpoint names and path matching are
 //! identical across both dispatch paths.
 
+mod account;
 pub mod account_history;
 pub mod account_library;
 pub mod audio;
@@ -22,6 +23,7 @@ pub mod router;
 pub mod search;
 pub mod session;
 pub mod shuqi;
+mod speech_text;
 pub mod toutiao;
 pub mod util;
 pub mod video;

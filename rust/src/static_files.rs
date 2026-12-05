@@ -164,6 +164,82 @@ pub fn parse_range(header: Option<&str>, total: u64) -> ByteRange {
     ByteRange::Partial { start, end }
 }
 
+/// Status, body slice and content headers for one static file response.
+#[derive(Debug)]
+pub struct RangeParts {
+    pub status: u16,
+    /// First byte of the body in the resource.
+    pub offset: u64,
+    /// Body length in bytes.
+    pub length: u64,
+    /// `accept-ranges`, `content-length` and, for 206, `content-range`.
+    pub headers: Vec<(String, String)>,
+}
+
+impl RangeParts {
+    /// The same status and headers with an empty body, which is what `HEAD`
+    /// returns so status, headers and body always agree.
+    pub fn into_head_response(self, content_type: String) -> Response {
+        Response {
+            status: self.status,
+            content_type,
+            headers: self.headers,
+            body: ResponseBody::Bytes(Vec::new()),
+        }
+    }
+}
+
+/// Response parts for one parsed range of a `total`-byte resource.
+///
+/// `None` means the range lies outside the resource: the caller answers with
+/// [not_satisfiable] instead.
+pub fn range_response_parts(range: ByteRange, total: u64) -> Option<RangeParts> {
+    let (status, offset, length, extra) = match range {
+        ByteRange::Full => (200u16, 0u64, total, Vec::new()),
+        ByteRange::Partial { start, end } => (
+            206u16,
+            start,
+            end - start + 1,
+            vec![(
+                "content-range".to_string(),
+                format!("bytes {start}-{end}/{total}"),
+            )],
+        ),
+        ByteRange::Unsatisfiable => return None,
+    };
+
+    let mut headers = vec![
+        ("accept-ranges".to_string(), "bytes".to_string()),
+        ("content-length".to_string(), length.to_string()),
+    ];
+    headers.extend(extra);
+    Some(RangeParts {
+        status,
+        offset,
+        length,
+        headers,
+    })
+}
+
+/// The 416 response for a range outside the resource.
+///
+/// The declared length always matches the empty body that follows, which is the
+/// property F2-R is about. (Go answers 416 with a short text body and no
+/// Accept-Ranges; an empty body is equivalent for clients and keeps length and
+/// payload in agreement.)
+pub fn not_satisfiable(content_type: String, total: u64) -> Response {
+    Response {
+        status: 416,
+        content_type,
+        headers: vec![
+            ("accept-ranges".to_string(), "bytes".to_string()),
+            ("content-range".to_string(), format!("bytes */{total}")),
+            ("content-length".to_string(), "0".to_string()),
+        ],
+        body: ResponseBody::Bytes(Vec::new()),
+    }
+}
+
 /// Serves one static file request.
 pub async fn serve(root: &Path, raw_suffix: &str, req: &Request) -> Response {
     let Some(path) = resolve_confined(root, raw_suffix).await else {
@@ -178,58 +254,22 @@ pub async fn serve(root: &Path, raw_suffix: &str, req: &Request) -> Response {
     let range = parse_range(req.header("range"), total);
     let is_head = req.method.eq_ignore_ascii_case("HEAD");
 
-    let (status, offset, length, extra) = match range {
-        ByteRange::Full => (200u16, 0u64, total, Vec::new()),
-        ByteRange::Partial { start, end } => (
-            206u16,
-            start,
-            end - start + 1,
-            vec![(
-                "content-range".to_string(),
-                format!("bytes {start}-{end}/{total}"),
-            )],
-        ),
-        ByteRange::Unsatisfiable => {
-            // The declared length always matches the body that follows, which is
-            // the property F2-R is about. (Go answers 416 with a short text body
-            // and no Accept-Ranges; an empty body is equivalent for clients and
-            // keeps length and payload in agreement.)
-            return Response {
-                status: 416,
-                content_type,
-                headers: vec![
-                    ("accept-ranges".to_string(), "bytes".to_string()),
-                    ("content-range".to_string(), format!("bytes */{total}")),
-                    ("content-length".to_string(), "0".to_string()),
-                ],
-                body: ResponseBody::Bytes(Vec::new()),
-            };
-        }
+    let parts = match range_response_parts(range, total) {
+        Some(parts) => parts,
+        None => return not_satisfiable(content_type, total),
     };
-
-    let mut headers = vec![
-        ("accept-ranges".to_string(), "bytes".to_string()),
-        ("content-length".to_string(), length.to_string()),
-    ];
-    headers.extend(extra);
-
     if is_head {
-        return Response {
-            status,
-            content_type,
-            headers,
-            body: ResponseBody::Bytes(Vec::new()),
-        };
+        return parts.into_head_response(content_type);
     }
 
     Response {
-        status,
+        status: parts.status,
         content_type,
-        headers,
+        headers: parts.headers,
         body: ResponseBody::File {
             path,
-            offset,
-            length,
+            offset: parts.offset,
+            length: parts.length,
             total,
         },
     }

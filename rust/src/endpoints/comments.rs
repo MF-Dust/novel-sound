@@ -8,7 +8,7 @@ use crate::endpoints::base::{
     dragon_read_headers, dragon_read_json_headers, reading724_params, Upstream, UpstreamMode,
     UpstreamRequestSpec, HOST_FQNOVEL,
 };
-use crate::endpoints::util::{clean_item_ids, default_val, int_default};
+use crate::endpoints::util::{clean_item_ids, default_val, int_default, set_param};
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
 
@@ -53,12 +53,6 @@ fn reading724_large_screen_params() -> Vec<(String, String)> {
     let mut params = reading724_params();
     set_param(&mut params, "resolution", "1280*2772");
     params
-}
-
-/// Go's url.Values.Set: replace every existing value for the key.
-fn set_param(params: &mut Vec<(String, String)>, key: &str, value: &str) {
-    params.retain(|(k, _)| k != key);
-    params.push((key.to_string(), value.to_string()));
 }
 
 fn split_csv(value: &str) -> Vec<String> {

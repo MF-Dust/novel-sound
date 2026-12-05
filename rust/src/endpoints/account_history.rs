@@ -1,13 +1,21 @@
 //! Experimental, read-only account history adapter. Static protocol evidence:
 //! official com.dragon.read 7.3.9.32, GetReadHistoryRequest/Response.
 //! Website-session compatibility still requires a real user login acceptance.
+//!
+//! Cookie rules, device selection, the signed request and the error envelope
+//! are shared with `account_library`; see [`crate::endpoints::account`].
 
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::dispatch::{Request, Response};
+use crate::endpoints::account::{
+    check_request, failure, no_store_json, push_base_query, select_device, signed_request,
+    upstream_url, valid_cookie, RequestFailure, INVALID_SESSION, RESPONSE_LIMIT,
+};
 use crate::endpoints::Ctx;
-use crate::sign::Manager;
+
+const HISTORY_PATH: &str = "/reading/bookapi/read_history/list/v1/";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,66 +27,30 @@ struct HistoryRequest {
     device_id: Option<String>,
 }
 
-fn failure(status: u16, message: &str) -> Response {
-    let mut response = Response::json(status, &json!({"success": false, "error": message}));
-    response
-        .headers
-        .push(("cache-control".into(), "no-store".into()));
-    response
-}
-
 pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
-    if req.method != "POST" {
-        let mut response = failure(405, "请使用 POST 读取历史");
-        response.headers.push(("allow".into(), "POST".into()));
+    if let Some(response) = check_request(req, "请使用 POST 读取历史", "历史读取参数无效或过长")
+    {
         return response;
-    }
-    // The FFI path needs its own limit as well as the HTTP adapter's limit.
-    if req.body.len() > crate::dispatch::ACCOUNT_REQUEST_BODY_LIMIT || !req.query.is_empty() {
-        return failure(400, "历史读取参数无效或过长");
     }
     let input: HistoryRequest = match serde_json::from_slice(&req.body) {
         Ok(input) => input,
         Err(_) => return failure(400, "历史读取参数无效"),
     };
     let cookie = input.cookie.trim();
-    let has_session = cookie.split(';').any(|part| {
-        part.trim().split_once('=').is_some_and(|(key, value)| {
-            matches!(key, "sessionid" | "sessionid_ss" | "sid_tt") && !value.is_empty()
-        })
-    });
-    if cookie.is_empty()
-        || cookie.len() > 12 * 1024
-        || !cookie.bytes().all(|b| (0x20..=0x7e).contains(&b))
-        || !has_session
+    if !valid_cookie(cookie)
         || input.offset > 100_000
         || input.last_min_read_timestamp_ms > 8_640_000_000_000_000
     {
-        return failure(400, "未取得有效登录态，请重新在官方页面登录");
+        return failure(400, INVALID_SESSION);
     }
-    // A failed pinned device is surfaced, never replaced under an account.
-    let device = match input.device_id {
-        Some(id) if !id.is_empty() => ctx.pool.get_by_id(&id).await,
-        _ => ctx.pool.get().await,
+    let Some(device) = select_device(ctx, input.device_id.as_deref()).await else {
+        return failure(503, "读取历史所需设备不可用，请重新开始导入");
     };
-    let device = match device {
-        Ok(device) => device,
-        Err(_) => return failure(503, "读取历史所需设备不可用，请重新开始导入"),
+    let Some(mut url) = upstream_url(HISTORY_PATH) else {
+        return failure(500, "历史接口配置无效");
     };
-    let mut url = match reqwest::Url::parse(
-        "https://api5-normal-sinfonlineb.fqnovel.com/reading/bookapi/read_history/list/v1/",
-    ) {
-        Ok(url) => url,
-        Err(_) => return failure(500, "历史接口配置无效"),
-    };
+    push_base_query(&mut url, &device);
     url.query_pairs_mut().extend_pairs([
-        ("aid", "1967"),
-        ("app_name", "novelapp"),
-        ("device_platform", "android"),
-        ("version_code", "73932"),
-        ("version_name", "7.3.9.32"),
-        ("device_id", device.device_id.as_str()),
-        ("iid", device.install_id.as_str()),
         ("book_type", "0"),
         // nh4.n in the inspected APK uses the request defaults and offset.
         ("limit", "0"),
@@ -91,31 +63,15 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         ),
         ("query_soft_deleted", "false"),
     ]);
-    // Separate no-redirect transport (shared process-wide: never forward an
-    // account cookie across a redirect, and never persist cookies or retry
-    // against other identities). Rebuilding the TLS client per request was
-    // pure overhead.
-    let client = match crate::upstream::http::account_transport() {
-        Ok(client) => client,
-        Err(_) => return failure(503, "无法初始化历史读取连接"),
-    };
-    let mut headers = Manager::new().generate_headers(url.query().unwrap_or(""), None);
-    headers.push(("Cookie".into(), cookie.to_owned()));
-    headers.push((
-        "User-Agent".into(),
-        crate::upstream::client::DEFAULT_USER_AGENT.into(),
-    ));
-    let upstream = match client
-        .request_bounded("GET", url.as_str(), &headers, 8 * 1024 * 1024)
-        .await
-    {
+    let upstream = match signed_request(&url, cookie, "GET", None).await {
         Ok(response) => response,
-        Err(_) => return failure(502, "无法连接番茄历史接口，请稍后重试"),
+        Err(RequestFailure::Transport) => return failure(503, "无法初始化历史读取连接"),
+        Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄历史接口，请稍后重试"),
     };
     if upstream.status != 200 {
         return failure(502, "番茄未接受历史读取请求，网页登录态可能不兼容 App 接口");
     }
-    if upstream.body.len() > 8 * 1024 * 1024 {
+    if upstream.body.len() > RESPONSE_LIMIT {
         return failure(502, "番茄历史响应过大，已停止读取");
     }
     let mut payload: Value = match serde_json::from_slice(&upstream.body) {
@@ -135,9 +91,5 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         return failure(502, "响应未包含历史列表，未将其当作空历史导入");
     }
     payload["_fqapp_device_id"] = Value::String(device.device_id);
-    let mut response = Response::json(200, &payload);
-    response
-        .headers
-        .push(("cache-control".into(), "no-store".into()));
-    response
+    no_store_json(200, &payload)
 }

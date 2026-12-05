@@ -22,30 +22,13 @@ use sha2::{Digest, Sha256};
 use crate::endpoints::base::{
     dragon_read_headers, Upstream, UpstreamMode, UpstreamRequestSpec, UA_WINDOWS_BROWSER,
 };
-use crate::endpoints::content::full_item_content;
+use crate::endpoints::content::{build_content_url, full_item_content};
 use crate::endpoints::full;
 use crate::endpoints::util::{default_val, user_agent_headers};
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
 
 mod download;
-
-const CONTENT_FULL_URL: &str = "https://reading.snssdk.com/reading/reader/full/v/";
-const CONTENT_BATCH_URL: &str =
-    "https://api5-normal-sinfonlineb.fqnovel.com/reading/reader/batch_full/v";
-
-/// buildContentURL (shared with the content endpoint).
-fn build_content_url(item_id: &str, api_type: &str) -> String {
-    if api_type == "full" {
-        format!(
-            "{CONTENT_FULL_URL}?aid=1967&app_name=novelapp&channel=0&device_platform=android&device_id={{device_id}}&device_type=Honor10&item_id={item_id}&os_version=0&version_code=66.9"
-        )
-    } else {
-        format!(
-            "{CONTENT_BATCH_URL}?aid=1967&app_name=novelapp&channel=0&device_platform=android&device_id={{device_id}}&device_type=Honor10&os_version=0&version_code=66.9&book_id=0&item_ids={item_id}&novel_text_type=1&req_type=1"
-        )
-    }
-}
 
 /// mangaContentMeta.
 #[derive(Debug, Default, Deserialize)]

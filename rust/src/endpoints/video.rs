@@ -498,52 +498,25 @@ pub(crate) async fn serve_src_file(
     let content_type = crate::dispatch::mime_for(&path).to_string();
     let range = crate::static_files::parse_range(req.header("range"), total);
     let is_head = req.method.eq_ignore_ascii_case("HEAD");
-    let (status, offset, length, extra) = match range {
-        crate::static_files::ByteRange::Full => (200u16, 0u64, total, Vec::new()),
-        crate::static_files::ByteRange::Partial { start, end } => (
-            206u16,
-            start,
-            end - start + 1,
-            vec![(
-                "content-range".to_string(),
-                format!("bytes {start}-{end}/{total}"),
-            )],
-        ),
-        crate::static_files::ByteRange::Unsatisfiable => {
-            return Some(Response {
-                status: 416,
-                content_type,
-                headers: vec![
-                    ("accept-ranges".to_string(), "bytes".to_string()),
-                    ("content-range".to_string(), format!("bytes */{total}")),
-                    ("content-length".to_string(), "0".to_string()),
-                ],
-                body: ResponseBody::Bytes(Vec::new()),
-            });
-        }
+    let parts = match crate::static_files::range_response_parts(range, total) {
+        Some(parts) => parts,
+        None => return Some(crate::static_files::not_satisfiable(content_type, total)),
     };
-    let mut headers = vec![
-        ("accept-ranges".to_string(), "bytes".to_string()),
-        ("content-length".to_string(), length.to_string()),
-    ];
-    headers.extend(extra);
-    let body = if is_head {
-        ResponseBody::Bytes(Vec::new())
-    } else {
-        ResponseBody::FileDecrypted {
+    if is_head {
+        return Some(parts.into_head_response(content_type));
+    }
+    Some(Response {
+        status: parts.status,
+        content_type,
+        headers: parts.headers,
+        body: ResponseBody::FileDecrypted {
             path,
-            offset,
-            length,
+            offset: parts.offset,
+            length: parts.length,
             total,
             index,
             key,
-        }
-    };
-    Some(Response {
-        status,
-        content_type,
-        headers,
-        body,
+        },
     })
 }
 
