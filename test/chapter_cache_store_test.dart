@@ -37,7 +37,10 @@ void main() {
       final books = await reopened.books();
       expect(books.map((entry) => entry.book.id), containsAll(['a', 'b']));
       expect(books.first.book.chapters.single.title, '第一章');
-      expect((await reopened.stats()).chapterCount, 2);
+      final stats = await reopened.stats();
+      expect(stats.chapterCount, 2);
+      expect(stats.bookCount, 2);
+      expect((await reopened.stats(bookId: 'a')).bookCount, 1);
     },
   );
 
@@ -83,7 +86,7 @@ void main() {
     await store.savedCatalogue('a');
     await store.cachedBook('a');
     await store.cachedChapterIds('a');
-    await store.stats();
+    expect((await store.stats()).bookCount, 0);
     expect(Hive.isBoxOpen('chapter_cache_v1_enc'), isFalse);
   });
 
@@ -94,7 +97,10 @@ void main() {
     await Hive.close();
 
     final reopened = ChapterCacheStore(keys: keys);
-    expect((await reopened.stats()).byteCount, 12);
+    final stats = await reopened.stats();
+    expect(stats.bookCount, 1);
+    expect(stats.byteCount, 12);
+    expect(Hive.isBoxOpen('chapter_cache_v1_enc'), isFalse);
     expect((await reopened.books()).single.stats.byteCount, 12);
     expect(reopened.textEncodes, 0);
   });

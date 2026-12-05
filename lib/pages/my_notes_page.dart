@@ -40,7 +40,6 @@ class _NoteEntry {
     required this.isBookmark,
     required this.storageKey,
     this.chapterTitle = '',
-    this.isRangeUnderline = false,
   });
 
   final String bookId;
@@ -50,7 +49,6 @@ class _NoteEntry {
   final bool isBookmark;
   final String storageKey;
   final String chapterTitle;
-  final bool isRangeUnderline;
 }
 
 /// 跨书籍查看与管理本地保存的阅读书签和划线笔记。
@@ -142,7 +140,6 @@ class _MyNotesPageState extends State<MyNotesPage> {
             typeLabel: '选文划线',
             isBookmark: false,
             storageKey: range.key,
-            isRangeUnderline: true,
           ),
       ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -166,23 +163,11 @@ class _MyNotesPageState extends State<MyNotesPage> {
     if (LibraryStore.instance.isInitialized) {
       for (final entry in LibraryStore.instance.historySnapshot()) {
         final contentId = historyContentId(entry);
-        final kind = '${entry['kind'] ?? 'book'}';
-        final source = historySource(entry);
-        final key = historyStorageKeyFor(contentId, kind, source: source);
         final title = '${entry['title'] ?? ''}'.trim();
         if (contentId.isEmpty || title.isEmpty) continue;
-        map[key] = MediaItem(
-          id: contentId,
-          title: title,
-          cover: '${entry['cover'] ?? ''}',
-          author: '${entry['author'] ?? ''}',
-          badge: '',
-          ep: '',
-          kind: kind,
-          source: source,
-          seriesId: entry['seriesId']?.toString(),
-          episodeId: entry['episodeId']?.toString(),
-        );
+        final item = mediaItemFromHistory(entry, title: title);
+        map[historyStorageKeyFor(item.id, item.kind, source: item.source)] =
+            item;
       }
       try {
         final cached = await _cacheStore.books();

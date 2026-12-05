@@ -1,3 +1,4 @@
+import '../models/media_item.dart';
 import '../models/shuqi_book.dart';
 import 'library_store.dart';
 
@@ -17,6 +18,23 @@ ReaderStore scopedHistoryStore(ReaderStore store, String kind) {
 /// The upstream ID remains distinct from the key used in local history.
 String historyContentId(Map<String, dynamic> entry) =>
     (entry['contentId'] ?? entry['id'])?.toString() ?? '';
+
+MediaItem mediaItemFromHistory(
+  Map<String, dynamic> entry, {
+  String? title,
+  String ep = '',
+}) => MediaItem(
+  id: historyContentId(entry),
+  title: title ?? entry['title']?.toString() ?? '',
+  cover: entry['cover']?.toString() ?? '',
+  author: entry['author']?.toString() ?? '',
+  badge: '',
+  ep: ep,
+  kind: entry['kind']?.toString() ?? 'book',
+  source: historySource(entry),
+  seriesId: entry['seriesId']?.toString(),
+  episodeId: entry['episodeId']?.toString(),
+);
 
 String historyStatisticsId(Map<String, dynamic> entry) {
   final contentId = historyContentId(entry);

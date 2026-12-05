@@ -126,7 +126,7 @@ extension _ReaderPageProgress on _ReaderPageState {
         _sessionActive = true;
         _readStart = DateTime.now();
       }
-      unawaited(_persistProgress(createHistory: initialRestore));
+      unawaited(_persistProgress());
     });
     return layout;
   }
@@ -364,7 +364,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     }
   }
 
-  Future<void> _persistProgress({bool createHistory = false}) async {
+  Future<void> _persistProgress() async {
     if (!_progressReady || _progressPreviewActive || _settingsPreviewActive) {
       return;
     }
@@ -404,7 +404,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       'cover': widget.cover,
       'time': DateTime.now().millisecondsSinceEpoch,
     };
-    await _history.save(entry, createHistory: createHistory);
+    await _history.save(entry);
   }
 
   double _chapterProgress({double? position, double? maxScroll, int? index}) {

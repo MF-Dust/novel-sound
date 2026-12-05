@@ -13,7 +13,7 @@ class ReaderHistory {
     return store.historyEntry(bookId);
   }
 
-  Future<void> save(Map<String, dynamic> entry, {bool createHistory = false}) {
+  Future<void> save(Map<String, dynamic> entry) {
     final guard = ReadingDataWriteGuard(store);
     final snapshot = Map<String, dynamic>.from(entry);
     final previous = _writes[store] ?? Future<void>.value();

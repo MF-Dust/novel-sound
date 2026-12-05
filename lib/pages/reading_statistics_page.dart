@@ -20,7 +20,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/book_open_preferences.dart';
 import '../services/library_store.dart';
@@ -123,24 +122,11 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     });
   }
 
-  void _openEntry(Map<String, dynamic> entry) {
-    openBookDetail(
-      context,
-      MediaItem(
-        id: historyContentId(entry),
-        title: '${entry['title'] ?? ''}',
-        cover: '${entry['cover'] ?? ''}',
-        author: '${entry['author'] ?? ''}',
-        badge: '',
-        ep: '',
-        kind: '${entry['kind'] ?? 'book'}',
-        source: historySource(entry),
-        seriesId: entry['seriesId']?.toString(),
-        episodeId: entry['episodeId']?.toString(),
-      ),
-      entry: BookOpenEntry.shelf,
-    );
-  }
+  void _openEntry(Map<String, dynamic> entry) => openBookDetail(
+    context,
+    mediaItemFromHistory(entry),
+    entry: BookOpenEntry.shelf,
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -25,7 +25,7 @@ void main() {
         'position': 0.0,
         'maxScroll': 1000.0,
         'progress': 0.0,
-      }, createHistory: true);
+      });
       expect(store.entry?['kind'], 'audio');
       expect(store.entry?['position'], 45.0);
       await ReaderHistory(store).save({

@@ -107,10 +107,14 @@ class ChapterCacheStats {
   final int chapterCount;
   final int byteCount;
 
+  /// Books with cached text, not catalogue-only entries.
+  final int bookCount;
+
   const ChapterCacheStats({
     required this.chapterCount,
     required this.byteCount,
-  });
+    int? bookCount,
+  }) : bookCount = bookCount ?? (chapterCount > 0 ? 1 : 0);
 }
 
 class CachedBookSummary {
@@ -440,23 +444,31 @@ class ChapterCacheStore implements ChapterCache {
         return record is Map ? _cachedIds(record).toSet() : <String>{};
       });
 
-  Future<ChapterCacheStats> stats({String? bookId}) =>
-      _serializeCatalog((box) async {
-        await _ensureCatalogueCoverage(box);
-        var chapters = 0;
-        var bytes = 0;
-        for (final key in box.keys) {
-          if (key is! String || !key.startsWith('book:')) continue;
-          if (bookId != null && key.substring('book:'.length) != bookId) {
-            continue;
-          }
-          final raw = box.get(key);
-          if (raw is! Map) continue;
-          chapters += (raw['cachedChapterCount'] as num?)?.toInt() ?? 0;
-          bytes += (raw['cachedByteCount'] as num?)?.toInt() ?? 0;
-        }
-        return ChapterCacheStats(chapterCount: chapters, byteCount: bytes);
-      });
+  Future<ChapterCacheStats> stats({String? bookId}) => _serializeCatalog((
+    box,
+  ) async {
+    await _ensureCatalogueCoverage(box);
+    var books = 0;
+    var chapters = 0;
+    var bytes = 0;
+    for (final key in box.keys) {
+      if (key is! String || !key.startsWith('book:')) continue;
+      if (bookId != null && key.substring('book:'.length) != bookId) {
+        continue;
+      }
+      final raw = box.get(key);
+      if (raw is! Map) continue;
+      final chapterCount = (raw['cachedChapterCount'] as num?)?.toInt() ?? 0;
+      if (chapterCount > 0) books++;
+      chapters += chapterCount;
+      bytes += (raw['cachedByteCount'] as num?)?.toInt() ?? 0;
+    }
+    return ChapterCacheStats(
+      chapterCount: chapters,
+      byteCount: bytes,
+      bookCount: books,
+    );
+  });
 
   Future<List<CachedBookSummary>> books() => _serializeCatalog((box) async {
     await _ensureCatalogueCoverage(box);

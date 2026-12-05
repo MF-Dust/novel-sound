@@ -212,7 +212,7 @@ extension _ComicReaderSession on _ComicReaderPageState {
     final firstDisplay = !_progressReady;
     _progressReady = true;
     _startReadTime();
-    if (firstDisplay) unawaited(_saveProgress(createHistory: true));
+    if (firstDisplay) unawaited(_saveProgress());
   }
 
   void _onScroll() {
@@ -293,7 +293,7 @@ extension _ComicReaderSession on _ComicReaderPageState {
     }
   }
 
-  Future<void> _saveProgress({bool createHistory = false}) async {
+  Future<void> _saveProgress() async {
     if (!_progressReady || _images.isEmpty) return;
     // Only a successfully displayed image advances the durable position.
     // _logicalPosition falls back to _lastPosition when no controller is
@@ -319,7 +319,7 @@ extension _ComicReaderSession on _ComicReaderPageState {
                   widget.chapters.length)
               .clamp(0.0, 1.0),
       'time': DateTime.now().millisecondsSinceEpoch,
-    }, createHistory: createHistory);
+    });
   }
 
   void _changeChapter(int index) {

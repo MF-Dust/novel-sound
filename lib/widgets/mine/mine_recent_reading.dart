@@ -1,8 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/media_item.dart';
-import '../../services/library_store.dart';
+import '../../services/media_history_store.dart';
 import '../home/home_media_card.dart';
 import '../home/home_sheet.dart';
 import '../wenku/wenku_ui.dart';
@@ -100,17 +99,9 @@ class _RecentReadingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final title = '${entry['title'] ?? ''}'.trim();
-    final item = MediaItem(
-      id: (entry['contentId'] ?? entry['id'] ?? '').toString(),
+    final item = mediaItemFromHistory(
+      entry,
       title: title.isEmpty ? '未知作品' : title,
-      cover: '${entry['cover'] ?? ''}',
-      author: '${entry['author'] ?? ''}',
-      badge: '',
-      ep: '',
-      kind: '${entry['kind'] ?? 'book'}',
-      source: historySource(entry),
-      seriesId: entry['seriesId']?.toString(),
-      episodeId: entry['episodeId']?.toString(),
     );
     return ContentPanel(
       onTap: onTap,

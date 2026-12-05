@@ -6,7 +6,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/media_item.dart';
 import '../models/reading_stats.dart';
 import '../services/app_style_tokens.dart';
 import '../services/audio_download_store.dart';
@@ -57,7 +56,6 @@ class _MinePageState extends State<MinePage> {
   Listenable? _historyChanges;
   Listenable? _readTimeChanges;
   Listenable? _shelfChanges;
-  bool _extraListenersBound = false;
   Timer? _reloadTimer;
   bool _visible = false;
   bool _storeDirty = true;
@@ -68,7 +66,11 @@ class _MinePageState extends State<MinePage> {
     super.initState();
     unawaited(ReadingGoalPreferences.instance.load());
     unawaited(_initAccountSession());
-    _bindExtraListeners();
+    ReaderBookmarkStore.instance.changes.addListener(_scheduleReload);
+    ReaderUnderlineStore.instance.changes.addListener(_scheduleReload);
+    ChapterCacheStore.instance.changes.addListener(_scheduleReload);
+    HiveAudioDownloadStore.instance.changes.addListener(_scheduleReload);
+    ReadingGoalPreferences.instance.addListener(_onGoalChanged);
   }
 
   Future<void> _initAccountSession() async {
@@ -77,16 +79,6 @@ class _MinePageState extends State<MinePage> {
     if (mounted && account.available) {
       await account.refreshSession();
     }
-  }
-
-  void _bindExtraListeners() {
-    if (_extraListenersBound) return;
-    _extraListenersBound = true;
-    ReaderBookmarkStore.instance.changes.addListener(_scheduleReload);
-    ReaderUnderlineStore.instance.changes.addListener(_scheduleReload);
-    ChapterCacheStore.instance.changes.addListener(_scheduleReload);
-    HiveAudioDownloadStore.instance.changes.addListener(_scheduleReload);
-    ReadingGoalPreferences.instance.addListener(_onGoalChanged);
   }
 
   void _onGoalChanged() {
@@ -180,15 +172,12 @@ class _MinePageState extends State<MinePage> {
 
     if (ChapterCacheStore.instance.isCatalogReady) {
       try {
-        final books = await ChapterCacheStore.instance.books();
-        var bytes = 0;
-        for (final summary in books) {
-          bytes += summary.stats.byteCount;
-        }
+        final stats = await ChapterCacheStore.instance.stats();
+        var bytes = stats.byteCount;
         if (HiveAudioDownloadStore.instance.isReady) {
           bytes += await HiveAudioDownloadStore.instance.totalBytes();
         }
-        cachedBookCount = books.length;
+        cachedBookCount = stats.bookCount;
         cachedBytes = bytes;
       } catch (_) {}
     } else if (HiveAudioDownloadStore.instance.isReady) {
@@ -224,18 +213,7 @@ class _MinePageState extends State<MinePage> {
   // 同构；两处抽取见后续 issue。
   void _openEntry(Map<String, dynamic> entry) => openBookDetail(
     context,
-    MediaItem(
-      id: historyContentId(entry),
-      title: '${entry['title'] ?? ''}',
-      cover: '${entry['cover'] ?? ''}',
-      author: '${entry['author'] ?? ''}',
-      badge: '',
-      ep: '',
-      kind: '${entry['kind'] ?? 'book'}',
-      source: historySource(entry),
-      seriesId: entry['seriesId']?.toString(),
-      episodeId: entry['episodeId']?.toString(),
-    ),
+    mediaItemFromHistory(entry),
     entry: BookOpenEntry.shelf,
   );
 
@@ -253,32 +231,49 @@ class _MinePageState extends State<MinePage> {
     if (style.isClassic) {
       final palette = HomePalette.of(context);
       final today = DateUtils.dateOnly(DateTime.now());
+      final appBar = inDesktopFrame
+          ? null
+          : AppBar(
+              title: const Text('我的'),
+              centerTitle: false,
+              backgroundColor: palette.canvas,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              actions: [
+                IconButton(
+                  key: const ValueKey('classic-mine-settings'),
+                  tooltip: '应用设置',
+                  icon: const Icon(LucideIcons.settings, size: 21),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SettingsPage(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+            );
+      final summary = ClassicMineSummary(
+        stats: _stats,
+        today: today,
+        goalMinutes: goalMinutes,
+        onTapGoal: _openGoalPicker,
+      );
+      final heatmap = ClassicMineHeatmap(stats: _stats, today: today);
       if (isWindowsDesktop) {
+        final topBooks = ClassicMineTopBooks(
+          rank: _stats.rank,
+          onOpen: _openEntry,
+        );
+        final entries = ClassicMineEntries(
+          noteCount: _noteCount,
+          cachedBookCount: _cachedBookCount,
+          cachedBytes: _cachedBytes,
+        );
         return Scaffold(
           backgroundColor: palette.canvas,
-          appBar: inDesktopFrame
-              ? null
-              : AppBar(
-                  title: const Text('我的'),
-                  centerTitle: false,
-                  backgroundColor: palette.canvas,
-                  surfaceTintColor: Colors.transparent,
-                  scrolledUnderElevation: 0,
-                  actions: [
-                    IconButton(
-                      key: const ValueKey('classic-mine-settings'),
-                      tooltip: '应用设置',
-                      icon: const Icon(LucideIcons.settings, size: 21),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SettingsPage(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                ),
+          appBar: appBar,
           body: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 960;
@@ -336,33 +331,11 @@ class _MinePageState extends State<MinePage> {
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
-                                    children: [
-                                      ClassicMineSummary(
-                                        stats: _stats,
-                                        today: today,
-                                        goalMinutes: goalMinutes,
-                                        onTapGoal: _openGoalPicker,
-                                      ),
-                                      ClassicMineHeatmap(
-                                        stats: _stats,
-                                        today: today,
-                                      ),
-                                      ClassicMineTopBooks(
-                                        rank: _stats.rank,
-                                        onOpen: _openEntry,
-                                      ),
-                                    ],
+                                    children: [summary, heatmap, topBooks],
                                   ),
                                 ),
                                 const SizedBox(width: 24),
-                                Expanded(
-                                  flex: 4,
-                                  child: ClassicMineEntries(
-                                    noteCount: _noteCount,
-                                    cachedBookCount: _cachedBookCount,
-                                    cachedBytes: _cachedBytes,
-                                  ),
-                                ),
+                                Expanded(flex: 4, child: entries),
                               ],
                             ),
                           ],
@@ -388,22 +361,10 @@ class _MinePageState extends State<MinePage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           desktopTopBar,
-                          ClassicMineSummary(
-                            stats: _stats,
-                            today: today,
-                            goalMinutes: goalMinutes,
-                            onTapGoal: _openGoalPicker,
-                          ),
-                          ClassicMineHeatmap(stats: _stats, today: today),
-                          ClassicMineTopBooks(
-                            rank: _stats.rank,
-                            onOpen: _openEntry,
-                          ),
-                          ClassicMineEntries(
-                            noteCount: _noteCount,
-                            cachedBookCount: _cachedBookCount,
-                            cachedBytes: _cachedBytes,
-                          ),
+                          summary,
+                          heatmap,
+                          topBooks,
+                          entries,
                         ],
                       ),
                     ),
@@ -416,25 +377,7 @@ class _MinePageState extends State<MinePage> {
       }
       return Scaffold(
         backgroundColor: palette.canvas,
-        appBar: AppBar(
-          title: const Text('我的'),
-          centerTitle: false,
-          backgroundColor: palette.canvas,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          actions: [
-            IconButton(
-              key: const ValueKey('classic-mine-settings'),
-              tooltip: '应用设置',
-              icon: const Icon(LucideIcons.settings, size: 21),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-              ),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
+        appBar: appBar,
         body: LayoutBuilder(
           builder: (context, constraints) {
             // 600dp 起按平板处理,更窄才启用手机顺序。
@@ -443,14 +386,9 @@ class _MinePageState extends State<MinePage> {
               key: const PageStorageKey('my-page-classic'),
               padding: EdgeInsets.only(bottom: homeBottomClearance(context)),
               children: [
-                ClassicMineSummary(
-                  stats: _stats,
-                  today: today,
-                  goalMinutes: goalMinutes,
-                  onTapGoal: _openGoalPicker,
-                ),
+                summary,
                 if (phone) const ClassicMinePrimaryTools(),
-                ClassicMineHeatmap(stats: _stats, today: today),
+                heatmap,
                 ClassicMineTopBooks(
                   rank: _stats.rank,
                   onOpen: _openEntry,

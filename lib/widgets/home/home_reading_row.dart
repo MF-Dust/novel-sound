@@ -54,17 +54,10 @@ class ReadingNow {
       detail = audio ? '上次收听' : '上次阅读';
     }
     return ReadingNow(
-      item: MediaItem(
-        id: historyContentId(entry),
+      item: mediaItemFromHistory(
+        entry,
         title: entry['title']?.toString() ?? '未知作品',
-        cover: entry['cover']?.toString() ?? '',
-        author: entry['author']?.toString() ?? '',
-        badge: '',
         ep: entry['ep']?.toString() ?? '',
-        kind: entry['kind']?.toString() ?? 'book',
-        source: historySource(entry),
-        seriesId: entry['seriesId']?.toString(),
-        episodeId: entry['episodeId']?.toString(),
       ),
       verb: audio ? '继续收听' : '继续阅读',
       detail: detail,
