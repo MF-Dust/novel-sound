@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'home_cover_gradient.dart';
+
 /// Original geometric fallback cover from f329399, used only by classic UI.
 class ClassicHomeCoverArtwork extends CustomPainter {
   final String kind;
@@ -10,13 +12,7 @@ class ClassicHomeCoverArtwork extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final colors = switch (kind) {
-      'video' => [const Color(0xFF734740), const Color(0xFF242428)],
-      'manju' => [const Color(0xFF8B557E), const Color(0xFF35283D)],
-      'manga' => [const Color(0xFF6F6887), const Color(0xFF343349)],
-      'audio' => [const Color(0xFF426C78), const Color(0xFF233B42)],
-      _ => [const Color(0xFF6A7964), const Color(0xFF293C35)],
-    };
+    final colors = homeFallbackCoverGradient(kind);
     canvas.drawRect(
       Offset.zero & size,
       Paint()

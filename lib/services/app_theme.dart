@@ -98,7 +98,7 @@ class AppTheme {
   /// no grey scale except black-on-white, no ripple, no page transition.
   /// Dark mode is intentionally not honoured here: inverted e-ink pages
   /// ghost badly and the issue asks for #FFFFFF surface / #000000 text.
-  static ThemeData _createEinkTheme() {
+  static ThemeData _createEinkTheme(List<ThemeExtension<dynamic>> extensions) {
     const scheme = ColorScheme(
       brightness: Brightness.light,
       primary: Colors.black,
@@ -126,113 +126,16 @@ class AppTheme {
       errorContainer: Colors.white,
       onErrorContainer: Colors.black,
     );
-    return ThemeData(
-      colorScheme: scheme,
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: Colors.white,
-      canvasColor: Colors.white,
-      splashFactory: NoSplash.splashFactory,
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      hoverColor: Colors.transparent,
-      focusColor: Colors.transparent,
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: _NoPageTransitionBuilder(),
-          TargetPlatform.iOS: _NoPageTransitionBuilder(),
-          TargetPlatform.macOS: _NoPageTransitionBuilder(),
-          TargetPlatform.windows: _NoPageTransitionBuilder(),
-          TargetPlatform.linux: _NoPageTransitionBuilder(),
-          TargetPlatform.fuchsia: _NoPageTransitionBuilder(),
-        },
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        elevation: 0,
-        centerTitle: true,
-        titleTextStyle: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          color: Colors.black,
-          letterSpacing: -0.2,
-        ),
-        iconTheme: IconThemeData(size: 22, color: Colors.black),
-      ),
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Colors.black, width: 0.6),
-        ),
-        clipBehavior: Clip.antiAlias,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Colors.black, width: 0.6),
-        ),
-        titleTextStyle: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: Colors.black,
-        ),
-        contentTextStyle: const TextStyle(
-          fontSize: 14,
-          color: Colors.black,
-          height: 1.4,
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.white,
-        modalBackgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        dragHandleColor: Colors.black,
-        dragHandleSize: Size(36, 4),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: Colors.black,
-        thickness: 0.6,
-        space: 1,
-      ),
-      // The popup menu is a surface like any other; on e-ink that means white
-      // with a black hairline, and it keeps the light theme's rounding so the
-      // control does not change shape between devices.
-      popupMenuTheme: const PopupMenuThemeData(
-        color: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-          side: BorderSide(color: Colors.black, width: 0.6),
-        ),
-      ),
-      listTileTheme: const ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        dense: false,
-        titleTextStyle: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-          color: Colors.black,
-        ),
-        subtitleTextStyle: TextStyle(fontSize: 12.5, color: Colors.black),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: Colors.black,
-        contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
-      ),
+    return _buildTheme(
+      scheme: scheme,
+      canvas: Colors.white,
+      surface: Colors.white,
+      ink: Colors.black,
+      muted: Colors.black,
+      line: Colors.black,
+      snackBarBackground: Colors.black,
+      extensions: extensions,
+      eink: true,
     );
   }
 
@@ -243,9 +146,7 @@ class AppTheme {
     AppThemeStyle style = AppThemeStyle.archive,
   }) {
     final tokens = AppStyleTokens.forStyle(style);
-    if (einkMode) {
-      return _createEinkTheme().copyWith(extensions: [tokens]);
-    }
+    if (einkMode) return _createEinkTheme([tokens]);
     final isDark = brightness == Brightness.dark;
     // OLED 纯黑只在深色下成立；浅色模式忽略该开关。
     final oled = oledMode && isDark;
@@ -323,12 +224,60 @@ class AppTheme {
           : const Color(0xFF410002),
     );
 
-    return ThemeData(
+    return _buildTheme(
+      scheme: scheme,
+      canvas: canvas,
+      surface: surface,
+      ink: ink,
+      muted: muted,
+      line: line,
+      snackBarBackground: isDark
+          ? const Color(0xFF2C2C30)
+          : const Color(0xFF2C2825),
       extensions: [tokens],
+    );
+  }
+
+  /// 所有外观共用的一套 widget 主题配方：调用方只给色板（[scheme] 与
+  /// canvas / surface / ink / muted / line），卡片、弹层、列表、弹窗、SnackBar
+  /// 的形状与描边都在这里定义一次。墨水屏只额外关掉水波纹与页面转场
+  /// （[eink]），其余靠色板取到纯黑白。
+  static ThemeData _buildTheme({
+    required ColorScheme scheme,
+    required Color canvas,
+    required Color surface,
+    required Color ink,
+    required Color muted,
+    required Color line,
+    required Color snackBarBackground,
+    required List<ThemeExtension<dynamic>> extensions,
+    bool eink = false,
+  }) {
+    return ThemeData(
+      extensions: extensions,
       colorScheme: scheme,
       useMaterial3: true,
+      brightness: scheme.brightness,
       scaffoldBackgroundColor: canvas,
       canvasColor: canvas,
+      // 墨水屏每帧重绘都留残影：水波纹和转场动画一律关掉。
+      splashFactory: eink ? NoSplash.splashFactory : null,
+      splashColor: eink ? Colors.transparent : null,
+      highlightColor: eink ? Colors.transparent : null,
+      hoverColor: eink ? Colors.transparent : null,
+      focusColor: eink ? Colors.transparent : null,
+      pageTransitionsTheme: eink
+          ? const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: _NoPageTransitionBuilder(),
+                TargetPlatform.iOS: _NoPageTransitionBuilder(),
+                TargetPlatform.macOS: _NoPageTransitionBuilder(),
+                TargetPlatform.windows: _NoPageTransitionBuilder(),
+                TargetPlatform.linux: _NoPageTransitionBuilder(),
+                TargetPlatform.fuchsia: _NoPageTransitionBuilder(),
+              },
+            )
+          : null,
       appBarTheme: AppBarTheme(
         backgroundColor: canvas,
         surfaceTintColor: Colors.transparent,
@@ -403,9 +352,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: isDark
-            ? const Color(0xFF2C2C30)
-            : const Color(0xFF2C2825),
+        backgroundColor: snackBarBackground,
         contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
       ),
     );

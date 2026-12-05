@@ -15,8 +15,6 @@ import '../../services/app_style_tokens.dart';
 import '../../services/backend_transport.dart';
 import '../../services/poster_cache.dart';
 import '../../services/user_facing_error.dart';
-import 'classic_home_feed_states.dart';
-import 'classic_home_stream_footer.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
 import 'home_feed_states.dart';
@@ -395,12 +393,10 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     if (state.items.isEmpty) {
       final Widget body;
       if (state.isLoading || state.isLoadMore) {
-        body = classic
-            ? const ClassicHomeFeedLoading(message: '正在加载短篇')
-            : const HomeFeedLoading(message: '正在加载短篇');
+        body = const HomeFeedLoading(message: '正在加载短篇');
       } else if (state.error != null) {
         body = classic
-            ? ClassicHomeFeedError(
+            ? HomeFeedError.classic(
                 headline: '短篇还在路上',
                 message: '暂时无法加载短篇，稍后再试一次。',
                 detail: state.error!,
@@ -414,19 +410,12 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
               );
       } else {
         final canContinue = state.hasMore;
-        body = classic
-            ? ClassicHomeFeedEmpty(
-                title: '暂无短篇',
-                message: canContinue ? '已检查多页，暂时没有可显示的短篇' : '稍后刷新，看看新到的故事',
-                actionLabel: canContinue ? '继续加载短篇' : '刷新短篇',
-                onRefresh: canContinue ? _continueEmptyLoadMore : _refresh,
-              )
-            : HomeFeedEmpty(
-                title: '暂无短篇',
-                message: canContinue ? '已检查多页，暂时没有可显示的短篇' : '稍后刷新，看看新到的故事',
-                actionLabel: canContinue ? '继续加载短篇' : '刷新短篇',
-                onRefresh: canContinue ? _continueEmptyLoadMore : _refresh,
-              );
+        body = HomeFeedEmpty(
+          title: '暂无短篇',
+          message: canContinue ? '已检查多页，暂时没有可显示的短篇' : '稍后刷新，看看新到的故事',
+          actionLabel: canContinue ? '继续加载短篇' : '刷新短篇',
+          onRefresh: canContinue ? _continueEmptyLoadMore : _refresh,
+        );
       }
       return [SliverFillRemaining(hasScrollBody: false, child: body)];
     }
@@ -476,32 +465,18 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
         ),
       );
     }
-    if (classic) {
-      if (state.isLoadMore) {
-        return const SliverToBoxAdapter(
-          child: ClassicHomeStreamFooter.loading(),
-        );
-      }
-      if (state.error != null) {
-        return SliverToBoxAdapter(
-          child: ClassicHomeStreamFooter.retry(onRetry: _retry),
-        );
-      }
-      if (!state.hasMore) {
-        return const SliverToBoxAdapter(child: ClassicHomeStreamFooter.done());
-      }
-      return const SliverToBoxAdapter(child: SizedBox.shrink());
-    }
     if (state.isLoadMore) {
       return SliverToBoxAdapter(
-        child: HomeStreamFooter.loading(onRetry: _retry),
+        child: HomeStreamFooter.loading(onRetry: _retry, classic: classic),
       );
     }
     if (state.error != null) {
-      return SliverToBoxAdapter(child: HomeStreamFooter.retry(onRetry: _retry));
+      return SliverToBoxAdapter(
+        child: HomeStreamFooter.retry(onRetry: _retry, classic: classic),
+      );
     }
     if (!state.hasMore) {
-      return const SliverToBoxAdapter(child: HomeStreamFooter.done());
+      return SliverToBoxAdapter(child: HomeStreamFooter.done(classic: classic));
     }
     return const SliverToBoxAdapter(child: SizedBox.shrink());
   }

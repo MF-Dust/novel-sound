@@ -13,16 +13,12 @@
 //   duration formatting are shared between the preview and the sheet.
 import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../models/media_item.dart';
 import '../../models/reading_stats.dart';
-import '../../services/poster_cache.dart';
-import '../home/home_media_card.dart';
 import '../home/home_sheet.dart';
 import '../wenku/wenku_ui.dart';
+import 'mine_top_book_common.dart';
 
 typedef MineOpenEntry = void Function(Map<String, dynamic> entry);
 
@@ -142,7 +138,11 @@ class MineRankRow extends StatelessWidget {
               ).copyWith(fontSize: 15, fontWeight: FontWeight.w700),
             ),
           ),
-          _Cover(url: item.entry['cover']?.toString() ?? ''),
+          MineTopBookCover(
+            url: item.entry['cover']?.toString() ?? '',
+            placeholderColor: scheme.surfaceContainerHighest,
+            iconColor: scheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -160,7 +160,7 @@ class MineRankRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 AppText(
-                  _meta(item.entry),
+                  mineTopBookMeta(item.entry),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -184,59 +184,6 @@ class MineRankRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 类型 · 读到第几章 · 最近打开日期；缺的项直接省略。
-String _meta(Map<String, dynamic> entry) {
-  final kind = entry['kind']?.toString() ?? 'book';
-  final episode = (entry['episode'] as num?)?.toInt();
-  final time = (entry['time'] as num?)?.toInt() ?? 0;
-  final opened = DateTime.fromMillisecondsSinceEpoch(time);
-  return [
-    homeKindLabel(kind),
-    if (episode != null)
-      isVideoKind(kind) ? '看到第${episode + 1}集' : '读到第${episode + 1}章',
-    if (time > 0) '最近 ${opened.month}月${opened.day}日',
-  ].join(' · ');
-}
-
-class _Cover extends StatelessWidget {
-  final String url;
-
-  const _Cover({required this.url});
-
-  static const _width = 36.0;
-  static const _height = 48.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final placeholder = Container(
-      width: _width,
-      height: _height,
-      color: scheme.surfaceContainerHighest,
-      child: Icon(
-        LucideIcons.book_open,
-        size: 16,
-        color: scheme.onSurfaceVariant,
-      ),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
-      child: url.isEmpty
-          ? placeholder
-          : CachedNetworkImage(
-              cacheManager: PosterCache.instance,
-              imageUrl: url,
-              width: _width,
-              height: _height,
-              fit: BoxFit.cover,
-              memCacheWidth: 108,
-              memCacheHeight: 144,
-              errorWidget: (_, _, _) => placeholder,
-            ),
     );
   }
 }

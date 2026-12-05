@@ -288,15 +288,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       saved = await ReaderHistory(readerStore).load(book.id);
     } catch (_) {}
     if (!mounted) return;
-    var startIndex = book.chapters.indexWhere(
-      (chapter) => chapter.itemId == saved?['chapterId']?.toString(),
-    );
-    if (startIndex < 0) {
-      final episode = num.tryParse(saved?['episode']?.toString() ?? '');
-      startIndex = episode != null && episode.isFinite
-          ? episode.toInt().clamp(0, book.chapters.length - 1).toInt()
-          : 0;
-    }
+    final startIndex = resumeEpisodeIndex(saved, book.chapters) ?? 0;
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(

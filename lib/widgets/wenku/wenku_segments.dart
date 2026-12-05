@@ -33,6 +33,7 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import 'src/app_text.dart';
 import 'src/performance_preferences.dart';
+import 'glass_controls.dart';
 import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_theme.dart';
@@ -369,43 +370,9 @@ class _AppGlassSwitchState extends State<AppGlassSwitch> {
   }
 }
 
-/// Upstream `AppControls.segments` and its `_material` glass recipe
-/// (`app_ui.dart`), kept as the single entry point for archive segments.
+/// Upstream `AppControls.segments`, kept as the single entry point for archive
+/// segments. Its glass recipe is the shared [GlassControls.material].
 abstract final class WenkuControls {
-  static easy.LiquidGlassStyle _material(
-    BuildContext context, {
-    bool plate = false,
-  }) {
-    final appearance = GlassAppearance.of(context);
-    final highContrast = MediaQuery.highContrastOf(context);
-    return easy.LiquidGlassStyle(
-      shape: const easy.LiquidGlassShape.continuousRoundedRectangle(
-        cornerRadius: 100,
-      ),
-      specular: const easy.LiquidGlassLight.specular(
-        intensity: 0,
-        thickness: 0,
-      ),
-      glow: const easy.LiquidGlassLight.glow(intensity: 0, thickness: 0),
-      refractionIndex: 1.03,
-      refractionWidth: plate ? 16 : 8,
-      dispersion: 0,
-      blur: 0,
-      color: GlassAppearance.tintOf(context, opacity: appearance.opacity)
-          .withValues(
-            alpha: highContrast
-                ? 1
-                : plate
-                ? appearance.opacity
-                : .10,
-          ),
-      shadow: plate
-          ? null
-          : const easy.LiquidGlassShadow(blur: 6, opacity: .12, inset: 3),
-      liteGlass: !PerformanceScope.of(context).glass || highContrast,
-    );
-  }
-
   /// Upstream `AppControls.toggle`: the package switch plus the archive's
   /// active/track/thumb tokens. fqapp maps `AppTonalColors` to
   /// `WenkuTonalColors`; both carry the same three roles.
@@ -440,7 +407,7 @@ abstract final class WenkuControls {
             scheme.brightness == Brightness.dark ? .16 : .10,
           )!,
       thumbColor: tonal?.thumb ?? ArchiveDesign.milk,
-      style: _material(context),
+      style: GlassControls.material(context),
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     );
   }
@@ -477,12 +444,12 @@ abstract final class WenkuControls {
         onValueChanged: onValueChanged,
         foregroundColor: scheme.onSurface,
         selectedForegroundColor: plain ? scheme.surface : null,
-        style: _material(context, plate: true),
+        style: GlassControls.material(context, plate: true),
         pillStyle: easy.LiquidGlassSegmentedPillStyle(
           animated: !MediaQuery.disableAnimationsOf(context),
           glass: !plain && PerformanceScope.of(context).glass,
           duration: WenkuMotion.enter,
-          glassStyle: _material(context),
+          glassStyle: GlassControls.material(context),
           restStyle: easy.LiquidGlassStyle(
             color: plain
                 ? scheme.onSurface

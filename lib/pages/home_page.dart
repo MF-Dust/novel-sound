@@ -19,9 +19,6 @@ import '../services/shell_visibility.dart';
 import '../services/home_continue_preferences.dart';
 import '../services/home_page_affinity.dart';
 import '../services/library_store.dart';
-import '../widgets/home/classic_home_feed_states.dart';
-import '../widgets/home/classic_home_skeleton.dart';
-import '../widgets/home/classic_home_stream_footer.dart';
 import '../widgets/home/home_hero.dart';
 import '../widgets/home/home_archive.dart';
 import '../widgets/home/home_cell_blocks.dart';
@@ -588,7 +585,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _skeleton() => AppStyleTokens.of(context).isClassic
-      ? const ClassicHomeSkeleton()
+      ? const HomeSkeleton.classic()
       : const HomeSkeleton();
 
   List<Widget> _contentSlivers(HomeState state, double gridWidth) {
@@ -599,7 +596,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       return [
         SliverToBoxAdapter(
           child: classic
-              ? ClassicHomeFeedError(
+              ? HomeFeedError.classic(
                   headline: '故事还在路上',
                   message: '暂时无法加载推荐，稍后再试一次。',
                   detail: state.error!,
@@ -651,32 +648,19 @@ class _HomePageState extends ConsumerState<HomePage> {
       // `alx.xml` points its `SkeletonLayout` at `cmc`, so a cold first load
       // paints the skeleton rather than a spinner.
       if (_hadContent) {
-        return [
-          SliverToBoxAdapter(
-            child: classic
-                ? const ClassicHomeFeedLoading()
-                : const HomeFeedLoading(),
-          ),
-        ];
+        return [const SliverToBoxAdapter(child: HomeFeedLoading())];
       }
       return [SliverToBoxAdapter(child: _skeleton())];
     }
     return [
       SliverFillRemaining(
         hasScrollBody: false,
-        child: classic
-            ? ClassicHomeFeedEmpty(
-                title: '暂无内容',
-                message: '换个分类，或刷新发现新故事',
-                actionLabel: '刷新推荐',
-                onRefresh: _refresh,
-              )
-            : HomeFeedEmpty(
-                title: '暂无内容',
-                message: '换个分类，或刷新发现新故事',
-                actionLabel: '刷新推荐',
-                onRefresh: _refresh,
-              ),
+        child: HomeFeedEmpty(
+          title: '暂无内容',
+          message: '换个分类，或刷新发现新故事',
+          actionLabel: '刷新推荐',
+          onRefresh: _refresh,
+        ),
       ),
     ];
   }
@@ -903,34 +887,25 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 流尾三态：加载中 / 追加失败可重试 / 已到底。
   Widget _footer(HomeState state) {
-    if (AppStyleTokens.of(context).isClassic) {
-      if (state.isLoadMore) {
-        return const SliverToBoxAdapter(
-          child: ClassicHomeStreamFooter.loading(),
-        );
-      }
-      if (state.error != null) {
-        return SliverToBoxAdapter(
-          child: ClassicHomeStreamFooter.retry(onRetry: _retryLoadMore),
-        );
-      }
-      if (!state.hasMore) {
-        return const SliverToBoxAdapter(child: ClassicHomeStreamFooter.done());
-      }
-      return const SliverToBoxAdapter(child: SizedBox.shrink());
-    }
+    final classic = AppStyleTokens.of(context).isClassic;
     if (state.isLoadMore) {
       return SliverToBoxAdapter(
-        child: HomeStreamFooter.loading(onRetry: _retryLoadMore),
+        child: HomeStreamFooter.loading(
+          onRetry: _retryLoadMore,
+          classic: classic,
+        ),
       );
     }
     if (state.error != null) {
       return SliverToBoxAdapter(
-        child: HomeStreamFooter.retry(onRetry: _retryLoadMore),
+        child: HomeStreamFooter.retry(
+          onRetry: _retryLoadMore,
+          classic: classic,
+        ),
       );
     }
     if (!state.hasMore) {
-      return const SliverToBoxAdapter(child: HomeStreamFooter.done());
+      return SliverToBoxAdapter(child: HomeStreamFooter.done(classic: classic));
     }
     return const SliverToBoxAdapter(child: SizedBox.shrink());
   }

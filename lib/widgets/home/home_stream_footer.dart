@@ -10,6 +10,9 @@ import 'home_design.dart';
 /// with 8dp top / 32dp bottom padding; the others take 16dp top / 24dp
 /// bottom (`vu`)。
 ///
+/// 经典皮肤（[classic]）照 f329399：done 文案是「已显示全部内容」，两条
+/// 12×0.5dp 细线用 muted 而不是画布分隔线，间距 8dp。
+///
 /// 重试整行可点且触控高度不小于 44dp；[includeBottomSafeArea] 为 true 时
 /// 底部再加上系统手势条安全区（直接铺在页面底部的列表用它）。
 class HomeStreamFooter extends StatelessWidget {
@@ -17,23 +20,27 @@ class HomeStreamFooter extends StatelessWidget {
     super.key,
     this.onRetry,
     this.includeBottomSafeArea = false,
+    this.classic = false,
   }) : _state = _StreamFooterState.loading;
 
   const HomeStreamFooter.retry({
     super.key,
     required this.onRetry,
     this.includeBottomSafeArea = false,
+    this.classic = false,
   }) : _state = _StreamFooterState.retry;
 
   const HomeStreamFooter.done({
     super.key,
     this.onRetry,
     this.includeBottomSafeArea = false,
+    this.classic = false,
   }) : _state = _StreamFooterState.done;
 
   final _StreamFooterState _state;
   final VoidCallback? onRetry;
   final bool includeBottomSafeArea;
+  final bool classic;
 
   @override
   Widget build(BuildContext context) {
@@ -49,21 +56,30 @@ class HomeStreamFooter extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 档案式细线：1dp 实线 + 等宽留白，和分区标签同一种收尾。
-              Container(width: 18, height: 1, color: palette.line),
+              // 档案式细线：1dp 实线 + 等宽留白，和分区标签同一种收尾；
+              // 经典皮肤是 0.5dp 的 muted 细线，留白也窄一档。
+              Container(
+                width: classic ? 12 : 18,
+                height: classic ? 0.5 : 1,
+                color: classic ? color : palette.line,
+              ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: EdgeInsets.symmetric(horizontal: classic ? 8 : 10),
                 child: Text(
-                  '已经到底了',
+                  classic ? '已显示全部内容' : '已经到底了',
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.2,
-                    letterSpacing: 0.3,
+                    letterSpacing: classic ? null : 0.3,
                     color: color,
                   ),
                 ),
               ),
-              Container(width: 18, height: 1, color: palette.line),
+              Container(
+                width: classic ? 12 : 18,
+                height: classic ? 0.5 : 1,
+                color: classic ? color : palette.line,
+              ),
             ],
           ),
         );

@@ -13,6 +13,7 @@ import '../../models/media_item.dart';
 import '../../services/app_style_tokens.dart';
 import '../../services/poster_cache.dart';
 import 'home_archive.dart';
+import 'home_cover_gradient.dart';
 import 'home_design.dart';
 import 'home_media_card.dart';
 import 'home_rank_scroll_physics.dart';
@@ -1005,7 +1006,7 @@ class _Volume {
         maxLines: 1,
       ),
       image: image,
-      gradient: _fallbackGradient(item.kind),
+      gradient: homeFallbackCoverGradient(item.kind),
     );
   }
 
@@ -1022,14 +1023,6 @@ class _Volume {
     maxLines: maxLines,
     ellipsis: maxLines == null ? null : '…',
   )..layout(maxWidth: maxWidth);
-
-  static List<Color> _fallbackGradient(String kind) => switch (kind) {
-    'video' => const [Color(0xFF734740), Color(0xFF242428)],
-    'manju' => const [Color(0xFF8B557E), Color(0xFF35283D)],
-    'manga' => const [Color(0xFF6F6887), Color(0xFF343349)],
-    'audio' => const [Color(0xFF426C78), Color(0xFF233B42)],
-    _ => const [Color(0xFF6A7964), Color(0xFF293C35)],
-  };
 }
 
 class _ShelfPainter extends CustomPainter {

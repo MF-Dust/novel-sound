@@ -15,20 +15,19 @@ import 'package:fqapp/services/app_style_tokens.dart';
 import 'package:fqapp/services/app_theme_style.dart';
 import 'package:fqapp/services/home_feed_cache.dart';
 import 'package:fqapp/widgets/home/classic_home_continue_row.dart';
-import 'package:fqapp/widgets/home/classic_home_feed_states.dart';
 import 'package:fqapp/widgets/home/classic_home_rank_rail.dart';
-import 'package:fqapp/widgets/home/classic_home_skeleton.dart';
-import 'package:fqapp/widgets/home/classic_home_stream_footer.dart';
 import 'package:fqapp/widgets/home/classic_home_tab_bar.dart';
 import 'package:fqapp/widgets/home/home_archive.dart';
 import 'package:fqapp/widgets/home/home_cell_blocks.dart';
 import 'package:fqapp/widgets/home/home_design.dart';
+import 'package:fqapp/widgets/home/home_feed_states.dart';
 import 'package:fqapp/widgets/home/home_hero.dart';
 import 'package:fqapp/widgets/home/home_masthead.dart';
 import 'package:fqapp/widgets/home/home_media_card.dart';
 import 'package:fqapp/widgets/home/home_rank_shelf.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:fqapp/widgets/home/home_shelf.dart';
+import 'package:fqapp/widgets/home/home_skeleton.dart';
 import 'package:fqapp/widgets/home/home_tab_bar.dart';
 import 'package:fqapp/widgets/tab_swipe_area.dart';
 
@@ -642,7 +641,7 @@ void main() {
       expect(find.byType(HomeMasthead), findsNothing);
       expect(find.byType(HomeHero), findsOneWidget);
       expect(find.byType(HomeSectionLabel), findsNothing);
-      expect(find.byType(ClassicHomeSkeleton), findsNothing);
+      expect(find.byType(HomeSkeleton), findsNothing);
       final cards = tester.widgetList<HomeMediaCard>(
         find.byType(HomeMediaCard),
       );
@@ -1780,16 +1779,16 @@ void main() {
           SingleChildScrollView(
             child: Column(
               children: [
-                const ClassicHomeFeedLoading(),
-                ClassicHomeFeedError(
+                const HomeFeedLoading(),
+                HomeFeedError.classic(
                   headline: '故事还在路上',
                   message: '暂时无法加载推荐，稍后再试一次。',
                   detail: 'offline',
                   onRetry: () async {},
                 ),
-                const ClassicHomeStreamFooter.loading(),
-                ClassicHomeStreamFooter.retry(onRetry: () {}),
-                const ClassicHomeStreamFooter.done(),
+                const HomeStreamFooter.loading(classic: true),
+                HomeStreamFooter.retry(onRetry: () {}, classic: true),
+                const HomeStreamFooter.done(classic: true),
               ],
             ),
           ),

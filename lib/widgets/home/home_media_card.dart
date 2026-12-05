@@ -8,6 +8,7 @@ import '../../services/poster_cache.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart' show mediaLengthLabel;
 import 'classic_home_cover_artwork.dart';
+import 'home_cover_gradient.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
 
@@ -122,13 +123,7 @@ class _CoverArtwork extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final colors = switch (item.kind) {
-      'video' => [const Color(0xFF734740), const Color(0xFF242428)],
-      'manju' => [const Color(0xFF8B557E), const Color(0xFF35283D)],
-      'manga' => [const Color(0xFF6F6887), const Color(0xFF343349)],
-      'audio' => [const Color(0xFF426C78), const Color(0xFF233B42)],
-      _ => [const Color(0xFF6A7964), const Color(0xFF293C35)],
-    };
+    final colors = homeFallbackCoverGradient(item.kind);
     canvas.drawRect(
       rect,
       Paint()

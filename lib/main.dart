@@ -68,7 +68,6 @@ import 'widgets/dock_auto_hide.dart';
 import 'widgets/shell_dock.dart';
 import 'widgets/home/home_design.dart';
 import 'widgets/home/home_skeleton.dart';
-import 'widgets/home/classic_home_skeleton.dart';
 
 Future<void> main() async {
   // 绑定初始化与 runApp 必须处在同一个 Zone：此前 `ensureInitialized` 在
@@ -585,7 +584,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
                   // 推到目标出现为止（见 test/support/pump_until.dart 的
                   // pumpUntilFound）。
                   child: AppStyleTokens.of(context).isClassic
-                      ? const ClassicHomeSkeleton()
+                      ? const HomeSkeleton.classic()
                       : const HomeSkeleton(),
                 ),
               ],
