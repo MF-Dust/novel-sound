@@ -59,8 +59,8 @@ class ClassicHomeRankRail extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final titleHeight = (scaler.scale(13) * 1.35 * 2).ceilToDouble();
     final metaHeight = (scaler.scale(11) * 1.3).ceilToDouble() + 2;
-    final railHeight =
-        _rankCoverHeight + 8 + titleHeight + 4 + metaHeight;
+    final railHeight = _rankCoverHeight + 8 + titleHeight + 4 + metaHeight;
+    final hasBoardTabs = names.length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -79,10 +79,10 @@ class ClassicHomeRankRail extends StatelessWidget {
                       title: title,
                       gutter: 0,
                       topPadding: 8,
-                      bottomPadding: names.length > 1 ? 0 : homeHeaderGap,
+                      bottomPadding: hasBoardTabs ? 0 : homeHeaderGap,
                     ),
                   ),
-                  if (names.length > 1)
+                  if (hasBoardTabs)
                     _BoardNames(
                       names: names,
                       selectedIndex: selectedIndex,
@@ -98,46 +98,43 @@ class ClassicHomeRankRail extends StatelessWidget {
                 left: _moreGap,
                 right: gutter,
                 // 单榜单没有标签行时，让卡片从按钮热区下方开始。
-                bottom: names.length > 1 ? 0 : 1,
+                bottom: hasBoardTabs ? 0 : 1,
               ),
               child: ClassicHomeBlockMore(onTap: onMore),
             ),
           ],
         ),
-        if (loading)
-          SizedBox(
-            height: railHeight,
-            child: const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: HomePalette.accent,
+        SizedBox(
+          height: railHeight,
+          child: loading
+              ? const Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: HomePalette.accent,
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  key: const Key('classic_home_rank_rail'),
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  itemCount: books.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: _rankCardGap),
+                  itemBuilder: (context, index) {
+                    final item = books[index];
+                    return _RankCard(
+                      key: ValueKey('rank:${item.kind}:${item.id}'),
+                      item: item,
+                      rank: index + 1,
+                      onTap: () => onOpen(item),
+                    );
+                  },
                 ),
-              ),
-            ),
-          )
-        else
-          SizedBox(
-            height: railHeight,
-            child: ListView.separated(
-              key: const Key('classic_home_rank_rail'),
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              itemCount: books.length,
-              separatorBuilder: (_, _) => const SizedBox(width: _rankCardGap),
-              itemBuilder: (context, index) {
-                final item = books[index];
-                return _RankCard(
-                  key: ValueKey('rank:${item.kind}:${item.id}'),
-                  item: item,
-                  rank: index + 1,
-                  onTap: () => onOpen(item),
-                );
-              },
-            ),
-          ),
+        ),
       ],
     );
   }
@@ -163,7 +160,10 @@ class ClassicHomeBlockMore extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        constraints: const BoxConstraints(
+          minWidth: _minTapSize,
+          minHeight: _minTapSize,
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(10),
