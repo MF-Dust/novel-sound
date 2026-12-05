@@ -627,7 +627,7 @@ fn pick_str(v: &Value, keys: &[&str]) -> String {
                 }
                 continue;
             }
-            if let Some(s) = crate::json::value_to_string(val) {
+            if let Some(s) = value_to_string(val) {
                 if !s.is_empty() {
                     return s;
                 }
@@ -635,6 +635,30 @@ fn pick_str(v: &Value, keys: &[&str]) -> String {
         }
     }
     String::new()
+}
+
+/// Go's `pickStr`: string as-is, integral numbers as decimal text.
+fn value_to_string(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                Some(i.to_string())
+            } else if let Some(u) = n.as_u64() {
+                Some(u.to_string())
+            } else if let Some(f) = n.as_f64() {
+                if f != 0.0 {
+                    Some((f as i64).to_string())
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
 }
 
 /// A diagnostic prefix of a response body.

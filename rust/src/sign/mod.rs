@@ -61,20 +61,11 @@ impl Manager {
         query_string: &str,
         post_data: Option<&[u8]>,
     ) -> Vec<(String, String)> {
-        self.generate_headers_with_opts(query_string, post_data, &HeaderOpts::default())
-    }
-
-    pub fn generate_headers_with_opts(
-        &self,
-        query_string: &str,
-        post_data: Option<&[u8]>,
-        opt: &HeaderOpts,
-    ) -> Vec<(String, String)> {
         self.generate_headers_at(
             query_string,
             post_data,
-            opt,
-            timeutil_now_secs(),
+            &HeaderOpts::default(),
+            crate::timeutil::now_secs(),
             rand::thread_rng().gen::<[u8; 4]>(),
             None,
         )
@@ -142,10 +133,6 @@ impl Manager {
         }
         headers
     }
-}
-
-fn timeutil_now_secs() -> i64 {
-    crate::timeutil::now_secs()
 }
 
 /// HeaderOpts tweaks signature assembly for probes.

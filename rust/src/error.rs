@@ -12,14 +12,6 @@ pub enum ApiError {
 }
 
 impl ApiError {
-    pub fn bad_request(msg: impl Into<String>) -> Self {
-        ApiError::BadRequest(msg.into())
-    }
-
-    pub fn internal(msg: impl Into<String>) -> Self {
-        ApiError::Internal(msg.into())
-    }
-
     pub fn status(&self) -> u16 {
         match self {
             ApiError::BadRequest(_) => 400,

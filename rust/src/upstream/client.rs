@@ -51,14 +51,6 @@ pub enum ClientError {
         message: String,
         retry_after: Option<Duration>,
     },
-    /// A successful HTTP 200 whose body carries no bytes at all.
-    ///
-    /// This is the shape the playback gate returns when it refuses a
-    /// request without saying why. It is not a device failure and it is not
-    /// worth repeating on the same identity: the caller switches door or
-    /// rotates identity instead. Generic callers keep accepting empty bodies,
-    /// so only the playback path converts one into this error.
-    EmptyPlaybackBody,
     Http(String),
     Other(String),
 }
@@ -67,10 +59,6 @@ impl ClientError {
     pub fn is_device_failed(&self) -> bool {
         matches!(self, ClientError::DeviceFailed(_))
     }
-
-    pub fn is_empty_playback_body(&self) -> bool {
-        matches!(self, ClientError::EmptyPlaybackBody)
-    }
 }
 
 impl std::fmt::Display for ClientError {
@@ -78,7 +66,6 @@ impl std::fmt::Display for ClientError {
         match self {
             ClientError::DeviceFailed(m) => write!(f, "device failed: {m}"),
             ClientError::Transient { message, .. } => f.write_str(message),
-            ClientError::EmptyPlaybackBody => f.write_str("empty playback response body"),
             ClientError::Http(m) => f.write_str(m),
             ClientError::Other(m) => f.write_str(m),
         }
@@ -264,31 +251,20 @@ impl UpstreamClient {
     }
 
     /// Runs one signed attempt, retrying transient failures (transport error,
-    /// 429/5xx) on the same identity with a short backoff. Playback alone opts
-    /// into treating an empty HTTP 200 body as transient; it shares the same
-    /// retry count rather than nesting another retry loop. A `Retry-After`
-    /// hint is honoured up to [RETRY_AFTER_CAP].
+    /// 429/5xx) on the same identity with a short backoff. A `Retry-After` hint
+    /// is honoured up to [RETRY_AFTER_CAP].
     async fn do_resp_with_transient_retry(
         &self,
         mut request_for_attempt: impl FnMut() -> Result<UpstreamRequest, ClientError>,
         body_limit: Option<usize>,
         auth_is_device_failure: bool,
-        retry_empty_body: bool,
     ) -> Result<(Vec<u8>, Vec<(String, String)>), ClientError> {
         let mut attempt = 0;
         let mut delay = TRANSIENT_BACKOFF;
         loop {
             let send = async {
                 let req = request_for_attempt()?;
-                match self.do_resp(&req, body_limit, auth_is_device_failure).await {
-                    Ok((body, _)) if retry_empty_body && body.is_empty() => {
-                        Err(ClientError::Transient {
-                            message: "empty playback response body".to_string(),
-                            retry_after: None,
-                        })
-                    }
-                    result => result,
-                }
+                self.do_resp(&req, body_limit, auth_is_device_failure).await
             };
             let result = send.await;
             match result {
@@ -310,17 +286,6 @@ impl UpstreamClient {
     /// fresh device only on device-class failures (definite auth rejections).
     /// Transient failures stay on the same device and get their own bounded
     /// retry budget.
-    ///
-    /// Uncapped: only the video download path uses this. API callers must
-    /// use [UpstreamClient::do_with_device_capped].
-    pub async fn do_with_device(
-        &self,
-        req: &UpstreamRequest,
-    ) -> Result<(Vec<u8>, Device), ClientError> {
-        self.do_with_device_inner(req, None).await
-    }
-
-    /// Capped variant of [UpstreamClient::do_with_device] for JSON/API calls.
     pub async fn do_with_device_capped(
         &self,
         req: &UpstreamRequest,
@@ -368,7 +333,6 @@ impl UpstreamClient {
                     || Ok(attempt.clone()),
                     body_limit,
                     !attempt.no_sign,
-                    false,
                 )
                 .await
             {

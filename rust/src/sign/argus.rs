@@ -151,10 +151,6 @@ pub fn argus_encrypt_551(bean: &ProtoBuf) -> String {
 /// Bean layout selector for x-argus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArgusBeanStyle {
-    /// Legacy bean layout.
-    ArgusBeanPhp55,
-    /// SignatureManager layout.
-    ArgusBeanSigMgr,
     /// Current layout: fields 8-11 plus the 551 framing.
     ArgusBean551,
 }
@@ -204,18 +200,6 @@ pub fn argus_get_sign(p: &ArgusParams) -> String {
             bean.put_varint(9, 134_744_640);
             bean.put_bytes(10, &[0u8; 8]);
             bean.put_varint(11, 0);
-        }
-        ArgusBeanStyle::ArgusBeanSigMgr => {
-            bean.put_utf8(8, "v04.04.05-ov-android");
-            bean.put_varint(9, 134_744_640);
-            bean.put_utf8(10, "");
-            bean.put_utf8(11, "0");
-        }
-        ArgusBeanStyle::ArgusBeanPhp55 => {
-            bean.put_utf8(8, "");
-            bean.put_varint(9, 0);
-            bean.put_utf8(10, "");
-            bean.put_utf8(11, "");
         }
     }
     bean.put_varint(12, p.timestamp << 1);
