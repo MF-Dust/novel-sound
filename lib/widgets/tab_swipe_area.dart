@@ -838,7 +838,7 @@ class _TabPagerState extends State<_TabPager> {
     // 不再起播、旧解码器不释放）。
     //
     // 契约：回调可能在 pager 已经销毁之后的帧里到达，接的人必须自己检查
-    // `mounted`（现有唯一消费者 `DramaPage._onChannelScroll` 首行就查）。
+    // `mounted`。
     if (_scrolling) {
       _scrolling = false;
       final notify = widget.onScrollStateChanged;

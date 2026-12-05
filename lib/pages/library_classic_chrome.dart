@@ -181,9 +181,9 @@ mixin _LibraryClassicChrome on _LibraryShelfViews {
         _enterEdit();
       case _ClassicMenuAction.clearHistory:
         unawaited(_confirmClear());
-      case _ClassicMenuAction.switchGrid:
-      case _ClassicMenuAction.switchDouble:
-      case _ClassicMenuAction.switchList:
+      default:
+        // 版式三项（switchGrid/switchDouble/switchList）在开头按 `layout`
+        // 处理并返回，走不到这里；其余动作都已显式分支。
         break;
     }
   }

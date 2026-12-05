@@ -2675,6 +2675,3 @@ DateTime? _date(Object? value) {
   if (millis == null || millis <= 0) return null;
   return DateTime.fromMillisecondsSinceEpoch(millis);
 }
-
-/// Hive/JSON-safe encoding of bytes without a base64 prefix surprise.
-String encodeBase64Bytes(Uint8List bytes) => base64Encode(bytes);

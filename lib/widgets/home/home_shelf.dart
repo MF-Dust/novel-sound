@@ -38,16 +38,14 @@ double homeBottomClearance(BuildContext context) => isWindowsDesktop
 
 /// 宽屏（≥900dp）上一格卡片的目标宽度：列数由它反推，不再按断点给固定列数。
 ///
-/// 与短剧页 `dramaDesktopColumns` 同一个口径（一格 190dp），这样首页网格和
-/// 短剧海报格在同一个窗口里列宽对得上。[homeShelfMaxColumns] 把列数封在 9，
-/// 窗口再宽就只放大卡片、不再加列。
+/// 一格 190dp。[homeShelfMaxColumns] 把列数封在 9，窗口再宽就只放大卡片、
+/// 不再加列。
 const double homeShelfCardTarget = 190;
 
 /// 宽屏的列数上限：9 列（全屏）。
 ///
 /// 不封顶的话 2560 的窗口会算出 13 列、一张封面 186dp，一屏四十本书扫起来
-/// 只剩色块；封在 9 列后卡片随窗口变大（2528 宽时一张 273dp），和短剧页
-/// 全屏 9 格的观感一致。
+/// 只剩色块；封在 9 列后卡片随窗口变大（2528 宽时一张 273dp）。
 const int homeShelfMaxColumns = 9;
 
 /// 宽屏的列数下限：6 列（默认窗口）。900–1130dp 还没到六列的宽度，沿用

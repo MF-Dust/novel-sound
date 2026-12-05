@@ -201,15 +201,4 @@ void main() {
     await tester.longPress(find.byType(ShelfNovelRow));
     expect(longPressed, 1);
   });
-
-  testWidgets('失败条目保留重试入口', (tester) async {
-    var retried = 0;
-    await tester.pumpWidget(
-      _host(ShelfBookGridFailure(title: '书籍 1 暂未载入', onRetry: () => retried++)),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('书籍 1 暂未载入'), findsOneWidget);
-    await tester.tap(find.text('重试'));
-    expect(retried, 1);
-  });
 }

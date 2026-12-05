@@ -380,9 +380,6 @@ class AppTheme {
       dividerTheme: DividerThemeData(color: line, thickness: 0.6, space: 1),
       // `PopupMenuButton` reads its shape from here, so the popup menus take
       // the same fill, hairline and corner radius as the cards around them.
-      // `DropdownButton` does not: it draws its own menu with a 2dp radius and
-      // no theme lookup at all, which is why the dropdowns need the shared
-      // `AppDropdown` wrapper instead of a theme entry.
       popupMenuTheme: PopupMenuThemeData(
         color: surface,
         surfaceTintColor: Colors.transparent,

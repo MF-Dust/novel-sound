@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'ai_models.dart';
 import 'ai_settings.dart';
@@ -788,7 +787,4 @@ class AiBudgetService {
       'currency': currency,
     };
   }
-
-  static String encodeKey(String day, String? bookId) =>
-      jsonEncode([day, bookId]);
 }

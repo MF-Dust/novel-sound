@@ -1,7 +1,6 @@
 // Ported from Wenku8_Flutter (revision ebcd7f1):
 //   lib/pages.dart:1785-1866          -> ShelfNovelRow (NovelRow)
 //   lib/book_collection_grid.dart:12-171  -> ShelfBookGridTile (BookGridTile)
-//   lib/book_collection_grid.dart:174-267 -> ShelfBookGridFailure
 //   lib/archive_wave.dart selection mark  -> ShelfSelectionMark
 //   lib/book_source_badge.dart            -> ShelfCoverBadge
 //
@@ -406,104 +405,6 @@ class ShelfBookGridTile extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         _metadata(context, height: geometry?.viewport.footerHeight),
-      ],
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final geometry = BookGridScope.of(context);
-    if (geometry?.fixed == true) {
-      return _tile(
-        context,
-        coverWidth: geometry!.coverWidth,
-        coverHeight: geometry.coverHeight,
-        geometry: geometry,
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) => _tile(
-        context,
-        coverWidth: constraints.maxWidth,
-        coverHeight:
-            constraints.maxWidth / BookCollectionLayout.gridCoverAspectRatio,
-      ),
-    );
-  }
-}
-
-/// Metadata recovery keeps a cover-sized retry target and a separate menu.
-class ShelfBookGridFailure extends StatelessWidget {
-  const ShelfBookGridFailure({
-    super.key,
-    required this.title,
-    required this.onRetry,
-    this.trailing,
-  });
-  final String title;
-  final VoidCallback onRetry;
-  final Widget? trailing;
-
-  Widget _cover(BuildContext context, double width, double height) => Center(
-    child: SizedBox(
-      width: width,
-      height: height,
-      child: Semantics(
-        button: true,
-        label: '重新载入 $title',
-        child: JellyTapSurface(
-          onTap: onRetry,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: .04),
-              border: Border.all(color: Theme.of(context).dividerColor),
-              borderRadius: BorderRadius.circular(
-                AppStyleTokens.of(context).coverRadius,
-              ),
-            ),
-            child: const Center(
-              child: AppText(
-                '重试',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, height: 1.4),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _tile(
-    BuildContext context, {
-    required double coverWidth,
-    required double coverHeight,
-    BookGridGeometry? geometry,
-  }) => SizedBox(
-    height: geometry?.rowHeight,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _cover(context, coverWidth, coverHeight),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: geometry?.viewport.titleHeight,
-          child: AppText(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, height: 1.4),
-          ),
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: geometry?.viewport.footerHeight,
-          child: Align(alignment: Alignment.centerRight, child: trailing),
-        ),
       ],
     ),
   );
