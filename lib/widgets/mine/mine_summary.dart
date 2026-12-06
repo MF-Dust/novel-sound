@@ -71,7 +71,7 @@ class MineSummary extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppText('本机累计 · 阅读时长', style: muted),
+              AppText('本机累计 · 阅读与听书', style: muted),
               const SizedBox(height: 10),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -93,6 +93,7 @@ class MineSummary extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         _Metrics([
+          _Metric('本机听书', '${stats.listeningMinutes.round()}', '分钟'),
           _Metric(
             '活跃天数',
             '$activeDays',
@@ -113,13 +114,13 @@ class MineSummary extends StatelessWidget {
             key: const ValueKey('mine-metric-streak'),
           ),
           _Metric(
-            '今日阅读',
+            '今日阅读与听书',
             '${stats.minutesOn(today).round()}',
             '分钟',
             key: const ValueKey('mine-metric-today'),
           ),
           _Metric(
-            '本周阅读',
+            '本周阅读与听书',
             '${stats.weekMinutes(today).round()}',
             '分钟',
             key: const ValueKey('mine-metric-week'),

@@ -25,9 +25,12 @@ class ReadingStats {
   /// Books sorted by total minutes, longest first.
   final List<ReadingRankItem> rank;
 
-  const ReadingStats._(this.dayMinutes, this.rank);
+  /// Measured local listening time, already included in [totalMinutes].
+  final double listeningMinutes;
 
-  static const empty = ReadingStats._({}, []);
+  const ReadingStats._(this.dayMinutes, this.rank, this.listeningMinutes);
+
+  static const empty = ReadingStats._({}, [], 0);
 
   factory ReadingStats.from({
     required List<Map<String, dynamic>> history,
@@ -36,6 +39,7 @@ class ReadingStats {
   }) => ReadingStats._(
     _dayMinutesOf(history, readTime),
     _rankOf(history, readTime, readTimeKinds),
+    _listeningMinutes(readTime, readTimeKinds),
   );
 
   bool get isEmpty => dayMinutes.isEmpty;
@@ -102,6 +106,22 @@ String formatReadingDuration(double minutes) {
     if (hours > 0) '$hours小时',
     if (mins > 0) '$mins分钟',
   ].join();
+}
+
+double _listeningMinutes(
+  Map<String, Map<String, double>> readTime,
+  Map<String, String> kinds,
+) {
+  var seconds = 0.0;
+  for (final entry in readTime.entries) {
+    if (!entry.key.startsWith('audio:') && kinds[entry.key] != 'audio') {
+      continue;
+    }
+    for (final value in entry.value.values) {
+      seconds += value;
+    }
+  }
+  return seconds / 60;
 }
 
 Map<String, double> _dayMinutesOf(

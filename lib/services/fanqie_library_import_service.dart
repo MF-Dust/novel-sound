@@ -39,16 +39,23 @@ class FanqieImportPreview {
 
   List<Map<String, dynamic>> get shelfRecords => [
     for (final record in records)
-      if (shelfIds.contains(record['id'])) record,
+      if (shelfIds.contains(FanqieLibraryImport.shelfKeyOf(record))) record,
   ];
 
   int get shelfCount => shelfRecords.length;
 
+  List<Map<String, dynamic>> get historyRecords => [
+    for (final record in records)
+      if (record['kind'] != 'audio') record,
+  ];
+
+  int get historyCount => historyRecords.length;
+
   List<Map<String, dynamic>> get previewRecords => [
     for (final record in records)
-      if (shelfIds.contains(record['id'])) record,
+      if (shelfIds.contains(FanqieLibraryImport.shelfKeyOf(record))) record,
     for (final record in records)
-      if (!shelfIds.contains(record['id'])) record,
+      if (!shelfIds.contains(FanqieLibraryImport.shelfKeyOf(record))) record,
   ];
 }
 
@@ -100,7 +107,7 @@ class FanqieLibraryImportService {
       }
     }
     final records = parser.records;
-    if (records.length > 10000) throw const FormatException('小说超过 10000 本，未导入');
+    if (records.length > 10000) throw const FormatException('作品超过 10000 本，未导入');
     var matched = 0;
     var unresolved = 0;
     var done = 0;
@@ -119,7 +126,7 @@ class FanqieLibraryImportService {
           try {
             checkCancelled();
             final record = records[index];
-            progress('解析小说 ${++done}/${records.length}，已匹配 $matched 个章节');
+            progress('解析作品 ${++done}/${records.length}，已匹配 $matched 个章节');
             final chapterId = record['chapterId'];
             if (chapterId == null) continue;
             final chapters = (await load(
@@ -169,14 +176,18 @@ class FanqieLibraryImportService {
     }
     final assignments = {
       for (final book in shelfRecords)
-        ShelfIdentity.contentKeyFor('book', book['id'] as String):
-            ?preview.shelfBookGroups[book['id']],
+        ShelfIdentity.contentKeyFor(
+          book['kind'] as String,
+          book['id'] as String,
+        ): ?preview.shelfBookGroups[FanqieLibraryImport.shelfKeyOf(book)],
     };
     final names = {...preview.shelfGroupNames, ...assignments.values};
     if (names.isNotEmpty && !ShelfGroupStore.instance.isReady) {
       throw StateError('书架分类尚未初始化');
     }
-    final history = await LibraryStore.instance.mergeFanqie(preview.records);
+    final history = await LibraryStore.instance.mergeFanqie(
+      preview.historyRecords,
+    );
     final shelf = shelfRecords.isEmpty
         ? 0
         : await ShelfStore.instance.mergeFanqie([
@@ -190,7 +201,7 @@ class FanqieLibraryImportService {
                   cover: record['cover'] as String,
                   author: record['author'] as String,
                   ep: record['ep'] as String? ?? '',
-                  kind: 'book',
+                  kind: record['kind'] as String,
                   badge: '',
                 ),
                 addedAt: DateTime.fromMillisecondsSinceEpoch(

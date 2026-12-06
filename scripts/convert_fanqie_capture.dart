@@ -67,17 +67,21 @@ Future<void> main(List<String> args) async {
       'createdAt': DateTime.now().millisecondsSinceEpoch,
       'shelf': [
         for (final record in records)
-          if (shelfIds.contains(record['id']))
+          if (shelfIds.contains(FanqieLibraryImport.shelfKeyOf(record)))
             {...record, 'addedAt': record['time']},
       ],
-      'history': records,
+      'history': [
+        for (final record in records)
+          if (record['kind'] != 'audio') record,
+      ],
       'watched': [],
     }),
   );
   stdout.writeln(
     jsonEncode({
-      'novels': records.length,
-      'shelfNovels': shelfIds.length,
+      'novels': records.where((record) => record['kind'] == 'book').length,
+      'shelfNovels': shelfIds.where((id) => !id.startsWith('audio:')).length,
+      'shelfAudiobooks': shelfIds.where((id) => id.startsWith('audio:')).length,
       'withCover': records
           .where((r) => (r['cover'] as String).isNotEmpty)
           .length,

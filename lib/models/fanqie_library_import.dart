@@ -1,5 +1,5 @@
 /// Credential-free projection shared by Android import and the local converter.
-/// Only explicit novel records enter the reader; audio identities differ.
+/// Novels support progress import; explicit listening rows enter the shelf only.
 library;
 
 import 'media_item.dart';
@@ -79,14 +79,12 @@ class FanqieLibraryImport {
           }
         } else if (value is Map) {
           if (value.containsKey('book_type') && value['book_type'] != null) {
-            if (!_novel(value) || _isDeleted(value)) {
+            final key = _shelfKey(value);
+            if (key == null || _isDeleted(value)) {
               skipped++;
-              if (_novel(value) && _isDeleted(value)) {
-                final id = _id(value['book_id_str']) ?? _id(value['book_id']);
-                if (id != null) {
-                  _deletedShelfIds.add(id);
-                  _shelfIds.remove(id);
-                }
+              if (key != null) {
+                _deletedShelfIds.add(key);
+                _shelfIds.remove(key);
               }
               return;
             }
@@ -96,9 +94,8 @@ class FanqieLibraryImport {
             // and related books as if the user had shelved them.
             final record = _include(value);
             if (record != null) {
-              final id = record['id'] as String;
-              if (!_deletedShelfIds.contains(id)) {
-                _shelfIds.add(id);
+              if (!_deletedShelfIds.contains(key)) {
+                _shelfIds.add(key);
               }
               final time = _time(value);
               if (time > (record['time'] as int)) record['time'] = time;
@@ -169,8 +166,8 @@ class FanqieLibraryImport {
     ]) {
       if (entries is! List) continue;
       for (final raw in entries) {
-        if (raw is! Map || !_novel(raw) || _isDeleted(raw)) continue;
-        final book = _id(raw['book_id_str']) ?? _id(raw['book_id']);
+        if (raw is! Map || _isDeleted(raw)) continue;
+        final book = _shelfKey(raw);
         if (book == null ||
             !(raw.containsKey('group_id') || raw.containsKey('group_name'))) {
           continue;
@@ -207,15 +204,30 @@ class FanqieLibraryImport {
 
   bool _novel(Map raw) => raw['book_type']?.toString() == '0';
 
-  Map<String, dynamic>? _include(Map raw) {
+  static String? _shelfKey(Map raw) {
     final id = _id(raw['book_id_str']) ?? _id(raw['book_id']);
     if (id == null) return null;
+    return switch (raw['book_type']?.toString()) {
+      '0' => id,
+      '1' => 'audio:$id',
+      _ => null,
+    };
+  }
+
+  static String shelfKeyOf(Map<String, dynamic> record) =>
+      record['kind'] == 'audio' ? 'audio:${record['id']}' : '${record['id']}';
+
+  Map<String, dynamic>? _include(Map raw) {
+    final key = _shelfKey(raw);
+    if (key == null) return null;
+    final audio = key.startsWith('audio:');
+    final id = audio ? key.substring('audio:'.length) : key;
     final record = _books.putIfAbsent(
-      id,
+      key,
       () => {
         'id': id,
         'bookId': id,
-        'kind': 'book',
+        'kind': audio ? 'audio' : 'book',
         'title': '',
         'cover': '',
         'author': '',
@@ -233,14 +245,17 @@ class FanqieLibraryImport {
     if (id == null) return;
     final record = _books[id];
     if (record != null) _fill(record, raw);
+    final audio = _books['audio:$id'];
+    if (audio != null) _fill(audio, raw, fillOnly: true);
   }
 
-  void _fill(Map<String, dynamic> record, Map raw) {
+  void _fill(Map<String, dynamic> record, Map raw, {bool fillOnly = false}) {
     for (final field in {
       'title': 'book_name',
       'cover': 'thumb_url',
       'author': 'author',
     }.entries) {
+      if (fillOnly && record[field.key] != '') continue;
       final value = raw[field.value];
       if (value is String && value.isNotEmpty && value.length <= 8192) {
         if (field.key == 'cover') {
@@ -265,21 +280,22 @@ class FanqieLibraryImport {
 
   List<Map<String, dynamic>> get shelfRecords => [
     for (final record in records)
-      if (_shelfIds.contains(record['id'])) record,
+      if (_shelfIds.contains(shelfKeyOf(record))) record,
   ];
 
   List<Map<String, dynamic>> get records => [
     for (final entry in _books.entries)
-      {
-        ...entry.value,
-        if (_positions[entry.key] case final position?) ...{
-          'chapterId': position['chapterId'],
-          'officialAnchor': position['officialAnchor'],
-          'time': (entry.value['time'] as int) > (position['time'] as int)
-              ? entry.value['time']
-              : position['time'],
+      if (entry.value['kind'] != 'audio' || _shelfIds.contains(entry.key))
+        {
+          ...entry.value,
+          if (_positions[entry.key] case final position?) ...{
+            'chapterId': position['chapterId'],
+            'officialAnchor': position['officialAnchor'],
+            'time': (entry.value['time'] as int) > (position['time'] as int)
+                ? entry.value['time']
+                : position['time'],
+          },
         },
-      },
   ];
 
   static int _time(Map raw) {

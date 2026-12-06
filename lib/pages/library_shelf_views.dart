@@ -68,13 +68,16 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
 
   Widget _tile(_ShelfEntry entry, BookCollectionMode mode, int index) {
     final selected = _selected.contains(entry.selectionKey);
+    final meta = _tab == 0 && _shelfKindFilter == null
+        ? entry.mixedShelfMetaText
+        : entry.metaText;
     final tile = mode.isGrid
         ? ShelfBookGridTile(
             key: ValueKey('shelf-grid-book-${entry.contentKey}'),
             item: entry.item,
             badge: entry.badgeText,
             progress: entry.readingText,
-            meta: entry.metaText,
+            meta: meta,
             cached: entry.cached,
             fanqieImported: entry.fanqieImported,
             editing: _editing,
@@ -87,7 +90,7 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
             item: entry.item,
             badge: entry.badgeText,
             progress: entry.readingText,
-            meta: entry.metaText,
+            meta: meta,
             cached: entry.cached,
             fanqieImported: entry.fanqieImported,
             editing: _editing,

@@ -244,25 +244,26 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
   });
 
   String _previewSummary(FanqieImportPreview parsed) {
+    final history = parsed.historyCount;
     if (_previewSource == '历史文件') {
-      return '历史文件仅包含阅读记录，将全部 ${parsed.records.length} 本导入浏览历史，'
+      return '历史文件仅包含阅读记录，将 $history 本导入浏览历史，'
           '不加入书架；保留较新的本机阅读位置。';
     }
     if (parsed.shelfCount == 0 && parsed.shelfSourceFailed) {
-      return '书架接口未能采集成功，本次仅将 ${parsed.records.length} 本导入浏览历史，'
+      return '书架接口未能采集成功，本次仅将 $history 本导入浏览历史，'
           '不写入书架；保留较新的本机阅读位置。';
     }
     if (parsed.shelfCount == 0) {
-      return '番茄账号书架中暂无小说，本次仅将 ${parsed.records.length} 本导入浏览历史；'
+      return '未采集到书架作品，本次仅将 $history 本导入浏览历史；'
           '保留较新的本机阅读位置。';
     }
-    return '仅将番茄书架中的 ${parsed.shelfCount} 本加入本机书架，'
-        '全部 ${parsed.records.length} 本加入浏览历史，保留较新的本机阅读位置。';
+    return '将 ${parsed.shelfCount} 本小说或听书加入本机书架，'
+        '$history 本小说加入浏览历史，保留较新的本机阅读位置。';
   }
 
   String _mergeButtonLabel(FanqieImportPreview parsed) => parsed.shelfCount > 0
-      ? '导入书架 ${parsed.shelfCount} 本、历史 ${parsed.records.length} 本'
-      : '导入 ${parsed.records.length} 本到浏览历史';
+      ? '导入书架 ${parsed.shelfCount} 本、历史 ${parsed.historyCount} 本'
+      : '导入 ${parsed.historyCount} 本到浏览历史';
 
   Future<void> _loadLatest() async {
     try {
@@ -291,10 +292,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
       height: 1.7,
       color: scheme.onSurfaceVariant,
     );
-    final subtle = muted.copyWith(
-      fontSize: 12,
-      color: scheme.onSurfaceVariant,
-    );
+    final subtle = muted.copyWith(fontSize: 12, color: scheme.onSurfaceVariant);
     final captureInfo =
         '${capture?.received ?? 0} 个响应已保存 · 无需重新登录'
         '${capture != null && capture.stopReason.isNotEmpty ? ' · 部分采集' : ''}';
@@ -303,7 +301,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         title: '书架和进度，一起带回来',
         subtitle: isLinuxDesktop
             ? 'Linux 仅支持导入已保存的番茄历史 JSON，预览后合并到本机浏览历史。'
-            : '仅将账号书架小说导入本机书架，全部小说加入浏览历史。',
+            : '导入账号书架的小说和听书；仅小说写入浏览历史。',
       ),
       const SizedBox(height: 24),
       const SettingsSection(
@@ -361,19 +359,13 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
       ],
       if (capture != null) ...[
         const SizedBox(height: 28),
-        const SettingsSection(
-          title: '最近一次采集',
-          code: 'MIGRATION / CAPTURED',
-        ),
+        const SettingsSection(title: '最近一次采集', code: 'MIGRATION / CAPTURED'),
         const SizedBox(height: 14),
         SettingsCard(
           children: [
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: AppText(
-                captureInfo,
-                style: muted.copyWith(fontSize: 13),
-              ),
+              child: AppText(captureInfo, style: muted.copyWith(fontSize: 13)),
             ),
             SettingsActionRow(
               key: const ValueKey('fanqie-use-capture'),
@@ -404,7 +396,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
                 SettingsStats(
                   values: {
                     '加入书架': parsed.shelfCount,
-                    '加入历史': parsed.records.length,
+                    '加入历史': parsed.historyCount,
                     '章节已定位': parsed.matched,
                     '待重试': parsed.unresolved,
                   },
@@ -429,7 +421,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
                   parsed.shelfCount > 0
-                      ? '仅展示前 6 本（书架优先），导入包含书架 ${parsed.shelfCount} 本、历史 ${parsed.records.length} 本'
+                      ? '仅展示前 6 本（书架优先），导入包含书架 ${parsed.shelfCount} 本、历史 ${parsed.historyCount} 本'
                       : '仅展示前 6 本，导入包含全部 ${parsed.records.length} 本浏览历史',
                   style: subtle,
                 ),
@@ -556,10 +548,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
   static String _recordKey(Map<String, dynamic> record) =>
       '${record['id'] ?? record['bookId'] ?? identityHashCode(record)}';
 
-  Widget _recordRow(
-    Map<String, dynamic> record, {
-    required bool inShelf,
-  }) {
+  Widget _recordRow(Map<String, dynamic> record, {required bool inShelf}) {
     final scheme = Theme.of(context).colorScheme;
     final title = (record['title'] as String).isEmpty
         ? '未注明书名'

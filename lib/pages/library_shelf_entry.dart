@@ -203,6 +203,13 @@ class _ShelfEntry implements ShelfProjectable {
     return _shelfKindLabel(item.kind);
   }
 
+  String? get mixedShelfMetaText {
+    if (kind != 'book' && kind != 'audio') return metaText;
+    final label = _shelfKindLabel(kind);
+    final detail = metaText;
+    return detail == null || detail == label ? label : '$label · $detail';
+  }
+
   String? get infoText =>
       readingText ?? _relativeTime(readTime) ?? _shelfKindLabel(item.kind);
 

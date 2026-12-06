@@ -51,8 +51,34 @@ void main() {
     ],
   }, code: 1);
 
+  add('shelf_info', {
+    'book_shelf_info': [
+      {'book_id': '101', 'book_type': 1, 'group_id': 8, 'book_name': '听书版'},
+      {'book_id': '109', 'book_type': 1, 'group_id': 7, 'is_delete': true},
+    ],
+  });
+  parser.addSource({
+    'resource': 'progress_list',
+    'status': 'received',
+    'payload': {
+      'code': 0,
+      'data': [
+        {'book_id': '101', 'book_type': 0, 'item_id': '998'},
+        {'book_id': '101', 'book_type': 1, 'item_id': '999'},
+      ],
+    },
+  });
+  final audio = parser.shelfRecords.singleWhere((r) => r['kind'] == 'audio');
+  if (audio['id'] != '101' ||
+      audio['chapterId'] != null ||
+      !parser.shelfRecords.any(
+        (r) => r['id'] == '101' && r['chapterId'] == '998',
+      )) {
+    throw StateError('Listening and reading shelf records collided');
+  }
   final groups = parser.shelfBookGroups;
-  if (groups.length != 3 ||
+  if (groups.length != 4 ||
+      groups['audio:101'] != '空分组' ||
       groups['101'] != '看完的' ||
       groups['102'] != '在读' ||
       groups['106'] != '看完的' ||
