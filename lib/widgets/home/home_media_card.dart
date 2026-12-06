@@ -60,12 +60,14 @@ class StoryCover extends StatelessWidget {
     if (item.cover.isEmpty) {
       art = fallback;
     } else {
+      final quantizedWidth = (((cacheWidth.clamp(1, 1200) + 63) ~/ 64) * 64)
+          .clamp(64, 1200);
       art = CachedNetworkImage(
         cacheManager: PosterCache.instance,
         imageUrl: item.cover,
         fit: fit,
         alignment: alignment,
-        memCacheWidth: cacheWidth.clamp(1, 1200),
+        memCacheWidth: quantizedWidth,
         fadeInDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 120),

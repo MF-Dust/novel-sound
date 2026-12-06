@@ -22,13 +22,21 @@ class HomeMasthead extends StatelessWidget {
   /// 分类入口。null 时不占位。
   final VoidCallback? onCategory;
 
-  const HomeMasthead({super.key, required this.onSearch, this.onCategory});
+  /// 左右栏距。
+  final double gutter;
+
+  const HomeMasthead({
+    super.key,
+    required this.onSearch,
+    this.onCategory,
+    this.gutter = 16,
+  });
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+      padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 4),
       child: Row(
         children: [
           Expanded(
@@ -39,6 +47,7 @@ class HomeMasthead extends StatelessWidget {
                 Text(
                   brand,
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 20,
                     height: 1.18,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -14,6 +15,7 @@ import '../../services/app_links.dart';
 import '../../services/backend_transport.dart';
 import '../../services/poster_cache.dart';
 import '../../services/user_facing_error.dart';
+import '../responsive_layout.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
 import 'home_feed_states.dart';
@@ -370,16 +372,29 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
         onRefresh: _refresh,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final side = ((constraints.maxWidth - 760) / 2)
-                .clamp(homeGutter, constraints.maxWidth / 2)
-                .toDouble();
+            final maxWidth = constraints.maxWidth;
+            final gutter = homeGutterFor(maxWidth);
+            final twoColumns = maxWidth >= 960;
+            final contentMaxWidth = twoColumns
+                ? kUgcTwoColumnMaxWidth
+                : kUgcSingleMaxWidth;
+            final side = math.max(gutter, (maxWidth - contentMaxWidth) / 2);
+            final contentWidth = math.max(0.0, maxWidth - side * 2);
+            final cardWidth = twoColumns
+                ? math.max(0.0, (contentWidth - 16) / 2)
+                : contentWidth;
             return CustomScrollView(
               key: const Key('ugc_story_feed'),
               controller: widget.scrollController,
               physics: const BouncingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
-              slivers: _slivers(state, side),
+              slivers: _slivers(
+                state,
+                side,
+                twoColumns: twoColumns,
+                cardWidth: cardWidth,
+              ),
             );
           },
         ),
@@ -387,7 +402,21 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     );
   }
 
-  List<Widget> _slivers(UgcStoryState state, double side) {
+  Widget _storyCard(UgcStoryItem item, {required double cardWidth}) =>
+      _UgcStoryCard(
+        key: ValueKey('home_ugc_story_${item.postId}'),
+        item: item,
+        busy: _openingPostId == item.postId,
+        cardWidth: cardWidth,
+        onOpen: () => _openStory(item),
+      );
+
+  List<Widget> _slivers(
+    UgcStoryState state,
+    double side, {
+    required bool twoColumns,
+    required double cardWidth,
+  }) {
     if (state.items.isEmpty) {
       final Widget body;
       if (state.isLoading || state.isLoadMore) {
@@ -420,21 +449,47 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
       ),
       SliverPadding(
         padding: EdgeInsets.fromLTRB(side, 0, side, 8),
-        sliver: SliverList.builder(
-          itemCount: state.items.length,
-          itemBuilder: (context, index) {
-            final item = state.items[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _UgcStoryCard(
-                key: ValueKey('home_ugc_story_${item.postId}'),
-                item: item,
-                busy: _openingPostId == item.postId,
-                onOpen: () => _openStory(item),
+        sliver: twoColumns
+            ? SliverList.builder(
+                itemCount: (state.items.length / 2).ceil(),
+                itemBuilder: (context, rowIndex) {
+                  final leftIndex = rowIndex * 2;
+                  final leftItem = state.items[leftIndex];
+                  final rightIndex = leftIndex + 1;
+                  final rightItem = rightIndex < state.items.length
+                      ? state.items[rightIndex]
+                      : null;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _storyCard(leftItem, cardWidth: cardWidth),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: rightItem != null
+                                ? _storyCard(rightItem, cardWidth: cardWidth)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              )
+            : SliverList.builder(
+                itemCount: state.items.length,
+                itemBuilder: (context, index) {
+                  final item = state.items[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: _storyCard(item, cardWidth: cardWidth),
+                  );
+                },
               ),
-            );
-          },
-        ),
       ),
       _footer(state),
       SliverToBoxAdapter(child: SizedBox(height: homeBottomClearance(context))),
@@ -462,9 +517,7 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
       );
     }
     if (state.error != null) {
-      return SliverToBoxAdapter(
-        child: HomeStreamFooter.retry(onRetry: _retry),
-      );
+      return SliverToBoxAdapter(child: HomeStreamFooter.retry(onRetry: _retry));
     }
     if (!state.hasMore) {
       return const SliverToBoxAdapter(child: HomeStreamFooter.done());
@@ -512,23 +565,32 @@ class _UgcStoryCard extends StatelessWidget {
     required this.item,
     required this.busy,
     required this.onOpen,
+    this.cardWidth,
   });
 
   final UgcStoryItem item;
   final bool busy;
   final VoidCallback onOpen;
+  final double? cardWidth;
 
   @override
   Widget build(BuildContext context) {
+    if (cardWidth != null) {
+      return _buildWithWidth(context, cardWidth!);
+    }
+    return LayoutBuilder(
+      builder: (context, cardConstraints) =>
+          _buildWithWidth(context, cardConstraints.maxWidth),
+    );
+  }
+
+  Widget _buildWithWidth(BuildContext context, double availableWidth) {
     final palette = HomePalette.of(context);
     final radius = BorderRadius.circular(16);
     final title = item.title.trim().isEmpty ? '未命名短篇' : item.title.trim();
     final summary = item.summary.replaceAll(RegExp(r'\s+'), ' ').trim();
     final author = item.author.trim();
-    final imageWidth = (MediaQuery.sizeOf(context).width * 0.24).clamp(
-      82.0,
-      108.0,
-    );
+    final imageWidth = (availableWidth * 0.24).clamp(72.0, 108.0);
     final staticLoading =
         palette.eink || MediaQuery.disableAnimationsOf(context);
     return HomePressable(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -28,6 +29,7 @@ import '../widgets/home/home_skeleton.dart';
 import '../widgets/home/home_tab_bar.dart';
 import '../widgets/home/ugc_story_feed.dart';
 import '../widgets/desktop_shell_scope.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/tab_swipe_area.dart';
 import 'cached_book_reader.dart';
 import 'category_page.dart';
@@ -135,6 +137,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   List<MediaItem>? _gridItems;
   int? _gridTabIndex;
   double? _gridWidth;
+  double? _gridGutter;
+  double? _gridGap;
   double? _gridTitleScale;
   double? _gridMetaScale;
 
@@ -151,6 +155,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   int? _blocksTabIndex;
   String? _blocksLeadKey;
   double? _blocksWidth;
+  double? _blocksGutter;
+  double? _blocksGap;
+  bool? _blocksUsesSideNav;
   double? _blocksTitleScale;
   double? _blocksMetaScale;
 
@@ -344,103 +351,117 @@ class _HomePageState extends ConsumerState<HomePage> {
         // 反推（见 `widgets/home/home_shelf.dart`）：默认六列、全屏九列，
         // 窗口再宽只把卡片放大，不会往格子里塞更多小封面。
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth:
-                isWindowsDesktop || MediaQuery.sizeOf(context).width >= 840
-                ? double.infinity
-                : 840,
-          ),
+          constraints: const BoxConstraints(maxWidth: kHomeMaxContentWidth),
           child: SafeArea(
             bottom: false,
-            child: Column(
-              children: [
-                if (isWindowsDesktop && DesktopShellScope.hasFrameOf(context))
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: palette.canvas,
-                      border: Border(bottom: BorderSide(color: palette.line)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: homeGutter),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: HomeTabBar(
-                              selectedIndex: state.tabIndex,
-                              onSelect: _selectTab,
-                              categories: categories,
-                              showBottomBorder: false,
-                            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final paneWidth = constraints.maxWidth;
+                final gutter = homeGutterFor(paneWidth);
+                final gap = homeGridGapFor(paneWidth);
+                final gridWidth = math.max(0.0, paneWidth - gutter * 2);
+                final usesSideNav = MainShellLayoutScope.usesSideNavigationOf(
+                  context,
+                );
+                // 短页要能自己续上：没有滚动事件时，也让页面在布局后
+                // 检查一次是否已经到底。
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _onScroll();
+                });
+                return Column(
+                  children: [
+                    if (isWindowsDesktop &&
+                        DesktopShellScope.hasFrameOf(context))
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.canvas,
+                          border: Border(
+                            bottom: BorderSide(color: palette.line),
                           ),
-                          const SizedBox(width: 8),
-                          OutlinedButton.icon(
-                            key: const Key('home_category_button'),
-                            onPressed: _openCategory,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: palette.ink,
-                              backgroundColor: palette.surface,
-                              side: BorderSide(color: palette.line),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.only(right: gutter),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: HomeTabBar(
+                                  selectedIndex: state.tabIndex,
+                                  onSelect: _selectTab,
+                                  categories: categories,
+                                  showBottomBorder: false,
+                                  horizontalPadding: gutter,
+                                ),
                               ),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                key: const Key('home_category_button'),
+                                onPressed: _openCategory,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: palette.ink,
+                                  backgroundColor: palette.surface,
+                                  side: BorderSide(color: palette.line),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  minimumSize: const Size(0, 32),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                icon: Icon(
+                                  LucideIcons.layout_grid,
+                                  size: 15,
+                                  color: palette.ink,
+                                ),
+                                label: const Text(
+                                  '分类',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ),
-                            ),
-                            icon: Icon(
-                              LucideIcons.layout_grid,
-                              size: 15,
-                              color: palette.ink,
-                            ),
-                            label: const Text(
-                              '分类',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
+                      )
+                    else ...[
+                      HomeMasthead(
+                        onSearch: _openSearch,
+                        onCategory: _openCategory,
+                        gutter: gutter,
                       ),
-                    ),
-                  )
-                else ...[
-                  HomeMasthead(
-                    onSearch: _openSearch,
-                    onCategory: _openCategory,
-                  ),
-                  HomeTabBar(
-                    selectedIndex: state.tabIndex,
-                    onSelect: _selectTab,
-                    categories: categories,
-                  ),
-                ],
-                Expanded(
-                  // Headers stay outside both the horizontal transform and
-                  // the vertical viewport, including loading/error states.
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final gridWidth = constraints.maxWidth - homeGutter * 2;
-                      // 短页要能自己续上：没有滚动事件时，也让页面在布局后
-                      // 检查一次是否已经到底。
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) _onScroll();
-                      });
-                      return ClipRect(
+                      HomeTabBar(
+                        selectedIndex: state.tabIndex,
+                        onSelect: _selectTab,
+                        categories: categories,
+                        horizontalPadding: gutter,
+                      ),
+                    ],
+                    Expanded(
+                      // Headers stay outside both the horizontal transform and
+                      // the vertical viewport, including loading/error states.
+                      child: ClipRect(
                         child: TabSwipeArea.pages(
                           index: state.tabIndex,
                           count: categories.length,
                           onSelect: _selectTab,
-                          pageBuilder: (context, target) =>
-                              _buildTabPage(target, gridWidth, textScale),
+                          pageBuilder: (context, target) => _buildTabPage(
+                            target,
+                            gridWidth,
+                            textScale,
+                            gutter: gutter,
+                            gap: gap,
+                            usesSideNav: usesSideNav,
+                          ),
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -457,8 +478,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     int tab,
     HomeState state,
     double gridWidth,
-    double textScale,
-  ) {
+    double textScale, {
+    required double gutter,
+    required double gap,
+    required bool usesSideNav,
+  }) {
     final key = (
       state.items,
       state.cells,
@@ -470,18 +494,34 @@ class _HomePageState extends ConsumerState<HomePage> {
       state.error,
       _localRevision,
       gridWidth,
+      gutter,
+      gap,
+      usesSideNav,
       textScale,
     );
     final cached = _tabBodies[tab];
     if (cached != null && _tabBodyKeys[tab] == key) return cached;
     FrameStats.mark('body build tab=$tab items=${state.items.length}');
-    final body = _contentSlivers(state, gridWidth);
+    final body = _contentSlivers(
+      state,
+      gridWidth,
+      gutter: gutter,
+      gap: gap,
+      usesSideNav: usesSideNav,
+    );
     _tabBodies[tab] = body;
     _tabBodyKeys[tab] = key;
     return body;
   }
 
-  Widget _buildTabPage(int target, double gridWidth, double textScale) {
+  Widget _buildTabPage(
+    int target,
+    double gridWidth,
+    double textScale, {
+    required double gutter,
+    required double gap,
+    required bool usesSideNav,
+  }) {
     final palette = HomePalette.of(context);
     final kind = ref.read(homeProvider.notifier).identityOf(target).kind;
     if (kind == 'ugc') {
@@ -501,9 +541,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (_markedBuiltTabs.add(target)) {
       FrameStats.mark('page first build tab=$target');
     }
-    final body = saved == null
+    final isActive = target == ref.read(homeProvider).tabIndex;
+    final body = !isActive && _tabBodies[target] != null
+        ? _tabBodies[target]!
+        : saved == null
         ? _tabBodies[target] ??= [SliverToBoxAdapter(child: _skeleton())]
-        : _bodyFor(target, saved, gridWidth, textScale);
+        : _bodyFor(
+            target,
+            saved,
+            gridWidth,
+            textScale,
+            gutter: gutter,
+            gap: gap,
+            usesSideNav: usesSideNav,
+          );
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
@@ -524,7 +575,13 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _skeleton() => const HomeSkeleton();
 
-  List<Widget> _contentSlivers(HomeState state, double gridWidth) {
+  List<Widget> _contentSlivers(
+    HomeState state,
+    double gridWidth, {
+    required double gutter,
+    required double gap,
+    required bool usesSideNav,
+  }) {
     if (state.error != null &&
         state.items.isEmpty &&
         _cellsOfCurrentTab(state).isEmpty) {
@@ -549,12 +606,15 @@ class _HomePageState extends ConsumerState<HomePage> {
       gridWidth,
       kind: _kindOf(state),
       lead: lead,
+      gutter: gutter,
+      gap: gap,
+      usesSideNav: usesSideNav,
     );
     _logShape(state, blockBody != null);
 
     if (blockBody != null) {
       return [
-        if (now != null) _continueRow(now),
+        if (now != null) _continueRow(now, gutter: gutter),
         ...blockBody,
         _footer(state),
         _bottomSpacer(context),
@@ -562,8 +622,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
     if (items.isNotEmpty) {
       return [
-        if (now != null) _continueRow(now),
-        ..._fallbackGrid(state, items, gridWidth, lead: lead),
+        if (now != null) _continueRow(now, gutter: gutter),
+        ..._fallbackGrid(
+          state,
+          items,
+          gridWidth,
+          lead: lead,
+          gutter: gutter,
+          gap: gap,
+        ),
         _footer(state),
         _bottomSpacer(context),
       ];
@@ -601,13 +668,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     return HomeContinuePreferences.instance.isDismissed(now.item) ? null : now;
   }
 
-  Widget _continueRow(ReadingNow now) => SliverToBoxAdapter(
-    child: HomeContinueRow(
-      now: now,
-      onOpen: () => _resumeItem(now.item),
-      onDismiss: () => HomeContinuePreferences.instance.dismiss(now.item),
-    ),
-  );
+  Widget _continueRow(ReadingNow now, {required double gutter}) =>
+      SliverToBoxAdapter(
+        child: HomeContinueRow(
+          now: now,
+          onOpen: () => _resumeItem(now.item),
+          onDismiss: () => HomeContinuePreferences.instance.dismiss(now.item),
+          gutter: gutter,
+        ),
+      );
 
   void _logShape(HomeState state, bool blocks) {
     // 设备日志：分类页到底画的是区块还是卡片网格、画了多少张。听书出问题时
@@ -628,6 +697,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     double gridWidth, {
     required String kind,
     required MediaItem? lead,
+    required double gutter,
+    required double gap,
+    required bool usesSideNav,
   }) {
     // 每个书城分类都渲染自己那份 `cell_data`（官方 `m0` 对 `tab_type` 一视
     // 同仁地建区块），所以这里不再只放行「推荐」。没带区块的分类照旧落到
@@ -649,6 +721,9 @@ class _HomePageState extends ConsumerState<HomePage> {
         _blocksTabIndex == state.tabIndex &&
         _blocksLeadKey == leadKey &&
         _blocksWidth == gridWidth &&
+        _blocksGutter == gutter &&
+        _blocksGap == gap &&
+        _blocksUsesSideNav == usesSideNav &&
         _blocksTitleScale == titleScale &&
         _blocksMetaScale == metaScale) {
       return cached;
@@ -657,6 +732,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     _blocksTabIndex = state.tabIndex;
     _blocksLeadKey = leadKey;
     _blocksWidth = gridWidth;
+    _blocksGutter = gutter;
+    _blocksGap = gap;
+    _blocksUsesSideNav = usesSideNav;
     _blocksTitleScale = titleScale;
     _blocksMetaScale = metaScale;
 
@@ -694,13 +772,15 @@ class _HomePageState extends ConsumerState<HomePage> {
       // 没有排行榜，网格就是第一段，再顶着分类名（「短剧」）当标题，等于把
       // 顶栏已经选中的标签又念了一遍。推荐页（tab 0）保留「为你推荐」。
       if (slivers.isNotEmpty || state.tabIndex == 0) {
-        slivers.add(SliverToBoxAdapter(child: _gridHeader(state)));
+        slivers.add(
+          SliverToBoxAdapter(child: _gridHeader(state, gutter: gutter)),
+        );
       } else {
         // 没有分区头时网格直接顶在标签条下面：选中背景块的底边会和第一行
         // 封面贴在一起。用一段留白替掉被去掉的分区头位置（与短剧页同一档）。
         slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 16)));
       }
-      slivers.add(_gridBody(entries, gridWidth));
+      slivers.add(_gridBody(entries, gridWidth, gutter: gutter, gap: gap));
       rendered = true;
     }
     if (!rendered) {
@@ -714,6 +794,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       _blocksTabIndex = null;
       _blocksLeadKey = null;
       _blocksWidth = null;
+      _blocksGutter = null;
+      _blocksGap = null;
+      _blocksUsesSideNav = null;
       _blocksTitleScale = null;
       _blocksMetaScale = null;
       return null;
@@ -727,6 +810,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     List<MediaItem> items,
     double gridWidth, {
     required MediaItem? lead,
+    required double gutter,
+    required double gap,
   }) {
     final leadKey = lead == null ? null : '${lead.kind}:${lead.id}';
     final entries = [
@@ -745,18 +830,27 @@ class _HomePageState extends ConsumerState<HomePage> {
         !identical(_gridItems, state.items) ||
         _gridTabIndex != state.tabIndex ||
         _gridWidth != gridWidth ||
+        _gridGutter != gutter ||
+        _gridGap != gap ||
         _gridTitleScale != titleScale ||
         _gridMetaScale != metaScale) {
       _gridItems = state.items;
       _gridTabIndex = state.tabIndex;
       _gridWidth = gridWidth;
+      _gridGutter = gutter;
+      _gridGap = gap;
       _gridTitleScale = titleScale;
       _gridMetaScale = metaScale;
-      sliver = _gridSliver = _gridBody(entries, gridWidth);
+      sliver = _gridSliver = _gridBody(
+        entries,
+        gridWidth,
+        gutter: gutter,
+        gap: gap,
+      );
     }
     return [
       if (withHeader)
-        SliverToBoxAdapter(child: _gridHeader(state))
+        SliverToBoxAdapter(child: _gridHeader(state, gutter: gutter))
       else
         // 无分区头时留一段空白，别让选中标签的背景块贴着第一行封面。
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -764,8 +858,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     ];
   }
 
-  Widget _gridHeader(HomeState state) =>
-      HomeSectionLabel(code: _gridCode(state), title: _gridTitle(state));
+  Widget _gridHeader(HomeState state, {required double gutter}) =>
+      HomeSectionLabel(
+        code: _gridCode(state),
+        title: _gridTitle(state),
+        gutter: gutter,
+      );
 
   /// 分区编号：排行榜占了 01，网格就是 02；没有排行榜时网格自己从 01 起。
   String _gridCode(HomeState state) {
@@ -776,12 +874,17 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// One book grid: cover, title, one meta line, nothing else.
-  Widget _gridBody(List<MediaItem> entries, double gridWidth) {
-    final cardWidth = homeShelfCardWidth(context, gridWidth);
+  Widget _gridBody(
+    List<MediaItem> entries,
+    double gridWidth, {
+    required double gutter,
+    required double gap,
+  }) {
+    final cardWidth = homeShelfCardWidth(context, gridWidth, gap: gap);
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: homeGutter),
+      padding: EdgeInsets.symmetric(horizontal: gutter),
       sliver: SliverGrid(
-        gridDelegate: homeShelfDelegate(context, gridWidth),
+        gridDelegate: homeShelfDelegate(context, gridWidth, gap: gap),
         delegate: SliverChildBuilderDelegate((context, index) {
           final item = entries[index];
           final key = '${item.kind}:${item.id}';
@@ -880,11 +983,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _resumeItem(MediaItem item) async {
-    if (await openRecentBook(
-      context,
-      item,
-      readerStore: widget.readerStore,
-    )) {
+    if (await openRecentBook(context, item, readerStore: widget.readerStore)) {
       return;
     }
     if (!mounted) return;

@@ -25,8 +25,10 @@ bool isRemoteCover(String value) {
 }
 
 /// Decoded pixel width for a logical [width], matching the upstream cap.
-int shelfCoverDecodeWidth(double width, double devicePixelRatio) =>
-    (width * devicePixelRatio).ceil().clamp(1, 1536);
+int shelfCoverDecodeWidth(double width, double devicePixelRatio) {
+  final raw = (width * devicePixelRatio).ceil().clamp(1, 1536);
+  return (((raw + 63) ~/ 64) * 64).clamp(64, 1536);
+}
 
 /// The [ImageProvider] used for remote and raster file covers.
 ///

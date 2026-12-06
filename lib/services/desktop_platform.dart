@@ -141,13 +141,18 @@ class DesktopPlatform with WindowListener {
     await windowManager.setPreventClose(true);
     final display = await screenRetriever.getPrimaryDisplay();
     final available = display.visibleSize ?? display.size;
+    final minWidth = min(640.0, available.width);
+    final minHeight = min(440.0, available.height);
+    final initialWidth = (available.width * 0.80)
+        .clamp(minWidth, min(1440.0, available.width * 0.92))
+        .toDouble();
+    final initialHeight = (available.height * 0.82)
+        .clamp(minHeight, min(900.0, available.height * 0.90))
+        .toDouble();
     await windowManager.waitUntilReadyToShow(
       WindowOptions(
-        size: Size(min(1280, available.width), min(800, available.height)),
-        minimumSize: Size(
-          min(800, available.width),
-          min(440, available.height),
-        ),
+        size: Size(initialWidth, initialHeight),
+        minimumSize: Size(minWidth, minHeight),
         center: true,
         title: '什锦铺',
         titleBarStyle: isMacOSDesktop

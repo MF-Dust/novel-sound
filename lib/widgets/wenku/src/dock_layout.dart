@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../responsive_layout.dart';
+
 /// One geometry for the capsule, its gesture gutter and scroll clearance.
 abstract final class DockLayout {
   static const itemWidth = 184 / 3;
@@ -22,10 +24,10 @@ abstract final class DockLayout {
   /// The iOS body leaves a 44pt target inside its six-point vertical padding.
   static double get height => _ios ? 50 : 54;
 
-  /// Short iOS landscapes keep labels beside their icons to preserve content.
+  /// Short landscape viewports keep labels beside their icons to preserve content.
   static bool compactOf(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    return _ios && size.height < 500 && size.width > size.height;
+    return size.height < kShortViewportHeight && size.width > size.height;
   }
 
   /// The visible capsule height for the current orientation.

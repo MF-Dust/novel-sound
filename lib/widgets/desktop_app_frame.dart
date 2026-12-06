@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../pages/settings_page.dart';
 import '../services/desktop_platform.dart';
+import 'adaptive_nav_rail.dart';
 import 'desktop_shell_scope.dart';
 import 'desktop_window_bar.dart';
 import 'home/home_design.dart';
@@ -54,7 +58,10 @@ class DesktopAppFrame extends StatelessWidget {
                 color: frameCanvas,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final canExpand = constraints.maxWidth >= 1100;
+                    final canExpand = constraints.maxWidth >= 1040;
+                    final compactRail = constraints.maxWidth < 680;
+                    final collapsedWidth = compactRail ? 56.0 : 68.0;
+                    const expandedWidth = 200.0;
                     return ValueListenableBuilder<bool>(
                       valueListenable: DesktopShellState.sidebarExpanded,
                       builder: (context, userExpanded, _) {
@@ -67,60 +74,62 @@ class DesktopAppFrame extends StatelessWidget {
                               readerChrome: readerChrome,
                             ),
                             Expanded(
-                              child: Row(
-                                children: [
-                                  if (!hideNavPane)
-                                    _DesktopNavPane(
-                                      key: const Key('desktop-nav-pane'),
+                              child: hideNavPane
+                                  ? DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: frameCanvas,
+                                        border: Border(
+                                          top: BorderSide(color: frameLine),
+                                        ),
+                                      ),
+                                      child: child,
+                                    )
+                                  : SideNavShell(
                                       expanded: expanded,
-                                      palette: palette,
-                                      onSelectTab: _select,
-                                      onOpenSettings: _openSettings,
-                                    ),
-                                  Expanded(
-                                    child: hideNavPane
-                                        ? DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: frameCanvas,
-                                              border: Border(
-                                                top: BorderSide(
-                                                  color: frameLine,
+                                      collapsedWidth: collapsedWidth,
+                                      expandedWidth: expandedWidth,
+                                      reduceMotion:
+                                          palette.eink ||
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          ),
+                                      sidebarBuilder:
+                                          (context, progress, visualWidth) =>
+                                              _DesktopNavPane(
+                                                key: const Key(
+                                                  'desktop-nav-pane',
                                                 ),
+                                                compactRail: compactRail,
+                                                progress: progress,
+                                                collapsedWidth: collapsedWidth,
+                                                expandedWidth: expandedWidth,
+                                                palette: palette,
+                                                onSelectTab: _select,
+                                                onOpenSettings: _openSettings,
                                               ),
+                                      content: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: palette.canvas,
+                                          border: Border(
+                                            top: BorderSide(
+                                              color: palette.line,
                                             ),
-                                            child: child,
-                                          )
-                                        : DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: palette.canvas,
-                                              border: Border(
-                                                top: BorderSide(
-                                                  color: palette.line,
-                                                ),
-                                                left: BorderSide(
-                                                  color: palette.line,
-                                                ),
-                                              ),
-                                              borderRadius:
-                                                  const BorderRadius.only(
-                                                    topLeft: Radius.circular(
-                                                      10,
-                                                    ),
-                                                  ),
-                                            ),
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  const BorderRadius.only(
-                                                    topLeft: Radius.circular(
-                                                      10,
-                                                    ),
-                                                  ),
-                                              child: child,
+                                            left: BorderSide(
+                                              color: palette.line,
                                             ),
                                           ),
-                                  ),
-                                ],
-                              ),
+                                          borderRadius: const BorderRadius.only(
+                                            topLeft: Radius.circular(10),
+                                          ),
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: const BorderRadius.only(
+                                            topLeft: Radius.circular(10),
+                                          ),
+                                          child: child,
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ],
                         );
@@ -140,42 +149,49 @@ class DesktopAppFrame extends StatelessWidget {
 class _DesktopNavPane extends StatelessWidget {
   const _DesktopNavPane({
     super.key,
-    required this.expanded,
+    required this.compactRail,
+    required this.progress,
+    required this.collapsedWidth,
+    required this.expandedWidth,
     required this.palette,
     required this.onSelectTab,
     required this.onOpenSettings,
   });
 
-  final bool expanded;
+  final bool compactRail;
+  final double progress;
+  final double collapsedWidth;
+  final double expandedWidth;
   final HomePalette palette;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
-    final width = expanded ? 200.0 : 68.0;
-    return AnimatedContainer(
-      duration: palette.eink
-          ? Duration.zero
-          : const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
-      width: width,
-      color: palette.canvas,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final visualExpanded = expanded && constraints.maxWidth >= 140;
-          return ValueListenableBuilder<int>(
+    final visualWidth = ui.lerpDouble(collapsedWidth, expandedWidth, progress)!;
+    final showCompactLabel = !compactRail;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(color: palette.canvas),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          minWidth: expandedWidth,
+          maxWidth: expandedWidth,
+          child: ValueListenableBuilder<int>(
             valueListenable: desktopTab,
             builder: (context, selectedIndex, _) =>
                 ValueListenableBuilder<bool>(
                   valueListenable: DesktopShellState.onSettingsPage,
                   builder: (context, inSettings, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 6),
                       Expanded(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               for (
                                 var i = 0;
@@ -187,7 +203,10 @@ class _DesktopNavPane extends StatelessWidget {
                                   icon: DesktopAppFrame._destinations[i].icon,
                                   label: DesktopAppFrame._destinations[i].label,
                                   selected: !inSettings && selectedIndex == i,
-                                  expanded: visualExpanded,
+                                  progress: progress,
+                                  collapsedWidth: collapsedWidth,
+                                  expandedWidth: expandedWidth,
+                                  showCompactLabel: showCompactLabel,
                                   palette: palette,
                                   onTap: () => onSelectTab(i),
                                 ),
@@ -196,11 +215,14 @@ class _DesktopNavPane extends StatelessWidget {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: palette.line,
+                        padding: const EdgeInsets.only(left: 12),
+                        child: SizedBox(
+                          width: math.max(0.0, visualWidth - 24),
+                          child: Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: palette.line,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -209,7 +231,10 @@ class _DesktopNavPane extends StatelessWidget {
                         icon: LucideIcons.settings,
                         label: '设置',
                         selected: inSettings,
-                        expanded: visualExpanded,
+                        progress: progress,
+                        collapsedWidth: collapsedWidth,
+                        expandedWidth: expandedWidth,
+                        showCompactLabel: showCompactLabel,
                         palette: palette,
                         onTap: onOpenSettings,
                       ),
@@ -217,8 +242,8 @@ class _DesktopNavPane extends StatelessWidget {
                     ],
                   ),
                 ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -230,7 +255,10 @@ class _FluentNavItem extends StatefulWidget {
     required this.icon,
     required this.label,
     required this.selected,
-    required this.expanded,
+    required this.progress,
+    required this.collapsedWidth,
+    required this.expandedWidth,
+    required this.showCompactLabel,
     required this.palette,
     required this.onTap,
   });
@@ -238,7 +266,10 @@ class _FluentNavItem extends StatefulWidget {
   final IconData icon;
   final String label;
   final bool selected;
-  final bool expanded;
+  final double progress;
+  final double collapsedWidth;
+  final double expandedWidth;
+  final bool showCompactLabel;
   final HomePalette palette;
   final VoidCallback onTap;
 
@@ -257,103 +288,148 @@ class _FluentNavItemState extends State<_FluentNavItem> {
         ? palette.surface
         : (_hovered ? palette.soft : Colors.transparent);
     final fg = widget.selected ? palette.ink : palette.muted;
+
+    final visualWidth = ui.lerpDouble(
+      widget.collapsedWidth,
+      widget.expandedWidth,
+      widget.progress,
+    )!;
+    final pillWidth = math.max(0.0, visualWidth - 16);
+    final iconChannelWidth = math.max(0.0, widget.collapsedWidth - 16);
+    final iconDy = widget.showCompactLabel
+        ? ui.lerpDouble(-5.0, 0.0, widget.progress)!
+        : 0.0;
+    final compactLabelOpacity = (1.0 - widget.progress / 0.4).clamp(0.0, 1.0);
+    final expandedLabelOpacity = ((widget.progress - 0.25) / 0.75).clamp(
+      0.0,
+      1.0,
+    );
+    final expandedLabelLeft = widget.collapsedWidth - 12;
+    final expandedLabelWidth = math.max(
+      0.0,
+      widget.expandedWidth - 16 - expandedLabelLeft - 12,
+    );
+
     final content = MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: Semantics(
-            button: true,
-            selected: widget.selected,
-            label: widget.label,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onTap,
-              child: AnimatedContainer(
-                duration: palette.eink
-                    ? Duration.zero
-                    : const Duration(milliseconds: 110),
-                height: widget.expanded ? 40 : 48,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: widget.selected
-                      ? Border.all(color: palette.line)
-                      : null,
-                ),
-                child: Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    if (widget.selected)
-                      Positioned(
-                        left: 0,
-                        child: Container(
-                          width: 3,
-                          height: widget.expanded ? 16 : 18,
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    if (widget.expanded)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Row(
-                          children: [
-                            Icon(
-                              widget.icon,
-                              size: 18,
-                              color: widget.selected ? accent : fg,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                widget.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: widget.selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: palette.ink,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: pillWidth,
+            height: 44,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() => _hovered = false),
+              child: Semantics(
+                button: true,
+                selected: widget.selected,
+                label: widget.label,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onTap,
+                  child: AnimatedContainer(
+                    duration: palette.eink
+                        ? Duration.zero
+                        : const Duration(milliseconds: 110),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: widget.selected
+                          ? Border.all(color: palette.line)
+                          : null,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          if (widget.selected)
+                            Positioned(
+                              left: 0,
+                              child: Container(
+                                width: 3,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: accent,
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      )
-                    else
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              widget.icon,
-                              size: 18,
-                              color: widget.selected ? accent : fg,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: widget.selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: fg,
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: iconChannelWidth,
+                            child: Center(
+                              child: Transform.translate(
+                                offset: Offset(0, iconDy),
+                                child: Icon(
+                                  widget.icon,
+                                  size: 18,
+                                  color: widget.selected ? accent : fg,
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          if (widget.showCompactLabel &&
+                              compactLabelOpacity > 0)
+                            Positioned(
+                              left: 0,
+                              width: iconChannelWidth,
+                              bottom: 2,
+                              child: IgnorePointer(
+                                child: Opacity(
+                                  opacity: compactLabelOpacity,
+                                  child: Text(
+                                    widget.label,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: widget.selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      color: fg,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (expandedLabelOpacity > 0)
+                            Positioned(
+                              left: expandedLabelLeft,
+                              top: 0,
+                              bottom: 0,
+                              width: expandedLabelWidth,
+                              child: IgnorePointer(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Opacity(
+                                    opacity: expandedLabelOpacity,
+                                    child: Text(
+                                      widget.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: widget.selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: palette.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -361,7 +437,9 @@ class _FluentNavItemState extends State<_FluentNavItem> {
         ),
       ),
     );
-    if (widget.expanded) return content;
-    return Tooltip(message: widget.label, child: content);
+    if (widget.progress < 0.2) {
+      return Tooltip(message: widget.label, child: content);
+    }
+    return content;
   }
 }

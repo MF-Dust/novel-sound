@@ -61,229 +61,256 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
     final accent = palette.eink ? palette.ink : HomePalette.accent;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
-      child: Container(
-        key: const Key('desktop-window-bar'),
-        height: DesktopWindowBar.height,
-        color: barBg,
-        child: Row(
-          children: [
-            const SizedBox(width: 8),
-            ValueListenableBuilder<bool>(
-              valueListenable: DesktopShellState.canPop,
-              builder: (context, canPop, _) => _TitleBarIconButton(
-                key: const Key('desktop-back'),
-                tooltip: '返回',
-                icon: LucideIcons.arrow_left,
-                color: canPop ? inkColor : mutedColor.withValues(alpha: 0.45),
-                hoverColor: hoverColor,
-                eink: eink,
-                onTap: () =>
-                    DesktopPlatform.navigatorKey.currentState?.maybePop(),
-              ),
-            ),
-            if (reader != null) ...[
-              if (reader.canToggleSidebar &&
-                  reader.onToggleSidebar != null) ...[
-                const SizedBox(width: 2),
-                _TitleBarIconButton(
-                  key: const Key('desktop-reader-toc-toggle'),
-                  tooltip: reader.sidebarOpen
-                      ? '收起目录 (Ctrl+B)'
-                      : '展开目录 (Ctrl+B)',
-                  icon: reader.sidebarOpen
-                      ? LucideIcons.panel_left_close
-                      : LucideIcons.panel_left_open,
-                  color: inkColor,
-                  hoverColor: hoverColor,
-                  eink: eink,
-                  onTap: reader.onToggleSidebar!,
-                ),
-              ],
-              const SizedBox(width: 10),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onPanStart: (_) =>
-                      unawaited(DesktopPlatform.instance.startWindowDragging()),
-                  onDoubleTap: () => unawaited(
-                    DesktopPlatform.instance.toggleMaximizeWindow(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showBrandTitle = constraints.maxWidth >= 560;
+          final showInlineSearch = constraints.maxWidth >= 460;
+          return Container(
+            key: const Key('desktop-window-bar'),
+            height: DesktopWindowBar.height,
+            color: barBg,
+            child: Row(
+              children: [
+                const SizedBox(width: 8),
+                ValueListenableBuilder<bool>(
+                  valueListenable: DesktopShellState.canPop,
+                  builder: (context, canPop, _) => _TitleBarIconButton(
+                    key: const Key('desktop-back'),
+                    tooltip: '返回',
+                    icon: LucideIcons.arrow_left,
+                    color: canPop
+                        ? inkColor
+                        : mutedColor.withValues(alpha: 0.45),
+                    hoverColor: hoverColor,
+                    eink: eink,
+                    onTap: () =>
+                        DesktopPlatform.navigatorKey.currentState?.maybePop(),
                   ),
-                  child: SizedBox(
-                    height: DesktopWindowBar.height,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Text(
-                          reader.title.trim().isNotEmpty ? reader.title : '什锦铺',
-                          key: const Key('desktop-reader-title'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13.5,
-                            color: inkColor,
+                ),
+                if (reader != null) ...[
+                  if (reader.canToggleSidebar &&
+                      reader.onToggleSidebar != null) ...[
+                    const SizedBox(width: 2),
+                    _TitleBarIconButton(
+                      key: const Key('desktop-reader-toc-toggle'),
+                      tooltip: reader.sidebarOpen
+                          ? '收起目录 (Ctrl+B)'
+                          : '展开目录 (Ctrl+B)',
+                      icon: reader.sidebarOpen
+                          ? LucideIcons.panel_left_close
+                          : LucideIcons.panel_left_open,
+                      color: inkColor,
+                      hoverColor: hoverColor,
+                      eink: eink,
+                      onTap: reader.onToggleSidebar!,
+                    ),
+                  ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onPanStart: (_) => unawaited(
+                        DesktopPlatform.instance.startWindowDragging(),
+                      ),
+                      onDoubleTap: () => unawaited(
+                        DesktopPlatform.instance.toggleMaximizeWindow(),
+                      ),
+                      child: SizedBox(
+                        height: DesktopWindowBar.height,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: Text(
+                              reader.title.trim().isNotEmpty
+                                  ? reader.title
+                                  : '什锦铺',
+                              key: const Key('desktop-reader-title'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                                color: inkColor,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              if (reader.canToggleFullscreen) ...[
-                const SizedBox(width: 4),
-                _TitleBarIconButton(
-                  key: const Key('desktop-reader-fullscreen-toggle'),
-                  tooltip: '全屏阅读 (F11)',
-                  icon: LucideIcons.maximize_2,
-                  color: mutedColor,
-                  hoverColor: hoverColor,
-                  eink: eink,
-                  onTap: () =>
-                      unawaited(DesktopPlatform.instance.setFullscreen(true)),
-                ),
-              ],
-              const SizedBox(width: 8),
-            ] else ...[
-              if (widget.canToggleSidebar) ...[
-                const SizedBox(width: 2),
-                _TitleBarIconButton(
-                  key: const Key('desktop-sidebar-toggle'),
-                  tooltip: widget.sidebarExpanded ? '收起导航栏' : '展开导航栏',
-                  icon: LucideIcons.panel_left,
-                  color: palette.ink,
-                  hoverColor: hoverColor,
-                  eink: eink,
-                  onTap: DesktopShellState.toggleSidebar,
-                ),
-              ],
-              const SizedBox(width: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(5),
-                child: Image.asset(
-                  'assets/images/app_logo.webp',
-                  width: 20,
-                  height: 20,
-                  fit: BoxFit.cover,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '什锦铺',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: palette.ink,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onPanStart: (_) =>
-                      unawaited(DesktopPlatform.instance.startWindowDragging()),
-                  onDoubleTap: () => unawaited(
-                    DesktopPlatform.instance.toggleMaximizeWindow(),
+                  if (reader.canToggleFullscreen) ...[
+                    const SizedBox(width: 4),
+                    _TitleBarIconButton(
+                      key: const Key('desktop-reader-fullscreen-toggle'),
+                      tooltip: '全屏阅读 (F11)',
+                      icon: LucideIcons.maximize_2,
+                      color: mutedColor,
+                      hoverColor: hoverColor,
+                      eink: eink,
+                      onTap: () => unawaited(
+                        DesktopPlatform.instance.setFullscreen(true),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                ] else ...[
+                  if (widget.canToggleSidebar) ...[
+                    const SizedBox(width: 2),
+                    _TitleBarIconButton(
+                      key: const Key('desktop-sidebar-toggle'),
+                      tooltip: widget.sidebarExpanded ? '收起导航栏' : '展开导航栏',
+                      icon: LucideIcons.panel_left,
+                      color: palette.ink,
+                      hoverColor: hoverColor,
+                      eink: eink,
+                      onTap: DesktopShellState.toggleSidebar,
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: Image.asset(
+                      'assets/images/app_logo.webp',
+                      width: 20,
+                      height: 20,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                  child: SizedBox(
-                    height: DesktopWindowBar.height,
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: desktopTab,
-                      builder: (context, tab, _) =>
-                          ValueListenableBuilder<bool>(
-                            valueListenable: DesktopShellState.onSearchPage,
-                            builder: (context, inSearch, _) {
-                              if (tab == 1 || inSearch) {
-                                return const SizedBox.expand();
-                              }
-                              return Align(
-                                alignment: Alignment.center,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 400,
-                                  ),
-                                  child: SizedBox(
-                                    height: 30,
-                                    child: TextField(
-                                      key: const Key('desktop-search'),
-                                      controller: _searchCtrl,
-                                      onSubmitted: (v) =>
-                                          _submitSearch(context, v),
-                                      textInputAction: TextInputAction.search,
-                                      style: TextStyle(
-                                        fontSize: 13,
+                  if (showBrandTitle) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '什锦铺',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: palette.ink,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onPanStart: (_) => unawaited(
+                        DesktopPlatform.instance.startWindowDragging(),
+                      ),
+                      onDoubleTap: () => unawaited(
+                        DesktopPlatform.instance.toggleMaximizeWindow(),
+                      ),
+                      child: SizedBox(
+                        height: DesktopWindowBar.height,
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: desktopTab,
+                          builder: (context, tab, _) =>
+                              ValueListenableBuilder<bool>(
+                                valueListenable: DesktopShellState.onSearchPage,
+                                builder: (context, inSearch, _) {
+                                  if (tab == 1 || inSearch) {
+                                    return const SizedBox.expand();
+                                  }
+                                  if (!showInlineSearch) {
+                                    return Align(
+                                      alignment: Alignment.centerRight,
+                                      child: _TitleBarIconButton(
+                                        key: const Key('desktop-search-button'),
+                                        tooltip: '搜索',
+                                        icon: LucideIcons.search,
                                         color: palette.ink,
+                                        hoverColor: hoverColor,
+                                        eink: eink,
+                                        onTap: () => _submitSearch(context, ''),
                                       ),
-                                      decoration: InputDecoration(
-                                        hintText: '搜索书名、作者或作品 ID',
-                                        hintStyle: TextStyle(
-                                          fontSize: 12.5,
-                                          color: palette.muted,
-                                        ),
-                                        isDense: true,
-                                        filled: true,
-                                        fillColor: palette.surface,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 10,
+                                    );
+                                  }
+                                  return Align(
+                                    alignment: Alignment.center,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 400,
+                                      ),
+                                      child: SizedBox(
+                                        height: 30,
+                                        child: TextField(
+                                          key: const Key('desktop-search'),
+                                          controller: _searchCtrl,
+                                          onSubmitted: (v) =>
+                                              _submitSearch(context, v),
+                                          textInputAction:
+                                              TextInputAction.search,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: palette.ink,
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: '搜索书名、作者或作品 ID',
+                                            hintStyle: TextStyle(
+                                              fontSize: 12.5,
+                                              color: palette.muted,
                                             ),
-                                        prefixIcon: Icon(
-                                          LucideIcons.search,
-                                          size: 14,
-                                          color: palette.muted,
-                                        ),
-                                        prefixIconConstraints:
-                                            const BoxConstraints.tightFor(
-                                              width: 32,
-                                              height: 30,
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: palette.surface,
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                ),
+                                            prefixIcon: Icon(
+                                              LucideIcons.search,
+                                              size: 14,
+                                              color: palette.muted,
                                             ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide(
-                                            color: palette.line,
-                                          ),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide(
-                                            color: accent,
-                                            width: 1.2,
-                                          ),
-                                        ),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide(
-                                            color: palette.line,
+                                            prefixIconConstraints:
+                                                const BoxConstraints.tightFor(
+                                                  width: 32,
+                                                  height: 30,
+                                                ),
+                                            enabledBorder: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              borderSide: BorderSide(
+                                                color: palette.line,
+                                              ),
+                                            ),
+                                            focusedBorder: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              borderSide: BorderSide(
+                                                color: accent,
+                                                width: 1.2,
+                                              ),
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              borderSide: BorderSide(
+                                                color: palette.line,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                                  );
+                                },
+                              ),
+                        ),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                ],
+                _WindowCaptionButtons(
+                  ink: inkColor,
+                  hoverColor: hoverColor,
+                  eink: eink,
                 ),
-              ),
-              const SizedBox(width: 12),
-            ],
-            _WindowCaptionButtons(
-              ink: inkColor,
-              hoverColor: hoverColor,
-              eink: eink,
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

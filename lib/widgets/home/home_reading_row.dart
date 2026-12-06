@@ -91,12 +91,14 @@ class HomeContinueRow extends StatelessWidget {
   final ReadingNow now;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
+  final double gutter;
 
   const HomeContinueRow({
     super.key,
     required this.now,
     required this.onOpen,
     required this.onDismiss,
+    this.gutter = 16,
   });
 
   @override
@@ -105,7 +107,7 @@ class HomeContinueRow extends StatelessWidget {
     final panelRadius = BorderRadius.circular(homePanelRadius);
     final percent = (now.progress * 100).round();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
       child: Container(
         decoration: BoxDecoration(
           color: palette.surface,

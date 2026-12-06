@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
+import '../responsive_layout.dart';
 import 'src/app_haptics.dart';
 import 'src/app_text.dart';
 import 'src/dock_layout.dart';
@@ -161,11 +162,7 @@ class _ArchiveHeaderLayout extends MultiChildLayoutDelegate {
 /// Content may bounce under this header; its controls never join the scroll
 /// viewport's transform or stretching overscroll layer.
 class FrostedHeader extends StatelessWidget {
-  const FrostedHeader({
-    super.key,
-    required this.child,
-    this.extraHeight = 0,
-  });
+  const FrostedHeader({super.key, required this.child, this.extraHeight = 0});
 
   static const toolbarHeight = 56.0;
   static const featherHeight = 56.0;
@@ -175,6 +172,7 @@ class FrostedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
+    final gutter = responsiveArchiveGutter(MediaQuery.sizeOf(context).width);
     final statusHeight = math.max(
       padding.top,
       MediaQuery.viewPaddingOf(context).top,
@@ -248,8 +246,8 @@ class FrostedHeader extends StatelessWidget {
             ),
           Positioned(
             top: statusHeight,
-            left: padding.left + 24,
-            right: padding.right + 24,
+            left: padding.left + gutter,
+            right: padding.right + gutter,
             height: toolbarHeight + extraHeight,
             child: easy.LiquidGlassBatch(child: child),
           ),
@@ -873,9 +871,9 @@ class GlassTextButton extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     color:
                         ((selected == true
-                                    ? Theme.of(context)
-                                          .extension<WenkuTonalColors>()
-                                          ?.action
+                                    ? Theme.of(
+                                        context,
+                                      ).extension<WenkuTonalColors>()?.action
                                     : null) ??
                                 Theme.of(context).colorScheme.onSurface)
                             .withValues(alpha: onPressed == null ? .45 : 1),
@@ -962,10 +960,7 @@ class _ContentPanelState extends State<ContentPanel> {
           borderRadius: BorderRadius.circular(
             widget._radius ?? ArchiveDesign.panelRadius,
           ),
-          side: BorderSide(
-            color: Theme.of(context).dividerColor,
-            width: .7,
-          ),
+          side: BorderSide(color: Theme.of(context).dividerColor, width: .7),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

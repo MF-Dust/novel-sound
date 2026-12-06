@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'home_archive.dart';
@@ -39,32 +41,41 @@ class _HomeSkeletonState extends State<HomeSkeleton>
   Widget build(BuildContext context) {
     // Respect the OS "remove animations" setting: no pulse, just the shapes.
     final animate = !MediaQuery.disableAnimationsOf(context);
-    final body = const Padding(
-      padding: EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _ContinueSkeleton(),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              homeGutter,
-              homeSectionGap,
-              homeGutter,
-              homeHeaderGap,
-            ),
-            // 分区头：编号细条 + 粗标题，和 HomeSectionLabel 同形。
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Bar(width: 68, height: 8, radius: 2),
-                SizedBox(height: 7),
-                _Bar(width: 112, height: 20, radius: 3),
-              ],
-            ),
+    final body = LayoutBuilder(
+      builder: (context, constraints) {
+        final paneWidth = constraints.maxWidth;
+        final gutter = homeGutterFor(paneWidth);
+        final gap = homeGridGapFor(paneWidth);
+        final gridWidth = math.max(0.0, paneWidth - gutter * 2);
+        final columns = homeShelfColumns(context, gridWidth, gap: gap);
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ContinueSkeleton(gutter: gutter),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  homeSectionGap,
+                  gutter,
+                  homeHeaderGap,
+                ),
+                // 分区头：编号细条 + 粗标题，和 HomeSectionLabel 同形。
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Bar(width: 68, height: 8, radius: 2),
+                    SizedBox(height: 7),
+                    _Bar(width: 112, height: 20, radius: 3),
+                  ],
+                ),
+              ),
+              _GridSkeleton(gutter: gutter, gap: gap, columns: columns),
+            ],
           ),
-          _GridSkeleton(),
-        ],
-      ),
+        );
+      },
     );
     if (!animate) return body;
     return FadeTransition(
@@ -80,7 +91,9 @@ class _HomeSkeletonState extends State<HomeSkeleton>
 
 /// 「继续阅读」骨架：外框 + 动作 / 书名两条。
 class _ContinueSkeleton extends StatelessWidget {
-  const _ContinueSkeleton();
+  const _ContinueSkeleton({required this.gutter});
+
+  final double gutter;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +106,7 @@ class _ContinueSkeleton extends StatelessWidget {
     );
     final palette = HomePalette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(homeGutter, 10, homeGutter, 10),
+      padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
@@ -106,14 +119,22 @@ class _ContinueSkeleton extends StatelessWidget {
   }
 }
 
-/// 两行三列的书封，与真网格的 5:7 比例、12dp 列距一致。
+/// 两行动态列数的书封，与真网格的 5:7 比例、自适应栏距和列距一致。
 class _GridSkeleton extends StatelessWidget {
-  const _GridSkeleton();
+  const _GridSkeleton({
+    required this.gutter,
+    required this.gap,
+    required this.columns,
+  });
+
+  final double gutter;
+  final double gap;
+  final int columns;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: homeGutter),
+      padding: EdgeInsets.symmetric(horizontal: gutter),
       child: Column(
         children: [
           for (var row = 0; row < 2; row++) ...[
@@ -121,8 +142,8 @@ class _GridSkeleton extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var column = 0; column < 3; column++) ...[
-                  if (column > 0) const SizedBox(width: homeGridGap),
+                for (var column = 0; column < columns; column++) ...[
+                  if (column > 0) SizedBox(width: gap),
                   const Expanded(child: _CardSkeleton()),
                 ],
               ],

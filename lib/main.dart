@@ -24,6 +24,7 @@ import 'pages/audio_page.dart';
 import 'pages/cached_books_page.dart';
 import 'pages/library_page.dart';
 import 'pages/mine_page.dart';
+import 'pages/settings_page.dart';
 import 'services/app_log.dart';
 import 'services/frame_stats.dart';
 import 'services/shell_visibility.dart';
@@ -54,8 +55,10 @@ import 'services/shelf_group_store.dart';
 import 'services/shelf_store.dart';
 import 'services/shelf_view_store.dart';
 import 'services/third_party_licenses.dart';
+import 'widgets/adaptive_nav_rail.dart';
 import 'widgets/lazy_indexed_stack.dart';
 import 'widgets/dock_auto_hide.dart';
+import 'widgets/responsive_layout.dart';
 import 'widgets/shell_dock.dart';
 import 'widgets/home/home_design.dart';
 import 'widgets/home/home_skeleton.dart';
@@ -368,8 +371,7 @@ class _FqAppState extends State<FqApp> {
                   // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
                   locale: const Locale('zh', 'CN'),
                   supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-                  localizationsDelegates:
-                      GlobalMaterialLocalizations.delegates,
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
                   home: AppBootstrap(
                     onReady: _onLocalDataReady,
                     child: const RootShell(),
@@ -500,14 +502,21 @@ class _AppBootstrapState extends State<AppBootstrap> {
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: [
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   // 骨架自带的脉动保留：它在说「还在加载」，而不是界面卡住。
                   //
                   // 代价是「本地数据未就绪」态没有静止的一帧——测试里不能靠
                   // `pumpAndSettle()` 等它停下来（会卡到超时），要用有界推进
                   // 推到目标出现为止（见 test/support/pump_until.dart 的
                   // pumpUntilFound）。
-                  child: HomeSkeleton(),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kHomeMaxContentWidth,
+                      ),
+                      child: const HomeSkeleton(),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -606,6 +615,16 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
       shellVisibleTab.value = index;
       // 任何实际切换都使待执行的预挂载回调失效，防止过期回调覆盖新选择。
       final generation = ++_premountGeneration;
+      if (MediaQuery.sizeOf(context).width >= kSideNavBreakpoint) {
+        setState(() {
+          _index = index;
+          _premount = null;
+          _visitedTabs.add(index);
+        });
+        _pageMotion.value = 1;
+        _pageFrom = index.toDouble();
+        return;
+      }
       if (_visitedTabs.contains(index) ||
           einkModeNotifier.value ||
           MediaQuery.disableAnimationsOf(context)) {
@@ -683,6 +702,18 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   }
 
   String? _backendError;
+  bool _railExpanded = true;
+
+  void _openSettings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+    );
+  }
+
+  void _toggleRailExpanded() {
+    setState(() => _railExpanded = !_railExpanded);
+  }
 
   @override
   void initState() {
@@ -767,23 +798,36 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
         valueListenable: desktopTab,
         builder: (context, index, _) {
           AudioFloatingRouteScope.configure(context, hidden: false);
-          return LazyIndexedStack(
-            index: index,
-            children: [
-              const HomePage(),
-              LibraryPage(onBrowse: () => desktopTab.value = 0, shellIndex: 1),
-              const MinePage(),
-            ],
+          return MainShellLayoutScope(
+            usesSideNavigation: true,
+            child: LazyIndexedStack(
+              index: index,
+              children: [
+                const HomePage(),
+                LibraryPage(
+                  onBrowse: () => desktopTab.value = 0,
+                  shellIndex: 1,
+                ),
+                const MinePage(),
+              ],
+            ),
           );
         },
       );
     }
-    AudioFloatingRouteScope.configure(context, hidden: false);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final usesSideNav = screenWidth >= kSideNavBreakpoint;
+    final canExpandRail = screenWidth >= kSideNavExpandedBreakpoint;
+    AudioFloatingRouteScope.configure(
+      context,
+      hidden: false,
+      bottomInset: usesSideNav ? 0 : null,
+    );
     final palette = HomePalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final lightSystemIcons = isDark;
     return Scaffold(
-      extendBody: true,
+      extendBody: !usesSideNav,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value:
             (lightSystemIcons
@@ -797,55 +841,33 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
                       ? Brightness.light
                       : Brightness.dark,
                 ),
-        // 底栏滚动自动隐藏（对齐 PiliPlus）：把用户拖动方向递送给控制器。
-        // 弹层与上层路由不在本壳层子树、通知不会经过这里，不会被误触发。
-        child: NotificationListener<UserScrollNotification>(
-          onNotification: _onShellUserScroll,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              return AnimatedBuilder(
-                animation: _pageMotion,
-                builder: (context, _) {
-                  final page = _currentPage();
-                  return Stack(
-                    key: const ValueKey('root-page-stack'),
-                    fit: StackFit.expand,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        if (_visitedTabs.contains(i))
-                          KeyedSubtree(
-                            key: ValueKey('root-tab-$i'),
-                            child: Offstage(
-                              key: ValueKey('root-tab-offstage-$i'),
-                              // 静止时只显示当前页；预挂载帧额外显示目标页
-                              // （Transform 放在屏外，完成 layout 但不显示）；
-                              // 动画中显示视口范围内的页（旧页滑出 + 新页滑入）。
-                              offstage:
-                                  !(i == _index ||
-                                      i == _premount ||
-                                      (_pageMotion.isAnimating &&
-                                          (i - page).abs() < 1)),
-                              child: Transform.translate(
-                                offset: Offset((i - page) * width, 0),
-                                // RepaintBoundary 把页面内容缓存为独立图层：
-                                // 动画期间 Transform 只移动图层（GPU 合成），
-                                // 不触发页面内容的逐帧 repaint。
-                                child: RepaintBoundary(
-                                  child: TickerMode(
-                                    enabled: i == _index,
-                                    child: _tabChild(i),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
+        child: MainShellLayoutScope(
+          usesSideNavigation: usesSideNav,
+          child: usesSideNav
+              ? SideNavShell(
+                  expanded: canExpandRail && _railExpanded,
+                  collapsedWidth: 72.0,
+                  expandedWidth: 196.0,
+                  reduceMotion:
+                      palette.eink || MediaQuery.disableAnimationsOf(context),
+                  sidebarBuilder: (context, progress, visualWidth) =>
+                      AdaptiveNavRail(
+                        selectedIndex: _index,
+                        onSelectTab: _selectTab,
+                        expanded: canExpandRail && _railExpanded,
+                        canExpand: canExpandRail,
+                        progress: progress,
+                        collapsedWidth: 72.0,
+                        expandedWidth: 196.0,
+                        onToggleExpanded: _toggleRailExpanded,
+                        onOpenSettings: _openSettings,
+                      ),
+                  content: LazyIndexedStack(
+                    index: _index,
+                    children: [_tabChild(0), _tabChild(1), _tabChild(2)],
+                  ),
+                )
+              : _buildPageStack(),
         ),
       ),
       // 上游 Wenku8 GlassDock：胶囊、拖动预览和液态玻璃选中区；OLED 纯黑下改用同色静态底板。
@@ -853,17 +875,72 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
       // DockAutoHideSlide 把底栏包成“下滚收起 / 上滑露出”（PiliPlus 同参：
       // 500ms 强调三段曲线）。收起只平移不改变槽位高度（extendBody 下内容
       // 本来就画在 dock 下方），滚动位置与安全区都不因它变化。
-      bottomNavigationBar: DockAutoHideSlide(
-        hide: _dockAutoHide,
-        // 墨水屏已通过 disabledProbe 完全禁用收起；此处只保证进入 eink 时
-        // reveal 回正的过渡零帧落位，不跑 500ms 残影。
-        reduceMotion: einkModeNotifier.value,
-        child: ShellDock(
-          selectedIndex: _index,
-          onSelected: _selectTab,
-          overVideo: false,
-          staticMaterial: shellDockStaticMaterial(overVideo: false),
-        ),
+      bottomNavigationBar: usesSideNav
+          ? null
+          : DockAutoHideSlide(
+              hide: _dockAutoHide,
+              // 墨水屏已通过 disabledProbe 完全禁用收起；此处只保证进入 eink 时
+              // reveal 回正的过渡零帧落位，不跑 500ms 残影。
+              reduceMotion: einkModeNotifier.value,
+              child: ShellDock(
+                selectedIndex: _index,
+                onSelected: _selectTab,
+                overVideo: false,
+                staticMaterial: shellDockStaticMaterial(overVideo: false),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildPageStack() {
+    // 底栏滚动自动隐藏（对齐 PiliPlus）：把用户拖动方向递送给控制器。
+    // 弹层与上层路由不在本壳层子树、通知不会经过这里，不会被误触发。
+    return NotificationListener<UserScrollNotification>(
+      onNotification: _onShellUserScroll,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return AnimatedBuilder(
+            animation: _pageMotion,
+            builder: (context, _) {
+              final page = _currentPage();
+              return Stack(
+                key: const ValueKey('root-page-stack'),
+                fit: StackFit.expand,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    if (_visitedTabs.contains(i))
+                      KeyedSubtree(
+                        key: ValueKey('root-tab-$i'),
+                        child: Offstage(
+                          key: ValueKey('root-tab-offstage-$i'),
+                          // 静止时只显示当前页；预挂载帧额外显示目标页
+                          // （Transform 放在屏外，完成 layout 但不显示）；
+                          // 动画中显示视口范围内的页（旧页滑出 + 新页滑入）。
+                          offstage:
+                              !(i == _index ||
+                                  i == _premount ||
+                                  (_pageMotion.isAnimating &&
+                                      (i - page).abs() < 1)),
+                          child: Transform.translate(
+                            offset: Offset((i - page) * width, 0),
+                            // RepaintBoundary 把页面内容缓存为独立图层：
+                            // 动画期间 Transform 只移动图层（GPU 合成），
+                            // 不触发页面内容的逐帧 repaint。
+                            child: RepaintBoundary(
+                              child: TickerMode(
+                                enabled: i == _index,
+                                child: _tabChild(i),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }

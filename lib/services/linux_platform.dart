@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'desktop_platform.dart';
 import 'platform_channel.dart';
-import 'dart:async';
 import 'app_log.dart';
 
 bool get isLinuxDesktop =>
@@ -22,6 +23,9 @@ class LinuxPlatform with WindowListener {
     await windowManager.ensureInitialized();
     windowManager.addListener(_instance);
     await windowManager.setPreventClose(true);
+    try {
+      await windowManager.setMinimumSize(const Size(480, 440));
+    } catch (_) {}
     PlatformChannels.events = (name) {
       if (name == 'fqapp/native_player/events' ||
           name == 'fqapp/reader/events') {

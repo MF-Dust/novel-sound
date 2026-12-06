@@ -28,6 +28,8 @@ import 'home_rank_scroll_physics.dart';
 // 这里保留有限排行榜，不复制上游循环书架的虚拟名次。
 
 const double _shelfMaxWidth = 520;
+const double _wideRankBreakpoint = 820;
+const double _wideRankMaxWidth = 1080;
 
 class _ShelfGeometry {
   const _ShelfGeometry({
@@ -166,7 +168,11 @@ class HomeRankShelf extends StatefulWidget {
   /// 必要每处再重新试探。
   static bool degraded = false;
 
-  static _ShelfGeometry _geometryFor(BuildContext context, double width) {
+  static _ShelfGeometry _geometryFor(
+    BuildContext context,
+    double width, {
+    required bool wide,
+  }) {
     final media = MediaQuery.of(context);
     final viewport = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
     final viewportHeight = viewport != null && viewport.hasViewportDimension
@@ -174,11 +180,12 @@ class HomeRankShelf extends StatefulWidget {
         : media.size.height - media.padding.top;
     // Reserve a quarter of the feed for its headings, plus the dock and the
     // unscaled controls. Keep a readable rail on short or large-text screens.
+    final controlsHeight = wide
+        ? 0.0
+        : _InfoRow.heightFor(media.textScaler) +
+              _Pager.heightFor(media.textScaler);
     final available =
-        (viewportHeight - media.padding.bottom) * .75 -
-        _InfoRow.heightFor(media.textScaler) -
-        _Pager.heightFor(media.textScaler) -
-        8;
+        (viewportHeight - media.padding.bottom) * .75 - controlsHeight - 8;
     return _ShelfGeometry.of(
       width,
       maxHeight: available,
@@ -187,11 +194,13 @@ class HomeRankShelf extends StatefulWidget {
   }
 
   static double loadingHeight(BuildContext context, double width) {
-    final geometry = _geometryFor(context, width);
+    final wide = width >= _wideRankBreakpoint;
+    final shelfWidth = wide ? math.min(_shelfMaxWidth, width * 0.54) : width;
+    final geometry = _geometryFor(context, shelfWidth, wide: wide);
+    final shelfHeight = degraded ? geometry.flatHeight : geometry.height;
+    if (wide) return shelfHeight;
     final scaler = MediaQuery.textScalerOf(context);
-    return (degraded ? geometry.flatHeight : geometry.height) +
-        _InfoRow.heightFor(scaler) +
-        _Pager.heightFor(scaler);
+    return shelfHeight + _InfoRow.heightFor(scaler) + _Pager.heightFor(scaler);
   }
 
   @override
@@ -210,6 +219,9 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
   bool _scrollAlignmentPending = false;
   int? _targetIndex;
   int _scrollCommand = 0;
+  int _imageVersion = 0;
+  List<_Volume>? _cachedVolumes;
+  Object? _volumesKey;
 
   /// 平面封面轨道（低性能后备）的滚动控制器。
   ///
@@ -259,6 +271,8 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
       _scrollAlignmentPending = true;
       _targetIndex = null;
       _scrollCommand++;
+      _cachedVolumes = null;
+      _volumesKey = null;
       if (!_flat) {
         _releaseImages();
         _resolveImages();
@@ -347,7 +361,10 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
           return;
         }
         final previous = _images[key];
-        setState(() => _images[key] = info.image);
+        setState(() {
+          _images[key] = info.image;
+          _imageVersion++;
+        });
         previous?.dispose();
       }, onError: (_, _) {});
       // 缓存命中时 addListener 会同步回调，必须先登记订阅。
@@ -368,6 +385,9 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
       image.dispose();
     }
     _images.clear();
+    _imageVersion++;
+    _cachedVolumes = null;
+    _volumesKey = null;
   }
 
   /// 两批书是不是同一个榜单。只比顺序和身份，不比对象实例：父级重建会
@@ -441,12 +461,17 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     return Center(
       heightFactor: 1,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _shelfMaxWidth),
+        constraints: const BoxConstraints(maxWidth: _wideRankMaxWidth),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final wide = constraints.maxWidth >= _wideRankBreakpoint;
+            final shelfWidth = wide
+                ? math.min(_shelfMaxWidth, constraints.maxWidth * 0.54)
+                : constraints.maxWidth;
             final geometry = HomeRankShelf._geometryFor(
               context,
-              constraints.maxWidth,
+              shelfWidth,
+              wide: wide,
             );
             if (_geometry?.width != geometry.width ||
                 _geometry?.pitch != geometry.pitch) {
@@ -462,70 +487,37 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
             final scaler = MediaQuery.textScalerOf(
               context,
             ).clamp(minScaleFactor: 1, maxScaleFactor: 1.3);
-            if (_flat) {
-              return _buildFlat(context, palette, books, geometry);
-            }
-            final volumes = [
-              for (var i = 0; i < books.length; i++)
-                _Volume.build(
-                  books[i],
-                  i,
-                  geometry,
-                  palette,
-                  scaler,
-                  _images[_keyOf(books[i])],
+            final shelf = _flat
+                ? _buildFlatRail(context, palette, books, geometry)
+                : _build3DShelf(palette, books, geometry, scaler);
+            if (wide) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(width: shelfWidth, child: shelf),
+                    const SizedBox(width: 28),
+                    Expanded(
+                      child: _WideRankInfoPanel(
+                        book: books[index],
+                        index: index,
+                        count: books.length,
+                        readLabel: _readLabel(books[index]),
+                        onOpen: () => _open(index),
+                        onPrevious: () => _step(-1),
+                        onNext: () => _step(1),
+                      ),
+                    ),
+                  ],
                 ),
-            ];
+              );
+            }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  height: geometry.height,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: (details) =>
-                        _handleTap(details.localPosition, geometry),
-                    child: ClipRect(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: RepaintBoundary(
-                              child: CustomPaint(
-                                painter: _ShelfPainter(
-                                  controller: _scroll,
-                                  books: books,
-                                  volumes: volumes,
-                                  geometry: geometry,
-                                  palette: palette,
-                                  stepped: widget.stepped,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: NotificationListener<ScrollNotification>(
-                              onNotification: _onScrollNotification,
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                controller: _scroll,
-                                physics: widget.stepped
-                                    ? const ClampingScrollPhysics()
-                                    : HomeRankScrollPhysics(
-                                        pitchFor: (_) => _geometry!.pitch,
-                                      ),
-                                child: SizedBox(
-                                  width: geometry.contentWidth(books.length),
-                                  height: geometry.height,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                shelf,
                 _InfoRow(book: books[index], onOpen: () => _open(index)),
                 _Pager(
                   index: index,
@@ -542,17 +534,94 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     );
   }
 
+  Widget _build3DShelf(
+    HomePalette palette,
+    List<MediaItem> books,
+    _ShelfGeometry geometry,
+    TextScaler scaler,
+  ) {
+    final volumesKey = (
+      books.length,
+      books.isEmpty ? '' : _keyOf(books.first),
+      geometry.width,
+      geometry.height,
+      palette.dark,
+      palette.eink,
+      palette.oled,
+      scaler,
+      _imageVersion,
+    );
+    final volumes = (_cachedVolumes != null && _volumesKey == volumesKey)
+        ? _cachedVolumes!
+        : (_cachedVolumes = [
+            for (var i = 0; i < books.length; i++)
+              _Volume.build(
+                books[i],
+                i,
+                geometry,
+                palette,
+                scaler,
+                _images[_keyOf(books[i])],
+              ),
+          ]);
+    _volumesKey = volumesKey;
+    return SizedBox(
+      height: geometry.height,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) => _handleTap(details.localPosition, geometry),
+        child: ClipRect(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ShelfPainter(
+                      controller: _scroll,
+                      books: books,
+                      volumes: volumes,
+                      geometry: geometry,
+                      palette: palette,
+                      stepped: widget.stepped,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScrollNotification,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    controller: _scroll,
+                    physics: widget.stepped
+                        ? const ClampingScrollPhysics()
+                        : HomeRankScrollPhysics(
+                            pitchFor: (_) => _geometry!.pitch,
+                          ),
+                    child: SizedBox(
+                      width: geometry.contentWidth(books.length),
+                      height: geometry.height,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 低性能后备：一条平面封面轨道，不画立体书架和透视。
   ///
   /// 横向 ListView 按页宽吸附，信息行和翻页器与立体书架共用；唯一
   /// 的区别是每一本只有封面和顶部编号，没有书脊、侧封和方格纸。
-  Widget _buildFlat(
+  Widget _buildFlatRail(
     BuildContext context,
     HomePalette palette,
     List<MediaItem> books,
     _ShelfGeometry geometry,
   ) {
-    final index = _focus.clamp(0, books.length - 1);
     const coverRadius = homeCoverRadius;
     final innerWidth = math.max(1.0, geometry.width - 32);
     const gap = 12.0;
@@ -561,79 +630,62 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     // 尾部补足「视口宽 - 一页宽」：最后一本也能停在左对齐位。少了这段，
     // 最大偏移只够把末本露出来，名次却到不了最后。
     final trailing = math.max(0.0, innerWidth - pitch);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: geometry.flatHeight,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onScrollNotification,
-            child: ListView.builder(
-              key: const Key('home_rank_flat_rail'),
-              controller: _flatScroll,
-              scrollDirection: Axis.horizontal,
-              itemExtent: pitch,
-              physics: widget.stepped
-                  ? const ClampingScrollPhysics()
-                  : HomeRankScrollPhysics(
-                      pitchFor: (width) =>
-                          _ShelfGeometry.of(width).flatCover + gap,
+    return SizedBox(
+      height: geometry.flatHeight,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScrollNotification,
+        child: ListView.builder(
+          key: const Key('home_rank_flat_rail'),
+          controller: _flatScroll,
+          scrollDirection: Axis.horizontal,
+          itemExtent: pitch,
+          physics: widget.stepped
+              ? const ClampingScrollPhysics()
+              : HomeRankScrollPhysics(
+                  pitchFor: (width) => _ShelfGeometry.of(width).flatCover + gap,
+                ),
+          padding: EdgeInsets.only(left: 16, right: 16 + trailing),
+          itemCount: books.length,
+          itemBuilder: (context, i) {
+            final book = books[i];
+            return Center(
+              child: HomePressable(
+                onTap: () => _open(i),
+                semanticLabel: '打开 ${book.title}',
+                borderRadius: BorderRadius.circular(coverRadius),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    HomeCode(
+                      'NO.${(i + 1).toString().padLeft(3, '0')}',
+                      size: 8,
+                      color: palette.ink,
                     ),
-              padding: EdgeInsets.only(left: 16, right: 16 + trailing),
-              itemCount: books.length,
-              itemBuilder: (context, i) {
-                final book = books[i];
-                return Center(
-                  child: HomePressable(
-                    onTap: () => _open(i),
-                    semanticLabel: '打开 ${book.title}',
-                    borderRadius: BorderRadius.circular(coverRadius),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        HomeCode(
-                          'NO.${(i + 1).toString().padLeft(3, '0')}',
-                          size: 8,
-                          color: palette.ink,
-                        ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          width: geometry.flatCover,
-                          child: AspectRatio(
-                            aspectRatio: 5 / 7,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(coverRadius),
-                              child: StoryCover(
-                                item: book,
-                                cacheWidth:
-                                    (geometry.flatCover *
-                                            MediaQuery.devicePixelRatioOf(
-                                              context,
-                                            ))
-                                        .ceil(),
-                              ),
-                            ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: geometry.flatCover,
+                      child: AspectRatio(
+                        aspectRatio: 5 / 7,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(coverRadius),
+                          child: StoryCover(
+                            item: book,
+                            cacheWidth:
+                                (geometry.flatCover *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .ceil(),
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-          ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
-        _InfoRow(book: books[index], onOpen: () => _open(index)),
-        _Pager(
-          index: index,
-          count: books.length,
-          readLabel: _readLabel(books[index]),
-          onPrevious: () => _step(-1),
-          onNext: () => _step(1),
-        ),
-      ],
+      ),
     );
   }
 
@@ -730,6 +782,133 @@ String _readLabel(MediaItem book) {
   return text.endsWith('在读') ? text : '$text人在读';
 }
 
+String _rankCodeLabel(int index, String readLabel) {
+  final serial = (index + 1).toString().padLeft(3, '0');
+  return readLabel.isEmpty ? 'NO.$serial' : 'NO.$serial / $readLabel';
+}
+
+String _bookAuthorMeta(MediaItem book) {
+  final status = switch (book.creationStatus) {
+    0 => '完结',
+    1 => '连载中',
+    4 => '停更',
+    _ => '',
+  };
+  return [
+    if (book.author.isNotEmpty) book.author,
+    if (status.isNotEmpty) status,
+  ].join(' · ');
+}
+
+/// 宽屏右栏信息面板：展示当前焦点书的名次编号、书名、作者状态、简介与翻页控制。
+class _WideRankInfoPanel extends StatelessWidget {
+  const _WideRankInfoPanel({
+    required this.book,
+    required this.index,
+    required this.count,
+    required this.readLabel,
+    required this.onOpen,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final MediaItem book;
+  final int index;
+  final int count;
+  final String readLabel;
+  final VoidCallback onOpen;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomePalette.of(context);
+    final meta = _bookAuthorMeta(book);
+    final intro = book.intro.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HomeCode(_rankCodeLabel(index, readLabel)),
+        const SizedBox(height: 8),
+        Text(
+          book.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 21,
+            height: 1.3,
+            fontWeight: FontWeight.w700,
+            color: palette.ink,
+          ),
+        ),
+        if (meta.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            meta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, height: 1.4, color: palette.muted),
+          ),
+        ],
+        if (intro.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            intro,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, height: 1.55, color: palette.body),
+          ),
+        ],
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: onOpen,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: palette.ink,
+                  backgroundColor: palette.surface,
+                  side: BorderSide(color: palette.line),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(homePanelRadius),
+                  ),
+                ),
+                icon: Icon(
+                  LucideIcons.arrow_up_right,
+                  size: 15,
+                  color: palette.ink,
+                ),
+                label: const Text(
+                  '查看详情',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              _PagerControls(
+                index: index,
+                count: count,
+                onPrevious: onPrevious,
+                onNext: onNext,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 整个信息区都是打开入口；预留两行标题，换书时不推动下面的内容。
 class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.book, required this.onOpen});
@@ -743,16 +922,7 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final status = switch (book.creationStatus) {
-      0 => '完结',
-      1 => '连载中',
-      4 => '停更',
-      _ => '',
-    };
-    final meta = [
-      if (book.author.isNotEmpty) book.author,
-      if (status.isNotEmpty) status,
-    ].join(' · ');
+    final meta = _bookAuthorMeta(book);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: HomePressable(
@@ -829,50 +999,74 @@ class _Pager extends StatelessWidget {
   static double heightFor(TextScaler scaler) =>
       6 + math.max(36, scaler.scale(9) * 1.35);
 
-  static String _pad(int value) => value.toString().padLeft(2, '0');
-
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final serial = (index + 1).toString().padLeft(3, '0');
     return SizedBox(
       height: heightFor(MediaQuery.textScalerOf(context)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 10, 2),
         child: Row(
           children: [
-            Expanded(
-              child: HomeCode(
-                readLabel.isEmpty ? 'NO.$serial' : 'NO.$serial / $readLabel',
-              ),
-            ),
+            Expanded(child: HomeCode(_rankCodeLabel(index, readLabel))),
             const SizedBox(width: 8),
-            _button(
-              key: const Key('home_rank_previous'),
-              icon: LucideIcons.chevron_left,
-              label: '上一本',
-              onTap: index > 0 ? onPrevious : null,
-              palette: palette,
-            ),
-            Semantics(
-              label: '第 ${index + 1} 本，共 $count 本',
-              excludeSemantics: true,
-              child: HomeCode(
-                '${_pad(index + 1)} / ${_pad(count)}',
-                color: palette.ink,
-                align: TextAlign.center,
-              ),
-            ),
-            _button(
-              key: const Key('home_rank_next'),
-              icon: LucideIcons.chevron_right,
-              label: '下一本',
-              onTap: index < count - 1 ? onNext : null,
-              palette: palette,
+            _PagerControls(
+              index: index,
+              count: count,
+              onPrevious: onPrevious,
+              onNext: onNext,
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PagerControls extends StatelessWidget {
+  const _PagerControls({
+    required this.index,
+    required this.count,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int index;
+  final int count;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  static String _pad(int value) => value.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomePalette.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _button(
+          key: const Key('home_rank_previous'),
+          icon: LucideIcons.chevron_left,
+          label: '上一本',
+          onTap: index > 0 ? onPrevious : null,
+          palette: palette,
+        ),
+        Semantics(
+          label: '第 ${index + 1} 本，共 $count 本',
+          excludeSemantics: true,
+          child: HomeCode(
+            '${_pad(index + 1)} / ${_pad(count)}',
+            color: palette.ink,
+            align: TextAlign.center,
+          ),
+        ),
+        _button(
+          key: const Key('home_rank_next'),
+          icon: LucideIcons.chevron_right,
+          label: '下一本',
+          onTap: index < count - 1 ? onNext : null,
+          palette: palette,
+        ),
+      ],
     );
   }
 

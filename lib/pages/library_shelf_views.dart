@@ -10,6 +10,10 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
     final entries = _visibleEntries;
     final mode = _effectiveMode;
     final view = ShelfViewStore.instance.state;
+    final media = MediaQuery.of(context);
+    final gutter = responsiveArchiveGutter(media.size.width);
+    final usesSideNav =
+        MainShellLayoutScope.usesSideNavigationOf(context) || isWindowsDesktop;
     // 首屏条目沿用上游的入场序列：数据/筛选批次变化时播一次，滚动重建与
     // 隐藏 tab 不重播（`LoadedContentSequence` 在 TickerMode 关闭时静态化）。
     return LoadedContentSequence(
@@ -26,14 +30,16 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
         itemBuilder: (context, index) => _tile(entries[index], mode, index),
         emptyBuilder: (context) => _emptyState(context),
         padding: EdgeInsets.fromLTRB(
-          24.0,
-          isWindowsDesktop ? 12 : 0,
-          24.0,
-          isWindowsDesktop ? 24.0 : DockLayout.scrollPaddingOf(context),
+          media.padding.left + gutter,
+          usesSideNav ? 12 : 0,
+          media.padding.right + gutter,
+          usesSideNav
+              ? media.padding.bottom + 24.0
+              : DockLayout.scrollPaddingOf(context),
         ),
-        maxContentWidth: isWindowsDesktop
-            ? (mode == BookCollectionMode.list ? 1080.0 : 1680.0)
-            : null,
+        maxContentWidth: mode == BookCollectionMode.list
+            ? kListMaxContentWidth
+            : kHomeMaxContentWidth,
         storageKey: PageStorageKey('shelf-$_tab'),
         onGridViewport: (viewport) => _gridViewport = viewport,
       ),

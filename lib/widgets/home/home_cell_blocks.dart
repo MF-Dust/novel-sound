@@ -163,42 +163,55 @@ class _HomeRankCellState extends State<HomeRankCell> {
     final names = homeRankNames(cell);
     final title = cell.name.isEmpty ? '排行榜' : cell.name;
     final stepped = palette.eink || MediaQuery.disableAnimationsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        HomeSectionLabel(
-          code: '01 / RANKING',
-          title: title,
-          action: HomeBlockMore(onTap: widget.onMore),
-          // 首页分类条下面的第一段：顶部留白与标签条的下缘一起构成
-          // 「标签 → 排行榜」的间距，用默认 16 会空出近 38dp。
-          topPadding: 8,
-        ),
-        if (names.length > 1)
-          _BoardNames(names: names, selectedIndex: _index, onSelect: _select),
-        const SizedBox(height: 8),
-        if (_loading)
-          LayoutBuilder(
-            builder: (context, constraints) => SizedBox(
-              height: HomeRankShelf.loadingHeight(
-                context,
-                constraints.maxWidth,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gutter = homeGutterFor(constraints.maxWidth);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            HomeSectionLabel(
+              code: '01 / RANKING',
+              title: title,
+              action: HomeBlockMore(onTap: widget.onMore),
+              gutter: gutter,
+              // 首页分类条下面的第一段：顶部留白与标签条的下缘一起构成
+              // 「标签 → 排行榜」的间距，用默认 16 会空出近 38dp。
+              topPadding: 8,
+            ),
+            if (names.length > 1)
+              _BoardNames(
+                names: names,
+                selectedIndex: _index,
+                onSelect: _select,
+                gutter: gutter,
               ),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: palette.eink ? palette.ink : HomePalette.accent,
+            const SizedBox(height: 8),
+            if (_loading)
+              SizedBox(
+                height: HomeRankShelf.loadingHeight(
+                  context,
+                  constraints.maxWidth,
+                ),
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: palette.eink ? palette.ink : HomePalette.accent,
+                    ),
                   ),
                 ),
+              )
+            else
+              HomeRankShelf(
+                books: books,
+                onOpen: widget.onOpen,
+                stepped: stepped,
               ),
-            ),
-          )
-        else
-          HomeRankShelf(books: books, onOpen: widget.onOpen, stepped: stepped),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -209,18 +222,20 @@ class _BoardNames extends StatelessWidget {
     required this.names,
     required this.selectedIndex,
     required this.onSelect,
+    this.gutter = homeGutter,
   });
 
   final List<String> names;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+  final double gutter;
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: homeGutter),
+      padding: EdgeInsets.symmetric(horizontal: gutter),
       child: Row(
         children: [
           for (var index = 0; index < names.length; index++) ...[

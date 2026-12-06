@@ -33,6 +33,7 @@ import '../services/update_check_gate.dart';
 import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_design.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/shelf/book_collection_tiles.dart';
 import '../widgets/shelf/shelf_collection_view.dart';
 import '../widgets/shelf/shelf_empty.dart';
@@ -414,6 +415,8 @@ class _LibraryPageState extends State<LibraryPage>
   Widget build(BuildContext context) {
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
+    final media = MediaQuery.of(context);
+    final gutter = responsiveArchiveGutter(media.size.width);
     final topInset = featurePadding(context).top;
     final archiveContent = ShelfPerformanceScope(
       shelf3d: ShelfViewStore.instance.state.shelf3d,
@@ -423,8 +426,22 @@ class _LibraryPageState extends State<LibraryPage>
             _desktopArchiveHeader(context)
           else ...[
             Padding(
-              padding: EdgeInsets.fromLTRB(24, topInset, 24, 0),
-              child: _editing ? _editBar(context) : _tabSegments(context),
+              padding: EdgeInsets.fromLTRB(
+                media.padding.left + gutter,
+                topInset,
+                media.padding.right + gutter,
+                0,
+              ),
+              child: _editing
+                  ? _editBar(context)
+                  : media.size.width >= kCompactWidthBreakpoint
+                  ? Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: _tabSegments(context),
+                      ),
+                    )
+                  : _tabSegments(context),
             ),
             // 一级 tab 与内容区间距 8 → 6（issue #478）：dense 胶囊已经矮了
             // 6dp，再收紧夹缝让顶部整块回到“切换器”的体积。

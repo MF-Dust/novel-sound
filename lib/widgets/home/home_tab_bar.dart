@@ -26,6 +26,7 @@ class HomeTabBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final List<HomeCategory> categories;
   final bool showBottomBorder;
+  final double horizontalPadding;
 
   const HomeTabBar({
     super.key,
@@ -33,6 +34,7 @@ class HomeTabBar extends StatelessWidget {
     required this.onSelect,
     this.categories = homeCategories,
     this.showBottomBorder = true,
+    this.horizontalPadding = sidePadding,
   });
 
   @override
@@ -50,7 +52,7 @@ class HomeTabBar extends StatelessWidget {
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: sidePadding),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [

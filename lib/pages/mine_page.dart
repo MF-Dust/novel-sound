@@ -23,6 +23,7 @@ import '../widgets/home/home_design.dart';
 import '../widgets/mine/mine_entries.dart';
 import '../widgets/mine/mine_recent_reading.dart';
 import '../widgets/mine/reading_goal_sheet.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
 import 'fanqie_account_page.dart';
@@ -220,6 +221,8 @@ class _MinePageState extends State<MinePage> {
   Widget build(BuildContext context) {
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
+    final usesSideNav =
+        MainShellLayoutScope.usesSideNavigationOf(context) || isWindowsDesktop;
     final goalMinutes = ReadingGoalPreferences.instance.value;
 
     final today = DateUtils.dateOnly(DateTime.now());
@@ -249,19 +252,30 @@ class _MinePageState extends State<MinePage> {
       cachedBytes: _cachedBytes,
     );
 
-    if (isWindowsDesktop) {
-      final palette = HomePalette.of(context);
-      Widget buildDesktopBody() => LayoutBuilder(
+    Widget buildBody() {
+      final media = MediaQuery.of(context);
+      final gutter = responsiveArchiveGutter(media.size.width);
+      final topPad = inDesktopFrame ? 16.0 : featurePadding(context).top;
+      final bottomPad = usesSideNav
+          ? media.padding.bottom + 24.0
+          : DockLayout.scrollPaddingOf(context);
+      final bodyPadding = EdgeInsets.fromLTRB(
+        media.padding.left + gutter,
+        topPad,
+        media.padding.right + gutter,
+        bottomPad,
+      );
+      return LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 920;
+          final wide = constraints.maxWidth >= 880;
           if (wide) {
             return ListView(
               key: const PageStorageKey('my-page'),
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              padding: bodyPadding,
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1120),
+                    constraints: const BoxConstraints(maxWidth: 1160),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -294,7 +308,7 @@ class _MinePageState extends State<MinePage> {
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 20),
+                            const SizedBox(width: 24),
                             Expanded(flex: 6, child: entries),
                           ],
                         ),
@@ -311,7 +325,7 @@ class _MinePageState extends State<MinePage> {
               constraints: const BoxConstraints(maxWidth: 760),
               child: ListView(
                 key: const PageStorageKey('my-page'),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                padding: bodyPadding,
                 children: [
                   if (inDesktopFrame) ...[
                     const ArchiveMasthead(
@@ -338,21 +352,12 @@ class _MinePageState extends State<MinePage> {
           );
         },
       );
-      if (inDesktopFrame) {
-        return Scaffold(
-          backgroundColor: palette.canvas,
-          body: buildDesktopBody(),
-        );
-      }
-      return WenkuPage(
-        header: const Align(
-          alignment: Alignment.centerLeft,
-          child: ArchiveMasthead(title: '我的', code: '04 / PERSONAL ARCHIVE'),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(top: featurePadding(context).top),
-          child: buildDesktopBody(),
-        ),
+    }
+
+    if (inDesktopFrame) {
+      return Scaffold(
+        backgroundColor: HomePalette.of(context).canvas,
+        body: buildBody(),
       );
     }
     return WenkuPage(
@@ -360,29 +365,7 @@ class _MinePageState extends State<MinePage> {
         alignment: Alignment.centerLeft,
         child: ArchiveMasthead(title: '我的', code: '04 / PERSONAL ARCHIVE'),
       ),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            key: const PageStorageKey('my-page'),
-            padding: featurePadding(
-              context,
-            ).copyWith(bottom: DockLayout.scrollPaddingOf(context)),
-            children: [
-              identityPanel,
-              const SizedBox(height: 24),
-              statsEntry,
-              if (_recentHistory.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                MineRecentReading(history: _recentHistory, onOpen: _openEntry),
-              ],
-              const SizedBox(height: 14),
-              entries,
-            ],
-          ),
-        ),
-      ),
+      child: buildBody(),
     );
   }
 
@@ -427,9 +410,7 @@ class _LocalIdentityPanel extends StatelessWidget {
         final displayName = identity?.name.isNotEmpty == true
             ? identity!.name
             : '什锦铺';
-        final subtitle = identity != null
-            ? '番茄账号 · 本地阅读档案'
-            : '本地阅读档案 · 小说与听书';
+        final subtitle = identity != null ? '番茄账号 · 本地阅读档案' : '本地阅读档案 · 小说与听书';
         return ContentPanel(
           key: const ValueKey('mine-local-identity'),
           child: Column(
@@ -635,7 +616,8 @@ class _IdentityAvatar extends StatelessWidget {
   }
 }
 
-class _IdentityMetric extends StatelessWidget {  const _IdentityMetric({super.key, required this.label, required this.value});
+class _IdentityMetric extends StatelessWidget {
+  const _IdentityMetric({super.key, required this.label, required this.value});
 
   final String label;
   final String value;

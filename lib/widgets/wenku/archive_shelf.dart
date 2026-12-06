@@ -51,6 +51,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../responsive_layout.dart';
 import '../shelf/shelf_cover_image.dart';
 import 'book_source_badge.dart';
 import 'src/app_text.dart';
@@ -354,7 +355,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
         final wide =
             widget.showChrome &&
             constraints.maxWidth >= 880 &&
-            MediaQuery.orientationOf(context) == Orientation.landscape;
+            MediaQuery.sizeOf(context).height >= kShortViewportHeight;
         final width = math.min(
           constraints.maxWidth,
           ArchiveShelfGeometry.maxViewportWidth,

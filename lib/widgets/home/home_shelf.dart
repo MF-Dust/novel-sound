@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/desktop_platform.dart';
+import '../responsive_layout.dart';
 
 import 'home_archive.dart';
 import 'home_design.dart';
@@ -21,6 +22,12 @@ const double homeGutter = 16;
 /// 挤，12dp 让两列之间的留白与栏距成比例。
 const double homeGridGap = 12;
 
+/// 随可用宽度自适应的首页左右栏距。
+double homeGutterFor(double width) => responsiveHorizontalGutter(width);
+
+/// 随可用宽度自适应的书籍网格列间距。
+double homeGridGapFor(double width) => responsiveGridGap(width);
+
 /// 网格标题到正文的间距。
 const double homeHeaderGap = 12;
 
@@ -29,61 +36,61 @@ const double homeHeaderGap = 12;
 const double homeSectionGap = 20;
 
 /// Bottom clearance above the floating navigation bar: bar 64 + its 8dp
-/// padding + the system inset + 24dp of breathing room (desktop shell omits
-/// the bottom bar).
-double homeBottomClearance(BuildContext context) => isWindowsDesktop
+/// padding + the system inset + 24dp of breathing room (side-navigation and
+/// desktop shells omit the bottom bar).
+double homeBottomClearance(BuildContext context) =>
+    MainShellLayoutScope.usesSideNavigationOf(context) || isWindowsDesktop
     ? MediaQuery.paddingOf(context).bottom + 24
     : 64 + 8 + MediaQuery.paddingOf(context).bottom + 24;
 
 /// 宽屏（≥900dp）上一格卡片的目标宽度：列数由它反推，不再按断点给固定列数。
-///
-/// 一格 190dp。[homeShelfMaxColumns] 把列数封在 9，窗口再宽就只放大卡片、
-/// 不再加列。
 const double homeShelfCardTarget = 190;
-
-/// 宽屏的列数上限：9 列（全屏）。
-///
-/// 不封顶的话 2560 的窗口会算出 13 列、一张封面 186dp，一屏四十本书扫起来
-/// 只剩色块；封在 9 列后卡片随窗口变大（2528 宽时一张 273dp）。
-const int homeShelfMaxColumns = 9;
-
-/// 宽屏的列数下限：6 列（默认窗口）。900–1130dp 还没到六列的宽度，沿用
-/// 平板的五列，否则 900dp 里塞 6 列，一张卡只剩 140dp、书名成竖条。
-const int homeShelfWideMinColumns = 6;
 
 /// Columns for the book grid.
 ///
-/// 手机固定 3 列：[width] 是内容宽（屏宽减两侧 16dp 栏距），360dp 手机
-/// 的内容宽是 328dp，仍按 3 列排——mockup 的三列网格就是手机基准。只有
-/// 内容宽低于 324dp（320dp 小屏或大字号）才退 2 列，否则 14.5sp 的书名
-/// 在 88dp 的格子里只剩四五个字。平板沿用断点表；桌面（≥900dp）按
-/// [homeShelfCardTarget] 反推并钳在 6–9 列，宽度增长最终体现在卡片变大上。
-int homeShelfColumns(BuildContext context, double width) {
+/// 窄屏手机保持 3 列基准，平板/折叠屏平滑过渡到 3–5 列，宽屏与桌面（≥900dp）
+/// 按目标卡片宽度反推并限制在 5–8 列（配合 1680dp 内容上限）。
+int homeShelfColumns(
+  BuildContext context,
+  double width, {
+  double gap = homeGridGap,
+}) {
   final scaler = MediaQuery.textScalerOf(context);
-  if (scaler.scale(15) > 22 && width < 640) return 2;
-  if (width < 324) return 2;
-  if (width < 640) return 3;
-  if (width < 900) return 4;
+  final textFactor = (scaler.scale(15) / 15).clamp(1.0, 1.8);
+  if (width < 520) {
+    if (scaler.scale(15) > 22 || width < 324) return 2;
+    return 3;
+  }
+  if (width < 900) {
+    final tabletTarget = 155 * textFactor;
+    return ((width + gap) / (tabletTarget + gap)).floor().clamp(3, 5);
+  }
   // 大字号把目标卡宽一起放大：190dp 里塞 2.4 倍的字会挤成竖条。
-  final target = homeShelfCardTarget * (scaler.scale(15) / 15).clamp(1.0, 1.8);
-  final fit = (width / target).floor();
-  if (fit < homeShelfWideMinColumns) return 5;
-  return fit.clamp(homeShelfWideMinColumns, homeShelfMaxColumns);
+  final target = homeShelfCardTarget * textFactor;
+  return ((width + gap) / (target + gap)).floor().clamp(5, 8);
 }
 
 /// Laid-out width of one card, handed down so the card can decode its cover at
 /// exactly this size (and skip a LayoutBuilder of its own).
-double homeShelfCardWidth(BuildContext context, double width) {
-  final columns = homeShelfColumns(context, width);
-  return (width - (columns - 1) * homeGridGap) / columns;
+double homeShelfCardWidth(
+  BuildContext context,
+  double width, {
+  double gap = homeGridGap,
+}) {
+  final columns = homeShelfColumns(context, width, gap: gap);
+  return (width - (columns - 1) * gap) / columns;
 }
 
-SliverGridDelegate homeShelfDelegate(BuildContext context, double width) {
+SliverGridDelegate homeShelfDelegate(
+  BuildContext context,
+  double width, {
+  double gap = homeGridGap,
+}) {
   final scaler = MediaQuery.textScalerOf(context);
-  final cardWidth = homeShelfCardWidth(context, width);
+  final cardWidth = homeShelfCardWidth(context, width, gap: gap);
   return SliverGridDelegateWithFixedCrossAxisCount(
-    crossAxisCount: homeShelfColumns(context, width),
-    crossAxisSpacing: homeGridGap,
+    crossAxisCount: homeShelfColumns(context, width, gap: gap),
+    crossAxisSpacing: gap,
     mainAxisSpacing: 20,
     mainAxisExtent: homeCardExtent(context, cardWidth, scaler),
   );

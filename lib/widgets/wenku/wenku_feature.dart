@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../responsive_layout.dart';
 import 'src/app_text.dart';
 import 'wenku_archive.dart';
 import 'wenku_glass.dart';
@@ -44,12 +45,13 @@ class ArchiveFeaturePage extends StatelessWidget {
 /// Clearance for the floating archive header used by `WenkuPage` /
 /// `ArchiveFeaturePage`: status bar + toolbar height + 20dp gap.
 EdgeInsets featurePadding(BuildContext context) {
-  const gutter = 24.0;
+  final media = MediaQuery.of(context);
+  final gutter = responsiveArchiveGutter(media.size.width);
   return EdgeInsets.fromLTRB(
-    gutter,
-    MediaQuery.paddingOf(context).top + FrostedHeader.toolbarHeight + 20,
-    gutter,
-    MediaQuery.paddingOf(context).bottom + 32,
+    media.padding.left + gutter,
+    media.padding.top + FrostedHeader.toolbarHeight + 20,
+    media.padding.right + gutter,
+    media.padding.bottom + 32,
   );
 }
 

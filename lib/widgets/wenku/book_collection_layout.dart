@@ -269,8 +269,13 @@ abstract final class BookCollectionLayout {
   static const rowGlassSharingEnabled = bool.fromEnvironment('GLASS_ROW_BATCH');
   static int columnsFor(double width) =>
       ((width + gap) / (272 + gap)).floor().clamp(1, 3);
-  static int gridColumnsFor(double width) =>
-      ((width + gridGap) / (100 + gridGap)).floor().clamp(1, 6);
+  static int gridColumnsFor(double width) {
+    if (width < 720) {
+      return ((width + gridGap) / (100 + gridGap)).floor().clamp(1, 5);
+    }
+    return ((width + gridGap) / (156 + gridGap)).floor().clamp(4, 8);
+  }
+
   // Preserve visible books and network prefetch. A wider list must not also
   // multiply its speculative offscreen widget/image work by its column count.
   static double cacheExtentFor(
