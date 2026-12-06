@@ -6,7 +6,7 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `init_core`, `new`, `race_dispatch`, `release_inflight`, `resolve_runtime_dir`, `take_pre_cancelled`, `timeout_response`
+// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `init_core`, `new`, `race_dispatch`, `release_inflight`, `take_pre_cancelled`, `timeout_response`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `RaceOutcome`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `drop`, `fmt`, `fmt`
 
@@ -23,10 +23,6 @@ Future<void> setDevicePoolKey({required List<int> key}) =>
 Future<String> version() => RustLib.instance.api.crateApiVersion();
 
 /// Idempotent initialization. A second call while running returns `"running"`.
-///
-/// `mock_upstream_origin` is empty in the shipping app. The host integration
-/// test sets it to a local mock server so the real Dart -> FRB -> Rust path can
-/// be exercised offline, without touching the network or a real device pool.
 Future<String> init({
   required String configPath,
   required String poolPath,
