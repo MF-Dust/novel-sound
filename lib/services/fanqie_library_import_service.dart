@@ -1,14 +1,17 @@
 import 'platform_channel.dart';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 
 import '../models/fanqie_library_capture.dart';
 import '../models/fanqie_library_import.dart';
 import '../models/media_item.dart';
+import '../models/shelf_identity.dart';
 import 'api_client.dart';
 import 'backend_transport.dart';
 import 'library_store.dart';
+import 'shelf_group_store.dart';
 import 'shelf_store.dart';
 
 class FanqieImportPreview {
@@ -17,6 +20,8 @@ class FanqieImportPreview {
   final int unresolved;
   final int skipped;
   final Set<String> shelfIds;
+  final Set<String> shelfGroupNames;
+  final Map<String, String> shelfBookGroups;
   final bool hasShelfSource;
   final bool shelfSourceFailed;
 
@@ -26,6 +31,8 @@ class FanqieImportPreview {
     this.unresolved,
     this.skipped, {
     this.shelfIds = const {},
+    this.shelfGroupNames = const {},
+    this.shelfBookGroups = const {},
     this.hasShelfSource = false,
     this.shelfSourceFailed = false,
   });
@@ -146,15 +153,28 @@ class FanqieLibraryImportService {
       unresolved,
       parser.skipped,
       shelfIds: parser.shelfIds,
+      shelfGroupNames: parser.shelfGroupNames,
+      shelfBookGroups: parser.shelfBookGroups,
       hasShelfSource: parser.hasShelfSource,
       shelfSourceFailed: parser.shelfSourceFailed,
     );
   }
 
-  Future<({int shelf, int history})> merge(FanqieImportPreview preview) async {
+  Future<({int shelf, int history, int groups, int assignments})> merge(
+    FanqieImportPreview preview,
+  ) async {
     final shelfRecords = preview.shelfRecords;
     if (shelfRecords.isNotEmpty && !ShelfStore.instance.isReady) {
       throw StateError('书架尚未初始化');
+    }
+    final assignments = {
+      for (final book in shelfRecords)
+        ShelfIdentity.contentKeyFor('book', book['id'] as String):
+            ?preview.shelfBookGroups[book['id']],
+    };
+    final names = {...preview.shelfGroupNames, ...assignments.values};
+    if (names.isNotEmpty && !ShelfGroupStore.instance.isReady) {
+      throw StateError('书架分类尚未初始化');
     }
     final history = await LibraryStore.instance.mergeFanqie(preview.records);
     final shelf = shelfRecords.isEmpty
@@ -178,6 +198,31 @@ class FanqieLibraryImportService {
                 ),
               ),
           ]);
-    return (shelf: shelf, history: history);
+    // Reuse the fill-only merge: local assignments (including explicit
+    // unfiled) win. Stable ids also keep deleted imported groups deleted.
+    if (names.isEmpty) {
+      return (shelf: shelf, history: history, groups: 0, assignments: 0);
+    }
+    final ids = {
+      for (final name in names)
+        name: 'g0-${sha256.convert(utf8.encode('fanqie:$name'))}',
+    };
+    final merged = await ShelfGroupStore.instance.mergeBackup({
+      'version': 1,
+      'groups': {
+        for (final entry in ids.entries)
+          entry.value: {'name': entry.key, 'at': 0},
+      },
+      'assignments': {
+        for (final entry in assignments.entries)
+          entry.key: {'group': ids[entry.value], 'at': 0},
+      },
+    });
+    return (
+      shelf: shelf,
+      history: history,
+      groups: merged.groups,
+      assignments: merged.assignments,
+    );
   }
 }

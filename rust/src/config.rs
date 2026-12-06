@@ -248,11 +248,47 @@ pub struct Config {
     pub anti_crawler: AntiCrawler,
     #[serde(default)]
     pub upstream: UpstreamIdentity,
+    /// 从官方客户端读出来的真实设备身份，用于读取账号级数据。
+    #[serde(default)]
+    pub external_device: Option<ExternalDevice>,
 }
 
 impl Config {
     pub fn load(path: &str) -> Result<Self, String> {
         let data = std::fs::read(path).map_err(|e| format!("read config {path}: {e}"))?;
-        serde_json::from_slice(&data).map_err(|e| format!("parse config {path}: {e}"))
+        let cfg: Self =
+            serde_json::from_slice(&data).map_err(|e| format!("parse config {path}: {e}"))?;
+        if let Some(ext) = &cfg.external_device {
+            store_external_device(ext.clone());
+        }
+        Ok(cfg)
     }
+}
+
+/// 官方客户端的真实设备身份。
+///
+/// 番茄的书架与分组数据按 device 分区：随机生成的池内设备只能看到自己那份
+/// 空数据，账号真实的书架（以及「看完的」这类分组）只挂在用户自己设备的
+/// device_id 下。三项缺一不可 —— 官方客户端里 `device_id` 与 `install_id`
+/// 是两个不同的值。
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct ExternalDevice {
+    pub device_id: String,
+    #[serde(default)]
+    pub install_id: String,
+    #[serde(default)]
+    pub openudid: String,
+    #[serde(default)]
+    pub cdid: String,
+}
+
+static EXTERNAL_DEVICE: std::sync::OnceLock<ExternalDevice> = std::sync::OnceLock::new();
+
+fn store_external_device(ext: ExternalDevice) {
+    let _ = EXTERNAL_DEVICE.set(ext);
+}
+
+/// 当前配置的外部设备身份（未配置时为 None）。
+pub fn external_device() -> Option<&'static ExternalDevice> {
+    EXTERNAL_DEVICE.get()
 }

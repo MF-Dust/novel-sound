@@ -2180,6 +2180,9 @@ class _DetailPageState extends State<DetailPage> {
         chapters: _allChapters,
         startIndex: startIndex,
         shelfItem: widget.item,
+        // `replace` 会顶掉详情页，那时栈里没有作品页可回，菜单里就不出现
+        // 「书籍详情」；push 进来时返回栈顶就是详情页，pop 即可。
+        showBookDetail: !replace,
         // 详情页注入的缓存（离线下载/测试用内存缓存）即阅读器的缓存；
         // 生产调用方不传时为 null，阅读器沿用默认的 ChapterCacheStore。
         chapterCache: widget.chapterCache,

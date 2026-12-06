@@ -46,7 +46,6 @@ import 'boss_key_settings_page.dart';
 import 'cached_books_page.dart';
 import 'fanqie_account_page.dart';
 import 'library_backup_page.dart';
-import 'multi_device_sync_page.dart';
 import 'settings_category_page.dart';
 import 'system_tts_settings_page.dart';
 import 'text_replacement_page.dart';
@@ -191,15 +190,6 @@ class _SettingsPageState extends State<SettingsPage> {
             onTap: (context, _) => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const FanqieAccountPage()),
-            ),
-          ),
-          SettingsItem(
-            icon: Icons.sync,
-            title: '多端同步',
-            subtitle: '仅同步番茄收藏与阅读播放记录',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MultiDeviceSyncPage()),
             ),
           ),
           SettingsItem(

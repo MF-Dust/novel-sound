@@ -476,7 +476,42 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       if (_scope == scope && _editing && setEquals(_selected, keys)) {
         _exitEdit();
       }
-      _showSnack('已移至「${store.nameOf(category)}」');
+      final name = store.nameOf(category);
+      _showSnack('本机已移至「$name」');
+      final remoteIds = [
+        for (final key in keys)
+          if (ShelfIdentity.parseContentKey(key) case (
+            source: ShelfIdentity.fanqie,
+            kind: 'book',
+            :final contentId,
+          ))
+            if (RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(contentId)) contentId,
+      ];
+      final account = FanqieAccountService.instance;
+      if (remoteIds.isEmpty || !account.loggedIn) return;
+      if (remoteIds.length > 50) {
+        _showSnack('本机已移动；写入番茄时请每次选择不超过 50 本小说');
+        return;
+      }
+      final confirmed = await showSettingsConfirmDialog(
+        context: context,
+        title: '写入番茄书架？',
+        message: '将所选的 ${remoteIds.length} 本番茄小说在官方书架上移至「$name」。取消只保留本机更改。',
+        confirmLabel: '写入番茄',
+      );
+      if (!mounted || !confirmed) return;
+      try {
+        await account.writeShelfGroup(
+          remoteIds,
+          category == ShelfCategory.unfiled ? '' : name,
+        );
+        _showSnack('番茄已确认写入 ${remoteIds.length} 本');
+      } catch (error) {
+        final detail = error is FormatException
+            ? '：${error.message}'
+            : '，请稍后重试';
+        _showSnack('本机更改已保留；番茄未确认写入$detail');
+      }
     } catch (error, stack) {
       AppLog.w('shelf', '移动分类失败', error: error, stack: stack);
       _showSnack(error is FormatException ? error.message : '移动分类失败，请重试');

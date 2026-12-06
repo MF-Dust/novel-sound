@@ -6,8 +6,6 @@ import 'services/desktop_platform.dart';
 import 'services/platform_channel.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart'
-    show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -32,7 +30,6 @@ import 'services/shell_visibility.dart';
 import 'services/app_theme.dart';
 import 'services/appearance_prewarm.dart';
 import 'services/ai_reading/ai_controller.dart';
-import 'services/sync/multi_device_sync_service.dart';
 import 'services/audio_download_store.dart';
 import 'services/audio_floating_routes.dart';
 import 'services/audio_preferences.dart';
@@ -92,11 +89,6 @@ Future<void> main() async {
 /// 这些都不决定界面能不能起来，所以失败只记日志（见 [main]）。
 Future<void> _prepareRuntime() async {
   registerPortedUiLicenses();
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(const [
-      'sync_storage',
-    ], await rootBundle.loadString('assets/licenses/sync_storage.txt'));
-  });
   if (isLinuxDesktop) await LinuxPlatform.install();
   if (isWindowsDesktop || isMacOSDesktop) {
     await DesktopPlatform.instance.initialize();
@@ -144,7 +136,6 @@ Future<void> _prepareRuntime() async {
             } catch (error, stack) {
               AppLog.w('exit', '退出前停止后端失败', error: error, stack: stack);
             }
-            await MultiDeviceSyncService.instance.shutdown();
           } finally {
             await Hive.close();
           }
@@ -218,16 +209,16 @@ Future<void> _loadLocalData() async {
   // 番茄账号的自动同步开关与上次同步时间：只读本地偏好，真正的网络同步
   // 等后端就绪后由 autoSyncIfDue 触发，失败只记日志。
   unawaited(optional(FanqieAccountService.instance.initialize));
+  // 书架变动即上行（对齐官方：书架是账号上的东西）。挂在这里而不是在
+  // ShelfStore 里直接依赖账号服务，见 ShelfStore.onRemoteChange 的注释。
+  ShelfStore.onRemoteChange = (added, removed) {
+    unawaited(
+      FanqieAccountService.instance.pushShelf(add: added, remove: removed),
+    );
+  };
   // Until the saved profile loads, retain history so a startup write cannot
   // turn old cloud records into deletions.
   LibraryStore.instance.keepHistoryForSync = true;
-  // 多端同步的网络或安全存储故障不阻塞本机阅读。旧 WebDAV 配置由统一服务只读接管，绝不在这里启动云端覆盖流程。
-  unawaited(
-    optional(() async {
-      final sync = MultiDeviceSyncService.instance;
-      await sync.initialize();
-    }),
-  );
   // 桌面端老板键偏好与全局热键监听：可选能力，失败只退化为未启用。
   if (isMediaDesktop) {
     unawaited(

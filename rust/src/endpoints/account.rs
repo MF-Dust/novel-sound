@@ -84,7 +84,16 @@ pub(crate) fn valid_cookie(cookie: &str) -> bool {
 pub(crate) async fn select_device(ctx: &Ctx, device_id: Option<&str>) -> Option<Device> {
     match device_id {
         Some(id) if !id.is_empty() => ctx.pool.get_by_id(id).await.ok(),
-        _ => ctx.pool.get().await.ok(),
+        // 配置了官方设备身份时**优先用它**：账号的书架、分组、余额都挂在这个
+        // device 下，池里随机生成的设备只能看到各自那份空数据。
+        _ => {
+            if let Some(ext) = crate::config::external_device() {
+                if let Ok(device) = ctx.pool.get_by_id(&ext.device_id).await {
+                    return Some(device);
+                }
+            }
+            ctx.pool.get().await.ok()
+        }
     }
 }
 
@@ -101,11 +110,23 @@ pub(crate) fn push_base_query(url: &mut reqwest::Url, device: &Device) {
         ("aid", "1967"),
         ("app_name", "novelapp"),
         ("device_platform", "android"),
-        ("version_code", "73932"),
-        ("version_name", "7.3.9.32"),
+        // 账号请求的版本号与目标 APK（7.4.3.32 / 74332）对齐：上游对不同
+        // 版本可能回不同形状的书架/分组数据，这里不该长期停在 7.3.9.32。
+        ("version_code", "74332"),
+        ("version_name", "7.4.3.32"),
         ("device_id", device.device_id.as_str()),
         ("iid", device.install_id.as_str()),
     ]);
+    // `openudid` 与 `cdid` 也是设备身份的一部分：官方客户端两者都带，而只传
+    // `device_id`/`iid` 时上游认不出这是「用户自己的那台设备」，回的是设备
+    // 维度的通用数据。这两个值只对配置好的外部设备有意义。
+    if !device.openudid.is_empty() {
+        url.query_pairs_mut()
+            .append_pair("openudid", device.openudid.as_str());
+    }
+    if !device.cdid.is_empty() {
+        url.query_pairs_mut().append_pair("cdid", device.cdid.as_str());
+    }
 }
 
 /// Why a signed account request produced no usable response.
@@ -131,6 +152,19 @@ pub(crate) async fn signed_request(
     let client =
         crate::upstream::http::account_transport().map_err(|_| RequestFailure::Transport)?;
     let mut headers = Manager::new().generate_headers(url.query().unwrap_or(""), body.as_deref());
+    // 只记 cookie 的键名与长度，不记值：用于确认请求真的带上了登录态。
+    let cookie_keys: Vec<&str> = cookie
+        .split(';')
+        .filter_map(|part| part.trim().split_once('=').map(|(k, _)| k))
+        .filter(|k| !k.is_empty())
+        .collect();
+    log::info!(
+        "account request {} {} cookie_bytes={} cookie_keys={}",
+        method,
+        url.path(),
+        cookie.len(),
+        cookie_keys.join(",")
+    );
     headers.push(("Cookie".into(), cookie.to_owned()));
     headers.push((
         "User-Agent".into(),

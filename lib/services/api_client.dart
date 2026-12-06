@@ -41,13 +41,12 @@ class ApiClient {
     http.Client? client,
     String? baseUrl,
     this._timeout = const Duration(seconds: 20),
-  }) : _transport =
-           client != null || baseUrl != null
-               ? HttpBackendTransport(
-                   client: client,
-                   baseUrl: baseUrl ?? BackendService.instance.baseUrl,
-                 )
-               : BackendService.instance.transport;
+  }) : _transport = client != null || baseUrl != null
+           ? HttpBackendTransport(
+               client: client,
+               baseUrl: baseUrl ?? BackendService.instance.baseUrl,
+             )
+           : BackendService.instance.transport;
 
   static final ApiClient instance = ApiClient();
 
@@ -60,6 +59,24 @@ class ApiClient {
     int bookType = 0,
     List<String> bookIds = const [],
     String? folderId,
+
+    /// `shelf_update` 专用：目标分组；空串表示未分类。
+    String groupName = '',
+
+    /// `shelf_update` 的修改时间（毫秒）。上游对 0 回 PARAM_INVALID。
+    int modifyTime = 0,
+
+    /// `folder_update` 的操作类型：`create` / `update` / `delete`。
+    String folderOperate = '',
+
+    /// `folder_update` 的分组名。
+    String folderName = '',
+
+    /// `folder_item_update` 的操作类型：`add` / `move` / `delete`。
+    String itemOperate = '',
+
+    /// `folder_item_update` 的源分组（`move` 时用）。
+    String? originFolderId,
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/library',
@@ -74,6 +91,12 @@ class ApiClient {
             'book_type': bookType,
             'book_ids': bookIds,
             'folder_id': ?folderId,
+            if (resource == 'shelf_update') 'group_name': groupName,
+            if (modifyTime != 0) 'modify_time': modifyTime,
+            if (folderOperate.isNotEmpty) 'folder_operate': folderOperate,
+            if (folderName.isNotEmpty) 'folder_name': folderName,
+            if (itemOperate.isNotEmpty) 'item_operate': itemOperate,
+            'origin_folder_id': ?originFolderId,
           }),
         ),
       ),
@@ -182,16 +205,15 @@ class ApiClient {
     int genre = 0,
     int pageIndex = 0,
     int pageCount = 20,
-  }) async =>
-      _decodeAsync(
-        await _get(
-          _url('/api/v1/booklists', {
-            'genre': '$genre',
-            'page_index': '$pageIndex',
-            'page_count': '$pageCount',
-          }),
-        ),
-      );
+  }) async => _decodeAsync(
+    await _get(
+      _url('/api/v1/booklists', {
+        'genre': '$genre',
+        'page_index': '$pageIndex',
+        'page_count': '$pageCount',
+      }),
+    ),
+  );
 
   /// 某本书的粉丝榜／人气榜页签（`data.tabInfo[]`）。
   ///
@@ -201,15 +223,14 @@ class ApiClient {
     String bookId, {
     int rankType = 0,
     bool isPrevious = false,
-  }) async =>
-      _decodeAsync(
-        await _get(
-          _url('/api/v1/books/${Uri.encodeComponent(bookId)}/fan-rank/tabs', {
-            'rank_type': '$rankType',
-            'is_previous': isPrevious ? 'true' : 'false',
-          }),
-        ),
-      );
+  }) async => _decodeAsync(
+    await _get(
+      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/fan-rank/tabs', {
+        'rank_type': '$rankType',
+        'is_previous': isPrevious ? 'true' : 'false',
+      }),
+    ),
+  );
 
   /// 某本书的粉丝榜／人气榜列表（`data.userList[]`）。
   Future<Map<String, dynamic>> fanRankList(
@@ -217,16 +238,15 @@ class ApiClient {
     int rankType = 0,
     int offset = 0,
     int count = 20,
-  }) async =>
-      _decodeAsync(
-        await _get(
-          _url('/api/v1/books/${Uri.encodeComponent(bookId)}/fan-rank', {
-            'rank_type': '$rankType',
-            'offset': '$offset',
-            'count': '$count',
-          }),
-        ),
-      );
+  }) async => _decodeAsync(
+    await _get(
+      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/fan-rank', {
+        'rank_type': '$rankType',
+        'offset': '$offset',
+        'count': '$count',
+      }),
+    ),
+  );
 
   /// 发帖／书评用的话题标签（`data.topicTags[]`、`data.recommendTags[]`）。
   ///

@@ -601,6 +601,33 @@ extension _ReaderPageBuild on _ReaderPageState {
       ImportedBookStore.isLocalBookId(widget.bookId) ||
       ImportedBookStore.isLocalBookId(_shelfEntry.id);
 
+  /// 能否从阅读器打开作品详情页。
+  ///
+  /// 官方阅读器的菜单里固定有「书籍详情」，不管从哪里进的阅读器。所以这里
+  /// 不靠调用方声明（那样只有详情页→阅读器一条路径能看到），而是看手里是否
+  /// 有能构造作品页的条目：本地导入的书没有线上详情页，其余都能推。
+  bool get _canOpenBookDetail =>
+      !widget.localOnly && !_readerBookIsImported;
+
+  /// 打开作品详情页。
+  ///
+  /// 从详情页进来时（[ReaderPage.showBookDetail]），返回栈顶就是那个详情页，
+  /// 直接 pop 即可 —— 再 push 会让返回变成「详情→详情→书架」。其他入口
+  /// （书架、搜索、缓存）没有可回的详情页，推一个新的，这也和官方一致：
+  /// 原版阅读器的「书籍详情」就是进作品页。
+  Future<void> _openBookDetail() async {
+    if (!_canOpenBookDetail) return;
+    _setControlsVisible(false);
+    if (widget.showBookDetail) {
+      Navigator.pop(context);
+      return;
+    }
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => DetailPage(item: _shelfEntry)),
+    );
+  }
+
   Future<void> _showReaderActions(BuildContext anchor) async {
     _readerPanelOpen = true;
     final action = await showGlassMenu<String>(
@@ -636,18 +663,29 @@ extension _ReaderPageBuild on _ReaderPageState {
             order: 2,
             onPressed: () => Navigator.pop(menu, 'shelf'),
           ),
+          // 官方阅读器菜单同样带「书籍详情」：从正文直接回到作品页，比先退出
+          // 再找书快。只在能返回详情时出现——从书架/搜索直接进阅读器时，
+          // 回退目标就是那一页，再推一个详情页只会叠两层。
+          if (_canOpenBookDetail)
+            GlassMenuItem(
+              key: const ValueKey('reader-book-detail'),
+              icon: CupertinoIcons.info_circle,
+              label: '书籍详情',
+              order: 3,
+              onPressed: () => Navigator.pop(menu, 'detail'),
+            ),
           GlassMenuItem(
             key: const ValueKey('reader-more-settings'),
             icon: CupertinoIcons.textformat,
             label: '阅读设置',
-            order: 3,
+            order: 4,
             onPressed: () => Navigator.pop(menu, 'settings'),
           ),
           GlassMenuItem(
             key: const ValueKey('reader-more-hide'),
             icon: CupertinoIcons.chevron_up,
             label: '专注阅读 · 隐藏控件',
-            order: 4,
+            order: 5,
             onPressed: () => Navigator.pop(menu, 'hide'),
           ),
         ],
@@ -661,6 +699,8 @@ extension _ReaderPageBuild on _ReaderPageState {
         await _showIdeas(focusParaIndex: _chapterEndParagraph());
       case 'shelf':
         await toggleShelf(context, _shelfEntry);
+      case 'detail':
+        await _openBookDetail();
       case 'settings':
         await _showAppearanceSettings();
       case 'hide':

@@ -20,6 +20,9 @@ class FanqieLibraryImport {
   final Map<String, Map<String, dynamic>> _positions = {};
   final Set<String> _shelfIds = {};
   final Set<String> _deletedShelfIds = {};
+  final Map<String, String> _groupNames = {};
+  final Map<String, ({String? id, String? name, int modified})> _bookGroups =
+      {};
   bool _hasShelfSource = false;
   bool _shelfSourceFailed = false;
   int received = 0;
@@ -66,6 +69,9 @@ class FanqieLibraryImport {
       }
     } else if (_isShelfResource(resource)) {
       _hasShelfSource = true;
+      if (data is Map && resource != 'folder_detail') {
+        _readShelfGroups(resource, data);
+      }
       void visit(dynamic value) {
         if (value is List) {
           for (final item in value) {
@@ -140,6 +146,63 @@ class FanqieLibraryImport {
         };
       }
     }
+  }
+
+  // Ordinary bookshelf groups come from the shelf RPCs, not collections.
+  void _readShelfGroups(Object? resource, Map data) {
+    final definitions = data['group_data'];
+    if (resource == 'shelf_info' && definitions is List) {
+      for (final raw in definitions) {
+        if (raw is! Map) continue;
+        final id = _id(raw['group_id']);
+        final name = _groupName(raw['group_name']);
+        if (id != null && name != null) _groupNames[id] = name;
+      }
+    }
+    final update = data['book_shelf_info_update'];
+    for (final entries in [
+      if (resource == 'shelf_info') data['book_shelf_info'],
+      if (resource == 'shelf_list') ...[
+        data['book_shelf_info_all'],
+        if (update is Map) update['book_shelf_info'],
+      ],
+    ]) {
+      if (entries is! List) continue;
+      for (final raw in entries) {
+        if (raw is! Map || !_novel(raw) || _isDeleted(raw)) continue;
+        final book = _id(raw['book_id_str']) ?? _id(raw['book_id']);
+        if (book == null ||
+            !(raw.containsKey('group_id') || raw.containsKey('group_name'))) {
+          continue;
+        }
+        final modified = int.tryParse('${raw['modify_time']}') ?? 0;
+        final previous = _bookGroups[book];
+        if (previous != null && modified < previous.modified) continue;
+        _bookGroups[book] = (
+          id: _id(raw['group_id']),
+          name: _groupName(raw['group_name']),
+          modified: modified,
+        );
+      }
+    }
+  }
+
+  static String? _groupName(Object? raw) {
+    if (raw is! String) return null;
+    final name = raw.trim();
+    return name.isNotEmpty && name.length <= 30 ? name : null;
+  }
+
+  Set<String> get shelfGroupNames => _groupNames.values.toSet();
+
+  Map<String, String> get shelfBookGroups {
+    final result = <String, String>{};
+    for (final entry in _bookGroups.entries) {
+      if (!_shelfIds.contains(entry.key)) continue;
+      final name = _groupNames[entry.value.id] ?? entry.value.name;
+      if (name != null) result[entry.key] = name;
+    }
+    return result;
   }
 
   bool _novel(Map raw) => raw['book_type']?.toString() == '0';

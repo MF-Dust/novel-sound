@@ -82,6 +82,7 @@ import '../widgets/reader/reader_text_selection.dart';
 import '../widgets/reader/reader_theme.dart';
 import '../widgets/reader/settings/reader_settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
+import 'detail_page.dart';
 import 'audio_page.dart';
 import 'text_replacement_page.dart';
 
@@ -132,6 +133,14 @@ class ReaderPage extends StatefulWidget {
   final MediaItem? shelfItem;
   final BookDetail? bookDetail;
 
+  /// 是否在阅读器菜单里提供「书籍详情」。
+  ///
+  /// 只有从详情页进入、且详情页仍在栈上时才为 true：此时返回栈顶就是作品页，
+  /// `pop` 即可。从书架/搜索/缓存直接进阅读器时回退目标就是那一页，再推一个
+  /// 详情页只会叠两层；而详情页用 `pushReplacement` 顶掉自己直接进阅读的路径
+  /// 下，栈里已经没有详情页可回。
+  final bool showBookDetail;
+
   const ReaderPage({
     super.key,
     required this.bookId,
@@ -148,6 +157,7 @@ class ReaderPage extends StatefulWidget {
     this.imageProviderFactory,
     this.shelfItem,
     this.bookDetail,
+    this.showBookDetail = false,
     this.underlineStore,
     this.replacementStore,
     this.replacementEngine,

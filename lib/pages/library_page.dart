@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import '../services/sync/multi_device_sync_service.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../models/media_item.dart';
+import '../services/fanqie_account_service.dart';
+import '../widgets/settings/settings_widgets.dart'
+    show showSettingsConfirmDialog;
 import '../models/shelf_categories.dart';
 import '../models/shelf_identity.dart';
 import '../models/shelf_view_state.dart';
@@ -438,7 +440,9 @@ class _LibraryPageState extends State<LibraryPage>
               child: RefreshIndicator(
                 onRefresh: () async {
                   await _refreshUpdates(force: true);
-                  await MultiDeviceSyncService.instance.sync();
+                  // 下拉刷新顺带拉一次番茄账号，对齐官方：
+                  // 书架页下拉就是把云端进度取回来。
+                  await FanqieAccountService.instance.sync();
                 },
                 child: _content(context),
               ),

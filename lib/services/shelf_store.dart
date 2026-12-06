@@ -37,6 +37,16 @@ class ShelfStore {
   /// Bumps on every write; the shelf page rebuilds from it.
   ValueListenable<int> get listenable => _revision;
 
+  /// 书架写入的回调。由 `main.dart` 接到番茄账号的推送（对齐官方：书架就是
+  /// 账号上的东西，加一本就上行一次）。
+  ///
+  /// 用回调而不是直接调 `FanqieAccountService`：`shelf_store` 是被上十处引用的
+  /// 底层存储，让它反过来依赖账号服务会把「本地书架能独立工作」这个前提拆掉，
+  /// 也会在测试里拉进整个网络栈。
+  ///
+  /// `added` 与 `removed` 是本次变动的番茄来源书 id（本地导入书不在内）。
+  static void Function(List<String> added, List<String> removed)? onRemoteChange;
+
   bool get isReady => _openBox != null;
 
   /// The box, but only while it is usable. A closed box (Hive.close() between
@@ -153,10 +163,12 @@ class ShelfStore {
     if (box.get(key) is Map) {
       await box.delete(key);
       _revision.value++;
+      _notifyRemote(const [], [item]);
       return false;
     }
     await box.put(key, _recordOf(item, DateTime.now()));
     _revision.value++;
+    _notifyRemote([item], const []);
     return true;
   }
 
@@ -165,6 +177,7 @@ class ShelfStore {
     if (box == null) return;
     await box.put(keyOf(item), _recordOf(item, DateTime.now()));
     _revision.value++;
+    _notifyRemote([item], const []);
   }
 
   Future<void> removeKeys(Iterable<String> keys) async {
@@ -172,8 +185,34 @@ class ShelfStore {
     if (box == null) return;
     final known = keys.toSet();
     if (known.isEmpty) return;
+    // 先把要删的记录取出来：推送需要 id，删除后就取不到了。
+    final removed = <MediaItem>[
+      for (final key in known)
+        if (box.get(key) case final Map<dynamic, dynamic> raw)
+          ?_itemFrom(raw, storageKey: key),
+    ];
     await box.deleteAll(known.where(box.containsKey));
     _revision.value++;
+    _notifyRemote(const [], removed);
+  }
+
+  /// 把一次书架变动交给上行的推送（见 [onRemoteChange]）。
+  ///
+  /// 只报**番茄来源**的书：本地导入书在番茄没有记录，推过去只会 404；
+  /// 书旗等其他来源同理。推送失败不能影响本地写入，所以这里不 await 也不抛。
+  static void _notifyRemote(List<MediaItem> added, List<MediaItem> removed) {
+    final notify = onRemoteChange;
+    if (notify == null) return;
+    List<String> ids(List<MediaItem> items) => [
+      for (final item in items)
+        if ((item.source.isEmpty || item.source == ShelfIdentity.fanqie) &&
+            item.id.isNotEmpty)
+          item.id,
+    ];
+    final addIds = ids(added);
+    final removeIds = ids(removed);
+    if (addIds.isEmpty && removeIds.isEmpty) return;
+    notify(addIds, removeIds);
   }
 
   /// 撤销「移出书架」：把记录按**原 addedAt** 写回（`_recordOf` 含 addedAt

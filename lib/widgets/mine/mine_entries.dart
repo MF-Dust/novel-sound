@@ -5,12 +5,10 @@ import '../../pages/about_page.dart';
 import '../../pages/cached_books_page.dart';
 import '../../pages/fanqie_account_page.dart';
 import '../../pages/library_backup_page.dart';
-import '../../pages/multi_device_sync_page.dart';
 import '../../pages/my_notes_page.dart';
 import '../../pages/settings_page.dart';
 import '../../services/chapter_cache_store.dart';
 import '../../services/fanqie_account_service.dart';
-import '../../services/sync/multi_device_sync_service.dart';
 import '../wenku/wenku_ui.dart';
 
 /// “我的”页的入口卡片，顺序沿用 Wenku8 Flutter 的设置／数据分层，并展示
@@ -32,11 +30,9 @@ class MineEntries extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([
         FanqieAccountService.instance,
-        MultiDeviceSyncService.instance,
       ]),
       builder: (context, _) {
         final account = FanqieAccountService.instance;
-        final sync = MultiDeviceSyncService.instance;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -64,15 +60,6 @@ class MineEntries extends StatelessWidget {
               trailingText: _cacheTrailing(),
               icon: CupertinoIcons.tray_arrow_down,
               onTap: () => _push(context, const CachedBooksPage()),
-            ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('mine-sync'),
-              title: '多端同步',
-              subtitle: _syncSubtitle(sync),
-              trailingText: _syncTrailing(sync),
-              icon: CupertinoIcons.arrow_2_circlepath,
-              onTap: () => _push(context, const MultiDeviceSyncPage()),
             ),
             const SizedBox(height: 14),
             FeatureEntry(
@@ -121,25 +108,6 @@ class MineEntries extends StatelessWidget {
       return '已登录 · 点击同步书架、历史与阅读进度';
     }
     return '登录并同步账号书架、历史与阅读进度';
-  }
-
-  String _syncTrailing(MultiDeviceSyncService sync) {
-    if (sync.busy) return '同步中';
-    if (sync.enabled) return '已开启';
-    return '未配置';
-  }
-
-  String _syncSubtitle(MultiDeviceSyncService sync) {
-    if (sync.busy) return '正在与云端同步收藏和阅读记录…';
-    if (sync.enabled) {
-      final provider = SyncProvider.byId(sync.config['provider'] ?? 'webdav');
-      final last = sync.lastSuccess;
-      if (last != null) {
-        return '${provider.title} · 上次同步 ${_formatSyncTime(last)}';
-      }
-      return '${provider.title} · ${sync.status}';
-    }
-    return 'WebDAV 与网盘同步收藏和阅读进度';
   }
 
   String? _noteTrailing() {

@@ -517,7 +517,27 @@ impl DevicePool {
                 }
                 Ok(d)
             }
-            None => Err(format!("device {device_id} not found in pool")),
+            // 外部设备（用户从官方客户端读出来的真实身份）不在池里也要能用：
+            // 番茄的书架与分组数据按 device 分区，只有官方设备才看得到完整书架。
+            //
+            // `install_id` 必须单独提供，不能用 `device_id` 顶替。
+            // 三项都从 `config.json` 的 `external_device` 读，见 `Config`。
+            None => match crate::config::external_device() {
+                Some(ext) if ext.device_id == device_id => Ok(Device {
+                    device_id: ext.device_id.clone(),
+                    install_id: ext.install_id.clone(),
+                    secret_key: String::new(),
+                    platform: "android".to_string(),
+                    status: "external".to_string(),
+                    created_time: crate::timeutil::now_string(),
+                    last_used: crate::timeutil::now_string(),
+                    use_count: 1,
+                    cdid: ext.cdid.clone(),
+                    openudid: ext.openudid.clone(),
+                    registered_version_code: String::new(),
+                }),
+                _ => Err(format!("device {device_id} not found in pool")),
+            },
         }
     }
 

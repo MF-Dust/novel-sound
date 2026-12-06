@@ -5,7 +5,9 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/backend_transport.dart';
+import '../models/shelf_identity.dart';
 import '../services/fanqie_account_service.dart';
+import '../services/shelf_store.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
@@ -155,9 +157,14 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
   String _summaryMessage(FanqieSyncSummary summary) {
     final parts = <String>[];
     if (summary.shelfSourceFailed) {
-      parts.add('书架接口未成功，本次只合并了阅读历史');
-    } else if (summary.shelf > 0) {
+      parts.add('部分书架请求未成功，结果可能不完整');
+    }
+    if (summary.shelf > 0) {
       parts.add('书架 ${summary.shelf} 本');
+    }
+    if (summary.groups > 0) parts.add('新增分组 ${summary.groups} 个');
+    if (summary.groupAssignments > 0) {
+      parts.add('${summary.groupAssignments} 本归入分组');
     }
     if (summary.history > 0) parts.add('历史 ${summary.history} 本');
     if (parts.isEmpty) parts.add('没有发现新的书架或历史记录');
@@ -234,6 +241,8 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                     SettingsStats(
                       values: {
                         '书架': summary.shelf,
+                        '新增分组': summary.groups,
+                        '归入分组': summary.groupAssignments,
                         '历史': summary.history,
                         '已定位章节': summary.matched,
                         '待重新匹配': summary.unresolved,
@@ -242,7 +251,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                     if (summary.shelfSourceFailed) ...[
                       const SizedBox(height: 10),
                       Text(
-                        '书架接口没有成功，本次只合并了阅读历史；下次同步会重试。',
+                        '部分书架请求未成功，本次结果可能不完整；下次同步会重试。',
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.5,
@@ -254,6 +263,13 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                 ),
             ],
           ),
+          // 收藏夹是独立功能，不是上面同步的普通书架分组。
+          if (_service.loggedIn) ...[
+            const SizedBox(height: 20),
+            SettingsSection(title: '番茄收藏夹', code: 'ACCOUNT / FOLDERS'),
+            const SizedBox(height: 14),
+            _FolderSection(service: _service, enabled: !working),
+          ],
         ],
       ],
       if (working) ...[
@@ -370,6 +386,153 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 番茄书架分组：列出、新建，并把本地书架的番茄书推进去。
+class _FolderSection extends StatefulWidget {
+  const _FolderSection({required this.service, required this.enabled});
+
+  final FanqieAccountService service;
+  final bool enabled;
+
+  @override
+  State<_FolderSection> createState() => _FolderSectionState();
+}
+
+class _FolderSectionState extends State<_FolderSection> {
+  List<FanqieFolder>? _folders;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final folders = await widget.service.listFolders();
+    if (mounted) setState(() => _folders = folders);
+  }
+
+  Future<void> _create() async {
+    final name = await _askName();
+    if (name == null || name.trim().isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.service.createFolder(name);
+      if (!mounted) return;
+      // 失败时直接显示上游原话（例如「已经有同名的收藏夹」），
+      // 而不是笼统的「失败」——那句话本身就告诉用户该怎么办。
+      _toast(result.ok ? '已新建分组「${name.trim()}」' : result.error!);
+      await _load();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 把本地书架里所有番茄来源的书推进这个分组。
+  Future<void> _pushShelf(FanqieFolder folder) async {
+    final ids = [
+      for (final record in ShelfStore.instance.records())
+        if (record.item.source.isEmpty ||
+            record.item.source == ShelfIdentity.fanqie)
+          if (record.item.id.isNotEmpty) record.item.id,
+    ];
+    if (ids.isEmpty) {
+      _toast('本地书架里没有番茄来源的书');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final ok = await widget.service.putBooksInFolder(
+        folderId: folder.id,
+        bookIds: ids,
+      );
+      if (!mounted) return;
+      _toast(ok == 0 ? '推送失败，请稍后重试' : '已推送 $ok 本书到「${folder.name}」');
+      await _load();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String?> _askName() => showDialog<String>(
+    context: context,
+    builder: (context) {
+      final controller = TextEditingController();
+      return AlertDialog(
+        title: const Text('新建收藏夹'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(hintText: '分组名称'),
+          onSubmitted: (value) => Navigator.pop(context, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('创建'),
+          ),
+        ],
+      );
+    },
+  );
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final folders = _folders;
+    final scheme = Theme.of(context).colorScheme;
+    return SettingsCard(
+      children: [
+        if (folders == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (folders.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              '还没有分组。番茄的分组存在账号上，建好之后在其他设备也能看到。',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final folder in folders)
+            SettingsLinkRow(
+              key: ValueKey('fanqie-folder-${folder.id}'),
+              icon: LucideIcons.folder,
+              title: folder.name,
+              subtitle: '${folder.itemCount} 本 · 点击把本地书架的书推入',
+              onTap: widget.enabled && !_busy ? () => _pushShelf(folder) : null,
+            ),
+        const SizedBox(height: 8),
+        SettingsLinkRow(
+          key: const ValueKey('fanqie-folder-create'),
+          icon: LucideIcons.folder_plus,
+          title: '新建分组',
+          subtitle: _busy ? '正在处理…' : '创建收藏夹，不会创建普通书架分组',
+          onTap: widget.enabled && !_busy ? _create : null,
+        ),
+      ],
     );
   }
 }
