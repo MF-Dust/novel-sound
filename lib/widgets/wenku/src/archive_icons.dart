@@ -363,20 +363,6 @@ class ArchiveIcon extends Icon {
     this.trigger,
   });
 
-  const ArchiveIcon.symbol(
-    this.symbol, {
-    super.key,
-    super.size,
-    super.color,
-    super.semanticLabel,
-    super.textDirection,
-    super.applyTextScaling,
-    this.active = false,
-    this.animate = true,
-    this.ambient = false,
-    this.trigger,
-  }) : super(null);
-
   final ArchiveSymbol? symbol;
   final bool active, animate;
 

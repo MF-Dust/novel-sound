@@ -2,9 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
-import '../services/app_style_tokens.dart';
 import '../services/frame_stats.dart';
-import 'classic_shell_dock.dart';
 import 'wenku/src/easy_glass.dart';
 import 'wenku/wenku_ui.dart';
 
@@ -17,7 +15,6 @@ class ShellDock extends StatelessWidget {
     required this.onSelected,
     this.overVideo = false,
     required this.staticMaterial,
-    this.animating = false,
   });
 
   final int selectedIndex;
@@ -26,8 +23,6 @@ class ShellDock extends StatelessWidget {
 
   /// OLED 纯黑画布时不跑实时折射/模糊，改用上游轻量模式的同色底板。
   final bool staticMaterial;
-
-  final bool animating;
 
   static const _items = [
     GlassDockItem(CupertinoIcons.house, '首页'),
@@ -53,19 +48,12 @@ class ShellDock extends StatelessWidget {
     final result = _buildShell(context);
     FrameStats.mark(
       'dock build ${watch.elapsedMicroseconds ~/ 1000}ms '
-      'anim=$animating static=$staticMaterial overVideo=$overVideo',
+      'static=$staticMaterial overVideo=$overVideo',
     );
     return result;
   }
 
   Widget _buildShell(BuildContext context) {
-    if (AppStyleTokens.of(context).isClassic) {
-      return ClassicShellDock(
-        selectedIndex: selectedIndex,
-        onSelected: onSelected,
-        overVideo: overVideo,
-      );
-    }
     Widget dock = WenkuScope(
       entrance: false,
       performance: staticMaterial

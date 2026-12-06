@@ -26,15 +26,11 @@ import 'pages/audio_page.dart';
 import 'pages/cached_books_page.dart';
 import 'pages/library_page.dart';
 import 'pages/mine_page.dart';
-import 'pages/theme_page.dart';
 import 'services/app_log.dart';
 import 'services/frame_stats.dart';
 import 'services/shell_visibility.dart';
 import 'services/app_theme.dart';
-import 'services/app_theme_style.dart';
 import 'services/appearance_prewarm.dart';
-import 'services/app_style_tokens.dart';
-import 'services/api_client.dart';
 import 'services/ai_reading/ai_controller.dart';
 import 'services/sync/multi_device_sync_service.dart';
 import 'services/audio_download_store.dart';
@@ -51,7 +47,6 @@ import 'services/connectivity_status.dart';
 import 'services/home_feed_cache.dart';
 import 'services/haptic_preferences.dart';
 import 'services/library_store.dart';
-import 'services/legacy_ui_notice.dart';
 import 'services/rank_cache.dart';
 import 'services/reader_bookmark_store.dart';
 import 'services/reader_underline_store.dart';
@@ -63,7 +58,6 @@ import 'services/shelf_store.dart';
 import 'services/shelf_view_store.dart';
 import 'services/third_party_licenses.dart';
 import 'widgets/lazy_indexed_stack.dart';
-import 'widgets/app_ui/app_ui_scope.dart';
 import 'widgets/dock_auto_hide.dart';
 import 'widgets/shell_dock.dart';
 import 'widgets/home/home_design.dart';
@@ -179,11 +173,10 @@ Future<void> _loadLocalData() async {
     }
   }
 
-  // SharedPreferences 与主题样式原本串在并行段之后：闸门要等它们依次返回，
-  // 冷启动因此多出两轮顺序 I/O。并入并行段后，闸门时长从「两段串行」变成
+  // SharedPreferences 与各存储原本串在并行段之后：闸门要等它们依次返回，
+  // 冷启动因此多出一轮顺序 I/O。并入并行段后，闸门时长从「两段串行」变成
   // 「取最慢的一段」——等待感来自最慢的那项，不是项数之和（#318）。
   final spFuture = SharedPreferences.getInstance();
-  final themeStyleFuture = AppThemeStyleStore.instance.load();
 
   await Future.wait<void>([
     // Load before interactive pages mount, so a saved opt-out applies at launch.
@@ -214,11 +207,8 @@ Future<void> _loadLocalData() async {
     optional(HiveAudioDownloadStore.instance.warmUp),
     // AI 设置/缓存/反馈箱：失败只让 AI 功能退化，不能拖住阅读。
     optional(AiReadingController.instance.init),
-    // 主题样式与 SharedPreferences 一并并行：两者都是启动链上的必要项，
-    // 不该排在并行段之后串行等。prefs 读失败即启动失败(失败页 + 重试);
-    // 样式 store 是可选外观偏好,内部吞错,读失败只回落默认外观(#421)。
+    // SharedPreferences 是启动链上的必要项，prefs 读失败即启动失败(失败页 + 重试)。
     spFuture,
-    themeStyleFuture,
   ]);
   unawaited(optional(AudioPreferences.instance.load));
   unawaited(optional(ReadingGoalPreferences.instance.load));
@@ -281,34 +271,16 @@ Future<void> _loadLocalData() async {
 }
 
 class FqApp extends StatefulWidget {
-  const FqApp({
-    super.key,
-    this.initializer,
-    this.backendStarter,
-    this.styleStore,
-  });
-
-  /// Test seams for the real production tree. Production leaves them null:
-  /// startup uses [_initializeLocalData] and the real backend, and appearance
-  /// reads the device-wide [AppThemeStyleStore.instance].
-  @visibleForTesting
-  final Future<void> Function()? initializer;
-  @visibleForTesting
-  final Future<void> Function()? backendStarter;
-  @visibleForTesting
-  final AppThemeStyleStore? styleStore;
+  const FqApp({super.key});
 
   @override
   State<FqApp> createState() => _FqAppState();
 }
 
 class _FqAppState extends State<FqApp> {
-  AppThemeStyleStore get _styleStore =>
-      widget.styleStore ?? AppThemeStyleStore.instance;
   // Official tabbar + 18dp applies on every page. Our bottom chrome is a
-  // floating dock: 56 high with an 8dp gap in the classic style, 54 high with
-  // a 12dp gap in the archive style (issue #478). 72 keeps the floating audio
-  // pill clear of both; the desktop shell has no bottom bar.
+  // floating dock: 54 high with a 12dp gap in the archive style (issue #478).
+  // 72 keeps the floating audio pill clear; the desktop shell has no bottom bar.
   final _audioRoutes = AudioFloatingRoutes(
     defaultBottomInset: isWindowsDesktop ? 0 : 72,
   );
@@ -320,8 +292,7 @@ class _FqAppState extends State<FqApp> {
       : GlobalKey<NavigatorState>();
   final _localDataReady = Completer<void>();
 
-  Future<void> _initializeData() async {
-    await (widget.initializer ?? _initializeLocalData)();
+  void _onLocalDataReady() {
     if (!_localDataReady.isCompleted) _localDataReady.complete();
     // Local stores are ready; the service starts the backend itself before the
     // optional pull, so an automatic sync cannot merge into unopened boxes.
@@ -357,86 +328,60 @@ class _FqAppState extends State<FqApp> {
               builder: (context, oled, _) {
                 // 墨水屏强制浅色纯黑白：深色反白在墨水屏上残影最重。
                 final effectiveMode = eink ? ThemeMode.light : mode;
-                return ValueListenableBuilder<AppThemeStyle>(
-                  valueListenable: _styleStore,
-                  builder: (context, style, _) => MaterialApp(
-                    navigatorKey: _navigatorKey,
-                    navigatorObservers: [
-                      _audioRoutes,
-                      if (isWindowsDesktop) _desktopRoutes,
-                    ],
-                    builder: (context, child) {
-                      final palette = HomePalette.of(context);
-                      final playback = AudioPlaybackScope(
-                        key: _audioScopeKey,
-                        navigatorKey: _navigatorKey,
-                        recentListen: _loadRecentListenWhenReady,
-                        child: child ?? const SizedBox.shrink(),
-                      );
-                      // One live presentation scope above the root Navigator,
-                      // so pushed routes, nested Navigators and every Overlay
-                      // entry read the same discrete style. It is installed in
-                      // the builder (not in a page) on purpose; see
-                      // [AppUiScope].
-                      return AppUiScope(
-                        store: _styleStore,
-                        child: AnnotatedRegion<SystemUiOverlayStyle>(
-                          // Routes without an AppBar need a live fallback above
-                          // the Navigator; the covered root route cannot paint
-                          // its style. Reader/video annotations still override
-                          // this default.
-                          value:
-                              (palette.dark
-                                      ? SystemUiOverlayStyle.light
-                                      : SystemUiOverlayStyle.dark)
-                                  .copyWith(
-                                    statusBarColor: palette.canvas,
-                                    systemNavigationBarColor: palette.canvas,
-                                    systemNavigationBarDividerColor:
-                                        palette.canvas,
-                                    systemNavigationBarIconBrightness:
-                                        palette.dark
-                                        ? Brightness.light
-                                        : Brightness.dark,
-                                  ),
-                          child: AudioFloatingRouteScope(
-                            routes: _audioRoutes,
-                            child: isWindowsDesktop
-                                ? DesktopAppFrame(child: playback)
-                                : playback,
-                          ),
-                        ),
-                      );
-                    },
-                    title: '什锦铺',
-                    debugShowCheckedModeBanner: false,
-                    // OLED 纯黑只在深色下生效（浅色时 createTheme 直接忽略）。
-                    theme: _theme(
-                      Brightness.light,
-                      eink: eink,
-                      oled: oled,
-                      style: style,
-                    ),
-                    darkTheme: _theme(
-                      Brightness.dark,
-                      eink: eink,
-                      oled: oled,
-                      style: style,
-                    ),
-                    themeMode: effectiveMode,
-                    // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
-                    // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
-                    locale: const Locale('zh', 'CN'),
-                    supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-                    localizationsDelegates:
-                        GlobalMaterialLocalizations.delegates,
-                    home: AppBootstrap(
-                      backendStarter:
-                          widget.backendStarter ??
-                          BackendService.instance.start,
-                      initializer: _initializeData,
-                      child: RootShell(backendStarter: widget.backendStarter),
-                    ),
+                return MaterialApp(
+                  navigatorKey: _navigatorKey,
+                  navigatorObservers: [
+                    _audioRoutes,
+                    if (isWindowsDesktop) _desktopRoutes,
+                  ],
+                  builder: (context, child) {
+                    final palette = HomePalette.of(context);
+                    final playback = AudioPlaybackScope(
+                      key: _audioScopeKey,
+                      navigatorKey: _navigatorKey,
+                      recentListen: _loadRecentListenWhenReady,
+                      child: child ?? const SizedBox.shrink(),
+                    );
+                    return AnnotatedRegion<SystemUiOverlayStyle>(
+                      // Routes without an AppBar need a live fallback above
+                      // the Navigator; the covered root route cannot paint
+                      // its style. Reader/video annotations still override
+                      // this default.
+                      value:
+                          (palette.dark
+                                  ? SystemUiOverlayStyle.light
+                                  : SystemUiOverlayStyle.dark)
+                              .copyWith(
+                                statusBarColor: palette.canvas,
+                                systemNavigationBarColor: palette.canvas,
+                                systemNavigationBarDividerColor: palette.canvas,
+                                systemNavigationBarIconBrightness: palette.dark
+                                    ? Brightness.light
+                                    : Brightness.dark,
+                              ),
+                      child: AudioFloatingRouteScope(
+                        routes: _audioRoutes,
+                        child: isWindowsDesktop
+                            ? DesktopAppFrame(child: playback)
+                            : playback,
+                      ),
+                    );
+                  },
+                  title: '什锦铺',
+                  debugShowCheckedModeBanner: false,
+                  // OLED 纯黑只在深色下生效（浅色时 createTheme 直接忽略）。
+                  theme: _theme(Brightness.light, eink: eink, oled: oled),
+                  darkTheme: _theme(Brightness.dark, eink: eink, oled: oled),
+                  themeMode: effectiveMode,
+                  // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
+                  // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
+                  locale: const Locale('zh', 'CN'),
+                  supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+                  localizationsDelegates:
+                      GlobalMaterialLocalizations.delegates,
+                  home: AppBootstrap(
+                    onReady: _onLocalDataReady,
+                    child: const RootShell(),
                   ),
                 );
               },
@@ -451,36 +396,23 @@ class _FqAppState extends State<FqApp> {
     Brightness brightness, {
     bool eink = false,
     bool oled = false,
-    AppThemeStyle style = AppThemeStyle.archive,
-  }) => AppTheme.createTheme(
-    brightness,
-    einkMode: eink,
-    oledMode: oled,
-    style: style,
-  );
+  }) => AppTheme.createTheme(brightness, einkMode: eink, oledMode: oled);
 }
 
 /// Opens local data before any page can access LibraryStore's boxes. Failed
 /// initialization is retryable without clearing or replacing the user's data.
 /// See .agents/notes/implemented/bug-fix/2026-09-17-reviewed-runtime-boundaries.md.
 ///
-/// When [backendStarter] is provided, the backend starts concurrently with
-/// local-data init instead of waiting for it (the two chains are independent:
-/// the backend only needs the asset bundle + app dir, never Hive/SharedPrefs
-/// stores). The backend future is deliberately NOT awaited here: RootShell
-/// awaits the same shared future (BackendService.start is idempotent) and
-/// owns backend-error UI. When null (widget tests), no backend starts here.
+/// The backend starts concurrently with local-data init instead of waiting for
+/// it (the two chains are independent: the backend only needs the asset bundle
+/// + app dir, never Hive/SharedPrefs stores). The backend future is
+/// deliberately NOT awaited here: RootShell awaits the same shared future
+/// (BackendService.start is idempotent) and owns backend-error UI.
 class AppBootstrap extends StatefulWidget {
   final Widget child;
-  final Future<void> Function()? initializer;
-  final Future<void> Function()? backendStarter;
+  final VoidCallback? onReady;
 
-  const AppBootstrap({
-    super.key,
-    required this.child,
-    this.initializer,
-    this.backendStarter,
-  });
+  const AppBootstrap({super.key, required this.child, this.onReady});
 
   @override
   State<AppBootstrap> createState() => _AppBootstrapState();
@@ -506,14 +438,15 @@ class _AppBootstrapState extends State<AppBootstrap> {
     });
     // Start the backend before awaiting local data (see class doc): the
     // two chains run concurrently; a retry must not start it twice.
-    _backendFuture ??= widget.backendStarter?.call();
+    _backendFuture ??= BackendService.instance.start();
     // Attach a no-op error handler so a backend failure is never reported
     // as an unhandled async error if RootShell never mounts to await the
     // same future (e.g. local-data init keeps failing). RootShell awaiting
     // the original future still observes the error.
     unawaited(_backendFuture?.then<void>((_) {}, onError: (_) {}));
     try {
-      await (widget.initializer ?? _initializeLocalData)();
+      await _initializeLocalData();
+      widget.onReady?.call();
       if (mounted) setState(() => _ready = true);
     } catch (_) {
       // 这里不写日志：启动失败发生在持久化开启之前，而 AppLog 的写入会排到
@@ -576,16 +509,14 @@ class _AppBootstrapState extends State<AppBootstrap> {
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: [
-                SliverToBoxAdapter(
+                const SliverToBoxAdapter(
                   // 骨架自带的脉动保留：它在说「还在加载」，而不是界面卡住。
                   //
                   // 代价是「本地数据未就绪」态没有静止的一帧——测试里不能靠
                   // `pumpAndSettle()` 等它停下来（会卡到超时），要用有界推进
                   // 推到目标出现为止（见 test/support/pump_until.dart 的
                   // pumpUntilFound）。
-                  child: AppStyleTokens.of(context).isClassic
-                      ? const HomeSkeleton.classic()
-                      : const HomeSkeleton(),
+                  child: HomeSkeleton(),
                 ),
               ],
             ),
@@ -597,9 +528,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
 }
 
 class RootShell extends StatefulWidget {
-  final Future<void> Function()? backendStarter;
-
-  const RootShell({super.key, this.backendStarter});
+  const RootShell({super.key});
 
   @override
   State<RootShell> createState() => _RootShellState();
@@ -607,7 +536,6 @@ class RootShell extends StatefulWidget {
 
 class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   int _index = 0;
-  bool _legacyNoticeScheduled = false;
 
   /// 页面滑动过渡动画：dock 点击 / 拖动松手 / 页面回调统一经 [_selectTab]
   /// 驱动。页面用 Stack + Transform.translate 按动画值平移（与 PageView
@@ -754,10 +682,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   Widget _buildTabChild(int index) {
     switch (index) {
       case 0:
-        return HomePage(
-          scrollController: _homeScroll,
-          cueLoader: ApiClient.instance.searchCue,
-        );
+        return HomePage(scrollController: _homeScroll);
       case 1:
         // 空书架上的「去书城找书」切回首页 tab。
         return LibraryPage(onBrowse: () => _selectTab(0), shellIndex: 1);
@@ -807,9 +732,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
       _backendError = null;
     });
     try {
-      await (widget.backendStarter ?? BackendService.instance.start)();
-      // 成功路径不再有整屏闸门，界面不需要为此重建；只有失败才要换屏。
-      if (mounted) _scheduleLegacyUiNotice();
+      await BackendService.instance.start();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -817,44 +740,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
         });
       }
     }
-  }
-
-  void _scheduleLegacyUiNotice() {
-    if (_legacyNoticeScheduled) return;
-    _legacyNoticeScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_maybeShowLegacyUiNotice());
-    });
-  }
-
-  Future<void> _maybeShowLegacyUiNotice() async {
-    if (!mounted || !await LegacyUiNotice.shouldShow()) return;
-    if (!mounted) return;
-    // Mark before showing: if the process is killed while the dialog is on
-    // screen, the next launch must not show it again.
-    await LegacyUiNotice.markSeen();
-    if (!mounted) return;
-    final goToTheme = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('界面UI已升级'),
-        content: const Text('新版默认使用档案界面。想继续使用经典界面，可以到「设置 → 主题」切换。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('知道了'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('去设置'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || goToTheme != true) return;
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ThemePage()));
   }
 
   Future<void> _resetProxyAndRetry() async {
@@ -894,7 +779,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
           return LazyIndexedStack(
             index: index,
             children: [
-              HomePage(cueLoader: ApiClient.instance.searchCue),
+              const HomePage(),
               LibraryPage(onBrowse: () => desktopTab.value = 0, shellIndex: 1),
               const MinePage(),
             ],

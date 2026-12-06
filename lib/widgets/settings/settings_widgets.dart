@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../services/app_theme.dart';
 import '../home/home_back_button.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
-import '../shelf/shelf_design.dart';
 
 /// 设置类页面的共享骨架。
 ///
@@ -56,10 +56,8 @@ class SettingsScaffold extends StatelessWidget {
     required this.body,
     this.actions,
     this.bottom,
-    this.bottomNavigationBar,
     this.resizeToAvoidBottomInset,
     this.showBack = true,
-    this.extendBodyBehindAppBar = false,
   });
 
   final String title;
@@ -67,27 +65,17 @@ class SettingsScaffold extends StatelessWidget {
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
 
-  /// Fixed action bar under the body (classic feature pages that pin their
-  /// primary action). Archive feature pages keep their in-page actions.
-  final Widget? bottomNavigationBar;
-
   final bool? resizeToAvoidBottomInset;
 
   /// Default keeps the original settings behaviour; the feature-page shell
   /// passes the nearest Navigator's `canPop` for embedded panes.
   final bool showBack;
 
-  /// The classic feature shell extends the body behind its opaque AppBar so a
-  /// page that still uses the archive header clearance keeps the same first-row
-  /// position instead of reserving status bar + toolbar height twice.
-  final bool extendBodyBehindAppBar;
-
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     return Scaffold(
       backgroundColor: palette.canvas,
-      extendBodyBehindAppBar: extendBodyBehindAppBar,
       appBar: settingsAppBar(
         context,
         title: title,
@@ -96,7 +84,6 @@ class SettingsScaffold extends StatelessWidget {
         showBack: showBack,
       ),
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-      bottomNavigationBar: bottomNavigationBar,
       body: body,
     );
   }
@@ -427,7 +414,7 @@ Future<bool> showSettingsConfirmDialog({
                 ? FilledButton.styleFrom(
                     foregroundColor: palette.eink
                         ? palette.ink
-                        : ShelfTokens.deleteRed,
+                        : AppTheme.deleteRed,
                     side: palette.eink
                         ? const BorderSide(color: Colors.black)
                         : null,

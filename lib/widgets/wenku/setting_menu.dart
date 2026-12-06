@@ -14,17 +14,10 @@
 //   HapticCue.selection through JellyTapSurface.
 // - `MediaQuery.disableAnimationsOf(context)` supplies the reduce-motion flag,
 //   exactly as the upstream call sites do.
-// - fqapp-only `valueLabel`: the inline trigger may show a short label while
-//   the menu still lists the full option labels.
 
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
-
-import '../../services/app_style_tokens.dart';
-import '../settings/classic_settings_icons.dart';
-import '../settings/settings_widgets.dart';
 
 import 'src/app_text.dart';
 import 'wenku_archive.dart';
@@ -44,16 +37,10 @@ class GlassSettingMenu<T> extends StatefulWidget {
     required this.onChanged,
     required this.reduceMotion,
     this.semanticLabel,
-    this.valueLabel,
   });
   final IconData icon;
   final String label;
   final String? semanticLabel;
-
-  /// Optional inline value text. Upstream derives the trigger from the
-  /// selected option's label; fqapp keeps short labels for values whose full
-  /// label would wrap the settings row.
-  final String? valueLabel;
   final T value;
   final Map<T, String> options;
   final FutureOr<void> Function(T) onChanged;
@@ -100,47 +87,8 @@ class _GlassSettingMenuState<T> extends State<GlassSettingMenu<T>> {
     }
   }
 
-  Future<void> _openClassic() async {
-    if (_saving) return;
-    final scheme = Theme.of(context).colorScheme;
-    final selected = await showDialog<T>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        // The fill comes from `dialogTheme`; the row style matches
-        // `showAiChoiceDialog` so both classic pickers read as one control.
-        title: Text(widget.label),
-        children: [
-          for (final option in widget.options.entries)
-            ListTile(
-              title: Text(option.value),
-              trailing: option.key == widget.value
-                  ? Icon(Icons.check, size: 18, color: scheme.onSurface)
-                  : null,
-              onTap: () => Navigator.pop(dialogContext, option.key),
-            ),
-        ],
-      ),
-    );
-    if (!mounted || selected == null || selected == widget.value) return;
-    setState(() => _saving = true);
-    try {
-      await widget.onChanged(selected);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (AppStyleTokens.of(context).isClassic) {
-      return SettingsRow(
-        icon: classicSettingsIcon(widget.label, widget.icon),
-        iconTile: true,
-        title: widget.label,
-        value: widget.valueLabel ?? widget.options[widget.value] ?? '',
-        onTap: _saving ? null : _openClassic,
-      );
-    }
     final label = ArchivePart(
       start: .18,
       end: .84,
@@ -177,7 +125,7 @@ class _GlassSettingMenuState<T> extends State<GlassSettingMenu<T>> {
               children: [
                 Flexible(
                   child: AppText(
-                    widget.valueLabel ?? widget.options[widget.value] ?? '',
+                    widget.options[widget.value] ?? '',
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,

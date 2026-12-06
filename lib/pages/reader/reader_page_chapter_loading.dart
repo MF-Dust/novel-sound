@@ -498,42 +498,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     return null;
   }
 
-  Future<_LoadedChapter> _chapterTextForSearch(
-    Chapter chapter,
-    ReaderFullSearchCancellation cancellation,
-  ) async {
-    cancellation.throwIfCancelled();
-    if (!mounted) throw StateError('Reader closed');
-    // Imported books use their private files. A shared reader request already
-    // owns its network slot, so neither path should wait for search pacing.
-    if (!_usesChapterDiskCache ||
-        _chapterCache.containsKey(chapter.itemId) ||
-        _chapterRequests.containsKey(chapter.itemId)) {
-      return _chapterText(chapter);
-    }
-    final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
-    final cached = await _readChapterDiskCache(chapter);
-    cancellation.throwIfCancelled();
-    if (!mounted) throw StateError('Reader closed');
-    if (cached != null &&
-        revision == (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
-      _rememberChapter(chapter.itemId, cached);
-      return (text: cached, fetched: false);
-    }
-    if (_chapterCache.containsKey(chapter.itemId) ||
-        _chapterRequests.containsKey(chapter.itemId)) {
-      return _chapterText(chapter);
-    }
-    // Do not register a cancelable wait in _chapterRequests: the foreground
-    // reader can join that map and must not inherit a search cancellation.
-    await cancellation.beforeNetworkFetch();
-    cancellation.throwIfCancelled();
-    if (!mounted) throw StateError('Reader closed');
-    // Recheck memory/shared work after waiting, but do not put another disk
-    // read between the network slot and the actual request start.
-    return _chapterText(chapter, readDiskCache: false);
-  }
-
   Future<String> _fetchChapter(Chapter chapter) async {
     final loader = widget.chapterLoader;
     final ChapterContent content;

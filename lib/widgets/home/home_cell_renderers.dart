@@ -33,10 +33,6 @@ class HomeCellRenderers {
     _builders[showType] = builder;
   }
 
-  /// Removes every registration. Tests use it to start from a known table.
-  @visibleForTesting
-  static void clear() => _builders.clear();
-
   /// Whether [showType] has a dedicated widget.
   static bool handles(int showType) => _builders.containsKey(showType);
 
@@ -68,9 +64,6 @@ const int kHomeCellMixedFeed = kHomeCellMixedFeedShowType;
 /// `DoubleRowMixedUnlimitedWithFilter` — the card stream itself, one level
 /// inside [kHomeCellMixedFeed].
 const int kHomeCellDoubleRowFeed = kHomeCellDoubleRowFeedShowType;
-
-/// `MixedDataInUnlimited` — one card inside the stream.
-const int kHomeCellMixedItem = 339;
 
 /// Which block owns the visible cards.
 ///

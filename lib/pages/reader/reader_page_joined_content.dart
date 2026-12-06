@@ -103,12 +103,11 @@ extension _ReaderJoinedContent on _ReaderPageState {
   }
 
   Future<ChapterIdeas> _joinedIdeas(Chapter chapter) async {
-    if (widget.localOnly ||
-        widget.ideasLoader == null && widget.chapterCache != null) {
+    if (widget.localOnly || widget.chapterCache != null) {
       return ChapterIdeas.empty;
     }
     try {
-      return await (widget.ideasLoader ?? _defaultIdeas)(chapter.itemId);
+      return await _defaultIdeas(chapter.itemId);
     } catch (_) {
       return ChapterIdeas.empty;
     }

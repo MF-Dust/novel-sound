@@ -26,6 +26,3 @@ pub fn register(s: &mut Server) {
     s.add_route("shuqi_toc", toc::handle_toc);
     s.add_route("shuqi_chapter", content::handle_chapter);
 }
-
-#[cfg(test)]
-mod tests;

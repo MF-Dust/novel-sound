@@ -56,14 +56,14 @@ class AiSandboxRequestPage extends StatelessWidget {
         '  ',
       ).convert(AiChatCompletionsClient.responseFormat(request.mode)),
     ];
-    return AppFeaturePage(
+    return ArchiveFeaturePage(
       title: '请求预览',
       code: 'AI / REQUEST',
       child: DefaultTabController(
         length: 3,
         child: Padding(
           padding: padding.copyWith(
-            top: padding.top - (style.classic ? 12 : 20),
+            top: padding.top - 20,
             left: wide ? 28 : 16,
             right: wide ? 28 : 16,
           ),

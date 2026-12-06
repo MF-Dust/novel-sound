@@ -200,14 +200,14 @@ class _ShelfEntry implements ShelfProjectable {
     if (item.author.trim().isNotEmpty) return item.author.trim();
     final relative = _relativeTime(readTime);
     if (relative != null) return relative;
-    return bookshelfKindLabel(item.kind);
+    return _shelfKindLabel(item.kind);
   }
 
   String? get infoText =>
-      readingText ?? _relativeTime(readTime) ?? bookshelfKindLabel(item.kind);
+      readingText ?? _relativeTime(readTime) ?? _shelfKindLabel(item.kind);
 
   String? get subtitleText => item.author.trim().isEmpty
-      ? bookshelfKindLabel(item.kind)
+      ? _shelfKindLabel(item.kind)
       : item.author.trim();
 
   /// 立体书架行模型：整书进度直接透传，不在这里重算。
@@ -224,6 +224,15 @@ class _ShelfEntry implements ShelfProjectable {
     updated: _hasUpdate,
   );
 }
+
+const _shelfKindLabels = {
+  'book': '小说',
+  'video': '短剧',
+  'manju': '漫剧',
+  'audio': '听书',
+};
+
+String _shelfKindLabel(String kind) => _shelfKindLabels[kind] ?? kind;
 
 double? _progressOf(Map<String, dynamic>? history) {
   final value = history?['progress'];

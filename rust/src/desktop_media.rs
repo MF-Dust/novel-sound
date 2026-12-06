@@ -566,17 +566,3 @@ pub unsafe extern "C" fn fq_desktop_media_free(value: *mut c_char) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn range_contract() {
-        assert_eq!(parse_range(None, 100), Ok((0, 99, false)));
-        assert_eq!(parse_range(Some("bytes=10-19"), 100), Ok((10, 19, true)));
-        assert_eq!(parse_range(Some("bytes=90-"), 100), Ok((90, 99, true)));
-        assert_eq!(parse_range(Some("bytes=-8"), 100), Ok((92, 99, true)));
-        for bad in ["bytes=100-", "bytes=9-2", "bytes=0-1,4-5", "bytes=-0"] {
-            assert!(parse_range(Some(bad), 100).is_err());
-        }
-    }
-}

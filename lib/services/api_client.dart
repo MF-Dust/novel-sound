@@ -10,7 +10,6 @@ import '../models/audio_time_track.dart';
 import '../models/home_cell.dart';
 import '../models/homepage_page.dart';
 import '../models/author_profile.dart';
-import '../models/backend_resource_url.dart';
 import '../models/book_comment.dart';
 import '../models/book_detail.dart';
 import '../models/chapter_ideas.dart';
@@ -40,17 +39,15 @@ part 'ugc_story_api.dart';
 class ApiClient {
   ApiClient({
     http.Client? client,
-    BackendTransport? transport,
     String? baseUrl,
     this._timeout = const Duration(seconds: 20),
   }) : _transport =
-           transport ??
-           (client != null || baseUrl != null
+           client != null || baseUrl != null
                ? HttpBackendTransport(
                    client: client,
                    baseUrl: baseUrl ?? BackendService.instance.baseUrl,
                  )
-               : BackendService.instance.transport);
+               : BackendService.instance.transport;
 
   static final ApiClient instance = ApiClient();
 
@@ -303,27 +300,11 @@ class ApiClient {
   /// Base URL for resources an HTTP client will fetch.
   ///
   /// Unlike [_base] it carries the loopback capability in its path and ends in
-  /// `/`, which is what lets [resolveBackendResource] re-anchor a root-relative
+  /// `/`, which is what lets `resolveBackendResource` re-anchor a root-relative
   /// `/src/...` under it. JSON API paths keep using [_base]: they travel over
   /// FFI, which never crosses the socket and so needs no capability.
   String get _resourceBase =>
       backendResourceBase(_transport.baseUrl, _transport.capability);
-
-  /// Converts a backend-relative resource (`/src/foo.mp4`) into a URL the
-  /// Flutter networking plugins can consume. JSON API paths stay untouched.
-  String absoluteUrl(String value) {
-    final raw = value.trim();
-    if (raw.isEmpty) return raw;
-    final parsed = Uri.tryParse(raw);
-    if (parsed != null && parsed.hasScheme) {
-      if ((parsed.scheme != 'http' && parsed.scheme != 'https') ||
-          parsed.host.isEmpty) {
-        return '';
-      }
-      return raw;
-    }
-    return resolveBackendResource(_resourceBase, raw);
-  }
 
   /// Decodes and envelope-checks a response body.
   ///
@@ -1033,26 +1014,6 @@ class ApiClient {
     }
   }
 
-  /// The bookstore search-bar cue words, rotated in the home search box.
-  /// Returns [SearchCue.empty] on failure: the box then keeps its static hint.
-  Future<SearchCue> searchCue({int tabType = 2, String tabName = ''}) async {
-    try {
-      final response = await _get(
-        _url('/api/v1/search/cue', {
-          'tab_type': '$tabType',
-          if (tabName.isNotEmpty) 'tab_name': tabName,
-        }),
-      );
-      final status = response.statusCode;
-      final bytes = response.bodyBytes;
-      return await Isolate.run(
-        () => SearchCue.fromPayload(_decodeEnvelope(status, bytes)),
-      );
-    } on Exception {
-      return SearchCue.empty;
-    }
-  }
-
   /// Author profile plus their catalogue. Returns [AuthorProfile.empty] on
   /// failure so the page can show a retry instead of crashing.
   Future<AuthorProfile> authorProfile(String authorId) async {
@@ -1158,32 +1119,6 @@ class ApiClient {
     }
   }
 
-  /// Resolves specific comment bodies by id.  ///
-  /// The idea list returns comment ids without bodies, so this is the second
-  /// hop of the chapter-ideas chain: `insert_comment_ids` asks the comment list
-  /// for exactly those entries. The container stays the chapter item id, which
-  /// is what the upstream expects for comments anchored to a chapter.
-  Future<BookCommentPage> commentsByIds(
-    String bookId,
-    String itemId,
-    List<String> commentIds,
-  ) async {
-    if (commentIds.isEmpty) return const BookCommentPage();
-    final response = await _get(
-      _url('/api/v1/books/${Uri.encodeComponent(bookId)}/reviews', {
-        'book_id': bookId,
-        'group_id': itemId,
-        'insert_comment_ids': commentIds.join(','),
-        'count': '${commentIds.length}',
-      }),
-    );
-    final status = response.statusCode;
-    final bytes = response.bodyBytes;
-    return Isolate.run(
-      () => parseParagraphComments(_decodeEnvelope(status, bytes)),
-    );
-  }
-
   /// Text-reader variant that combines JSON decode, nested content lookup and
   /// HTML cleanup in one background-isolate pass.
   Future<String> contentText(String itemId, {Duration? timeout}) async {
@@ -1241,31 +1176,6 @@ class ApiClient {
       if (text.trim().isEmpty) throw const ApiException('正文为空');
       return ChapterContent.fromPlainText(text);
     }
-  }
-
-  /// Real homepage recommendations (the Flutter home page previously used a
-  /// search for the literal word "推荐", which is not a recommendation API).
-  ///
-  /// [sessionId] must be echoed back when paging a tab (e.g. tab_type=8 看剧):
-  /// the upstream binds the session to the device that opened it, and the
-  /// backend pins that device across pages so pagination does not 101116.
-  Future<Map<String, dynamic>> homepageRecommend({
-    int tabType = 2,
-    int offset = 0,
-    String? sessionId,
-    int? tabIndex,
-    int? lastTabIndex,
-  }) async {
-    final r = await _get(
-      _homepageUrl(
-        tabType,
-        offset,
-        sessionId,
-        tabIndex: tabIndex,
-        lastTabIndex: lastTabIndex,
-      ),
-    );
-    return _decodeAsync(r);
   }
 
   Future<HomepagePage> homepagePage({

@@ -11,9 +11,9 @@ import '../home/home_archive.dart' show einkCoverFilter;
 import '../wenku/wenku_archive.dart' show ArchiveDesign;
 import '../wenku/wenku_theme.dart' show WenkuTheme;
 
-/// The cover pipeline shared by the archive carousel, the shelf tiles and the
-/// existing `bookshelf_card` cards. It keeps fqapp's single poster cache,
-/// file/svg local covers and the e-ink grayscale treatment.
+/// The cover pipeline shared by the archive carousel and the shelf tiles.
+/// It keeps fqapp's single poster cache, file/svg local covers and the e-ink
+/// grayscale treatment.
 ///
 /// Upstream `NovelCover` loads through `LegacyCover`/`LocalBookMedia`
 /// (`W/lib/app_ui.dart:1531-1748`). Those are a second cache; fqapp maps the

@@ -289,10 +289,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       direction: direction,
       page: layout.pages[_pageIndex.clamp(0, layout.pages.length - 1)],
       spec: layout.spec,
-      bookmarked:
-          AppUiScope.isClassic(context) &&
-          _bookmarkedPagesFor(layout).contains(_pageIndex),
-      bookmarkColor: _effectivePreset.selectionAccentColor,
     );
   }
 
@@ -453,7 +449,6 @@ extension _ReaderPageProgress on _ReaderPageState {
     _pauseListenFollow();
     _finishChapterPreview();
     _changingChapter = true;
-    final completion = _chapterNavigationCompletion = Completer<void>();
     try {
       _settleReadTime();
       await _persistProgress();
@@ -463,8 +458,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       await _load(startAtEnd: startAtEnd, chapterTurn: turn);
     } finally {
       _changingChapter = false;
-      _chapterNavigationCompletion = null;
-      completion.complete();
     }
   }
 
@@ -479,7 +472,6 @@ extension _ReaderPageProgress on _ReaderPageState {
     _pauseListenFollow();
     _finishChapterPreview();
     _changingChapter = true;
-    final completion = _chapterNavigationCompletion = Completer<void>();
     try {
       _settleReadTime();
       await _persistProgress();
@@ -489,8 +481,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       await _load(chapterTurn: turn);
     } finally {
       _changingChapter = false;
-      _chapterNavigationCompletion = null;
-      completion.complete();
     }
   }
 
@@ -510,7 +500,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       return;
     }
     _changingChapter = true;
-    final completion = _chapterNavigationCompletion = Completer<void>();
     try {
       // 闸门要排在结算/存盘**前面**：被闩锁挡住的这次跟随切章什么都没做，
       // 而在后面的话轮询每 100ms 都会存一次进度。
@@ -538,8 +527,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       await _load();
     } finally {
       _changingChapter = false;
-      _chapterNavigationCompletion = null;
-      completion.complete();
     }
   }
 

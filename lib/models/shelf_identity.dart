@@ -109,5 +109,3 @@ abstract final class ShelfIdentity {
 
 /// Convenience wrappers for widget code, which must not depend on services.
 String shelfContentKeyOf(MediaItem item) => ShelfIdentity.contentKeyOf(item);
-
-String shelfStorageKeyOf(MediaItem item) => ShelfIdentity.storageKeyOf(item);

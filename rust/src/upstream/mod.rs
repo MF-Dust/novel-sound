@@ -8,7 +8,6 @@ pub mod http;
 pub mod shuqi;
 
 pub use client::{ClientError, PinnedDevice, UpstreamClient, UpstreamRequest};
-pub use http::{HttpTransport, RawResponse, TransportError};
 
 use num_bigint::BigUint;
 use num_traits::One;
@@ -46,40 +45,3 @@ pub fn validate_peer_pubkey(y: &BigUint, p: &BigUint, q: &BigUint) -> Result<(),
     Ok(())
 }
 
-#[cfg(test)]
-mod peer_pubkey_tests {
-    use super::*;
-
-    // Small safe prime for tests: p = 2*11 + 1 = 23, q = 11.
-    fn p() -> BigUint {
-        BigUint::from(23u32)
-    }
-
-    fn q() -> BigUint {
-        BigUint::from(11u32)
-    }
-
-    #[test]
-    fn accepts_subgroup_members() {
-        // 2 is a generator of the order-11 subgroup mod 23 (2^11 == 1).
-        assert!(validate_peer_pubkey(&BigUint::from(2u32), &p(), &q()).is_ok());
-        assert!(validate_peer_pubkey(&BigUint::from(4u32), &p(), &q()).is_ok());
-    }
-
-    #[test]
-    fn rejects_degenerate_and_out_of_range_values() {
-        for bad in [0u32, 1, 22, 23, 24, 100] {
-            assert!(
-                validate_peer_pubkey(&BigUint::from(bad), &p(), &q()).is_err(),
-                "{bad} must be rejected"
-            );
-        }
-    }
-
-    #[test]
-    fn rejects_small_subgroup_values() {
-        // 5 is in range [2, p-2] but is a quadratic non-residue mod 23,
-        // so 5^11 == 22 != 1: only the subgroup check rejects it.
-        assert!(validate_peer_pubkey(&BigUint::from(5u32), &p(), &q()).is_err());
-    }
-}

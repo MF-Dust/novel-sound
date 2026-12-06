@@ -154,8 +154,6 @@ class GlassChoiceGroup<T> extends StatelessWidget {
     required this.onChanged,
     this.leading,
     this.optionName,
-    this.labelSize = 14,
-    this.optionSize = 13,
     this.enabled = true,
     this.columns,
     this.showLabel = true,
@@ -167,7 +165,6 @@ class GlassChoiceGroup<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final Widget Function(T)? leading;
   final String Function(T)? optionName;
-  final double labelSize, optionSize;
   final bool enabled;
   final int? columns;
 
@@ -187,7 +184,7 @@ class GlassChoiceGroup<T> extends StatelessWidget {
           padding: const EdgeInsets.only(top: 14, bottom: 4),
           child: AppText(
             label,
-            style: TextStyle(fontSize: labelSize, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
       if (columns == null)
@@ -197,8 +194,7 @@ class GlassChoiceGroup<T> extends StatelessWidget {
           builder: (context, constraints) {
             final count =
                 constraints.maxWidth < 280 ||
-                    MediaQuery.textScalerOf(context).scale(optionSize) >
-                        optionSize * 1.3
+                    MediaQuery.textScalerOf(context).scale(13) > 13 * 1.3
                 ? 1
                 : columns!;
             return _choices(
@@ -238,8 +234,8 @@ class GlassChoiceGroup<T> extends StatelessWidget {
                   Flexible(
                     child: AppText(
                       entry.value,
-                      style: TextStyle(
-                        fontSize: optionSize,
+                      style: const TextStyle(
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

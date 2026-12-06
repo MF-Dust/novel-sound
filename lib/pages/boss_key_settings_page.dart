@@ -7,11 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/boss_key_preferences.dart';
 import '../services/boss_key_service.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_archive_rows.dart';
-import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 
 /// Desktop settings page for configuring the global boss key.
@@ -85,7 +83,6 @@ class _BossKeySettingsPageState extends State<BossKeySettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
     final prefs = BossKeyPreferences.instance;
     final service = BossKeyService.instance;
 
@@ -115,67 +112,31 @@ class _BossKeySettingsPageState extends State<BossKeySettingsPage> {
               optimistic: false,
               onChanged: _busy ? null : _setEnabled,
             ),
-            if (classic)
-              SettingsRow(
-                key: const ValueKey('settings-boss-key-shortcut'),
-                icon: LucideIcons.keyboard,
-                iconTile: true,
-                title: '自定义快捷键',
-                subtitle: '点击后按下想绑定的组合键（支持隐藏或失焦后全局触发）',
-                value: shortcutLabel,
-                onTap: _busy ? null : _openRecorder,
-              )
-            else
-              SettingsLinkRow(
-                key: const ValueKey('settings-boss-key-shortcut'),
-                icon: CupertinoIcons.keyboard,
-                title: '自定义快捷键',
-                subtitle: '点击后按下想绑定的组合键（支持隐藏或失焦后全局触发）',
-                trailing: _ShortcutBadge(label: shortcutLabel),
-                onTap: _busy ? null : _openRecorder,
-              ),
+            SettingsLinkRow(
+              key: const ValueKey('settings-boss-key-shortcut'),
+              icon: CupertinoIcons.keyboard,
+              title: '自定义快捷键',
+              subtitle: '点击后按下想绑定的组合键（支持隐藏或失焦后全局触发）',
+              trailing: _ShortcutBadge(label: shortcutLabel),
+              onTap: _busy ? null : _openRecorder,
+            ),
             if (!isDefault)
-              if (classic)
-                SettingsRow(
-                  key: const ValueKey('settings-boss-key-reset'),
-                  icon: LucideIcons.rotate_ccw,
-                  iconTile: true,
-                  title: '恢复默认快捷键',
-                  subtitle:
-                      '重置为 ${BossKeyShortcut.defaultShortcut.formatLabel()}',
-                  showChevron: false,
-                  onTap: _busy ? null : _resetDefault,
-                )
-              else
-                SettingsLinkRow(
-                  key: const ValueKey('settings-boss-key-reset'),
-                  icon: CupertinoIcons.arrow_counterclockwise,
-                  title: '恢复默认快捷键',
-                  subtitle:
-                      '重置为 ${BossKeyShortcut.defaultShortcut.formatLabel()}',
-                  onTap: _busy ? null : _resetDefault,
-                ),
+              SettingsLinkRow(
+                key: const ValueKey('settings-boss-key-reset'),
+                icon: CupertinoIcons.arrow_counterclockwise,
+                title: '恢复默认快捷键',
+                subtitle:
+                    '重置为 ${BossKeyShortcut.defaultShortcut.formatLabel()}',
+                onTap: _busy ? null : _resetDefault,
+              ),
           ];
 
           final notice = _buildStatusNotice(
             context,
-            classic: classic,
             enabled: enabled,
             shortcutLabel: shortcutLabel,
             status: status,
           );
-
-          if (classic) {
-            return ListView(
-              key: const PageStorageKey('settings-boss-key-classic'),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              children: [
-                SettingsGroupCard(children: rows),
-                const SizedBox(height: 12),
-                notice,
-              ],
-            );
-          }
 
           return Align(
             alignment: Alignment.topCenter,
@@ -204,7 +165,6 @@ class _BossKeySettingsPageState extends State<BossKeySettingsPage> {
 
   Widget _buildStatusNotice(
     BuildContext context, {
-    required bool classic,
     required bool enabled,
     required String shortcutLabel,
     required BossKeyStatus status,
@@ -274,9 +234,6 @@ class _BossKeySettingsPageState extends State<BossKeySettingsPage> {
       ],
     );
 
-    if (classic) {
-      return SurfacePanel(padding: const EdgeInsets.all(14), child: content);
-    }
     return ContentPanel(padding: const EdgeInsets.all(16), child: content);
   }
 }

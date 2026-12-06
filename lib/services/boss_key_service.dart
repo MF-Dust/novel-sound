@@ -149,11 +149,8 @@ class BossKeyService {
   /// pause through their own controllers (updating UI and SMTC/MPRIS cleanly).
   static Future<void> Function()? pauseAudioScope;
 
-  BossKeyNativeBridge _bridge = _MethodChannelBossKeyBridge();
-  BossKeyWindowControl _windowControl = _WindowManagerBossKeyControl();
-  Future<void> Function()? _pausePlaybackOverride;
-  DateTime Function() _clock = DateTime.now;
-  bool Function() _platformSupported = () => isMediaDesktop;
+  final BossKeyNativeBridge _bridge = _MethodChannelBossKeyBridge();
+  final BossKeyWindowControl _windowControl = _WindowManagerBossKeyControl();
 
   final ValueNotifier<BossKeyStatus> status = ValueNotifier<BossKeyStatus>(
     const BossKeyStatus(),
@@ -189,7 +186,7 @@ class BossKeyService {
   ///
   /// Never throws on startup: failures are surfaced through [status] and logs.
   Future<void> initialize() => _serialize(() async {
-    if (!_platformSupported()) return;
+    if (!isMediaDesktop) return;
     await BossKeyPreferences.instance.load();
     _bridge.setTriggerHandler(handleTriggered);
     _initialized = true;
@@ -254,7 +251,7 @@ class BossKeyService {
   /// Enabling registers the native hotkey first so a conflicting or unsupported
   /// session never leaves the switch enabled without a working recovery key.
   Future<BossKeyApplyResult> setEnabled(bool enabled) => _serialize(() async {
-    if (!_platformSupported()) {
+    if (!isMediaDesktop) {
       return const BossKeyApplyResult.failure('当前平台不支持老板键');
     }
     if (!_initialized) {
@@ -351,7 +348,7 @@ class BossKeyService {
         final previous = prefs.shortcut.value;
         final enabled = prefs.enabled.value;
 
-        if (enabled && _platformSupported()) {
+        if (enabled && isMediaDesktop) {
           if (!_initialized) {
             await _ensureInitializedInsideQueue();
           }
@@ -376,7 +373,7 @@ class BossKeyService {
 
         final saved = await prefs.setShortcut(shortcut);
         if (!saved) {
-          if (enabled && _platformSupported()) {
+          if (enabled && isMediaDesktop) {
             if (_recordingDepth == 0) {
               try {
                 await _bridge.register(previous);
@@ -390,7 +387,7 @@ class BossKeyService {
           return const BossKeyApplyResult.failure('未能保存新的快捷键设置');
         }
 
-        if (enabled && _platformSupported()) {
+        if (enabled && isMediaDesktop) {
           status.value = status.value.copyWith(
             registered: true,
             activeShortcut: shortcut,
@@ -405,7 +402,7 @@ class BossKeyService {
     _recordingDepth++;
     if (_recordingDepth == 1 &&
         status.value.registered &&
-        _platformSupported()) {
+        isMediaDesktop) {
       try {
         await _bridge.unregister();
       } catch (error, stack) {
@@ -424,7 +421,7 @@ class BossKeyService {
     _recordingDepth--;
     if (_recordingDepth > 0) return const BossKeyApplyResult.success();
 
-    if (!_platformSupported() || !BossKeyPreferences.instance.enabled.value) {
+    if (!isMediaDesktop || !BossKeyPreferences.instance.enabled.value) {
       return const BossKeyApplyResult.success();
     }
     if (!status.value.globalHotkeySupported) {
@@ -464,13 +461,13 @@ class BossKeyService {
   /// Pressing the boss key again restores and focuses the window while keeping
   /// playback paused.
   Future<void> handleTriggered() async {
-    if (!_platformSupported()) return;
+    if (!isMediaDesktop) return;
     if (_recordingDepth > 0 || _toggling) return;
     if (!BossKeyPreferences.instance.enabled.value && !status.value.hidden) {
       return;
     }
 
-    final now = _clock();
+    final now = DateTime.now();
     final last = _lastTriggerAt;
     if (last != null && now.difference(last) < _triggerDebounce) {
       return;
@@ -506,7 +503,7 @@ class BossKeyService {
 
   /// Releases the global hotkey before desktop app shutdown.
   Future<void> shutdown() => _serialize(() async {
-    if (!_platformSupported()) return;
+    if (!isMediaDesktop) return;
     _bridge.setTriggerHandler(null);
     if (status.value.registered || _initialized) {
       try {
@@ -545,15 +542,6 @@ class BossKeyService {
   }
 
   Future<void> _pauseAllPlayback() async {
-    final override = _pausePlaybackOverride;
-    if (override != null) {
-      try {
-        await override();
-      } catch (error, stack) {
-        AppLog.w('boss-key', '老板键暂停播放回调失败', error: error, stack: stack);
-      }
-      return;
-    }
     try {
       await pauseAudioScope?.call();
     } catch (error, stack) {
@@ -596,27 +584,5 @@ class BossKeyService {
       }
     }
     return '注册全局快捷键 ${shortcut.formatLabel()} 失败';
-  }
-
-  @visibleForTesting
-  void resetForTest({
-    BossKeyNativeBridge? bridge,
-    BossKeyWindowControl? windowControl,
-    Future<void> Function()? pausePlayback,
-    DateTime Function()? clock,
-    bool Function()? platformSupported,
-  }) {
-    _bridge.setTriggerHandler(null);
-    _bridge = bridge ?? _MethodChannelBossKeyBridge();
-    _windowControl = windowControl ?? _WindowManagerBossKeyControl();
-    _pausePlaybackOverride = pausePlayback;
-    _clock = clock ?? DateTime.now;
-    _platformSupported = platformSupported ?? (() => isMediaDesktop);
-    _initialized = false;
-    _toggling = false;
-    _recordingDepth = 0;
-    _lastTriggerAt = null;
-    _opQueue = null;
-    status.value = const BossKeyStatus();
   }
 }

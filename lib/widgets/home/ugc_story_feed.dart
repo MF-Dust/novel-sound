@@ -11,7 +11,6 @@ import '../../pages/detail_page.dart';
 import '../../pages/ugc_story_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/app_links.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/backend_transport.dart';
 import '../../services/poster_cache.dart';
 import '../../services/user_facing_error.dart';
@@ -363,7 +362,6 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     final state = ref.watch(ugcStoriesProvider);
     if (widget.active) _scheduleLoadMoreCheck();
     final palette = HomePalette.of(context);
-    final classic = AppStyleTokens.of(context).isClassic;
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
@@ -381,7 +379,7 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
               physics: const BouncingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
               ),
-              slivers: _slivers(state, side, classic),
+              slivers: _slivers(state, side),
             );
           },
         ),
@@ -389,25 +387,18 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     );
   }
 
-  List<Widget> _slivers(UgcStoryState state, double side, bool classic) {
+  List<Widget> _slivers(UgcStoryState state, double side) {
     if (state.items.isEmpty) {
       final Widget body;
       if (state.isLoading || state.isLoadMore) {
         body = const HomeFeedLoading(message: '正在加载短篇');
       } else if (state.error != null) {
-        body = classic
-            ? HomeFeedError.classic(
-                headline: '短篇还在路上',
-                message: '暂时无法加载短篇，稍后再试一次。',
-                detail: state.error!,
-                onRetry: _retry,
-              )
-            : HomeFeedError(
-                headline: '短篇还在路上',
-                message: '暂时无法加载短篇，稍后再试一次。',
-                detail: state.error!,
-                onRetry: _retry,
-              );
+        body = HomeFeedError(
+          headline: '短篇还在路上',
+          message: '暂时无法加载短篇，稍后再试一次。',
+          detail: state.error!,
+          onRetry: _retry,
+        );
       } else {
         final canContinue = state.hasMore;
         body = HomeFeedEmpty(
@@ -445,12 +436,12 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
           },
         ),
       ),
-      _footer(state, classic),
+      _footer(state),
       SliverToBoxAdapter(child: SizedBox(height: homeBottomClearance(context))),
     ];
   }
 
-  Widget _footer(UgcStoryState state, bool classic) {
+  Widget _footer(UgcStoryState state) {
     if (!state.isLoading &&
         !state.isLoadMore &&
         state.error == null &&
@@ -467,16 +458,16 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     }
     if (state.isLoadMore) {
       return SliverToBoxAdapter(
-        child: HomeStreamFooter.loading(onRetry: _retry, classic: classic),
+        child: HomeStreamFooter.loading(onRetry: _retry),
       );
     }
     if (state.error != null) {
       return SliverToBoxAdapter(
-        child: HomeStreamFooter.retry(onRetry: _retry, classic: classic),
+        child: HomeStreamFooter.retry(onRetry: _retry),
       );
     }
     if (!state.hasMore) {
-      return SliverToBoxAdapter(child: HomeStreamFooter.done(classic: classic));
+      return const SliverToBoxAdapter(child: HomeStreamFooter.done());
     }
     return const SliverToBoxAdapter(child: SizedBox.shrink());
   }
@@ -492,13 +483,12 @@ class _UgcFeedHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final classic = AppStyleTokens.of(context).isClassic;
     return Row(
       children: [
         Text(
           '今日短篇',
           style: TextStyle(
-            fontSize: classic ? 18 : 16,
+            fontSize: 16,
             height: 1.2,
             fontWeight: FontWeight.w700,
             color: palette.ink,
@@ -531,8 +521,7 @@ class _UgcStoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final tokens = AppStyleTokens.of(context);
-    final radius = BorderRadius.circular(tokens.isClassic ? 14 : 16);
+    final radius = BorderRadius.circular(16);
     final title = item.title.trim().isEmpty ? '未命名短篇' : item.title.trim();
     final summary = item.summary.replaceAll(RegExp(r'\s+'), ' ').trim();
     final author = item.author.trim();
@@ -562,9 +551,7 @@ class _UgcStoryCard extends StatelessWidget {
                 child: AspectRatio(
                   aspectRatio: 5 / 7,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      tokens.isClassic ? 10 : 12,
-                    ),
+                    borderRadius: BorderRadius.circular(12),
                     child: _UgcStoryCover(item: item, width: imageWidth),
                   ),
                 ),

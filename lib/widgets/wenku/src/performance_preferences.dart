@@ -31,7 +31,6 @@ class PerformancePreferences {
   bool get motion => allows(PerformanceEffect.motion);
   bool get animatedIcons => allows(PerformanceEffect.animatedIcons);
   bool get shelf3d => allows(PerformanceEffect.shelf3d);
-  bool get needsRuntimeEffects => glass || edgeBlur;
 
   @override
   bool operator ==(Object other) =>

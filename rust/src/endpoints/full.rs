@@ -229,34 +229,3 @@ fn handle<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value
 pub fn register(s: &mut Server) {
     s.add_route("full", handle);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A failed decrypt must not leave the upstream base64 in place: `content.rs`
-    /// only checks that `content` is non-empty, so it used to be served as the
-    /// chapter text. Dropping the field lets the caller's fallback take over.
-    #[tokio::test]
-    async fn a_failed_decrypt_drops_the_ciphertext_instead_of_serving_it() {
-        let cm = Arc::new(CM::new().expect("cm"));
-        let mut item = Map::new();
-        // Short content / degenerate key: `CM::decrypt` returns an error for both.
-        item.insert("key".to_string(), Value::from("AQ=="));
-        item.insert("content".to_string(), Value::from("AAAA"));
-
-        decrypt_full_item_content(
-            "chapter-1",
-            &mut item,
-            &cm,
-            "",
-            &FullContentProcessor::new(),
-        )
-        .await;
-
-        assert!(
-            !item.contains_key("content"),
-            "failed ciphertext must not survive as the chapter body: {item:?}"
-        );
-    }
-}

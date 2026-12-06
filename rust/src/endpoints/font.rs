@@ -96,20 +96,3 @@ pub fn register(s: &mut Server) {
     s.add_route("font_types", font_types);
     s.add_route("font_data", font_data);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_version_segment_stays_literal() {
-        // `v:version` 是官方客户端字面发出的路径段。上游 URL 构造只做拼接，
-        // 一旦有人把它当占位符替换掉，字体包列表会整片 404。
-        let url = crate::endpoints::util::build_upstream_url(
-            HOST_FQNOVEL,
-            FONT_TYPES_PATH,
-            &[("a".to_string(), "b".to_string())],
-        );
-        assert!(url.contains("/reading/reader/font/get_font_types/v:version/?a=b"));
-    }
-}

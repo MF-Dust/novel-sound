@@ -167,18 +167,6 @@ class DesktopShellState {
       }
     });
   }
-
-  @visibleForTesting
-  static void reset() {
-    _searchRoutes = 0;
-    _settingsRoutes = 0;
-    _pendingReaderChrome = null;
-    canPop.value = false;
-    onSearchPage.value = false;
-    onSettingsPage.value = false;
-    sidebarExpanded.value = true;
-    readerChrome.value = null;
-  }
 }
 
 /// Tracks the root Navigator stack depth so the custom Windows title bar can

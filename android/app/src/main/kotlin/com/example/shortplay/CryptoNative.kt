@@ -45,19 +45,7 @@ object CryptoNative {
         initialized = true
     }
 
-    fun prewarm(cdnUrl: String, keyHex: String): Int {
-        ensureInit()
-        return nativePrewarm(cdnUrl, keyHex)
-    }
-
-    fun prewarmHeaderOnly(cdnUrl: String, keyHex: String): Int {
-        ensureInit()
-        return nativePrewarmHeaderOnly(cdnUrl, keyHex)
-    }
-
     private external fun nativeInit(bridge: Class<*>): Boolean
-    private external fun nativePrewarm(cdnUrl: String, keyHex: String): Int
-    private external fun nativePrewarmHeaderOnly(cdnUrl: String, keyHex: String): Int
 
     // ExoPlayer DataSource stream methods
     @JvmStatic external fun nativePlayerStreamOpen(url: String, keyHex: String): Long
@@ -122,13 +110,6 @@ object HttpBridge {
     }
 
     @JvmStatic
-    fun httpRange(url: String, start: Long, end: Long): ByteArray? = if (url.startsWith("file://")) {
-        fileBridge.httpRange(url, start, end)
-    } else {
-        bridge.httpRange(url, start, end)
-    }
-
-    @JvmStatic
     fun httpSize(url: String): Long = if (url.startsWith("file://")) {
         fileBridge.httpSize(url)
     } else {
@@ -144,16 +125,6 @@ object HttpBridge {
 
     @JvmStatic
     fun streamConnect(id: Long): Boolean = if (fileBridge.owns(id)) fileBridge.streamConnect(id) else bridge.streamConnect(id)
-
-    @JvmStatic
-    fun streamOpen(url: String, start: Long): Long = if (url.startsWith("file://")) {
-        fileBridge.streamOpen(url, start)
-    } else {
-        bridge.streamOpen(url, start)
-    }
-
-    @JvmStatic
-    fun streamRead(id: Long, buf: ByteArray): Int = streamRead(id, buf, buf.size)
 
     @JvmStatic
     fun streamRead(id: Long, buf: ByteArray, length: Int): Int = if (fileBridge.owns(id)) {
@@ -214,29 +185,6 @@ private class OfflineFileBridge(streamIds: AtomicLong) {
         return if (length > 0L) length else -1L
     }
 
-    fun httpRange(url: String, start: Long, end: Long): ByteArray? {
-        if (start < 0 || end < start || end - start >= Int.MAX_VALUE) return null
-        val file = fileOf(url) ?: return null
-        val length = (end - start + 1).toInt()
-        return try {
-            java.io.RandomAccessFile(file, "r").use { raf ->
-                if (file.length() < end + 1) return null
-                raf.seek(start)
-                val buf = ByteArray(length)
-                var read = 0
-                while (read < length) {
-                    val n = raf.read(buf, read, length - read)
-                    if (n < 0) break
-                    read += n
-                }
-                if (read != length) null else buf
-            }
-        } catch (t: Throwable) {
-            android.util.Log.e("sp_crypto", "file httpRange threw: ${t.javaClass.simpleName}")
-            null
-        }
-    }
-
     fun streamPrepare(url: String, start: Long, expectedSize: Long): Long {
         if (start < 0 || expectedSize < -1 ||
             (expectedSize >= 0 && start >= expectedSize)
@@ -270,11 +218,6 @@ private class OfflineFileBridge(streamIds: AtomicLong) {
             s.connected = true
             return true
         }
-    }
-
-    fun streamOpen(url: String, start: Long): Long {
-        val id = streamPrepare(url, start, -1)
-        return if (id != 0L && streamConnect(id)) id else 0L
     }
 
     fun streamRead(id: Long, buf: ByteArray, length: Int): Int {
@@ -416,23 +359,6 @@ internal fun percentDecodePath(raw: String): String {
 }
 
 /**
- * Windows 的 JVM 单测会把 `file:///C:/...` 解析成 `/C:/...`；Java 的 [File]
- * 会把这个前导 `/` 当成「当前驱动器的根」，得到 `E:\C:\...`，于是根内文件也
- * 被判为越界。
- *
- * 注意它在生产路径上也是**无条件执行**的（`fileOf` 里就调）：措辞说"只影响本地
- * 单测"指的是实际效果——Android 只会下发 POSIX 路径，`/字母:斜杠` 这种形态不出现，
- * 于是这里等于原样返回。真要出现该形态，剥完变成相对路径，反而更容易被
- * [isFileWithinRoots] 拒绝，不会放宽边界。
- */
-internal fun stripWindowsDriveSlash(path: String): String {
-    if (path.length < 4 || path[0] != '/' || path[2] != ':') return path
-    if (!path[1].isLetter()) return path
-    if (path[3] != '/' && path[3] != '\\') return path
-    return path.substring(1)
-}
-
-/**
  * Resolve a `file://` URL to a readable file inside [allowedRoots], or null.
  * Rejects non-file schemes, non-empty non-localhost hosts, and any path
  * whose canonical form escapes every root. Deliberately parses the URL by
@@ -449,7 +375,7 @@ internal fun resolveOfflineFile(url: String, allowedRoots: List<File>): File? {
     if (host.isNotEmpty() && host != "localhost") return null
     val rawPath = rest.substring(slash)
     if (rawPath.isEmpty()) return null
-    val file = File(stripWindowsDriveSlash(percentDecodePath(rawPath)))
+    val file = File(percentDecodePath(rawPath))
     if (!isFileWithinRoots(file, allowedRoots)) return null
     return if (file.isFile) file else null
 }
@@ -655,63 +581,6 @@ internal class HttpRangeClient(
         }
     }
 
-    /**
-     * Blocking GET of [url] with an inclusive Range header bytes=[start]-[end].
-     */
-    fun httpRange(url: String, start: Long, end: Long): ByteArray? {
-        if (start < 0 || end < start || end - start >= Int.MAX_VALUE) return null
-        val requestedLength = end - start + 1
-        val req = try {
-            val req = okhttp3.Request.Builder()
-                .url(url)
-                .header("Range", "bytes=$start-$end")
-                .header("Accept-Encoding", "identity")
-                .build()
-            req
-        } catch (t: Throwable) {
-            logMediaFailure("range", url, t.javaClass.simpleName)
-            return null
-        }
-        var attempt = 0
-        while (true) {
-            try {
-                return client.newCall(req).execute().use { resp ->
-                    onHttpStatus(url, resp.code)
-                    val range = responseRange(resp, start, end)
-                    if (range == null) {
-                        logMediaFailure(
-                            "range",
-                            url,
-                            "invalid_status",
-                            attempt = attempt + 1,
-                            status = resp.code,
-                        )
-                        return null
-                    }
-                    // Bound the allocation even when a server ignores Range and
-                    // returns the complete movie with HTTP 200.
-                    val length =
-                        if (range.length < 0) requestedLength
-                        else minOf(requestedLength, range.length)
-                    resp.body!!.source().readByteArray(length)
-                }
-            } catch (t: Throwable) {
-                if (isDnsFailure(t) && attempt + 1 < DNS_RETRY_ATTEMPTS) {
-                    ++attempt
-                    try {
-                        Thread.sleep(DNS_RETRY_DELAY_MS * attempt)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        return null
-                    }
-                    continue
-                }
-                logMediaFailure("range", url, t.javaClass.simpleName, attempt = attempt + 1)
-                return null
-            }
-        }
-    }
-
     // ── Streaming GET (used for the mdat region) ────────────────────────────
     // An open-ended `Range: bytes=start-` request whose body is read chunk by
     // chunk, so the native producer can hand each arriving TCP segment to the
@@ -833,18 +702,10 @@ internal class HttpRangeClient(
         return false
     }
 
-    /** Open a streamed GET at [start]. Returns a stream id, or 0 on failure. */
-    fun streamOpen(url: String, start: Long): Long {
-        val id = streamPrepare(url, start, -1)
-        return if (id != 0L && streamConnect(id)) id else 0L
-    }
-
     /**
      * Read the next chunk into [buf]. Returns bytes read (>0), 0 on clean EOF,
      * or -1 on error.
      */
-    fun streamRead(id: Long, buf: ByteArray): Int = streamRead(id, buf, buf.size)
-
     fun streamRead(id: Long, buf: ByteArray, length: Int): Int {
         if (length < 0 || length > buf.size) return -1
         val s = streams[id] ?: return -1
@@ -888,7 +749,7 @@ internal class HttpRangeClient(
         }
     }
 
-    /** Close and release a stream opened by [streamOpen]. */
+    /** Close and release a stream opened by [streamPrepare]. */
     fun streamClose(id: Long) {
         val s = streams.remove(id) ?: return
         val (call, response) = synchronized(s) {

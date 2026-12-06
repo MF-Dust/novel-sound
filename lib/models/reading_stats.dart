@@ -165,7 +165,7 @@ List<ReadingRankItem> _rankOf(
 /// A history-shaped entry for read time whose history row was cleared, so
 /// 读得最多 can still reopen the original content and kind.
 Map<String, dynamic> _historyForStatisticsId(String id, [String? storedKind]) {
-  for (final kind in const {'audio': '听书', 'manga': '漫画'}.entries) {
+  for (final kind in const {'audio': '听书'}.entries) {
     final prefix = '${kind.key}:';
     if (!id.startsWith(prefix) || id.length == prefix.length) continue;
     final contentId = id.substring(prefix.length);

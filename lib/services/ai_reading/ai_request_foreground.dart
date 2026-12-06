@@ -29,9 +29,6 @@ class AiRequestForeground {
     });
   }
 
-  @visibleForTesting
-  static void debugServiceStopped() => _abortAll();
-
   static void _abortAll() {
     final aborts = _aborts.toList(growable: false);
     _aborts.clear();

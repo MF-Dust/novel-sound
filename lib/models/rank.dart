@@ -346,39 +346,19 @@ class RankCatalog {
       entries.add(entry);
     }
 
-    void addVideo(Map<String, dynamic> videoCell) {
-      final entry = _videoEntry(videoCell, startAt + entries.length);
-      if (entry == null) return;
-      final key = entry.id.isEmpty ? 't:${entry.title}' : entry.id;
-      if (!seenIds.add(key)) return;
-      entries.add(entry);
-    }
-
     for (final cell in cells) {
       if (cell is! Map) continue;
       // The board's cells are GROUP cells (月榜 / 男生榜 / …) whose own
       // `cell_data` holds the ranked works one level down. A work may also
       // arrive directly under the group, so try both shapes for every cell.
       final book = _firstBook(cell);
-      if (book != null) {
-        addBook(book);
-      } else {
-        // Drama-board entries arrive in video-shaped cells the book path
-        // cannot read; the feed's parser knows their field conventions.
-        final video = _firstVideo(cell);
-        if (video != null) addVideo(video);
-      }
+      if (book != null) addBook(book);
       final nested = cell['cell_data'];
       if (nested is! List) continue;
       for (final sub in nested) {
         if (sub is! Map) continue;
         final subBook = _firstBook(sub);
-        if (subBook != null) {
-          addBook(subBook);
-        } else {
-          final subVideo = _firstVideo(sub);
-          if (subVideo != null) addVideo(subVideo);
-        }
+        if (subBook != null) addBook(subBook);
       }
     }
     return RankBoard(
@@ -424,46 +404,6 @@ class RankCatalog {
       wordNumber: _int(book['word_number']),
       readCount: _string(book['read_count']),
       tags: parseRankTags(book['secondary_info_list']),
-    );
-  }
-
-  /// A drama-board cell: it carries `video_data`, or the series identifiers
-  /// inline. Book cells carry none of these keys, so a video candidate here
-  /// is never a misread book cell. The cell itself (not the unwrapped
-  /// `video_data` entry) is returned, because the feed parser reads the
-  /// series identity off the cell.
-  static Map<String, dynamic>? _firstVideo(Map<dynamic, dynamic> cell) {
-    final raw = cell['video_data'];
-    if (raw is List || raw is Map) {
-      return Map<String, dynamic>.from(cell);
-    }
-    for (final key in const ['series_id_str', 'pseries_id', 'video_id']) {
-      final value = cell[key];
-      if (value != null && '$value'.trim().isNotEmpty) {
-        return Map<String, dynamic>.from(cell);
-      }
-    }
-    return null;
-  }
-
-  /// Builds a drama-board entry from a video-shaped cell via the same parser
-  /// the feed uses, so drama cells follow the feed's verified field
-  /// conventions. Returns null when the cell carries no usable series
-  /// identity — a bare episode without its series is not openable.
-  static RankEntry? _videoEntry(Map<String, dynamic> cell, int position) {
-    final item = MediaItem.fromRaw(cell);
-    if (!isVideoKind(item.kind)) return null;
-    final seriesId = item.seriesId ?? '';
-    if (seriesId.isEmpty) return null;
-    return RankEntry(
-      position: position,
-      id: item.id,
-      title: item.title,
-      cover: item.cover,
-      author: item.author,
-      category: item.categories.isNotEmpty ? item.categories.first : '',
-      kind: item.kind,
-      seriesId: seriesId,
     );
   }
 

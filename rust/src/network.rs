@@ -17,7 +17,7 @@ static POLICY: RwLock<Policy> = RwLock::new(Policy {
     proxy: None,
 });
 
-#[cfg(any(target_os = "windows", target_os = "linux", test))]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 impl NetworkProxy {
     pub(crate) fn validate(&self) -> Result<Option<reqwest::Proxy>, String> {
         if !self.enabled {

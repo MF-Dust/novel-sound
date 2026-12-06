@@ -2,19 +2,9 @@
 
 use rand::Rng;
 
-const ABOGUS_TABLES: [(&str, &str); 5] = [
-    (
-        "s0",
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",
-    ),
-    (
-        "s1",
-        "Dkdpgh4ZKsQB80/Mfvw36XI1R25+WUAlEi7NLboqYTOPuzmFjJnryx9HVGcaStCe=",
-    ),
-    (
-        "s2",
-        "Dkdpgh4ZKsQB80/Mfvw36XI1R25-WUAlEi7NLboqYTOPuzmFjJnryx9HVGcaStCe=",
-    ),
+use crate::sign::sm3::sm3_hash;
+
+const ABOGUS_TABLES: [(&str, &str); 2] = [
     (
         "s3",
         "ckdp1h4ZKsUB80/Mfvw36XIgR25+WQAlEi7NLboqYTOPuzmFjJnryx9HVGDaStCe",
@@ -32,151 +22,6 @@ fn table(typ: &str) -> &'static str {
         }
     }
     ABOGUS_TABLES[0].1
-}
-
-const AB_INIT_REG: [u32; 8] = [
-    1_937_774_191,
-    1_226_093_241,
-    388_252_375,
-    0xDA8A_0600,
-    0xA96F_30BC,
-    372_324_522,
-    0xE38D_EE4D,
-    0xB0FB_0E4E,
-];
-
-fn rotl32(e: u32, r: u32) -> u32 {
-    let r = r % 32;
-    if r == 0 {
-        e
-    } else {
-        e.rotate_left(r)
-    }
-}
-
-fn ab_constant_tj(e: usize) -> u32 {
-    if e < 16 {
-        2_043_430_169
-    } else {
-        2_055_708_042
-    }
-}
-
-fn ab_ff(e: usize, r: u32, t: u32, n: u32) -> u32 {
-    if e < 16 {
-        r ^ t ^ n
-    } else {
-        (r & t) | (r & n) | (t & n)
-    }
-}
-
-fn ab_gg(e: usize, r: u32, t: u32, n: u32) -> u32 {
-    if e < 16 {
-        r ^ t ^ n
-    } else {
-        (r & t) | (!r & n)
-    }
-}
-
-pub fn ab_sm3(data: &[u8]) -> [u8; 32] {
-    let mut reg = AB_INIT_REG;
-
-    let mut a: Vec<i64> = data.iter().map(|b| *b as i64).collect();
-    let size = a.len() * 8;
-    a.push(128);
-
-    let mut f = a.len() % 64;
-    if f > 56 {
-        while f < 64 {
-            a.push(0);
-            f += 1;
-        }
-        f = 0;
-    }
-    while f < 56 {
-        a.push(0);
-        f += 1;
-    }
-    for i in (0..8).rev() {
-        a.push(((size >> (i * 8)) & 255) as i64);
-    }
-
-    let mut offset = 0;
-    while offset < a.len() {
-        if offset + 64 <= a.len() {
-            reg = ab_compress(reg, &a[offset..offset + 64]);
-        }
-        offset += 64;
-    }
-
-    let mut result = [0u8; 32];
-    for i in 0..8 {
-        let mut c = reg[i];
-        result[i * 4 + 3] = (c & 255) as u8;
-        c >>= 8;
-        result[i * 4 + 2] = (c & 255) as u8;
-        c >>= 8;
-        result[i * 4 + 1] = (c & 255) as u8;
-        c >>= 8;
-        result[i * 4] = (c & 255) as u8;
-    }
-    result
-}
-
-fn ab_compress(mut reg: [u32; 8], block: &[i64]) -> [u32; 8] {
-    let w = ab_prepare_message(block);
-    let mut a = reg;
-
-    for j in 0..64usize {
-        let ss1 = rotl32(
-            rotl32(a[0], 12)
-                .wrapping_add(a[4])
-                .wrapping_add(rotl32(ab_constant_tj(j), j as u32)),
-            7,
-        );
-        let ss2 = ss1 ^ rotl32(a[0], 12);
-        let tt1 = ab_ff(j, a[0], a[1], a[2])
-            .wrapping_add(a[3])
-            .wrapping_add(ss2)
-            .wrapping_add(w[j + 68]);
-        let tt2 = ab_gg(j, a[4], a[5], a[6])
-            .wrapping_add(a[7])
-            .wrapping_add(ss1)
-            .wrapping_add(w[j]);
-
-        a[3] = a[2];
-        a[2] = rotl32(a[1], 9);
-        a[1] = a[0];
-        a[0] = tt1;
-        a[7] = a[6];
-        a[6] = rotl32(a[5], 19);
-        a[5] = a[4];
-        a[4] = tt2 ^ rotl32(tt2, 9) ^ rotl32(tt2, 17);
-    }
-
-    for i in 0..8 {
-        reg[i] ^= a[i];
-    }
-    reg
-}
-
-fn ab_prepare_message(block: &[i64]) -> [u32; 132] {
-    let mut w = [0u32; 132];
-    for i in 0..16 {
-        w[i] = ((block[i * 4] as u32) << 24)
-            | ((block[i * 4 + 1] as u32) << 16)
-            | ((block[i * 4 + 2] as u32) << 8)
-            | (block[i * 4 + 3] as u32);
-    }
-    for i in 16..68 {
-        let mut temp = w[i - 16] ^ w[i - 9] ^ rotl32(w[i - 3], 15);
-        temp = temp ^ rotl32(temp, 15) ^ rotl32(temp, 23);
-        w[i] = temp ^ rotl32(w[i - 13], 7) ^ w[i - 6];
-    }
-    for i in 0..64 {
-        w[i + 68] = w[i] ^ w[i + 4];
-    }
-    w
 }
 
 pub fn rc4(plaintext: &[u8], key: &[u8]) -> Vec<u8> {
@@ -266,11 +111,11 @@ pub fn ab_generate_rc4_bb_str(
     start_time: i64,
     end_time: i64,
 ) -> Vec<u8> {
-    let url_hash = ab_sm3(&ab_sm3(format!("{url_search_params}{suffix}").as_bytes()));
-    let cus_hash = ab_sm3(&ab_sm3(suffix.as_bytes()));
+    let url_hash = sm3_hash(&sm3_hash(format!("{url_search_params}{suffix}").as_bytes()));
+    let cus_hash = sm3_hash(&sm3_hash(suffix.as_bytes()));
 
     let ua_encrypted = rc4(user_agent.as_bytes(), &[1, b' ', 14]);
-    let ua_hash = ab_sm3(ab_result_encrypt(&ua_encrypted, "s3").as_bytes());
+    let ua_hash = sm3_hash(ab_result_encrypt(&ua_encrypted, "s3").as_bytes());
 
     let mut d = [0i64; 73];
     d[8] = 3;

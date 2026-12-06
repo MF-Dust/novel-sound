@@ -20,14 +20,12 @@
 // - `editing`/`selected` draw the shared selection mark and hide cover badges.
 // - `cached`/`fanqieImported`/`badge`/`progress`/`meta` carry the page's
 //   existing row facts without a service dependency.
-// - `coverHeroTag` is accepted for parity; fqapp does not fly a Hero.
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
 import '../../models/shuqi_book.dart';
-import '../../services/app_style_tokens.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart';
 import '../wenku/book_collection_layout.dart';
@@ -113,7 +111,6 @@ class ShelfNovelRow extends StatelessWidget {
     this.fanqieImported = false,
     this.editing = false,
     this.selected = false,
-    this.coverHeroTag,
   });
   final MediaItem item;
   final VoidCallback onTap;
@@ -121,14 +118,11 @@ class ShelfNovelRow extends StatelessWidget {
   final Widget? trailing;
   final String? badge, progress, meta;
   final bool cached, fanqieImported, editing, selected;
-  final Object? coverHeroTag;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final style = AppStyleTokens.of(context);
     final metaText = joinMetaSegments([
-      shuqiMarker(item, isClassic: style.isClassic) ?? '',
       if (cached) '缓存',
       if (meta != null && meta!.isNotEmpty) meta!,
       if (fanqieImported) '番茄导入',
@@ -141,9 +135,7 @@ class ShelfNovelRow extends StatelessWidget {
         child: JellyTapSurface(
           onTap: onTap,
           child: Container(
-            padding: EdgeInsets.symmetric(
-              vertical: style.isClassic ? style.entryGap : 13,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 13),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: Theme.of(context).dividerColor),
@@ -160,7 +152,7 @@ class ShelfNovelRow extends StatelessWidget {
                         item: item,
                         width: 56,
                         height: 76,
-                        radius: style.coverRadius,
+                        radius: ArchiveDesign.coverRadius,
                         decodeWidth: shelfCoverDecodeWidth(
                           56,
                           MediaQuery.devicePixelRatioOf(context),
@@ -179,15 +171,13 @@ class ShelfNovelRow extends StatelessWidget {
                       ),
                   ],
                 ),
-                SizedBox(width: style.isClassic ? style.panelPadding : 15),
+                const SizedBox(width: 15),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (style.showDecorativeCodes) ...[
-                        ArchiveCode(archiveFileCode(item)),
-                        const SizedBox(height: 4),
-                      ],
+                      ArchiveCode(archiveFileCode(item)),
+                      const SizedBox(height: 4),
                       AppText(
                         item.title,
                         maxLines: 2,
@@ -253,7 +243,6 @@ class ShelfBookGridTile extends StatelessWidget {
     this.fanqieImported = false,
     this.editing = false,
     this.selected = false,
-    this.coverHeroTag,
   });
   final MediaItem item;
   final VoidCallback onTap;
@@ -261,7 +250,6 @@ class ShelfBookGridTile extends StatelessWidget {
   final VoidCallback? onLongPress;
   final String? badge, progress, meta;
   final bool cached, fanqieImported, editing, selected;
-  final Object? coverHeroTag;
 
   Widget _cover(BuildContext context, double width, double height) => SizedBox(
     height: height,
@@ -279,7 +267,7 @@ class ShelfBookGridTile extends StatelessWidget {
                 item: item,
                 width: width,
                 height: height,
-                radius: AppStyleTokens.of(context).coverRadius,
+                radius: ArchiveDesign.coverRadius,
                 decodeWidth: shelfCoverDecodeWidth(
                   width,
                   MediaQuery.devicePixelRatioOf(context),
@@ -302,9 +290,7 @@ class ShelfBookGridTile extends StatelessWidget {
   Widget _metadata(BuildContext context, {double? height}) {
     // The grid footer carries the same facts as the list row's meta line, so
     // the 番茄导入 marker never disappears when the user switches to a grid.
-    final style = AppStyleTokens.of(context);
     final metaText = joinMetaSegments([
-      shuqiMarker(item, isClassic: style.isClassic) ?? '',
       if (cached) '缓存',
       if (meta != null && meta!.isNotEmpty) meta!,
       if (fanqieImported) '番茄导入',

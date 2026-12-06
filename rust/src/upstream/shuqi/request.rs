@@ -1,6 +1,6 @@
 //! 加密口请求体与固定头。
 
-use super::crypto::{enc18, now_ms, public_str, sign, uri_encode, xor_base64, SKEY, SQ_SV};
+use super::crypto::{enc18, public_str, sign, uri_encode, xor_base64, SKEY, SQ_SV};
 use super::params::{device, Device, PUB_PARAMS};
 
 /// 请求体末尾携带的网关标识。
@@ -43,7 +43,9 @@ pub fn app_body_with_device(
     dev: &Device,
 ) -> Result<AppRequest, String> {
     let uid = uid.unwrap_or(super::APP_USER_ID);
-    let ts = ts.map(str::to_string).unwrap_or_else(now_ms);
+    let ts = ts
+        .map(str::to_string)
+        .unwrap_or_else(|| crate::timeutil::now_millis().to_string());
     let enc = enc18(uid, &ts);
 
     let mut p: Vec<(String, String)> = PUB_PARAMS

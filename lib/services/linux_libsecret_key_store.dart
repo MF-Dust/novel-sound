@@ -3,7 +3,6 @@ import 'dart:ffi';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
-import 'package:flutter/foundation.dart';
 
 import 'secure_key_storage.dart';
 
@@ -71,23 +70,6 @@ class LinuxLibsecretKeyStore implements SecureKeyStorage {
   static const _attributeName = 'account';
   static const _attributeValue = 'fqapp_secure_keys_v1';
   static const _label = '什锦铺本机密钥';
-
-  /// C 结构体自检：libsecret `SecretSchema` 在 64 位 ABI 下为 592 字节
-  /// （name 8 + flags 4 + 32×16 attributes + reserved 4 + 7×8 保留指针 + 对齐）。
-  /// 布局错位会让 libsecret 读到垃圾指针，所以单元测试会在宿主上先核对尺寸。
-  @visibleForTesting
-  static int get debugSecretSchemaSize => sizeOf<_SecretSchema>();
-
-  /// 同上：单个属性的声明项为 `{const gchar *name; SecretSchemaAttributeType type;} = 16`。
-  @visibleForTesting
-  static int get debugSecretSchemaAttributeSize =>
-      sizeOf<_SecretSchemaAttribute>();
-
-  /// Resolve the production FFI bindings without contacting a keyring.
-  @visibleForTesting
-  static void debugValidateNativeBindings() {
-    _Libsecret.instance;
-  }
 
   static Map<String, String> _readAll(_Libsecret api, _SchemaRef schema) {
     final error = calloc<Pointer<_GError>>();

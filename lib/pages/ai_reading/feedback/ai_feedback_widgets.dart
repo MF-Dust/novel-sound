@@ -55,15 +55,6 @@ AiStatusTone aiFeedbackStatusTone(
       : AiStatusTone.neutral;
 }
 
-/// 两类持久保护的固定文案，和阅读器里的提示保持一致。
-String aiFeedbackPolicyLabel(AiProtectionPolicy policy) =>
-    policy == AiProtectionPolicy.keepApprovedEdit ? '已锁定认可改法' : '已锁定原文';
-
-String aiFeedbackPolicyEffect(AiProtectionPolicy policy) =>
-    policy == AiProtectionPolicy.keepApprovedEdit
-    ? '此处已锁定认可改法，与它重叠的新修改会整条跳过'
-    : '此处已锁定原文，与它重叠的新修改会整条跳过';
-
 /// 一条反馈是否会产生显示保护。
 bool aiFeedbackProtects(AiFeedbackCase feedback) =>
     feedback.kind == AiFeedbackKind.good ||

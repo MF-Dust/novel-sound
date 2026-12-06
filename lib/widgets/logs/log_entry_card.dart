@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../services/app_theme.dart';
 import '../../services/logging/log_models.dart';
 import '../home/home_design.dart';
-import '../shelf/shelf_design.dart';
 
 /// Collapsed summaries keep stack traces from taking over the log list.
 class LogEntryCard extends StatefulWidget {
@@ -28,7 +28,7 @@ class _LogEntryCardState extends State<LogEntryCard> {
       LogLevel.info => palette.accentText,
       LogLevel.warn =>
         palette.dark ? const Color(0xFFFFCF7C) : const Color(0xFF805300),
-      LogLevel.error => ShelfTokens.deleteRed,
+      LogLevel.error => AppTheme.deleteRed,
     };
   }
 

@@ -1,20 +1,5 @@
 part of '../pages/audio_page.dart';
 
-/// 测试缝的函数形状：拦截后台起播。
-typedef BackgroundStartHandler =
-    Future<bool> Function(BuildContext context, AudioPage request);
-
-/// 测试缝的函数形状：拦截段落锚点跳转。
-typedef ParagraphJumpHandler =
-    bool Function(
-      String chapterId, {
-      required int? paraIndex,
-      required int ordinal,
-    });
-
-/// 测试缝的函数形状：拦截句级/段首毫秒跳转。
-typedef ChapterJumpHandler = bool Function(String chapterId, Duration position);
-
 /// Result of the reader's in-place voice picker.
 enum VoicePickerOutcome { changed, dismissed, unavailable, failed }
 
@@ -73,8 +58,6 @@ abstract final class ReaderAudioBridge {
     BuildContext context,
     AudioPage request,
   ) async {
-    final override = AudioPlaybackScope.startListeningOverride;
-    if (override != null) return override(context, request);
     final owner = _owner(context);
     if (owner == null) return false;
     try {
@@ -115,10 +98,6 @@ abstract final class ReaderAudioBridge {
     required int? paraIndex,
     required int ordinal,
   }) {
-    final override = AudioPlaybackScope.jumpToParagraphOverride;
-    if (override != null) {
-      return override(chapterId, paraIndex: paraIndex, ordinal: ordinal);
-    }
     final owner = _owner(context);
     if (owner == null) return false;
     return _jumpToParagraphFor(
@@ -135,8 +114,6 @@ abstract final class ReaderAudioBridge {
     String chapterId,
     Duration position,
   ) {
-    final override = AudioPlaybackScope.jumpToChapterOverride;
-    if (override != null) return override(chapterId, position);
     final owner = _owner(context);
     return owner?.jumpToChapter(chapterId, position) ?? false;
   }

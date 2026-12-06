@@ -16,7 +16,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
@@ -36,7 +35,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import com.example.shortplay.CryptoNative
 import com.example.shortplay.HttpBridge
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -276,12 +274,6 @@ class NativePlayerPlugin internal constructor(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "getDiagnosticEnvironment" -> result.success(
-                mapOf(
-                    "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                    "system" to "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
-                )
-            )
             "create" -> {
                 val cdnUrl = call.requiredArgument<String>("cdnUrl", result) ?: return
                 val keyHex = call.requiredArgument<String>("keyHex", result) ?: return
@@ -334,33 +326,9 @@ class NativePlayerPlugin internal constructor(
                 result.success(null)
             }
 
-            "getStatistics" -> {
-                val id = call.requiredArgument<Int>("id", result) ?: return
-                val readStatistics = { result.success(playbackStatistics(id)) }
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    readStatistics()
-                } else {
-                    handler.post { readStatistics() }
-                }
-            }
-
             "dispose" -> {
                 val id = call.requiredArgument<Int>("id", result) ?: return
                 disposePlayer(id)
-                result.success(null)
-            }
-
-            "setKeepScreenOn" -> {
-                val on = call.argument<Boolean>("on") ?: false
-                handler.post {
-                    activity?.window?.let { w ->
-                        if (on) {
-                            w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                        } else {
-                            w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                        }
-                    }
-                }
                 result.success(null)
             }
 
@@ -450,41 +418,6 @@ class NativePlayerPlugin internal constructor(
             }
 
             else -> result.notImplemented()
-        }
-    }
-
-    private fun playbackStatistics(id: Int): Map<String, Any> {
-        val player = players[id]?.player ?: return emptyMap()
-        return try {
-            val audioFormat = player.audioFormat
-            val bandwidthMeter = DefaultBandwidthMeter.getSingletonInstance(
-                flutterBinding.applicationContext
-            )
-
-            buildMap {
-                fun putPositive(key: String, value: Int) {
-                    if (value > 0) put(key, value)
-                }
-
-                fun putText(key: String, value: String?) {
-                    value?.takeIf { it.isNotBlank() }?.let { put(key, it) }
-                }
-
-                audioFormat?.let { format ->
-                    putText("audioCodec", format.codecs)
-                    putText("audioMimeType", format.sampleMimeType)
-                    putPositive("audioBitrate", format.bitrate)
-                }
-                player.totalBufferedDuration.takeIf { it >= 0L }?.let {
-                    put("bufferedDurationMs", it)
-                }
-                bandwidthMeter.bitrateEstimate.takeIf { it > 0L }?.let {
-                    put("estimatedBandwidthBps", it)
-                }
-            }
-        } catch (error: Throwable) {
-            Log.w(TAG, "read playback statistics failed: ${error.javaClass.simpleName}")
-            emptyMap()
         }
     }
 

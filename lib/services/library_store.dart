@@ -126,13 +126,11 @@ class LibraryStore implements ReaderStore {
 
   /// Most recent day buckets kept per read-time identity. Older days are
   /// dropped, so a long-lived install cannot grow without bound.
-  @visibleForTesting
-  int readTimeRetentionDays = 730;
+  static const int readTimeRetentionDays = 730;
 
   /// Upper bound on retained read-time identities, evicted least-recently
   /// touched first.
-  @visibleForTesting
-  int maxReadTimeIdentities = 5000;
+  static const int maxReadTimeIdentities = 5000;
 
   late Box<dynamic> _histBox;
   late Box<dynamic> _readTimeBox;
@@ -147,11 +145,6 @@ class LibraryStore implements ReaderStore {
 
   // A missing record in a configured device profile becomes a cloud deletion.
   bool keepHistoryForSync = false;
-
-  /// Full snapshot builds, so the regression test can assert that adding a
-  /// record while imported history keeps the box above 100 does not rebuild.
-  @visibleForTesting
-  int historySnapshotBuilds = 0;
 
   Future<void> _serialize(Future<void> Function() action) {
     final write = _writes.then<void>((_) => action());
@@ -326,7 +319,6 @@ class LibraryStore implements ReaderStore {
 
   List<Map<String, dynamic>> historySnapshot() {
     if (!isInitialized) return const [];
-    historySnapshotBuilds++;
     final byIdentity = <(String, String, String), Map<String, dynamic>>{};
     for (final key in _histBox.keys) {
       final record = _historyRecord(_histBox.get(key), id: key.toString());

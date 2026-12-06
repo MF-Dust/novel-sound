@@ -274,7 +274,6 @@ Future<CachedBook?> cachedBookForOfflineOpen(
 
 /// 离线续读的起读下标：先认上次读到的那一章，再退到阅读进度，最后退到目录里
 /// 第一个有缓存的章节。返回 -1 表示缓存章节一个都不在目录里。
-@visibleForTesting
 int cachedStartIndex(
   CachedBook book,
   Set<String> cached,

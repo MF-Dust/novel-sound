@@ -45,9 +45,6 @@ String _two(int value) => value.toString().padLeft(2, '0');
 String aiFormatDateTime(DateTime time) =>
     '${_two(time.month)}-${_two(time.day)} ${_two(time.hour)}:${_two(time.minute)}';
 
-String aiFormatDate(DateTime time) =>
-    '${time.year}-${_two(time.month)}-${_two(time.day)}';
-
 String aiSourceLabel(String? source) => switch (source) {
   'book' => '本书',
   'global' => '全局',
@@ -83,77 +80,6 @@ void aiShowSnack(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
   );
-}
-
-/// Integer editor used for token and request limits. Returns null on cancel.
-Future<int?> showAiIntDialog(
-  BuildContext context, {
-  required String title,
-  required String label,
-  int? initial,
-  int min = 0,
-  int max = 1000000000,
-  String? helper,
-}) async {
-  final controller = TextEditingController(text: initial?.toString() ?? '');
-  // showDialog's future resolves the moment the pop starts, while the exit
-  // animation is still playing; resolve only after the host unmounts so the
-  // caller's box write and full-page rebuild stay out of the animation frames.
-  final removed = Completer<void>();
-  final result = await showDialog<int>(
-    context: context,
-    builder: (dialogContext) {
-      String? error;
-      return AiDialogHost(
-        onDispose: () {
-          controller.dispose();
-          removed.complete();
-        },
-        builder: (dialogContext, setState) {
-          final palette = HomePalette.of(dialogContext);
-
-          void submit() {
-            final parsed = int.tryParse(controller.text.trim());
-            if (parsed == null) {
-              setState(() => error = '请输入整数');
-              return;
-            }
-            if (parsed < min || parsed > max) {
-              setState(() => error = '请输入 $min 到 $max 之间的数字');
-              return;
-            }
-            Navigator.pop(dialogContext, parsed);
-          }
-
-          return AlertDialog(
-            backgroundColor: palette.surface,
-            title: Text(title),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: label,
-                helperText: helper,
-                errorText: error,
-              ),
-              onSubmitted: (_) => submit(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('取消'),
-              ),
-              FilledButton(onPressed: submit, child: const Text('保存')),
-            ],
-          );
-        },
-      );
-    },
-  );
-  await removed.future;
-  return result;
 }
 
 /// One form for the two integer limits. The old flow asked for tokens and
@@ -334,58 +260,6 @@ Future<({bool saved, double? value})> showAiCostDialog(
   );
   await removed.future;
   return result ?? (saved: false, value: null);
-}
-
-/// Obscured single-line input for API keys. The stored value is never
-/// pre-filled or shown again.
-Future<String?> showAiSecretDialog(
-  BuildContext context, {
-  required String title,
-  String? hint,
-  String? helper,
-}) async {
-  final controller = TextEditingController();
-  // showDialog's future resolves the moment the pop starts, while the exit
-  // animation is still playing; resolve only after the host unmounts so the
-  // caller's box write and full-page rebuild stay out of the animation frames.
-  final removed = Completer<void>();
-  final result = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AiDialogHost(
-      onDispose: () {
-        controller.dispose();
-        removed.complete();
-      },
-      builder: (dialogContext, setState) {
-        final palette = HomePalette.of(dialogContext);
-        return AlertDialog(
-          backgroundColor: palette.surface,
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(hintText: hint, helperText: helper),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('保存'),
-            ),
-          ],
-        );
-      },
-    ),
-  );
-  await removed.future;
-  return result;
 }
 
 /// Simple single-choice dialog. Returns the chosen key, or null on cancel.

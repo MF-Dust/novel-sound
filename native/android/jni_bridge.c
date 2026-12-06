@@ -522,17 +522,3 @@ JNIEXPORT void JNICALL Java_com_example_shortplay_CryptoNative_nativePlayerStrea
     pthread_mutex_destroy(&entry->operation);
     free(entry);
 }
-
-JNIEXPORT jint JNICALL Java_com_example_shortplay_CryptoNative_nativePrewarmHeaderOnly(
-        JNIEnv *env, jobject instance, jstring url, jstring key_hex) {
-    (void)instance;
-    jlong id = Java_com_example_shortplay_CryptoNative_nativePlayerStreamOpen(env, NULL, url, key_hex);
-    if (id == 0) return -1;
-    Java_com_example_shortplay_CryptoNative_nativePlayerStreamClose(env, NULL, id);
-    return 0;
-}
-
-JNIEXPORT jint JNICALL Java_com_example_shortplay_CryptoNative_nativePrewarm(
-        JNIEnv *env, jobject instance, jstring url, jstring key_hex) {
-    return Java_com_example_shortplay_CryptoNative_nativePrewarmHeaderOnly(env, instance, url, key_hex);
-}

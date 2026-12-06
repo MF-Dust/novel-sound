@@ -123,9 +123,6 @@ class AudioToneSet {
     return null;
   }
 
-  /// Listening order for the supported dialogue and narrator variants.
-  List<AudioTone> get preferredListeningTones => listeningTones();
-
   List<AudioTone> listeningTones([
     DefaultListeningVoice preferred = DefaultListeningVoice.automatic,
   ]) {

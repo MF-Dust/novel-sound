@@ -5,33 +5,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
-import '../services/app_style_tokens.dart';
-import '../services/app_theme_style.dart';
 import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/user_facing_error.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
-import '../widgets/app_ui/content_anchor.dart';
-import '../widgets/copyable_text.dart';
 import '../widgets/detail/detail_archive.dart';
 import '../widgets/detail/detail_states.dart';
-import '../widgets/detail/detail_style.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'reader_page.dart';
 
-part 'detail/shuqi_detail_classic.dart';
-
 /// 书旗书籍详情 + 目录。
 ///
-/// 档案主题沿用上游 `DetailPage`（revision ebcd7f1）：磨砂头栏、档案分区、
-/// 行内目录和底部玻璃操作坞；经典主题走 `detail/shuqi_detail_classic.dart`
-/// 的旧版式（Material AppBar、封面头部、简介与目录行），两者共用同一个
-/// `_ShuqiDetailPageState` 和同一批 loader。书旗只读取上游内容，支持加入本机
-/// 书架与阅读进度，不提供手动下载入口。阅读器以 `localOnly: true`
-/// 打开，使用书旗正文加载器，并以 `shuqi:` 作用域复用磁盘章节缓存；
-/// 本机历史使用相同作用域，阅读时长仍不计入统计。
+/// 沿用上游 `DetailPage`（revision ebcd7f1）：磨砂头栏、档案分区、行内目录和
+/// 底部玻璃操作坞。书旗只读取上游内容，支持加入本机书架与阅读进度，不提供
+/// 手动下载入口。阅读器以 `localOnly: true` 打开，使用书旗正文加载器，并以
+/// `shuqi:` 作用域复用磁盘章节缓存；本机历史使用相同作用域，阅读时长仍不
+/// 计入统计。
 ///
 /// 书旗 bookId 与番茄同为纯数字，所以在阅读器里加 `shuqi:` 前缀，避免两套 id
 /// 在同一条进度/缓存键上相撞。
@@ -42,9 +31,6 @@ class ShuqiDetailPage extends StatefulWidget {
   final String initialTitle;
   final String initialCover;
 
-  /// 注入点：留空走后端，与 SearchPage 的 loader 约定一致。
-  final Future<Map<String, dynamic>> Function(String bookId)? bookLoader;
-  final Future<Map<String, dynamic>> Function(String bookId)? tocLoader;
   final ReaderStore? readerStore;
   final ChapterTextLoader? chapterLoader;
 
@@ -53,8 +39,6 @@ class ShuqiDetailPage extends StatefulWidget {
     required this.bookId,
     this.initialTitle = '',
     this.initialCover = '',
-    this.bookLoader,
-    this.tocLoader,
     this.readerStore,
     this.chapterLoader,
   });
@@ -81,33 +65,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
 
   String get _readLabel => _resumeIndex == null ? '开始阅读' : '继续阅读';
 
-  /// Both layouts read the same chapter list, so one controller serves the
-  /// classic and the archive body.
   final _scroll = ScrollController();
-
-  /// 经典 ⇄ 档案换的是两棵不同的树：ScrollPosition 会重建，必须按内容 ID
-  /// 恢复位置，而不是靠同一个 controller 的初始偏移。深章节在切换后通常还
-  /// 没被懒列表构建，靠 [_anchorIndexOf] 先定位到它附近，再按 ID 精确对齐。
-  late final _anchors = ContentAnchorKeeper(
-    _scroll,
-    indexOf: _anchorIndexOf,
-    visibleTopInset: _anchorTopInset,
-  );
-
-  /// 档案 的滚动区延伸到浮动玻璃头栏下方，经典是 AppBar 之后的正文；
-  /// 锚点的“可见顶部”必须按当前布局算，否则内容会落在页头后面。
-  double _anchorTopInset(BuildContext context, AppThemeStyle style) =>
-      style == AppThemeStyle.classic ? 0 : archiveChromeInset(context);
-
-  /// 目录行的数据下标；分区锚点（header/directory）没有下标。
-  int? _anchorIndexOf(String anchorId) {
-    const prefix = 'directory/chapter:';
-    if (!anchorId.startsWith(prefix)) return null;
-    final id = anchorId.substring(prefix.length);
-    final chapters = _toc?.chapters ?? const <ShuqiChapter>[];
-    final index = chapters.indexWhere((chapter) => chapter.chapterId == id);
-    return index < 0 ? null : index;
-  }
 
   @override
   void initState() {
@@ -116,14 +74,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _anchors.attach(AppUiScope.maybeOf(context)?.notifier, context);
-  }
-
-  @override
   void dispose() {
-    _anchors.detach();
     _scroll.dispose();
     super.dispose();
   }
@@ -161,8 +112,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
 
   Future<void> _loadBook() async {
     try {
-      final loader = widget.bookLoader ?? ApiClient.instance.shuqiBook;
-      final payload = await loader(widget.bookId);
+      final payload = await ApiClient.instance.shuqiBook(widget.bookId);
       if (!mounted) return;
       final detail = payload['data'];
       setState(() {
@@ -186,8 +136,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
       _tocError = null;
     });
     try {
-      final loader = widget.tocLoader ?? ApiClient.instance.shuqiToc;
-      final payload = await loader(widget.bookId);
+      final payload = await ApiClient.instance.shuqiToc(widget.bookId);
       if (!mounted) return;
       final toc = payload['data'];
       setState(() {
@@ -238,12 +187,6 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final style = AppUiScope.of(context);
-    _anchors.noteLayoutStyle(style);
-    if (style == AppThemeStyle.classic) {
-      return _buildClassicPage(context, palette);
-    }
     return WenkuPage(
       header: ArchiveHeaderBar(
         leading: GlassIconButton(
@@ -343,19 +286,13 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      KeyedSubtree(
-                        key: contentAnchorKey('header'),
-                        child: _identity(context, book),
-                      ),
+                      _identity(context, book),
                       if (book.intro.isNotEmpty) ...[
                         const SizedBox(height: 28),
                         DetailArchiveSynopsis(text: book.intro),
                       ],
                       const SizedBox(height: 30),
-                      KeyedSubtree(
-                        key: contentAnchorKey('directory'),
-                        child: _contentsHeading(context, toc, chapters),
-                      ),
+                      _contentsHeading(context, toc, chapters),
                       if (_tocError != null)
                         DetailInlineError(
                           message: _tocError!,
@@ -436,9 +373,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
         final wide = constraints.maxWidth >= 650;
         final coverWidth = wide ? 150.0 : 118.0;
         final art = ClipRRect(
-          borderRadius: BorderRadius.circular(
-            AppStyleTokens.of(context).coverRadius,
-          ),
+          borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
           child: SizedBox(
             width: coverWidth,
             height: coverWidth * 1.4,
@@ -486,10 +421,8 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
                 ),
               ),
             ],
-            if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-              const SizedBox(height: 12),
-              ArchiveCode(detailArchiveFileCode(book.bookId), inverse: true),
-            ],
+            const SizedBox(height: 12),
+            ArchiveCode(detailArchiveFileCode(book.bookId), inverse: true),
           ],
         );
         return Row(
@@ -532,10 +465,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
 
   Widget _chapterRow(BuildContext context, ShuqiChapter chapter, int index) {
     final scheme = Theme.of(context).colorScheme;
-    return KeyedSubtree(
-      key: contentAnchorKey('directory/chapter:${chapter.chapterId}'),
-      child: _archiveChapterRow(context, chapter, index, scheme),
-    );
+    return _archiveChapterRow(context, chapter, index, scheme);
   }
 
   Widget _archiveChapterRow(

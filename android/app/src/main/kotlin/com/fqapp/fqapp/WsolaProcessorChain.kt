@@ -1,6 +1,5 @@
 package com.fqapp.fqapp
 
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.audio.AudioProcessor
@@ -45,7 +44,6 @@ internal class WsolaProcessorChain(private val tempoProcessor: SpeechTempoProces
 
     private val silenceSkipping = SilenceSkippingAudioProcessor()
     private val toInt16Pcm = ToInt16PcmAudioProcessor()
-    private val appProcessors = arrayOf<AudioProcessor>()
 
     private var skipSilenceEnabled = false
 
@@ -60,7 +58,6 @@ internal class WsolaProcessorChain(private val tempoProcessor: SpeechTempoProces
     private val processors: Array<AudioProcessor> = buildList {
         add(tempoProcessor)
         add(silenceSkipping)
-        addAll(appProcessors)
         add(toInt16Pcm)
     }.toTypedArray()
 

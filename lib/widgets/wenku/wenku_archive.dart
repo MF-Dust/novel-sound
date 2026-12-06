@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_style_tokens.dart';
-
 import 'src/app_text.dart';
 import 'src/archive_motion.dart';
 
@@ -100,18 +98,16 @@ class ArchiveMasthead extends StatelessWidget {
                 AppText(
                   title,
                   maxLines: 1,
-                  style: TextStyle(
-                    fontSize: AppStyleTokens.of(context).isClassic ? 21 : 23,
+                  style: const TextStyle(
+                    fontSize: 23,
                     height: 1.18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -.7,
                     shadows: [],
                   ),
                 ),
-                if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-                  const SizedBox(height: 3),
-                  ArchivePart(start: .16, end: .88, child: ArchiveCode(code)),
-                ],
+                const SizedBox(height: 3),
+                ArchivePart(start: .16, end: .88, child: ArchiveCode(code)),
               ],
             ),
           ),
@@ -136,9 +132,6 @@ class ArchiveCode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (decorative && !AppStyleTokens.of(context).showDecorativeCodes) {
-      return const SizedBox.shrink();
-    }
     final scheme = Theme.of(context).colorScheme;
     final label = AppText(
       text,
@@ -180,45 +173,43 @@ class ArchiveSection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-        LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: math.max(0, constraints.maxWidth - 17),
-                ),
-                child: ArchivePart(
-                  start: .1,
-                  end: .68,
-                  child: ArchiveCode(code),
+      LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, constraints.maxWidth - 17),
+              ),
+              child: ArchivePart(
+                start: .1,
+                end: .68,
+                child: ArchiveCode(code),
+              ),
+            ),
+            const SizedBox(width: 9),
+            const Expanded(
+              child: ArchivePart(
+                start: 0,
+                end: .46,
+                child: ExcludeSemantics(
+                  child: Divider(height: 1, thickness: .6),
                 ),
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: const ArchivePart(
-                  start: 0,
-                  end: .46,
-                  child: ExcludeSemantics(
-                    child: Divider(height: 1, thickness: .6),
-                  ),
+            ),
+            const SizedBox(width: 5),
+            ExcludeSemantics(
+              child: SizedBox(
+                width: 3,
+                height: 3,
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(width: 5),
-              ExcludeSemantics(
-                child: SizedBox(
-                  width: 3,
-                  height: 3,
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-        const SizedBox(height: 7),
-      ],
+      ),
+      const SizedBox(height: 7),
       ArchivePart(
         start: .16,
         end: .82,
@@ -269,10 +260,8 @@ class ArchiveRouteTitle extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             ),
-            if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-              const SizedBox(height: 3),
-              ArchiveCode(code),
-            ],
+            const SizedBox(height: 3),
+            ArchiveCode(code),
           ],
         ),
       ),
@@ -287,14 +276,10 @@ class ArchiveRegistration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: AppStyleTokens.of(context).showDecorativeCodes
-        ? _RegistrationPainter(
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: .5),
-            inset: inset,
-          )
-        : null,
+    foregroundPainter: _RegistrationPainter(
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .5),
+      inset: inset,
+    ),
     child: child,
   );
 }
@@ -341,32 +326,29 @@ class ArchiveBackdrop extends StatelessWidget {
   final Color filmColor;
 
   @override
-  Widget build(BuildContext context) =>
-      !AppStyleTokens.of(context).showDecorativeCodes
-      ? const SizedBox.shrink()
-      : IgnorePointer(
-          child: ExcludeSemantics(
-            child: Align(
-              alignment: Alignment.topCenter,
-              // Bound the raster-cache candidate to the diagram itself, rather than
-              // allocating a full-screen layer for an almost empty static painter.
-              child: SizedBox(
-                width: double.infinity,
-                height: MediaQuery.viewPaddingOf(context).top + 240,
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _ArchiveBackdropPainter(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      filmColor: filmColor,
-                      top: MediaQuery.viewPaddingOf(context).top,
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: Align(
+        alignment: Alignment.topCenter,
+        // Bound the raster-cache candidate to the diagram itself, rather than
+        // allocating a full-screen layer for an almost empty static painter.
+        child: SizedBox(
+          width: double.infinity,
+          height: MediaQuery.viewPaddingOf(context).top + 240,
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _ArchiveBackdropPainter(
+                color: Theme.of(context).colorScheme.onSurface,
+                filmColor: filmColor,
+                top: MediaQuery.viewPaddingOf(context).top,
               ),
+              child: const SizedBox.expand(),
             ),
           ),
-        );
+        ),
+      ),
+    ),
+  );
 }
 
 class _ArchiveBackdropPainter extends CustomPainter {

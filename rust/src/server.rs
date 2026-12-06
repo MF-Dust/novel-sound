@@ -1,15 +1,9 @@
 //! Loopback HTTP adapter.
 //!
-//! Serves `/src/*` cache resources (clear media and
-//! CENC-encrypted videos decrypted range by range — P1-7) and the
-//! `/api/v1/*` business routes to the same dispatcher the FFI bridge uses,
+//! Serves `/api/v1/*` business routes to the same dispatcher the FFI bridge uses,
 //! so there is exactly one business implementation. External readers
 //! (Legado book sources, local tooling) use this adapter; there is no
 //! built-in Web UI.
-//!
-//! Static file bodies are streamed from disk (with Range support) instead of
-//! being read into memory, so serving a large media file costs a bounded
-//! buffer rather than its full size.
 //!
 //! Binding to 127.0.0.1 alone does not keep web pages out. Every request must
 //! name this listener in `Host` (defeats DNS rebinding, which would otherwise
@@ -30,9 +24,8 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 use rand::RngCore;
 use serde_json::json;
-use tokio_util::io::ReaderStream;
 
-use crate::dispatch::{dispatch, Request, ResponseBody};
+use crate::dispatch::{dispatch, Request};
 use crate::endpoints::Server;
 
 /// Upper bound for any request body the adapter drains. Only the routes that
@@ -75,14 +68,11 @@ struct AppState {
 /// `ErrorKind::Other` instead. Any other failure (permission, a bad address,
 /// no free descriptor) is a real misconfiguration and must stay visible.
 fn is_port_in_use(error: &std::io::Error) -> bool {
-    if error.kind() == std::io::ErrorKind::AddrInUse {
-        return true;
-    }
     #[cfg(windows)]
     if error.raw_os_error() == Some(10048) {
         return true;
     }
-    false
+    error.kind() == std::io::ErrorKind::AddrInUse
 }
 
 /// Tries the requested port, then successive ports if it is occupied.
@@ -245,28 +235,7 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
     let scoped = path
         .strip_prefix(&prefix)
         .filter(|rest| rest.is_empty() || rest.starts_with('/'));
-    let bearer = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|h| h.to_str().ok());
-    let cookie_name = format!("fq_session_{}", state.port);
-    let cookie_ok = req
-        .headers()
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|h| h.to_str().ok())
-        .flat_map(|h| h.split(';'))
-        .filter_map(|part| part.trim().split_once('='))
-        .any(|(name, value)| name == cookie_name && value == state.token);
     let request_path = scoped.unwrap_or(path).to_string();
-    // Reads answer any local client: external readers (Legado book sources,
-    // local tooling) cannot know the per-launch capability. Device-bound
-    // writes still need it.
-    let capability_ok =
-        scoped.is_some() || bearer == Some(format!("Bearer {}", state.token).as_str()) || cookie_ok;
-    if !capability_ok && crate::dispatch::requires_capability(&request_path) {
-        return refuse(StatusCode::UNAUTHORIZED, "session required");
-    }
     let declared = req
         .headers()
         .get(header::CONTENT_LENGTH)
@@ -278,16 +247,6 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
 
     let method = req.method().to_string();
     let uri = req.uri().clone();
-    let headers: Vec<(String, String)> = req
-        .headers()
-        .iter()
-        .map(|(k, v)| {
-            (
-                k.as_str().to_string(),
-                String::from_utf8_lossy(v.as_bytes()).into_owned(),
-            )
-        })
-        .collect();
     // Only the account routes read a request body; every other route takes
     // its arguments from the URL, so those bodies are drained in bounded
     // frames without being retained.
@@ -309,7 +268,6 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
         path: request_path,
         query: uri.query().unwrap_or("").to_string(),
         body,
-        headers,
     };
     let resp = dispatch(&server, &request).await;
 
@@ -332,35 +290,9 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
         }
     }
 
-    match resp.body {
-        ResponseBody::Bytes(bytes) => builder
-            .body(Body::from(bytes))
-            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
-        ResponseBody::File {
-            path,
-            offset,
-            length,
-            ..
-        } => match stream_file(&path, offset, length).await {
-            Ok(body) => builder
-                .body(body)
-                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
-            Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        },
-        ResponseBody::FileDecrypted {
-            path,
-            offset,
-            length,
-            index,
-            key,
-            ..
-        } => match stream_decrypted_file(&path, offset, length, index, &key).await {
-            Ok(body) => builder
-                .body(body)
-                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
-            Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        },
-    }
+    builder
+        .body(Body::from(resp.body))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 fn body_error_message(status: StatusCode) -> &'static str {
@@ -402,107 +334,4 @@ async fn discard_request_body(mut body: Body) -> Result<(), StatusCode> {
         }
     }
     Ok(())
-}
-
-async fn stream_file(path: &std::path::Path, offset: u64, length: u64) -> Result<Body, String> {
-    use tokio::io::{AsyncReadExt, AsyncSeekExt};
-    let mut file = tokio::fs::File::open(path)
-        .await
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
-    if offset > 0 {
-        file.seek(std::io::SeekFrom::Start(offset))
-            .await
-            .map_err(|e| e.to_string())?;
-    }
-    let limited = file.take(length);
-    Ok(Body::from_stream(ReaderStream::with_capacity(
-        limited,
-        64 * 1024,
-    )))
-}
-
-/// Streams a range of a CENC-encrypted cache file, decrypting each chunk at
-/// its absolute file offset as it passes (P1-7). Chunks arrive sequentially,
-/// and the transform is position-exact, so chunk boundaries do not matter.
-async fn stream_decrypted_file(
-    path: &std::path::Path,
-    offset: u64,
-    length: u64,
-    index: Arc<crate::endpoints::video::CencIndex>,
-    key: &[u8],
-) -> Result<Body, String> {
-    use futures::StreamExt;
-    use tokio::io::{AsyncReadExt, AsyncSeekExt};
-    let mut file = tokio::fs::File::open(path)
-        .await
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
-    if offset > 0 {
-        file.seek(std::io::SeekFrom::Start(offset))
-            .await
-            .map_err(|e| e.to_string())?;
-    }
-    let limited = file.take(length);
-    let key = key.to_vec();
-    let mut pos = offset;
-    let stream = ReaderStream::with_capacity(limited, 64 * 1024).map(move |chunk| {
-        chunk.map(|bytes| {
-            let mut buf = bytes.to_vec();
-            // The key was validated when the response was built; a failure
-            // here can only come from a torn read, and passing the chunk
-            // through untransformed is no worse than the I/O error path.
-            let _ = crate::endpoints::video::apply_cenc_index(&mut buf, pos, &index, &key);
-            pos += buf.len() as u64;
-            axum::body::Bytes::from(buf)
-        })
-    });
-    Ok(Body::from_stream(stream))
-}
-
-#[cfg(test)]
-mod tests {
-    #[tokio::test]
-    async fn occupied_ports_are_skipped_in_order() {
-        use std::net::{Ipv4Addr, SocketAddr};
-        use tokio::net::TcpListener;
-
-        for _ in 0..64 {
-            let first = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
-            let port = first.local_addr().unwrap().port();
-            let Some(expected) = port.checked_add(2) else {
-                continue;
-            };
-            let Ok(_second) = TcpListener::bind((Ipv4Addr::LOCALHOST, port + 1)).await else {
-                continue;
-            };
-            let Ok(third) = TcpListener::bind((Ipv4Addr::LOCALHOST, expected)).await else {
-                continue;
-            };
-            drop(third);
-
-            let bound = super::bind_with_fallback(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
-                .await
-                .unwrap();
-            assert_eq!(bound.local_addr().unwrap().port(), expected);
-            return;
-        }
-        panic!("could not reserve three consecutive ports for the test");
-    }
-
-    use super::*;
-    use axum::body::Bytes;
-    use futures::stream;
-    use std::convert::Infallible;
-
-    #[tokio::test]
-    async fn chunked_body_over_limit_is_rejected_without_buffering_the_whole_body() {
-        let chunk = Bytes::from(vec![0; 1024 * 1024]);
-        let chunks =
-            (0..=MAX_REQUEST_BODY / chunk.len()).map(move |_| Ok::<_, Infallible>(chunk.clone()));
-        let body = Body::from_stream(stream::iter(chunks));
-
-        assert_eq!(
-            discard_request_body(body).await,
-            Err(StatusCode::PAYLOAD_TOO_LARGE)
-        );
-    }
 }

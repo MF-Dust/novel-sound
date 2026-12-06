@@ -45,14 +45,4 @@ class HomeContinuePreferences {
       // The in-session value still applies; only persistence failed.
     }
   }
-
-  /// 忘掉已加载状态，让下一次 [load] 重新读 SharedPreferences。
-  ///
-  /// 只为测试存在：`_loaded` 是进程级一次性守卫，`setMockInitialValues`
-  /// 换掉的初值不会被已加载过的实例重新读取。
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    dismissedId.value = null;
-  }
 }

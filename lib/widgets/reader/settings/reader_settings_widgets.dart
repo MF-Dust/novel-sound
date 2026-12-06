@@ -18,7 +18,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../services/reader_preferences.dart';
-import '../../app_ui/app_ui_scope.dart';
 import '../../wenku/wenku_ui.dart';
 import '../reader_theme.dart';
 
@@ -160,12 +159,7 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
         )
       : child;
 
-  /// Classic keeps the pre-#291 Material header (19sp title, plain close
-  /// icon); archive keeps the Wenku8 title row with its glass close button.
-  /// The outer frame, scroll view and content State are identical in both, so
-  /// an open sheet keeps its input and offset across a style switch.
   Widget _header(BuildContext context, ReaderThemePreset preset) {
-    final classic = AppUiScope.isClassic(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -179,41 +173,29 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: classic
-              ? const EdgeInsets.fromLTRB(20, 0, 8, 2)
-              : const EdgeInsets.fromLTRB(14, 0, 8, 4),
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
           child: Row(
             children: [
-              if (!classic) const SizedBox(width: 2),
+              const SizedBox(width: 2),
               Expanded(
                 child: Text(
                   title,
                   style: TextStyle(
                     color: preset.textColor,
-                    fontSize: classic ? 19 : 18,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               ...actions,
-              if (classic)
-                IconButton(
-                  tooltip: closeTooltip,
-                  onPressed: () {
-                    onClose?.call();
-                    Navigator.pop(context);
-                  },
-                  icon: Icon(LucideIcons.x, size: 20, color: preset.textColor),
-                )
-              else
-                GlassIconButton(
-                  icon: CupertinoIcons.xmark,
-                  label: closeTooltip,
-                  onPressed: () {
-                    onClose?.call();
-                    Navigator.pop(context);
-                  },
-                ),
+              GlassIconButton(
+                icon: CupertinoIcons.xmark,
+                label: closeTooltip,
+                onPressed: () {
+                  onClose?.call();
+                  Navigator.pop(context);
+                },
+              ),
             ],
           ),
         ),
@@ -353,78 +335,12 @@ class ReaderSettingsChip extends StatelessWidget {
         fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
       ),
     );
-    if (!AppUiScope.isClassic(context)) {
-      return GlassControls.chip(
-        context,
-        selected: selected,
-        onPressed: onTap,
-        tint: preset.panelColor,
-        child: label,
-      );
-    }
-    if (compact) {
-      return Semantics(
-        selected: selected,
-        button: true,
-        enabled: onTap != null,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? preset.accentColor.withValues(alpha: 0.14)
-                        : preset.fieldColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: selected
-                        ? Border.all(color: preset.accentColor)
-                        : null,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Center(
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: label,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    // Classic: the old flat Material chip, no lens or press morph.
-    return Semantics(
+    return GlassControls.chip(
+      context,
       selected: selected,
-      button: true,
-      child: Material(
-        color: selected
-            ? preset.accentColor.withValues(alpha: 0.14)
-            : preset.fieldColor,
-        borderRadius: BorderRadius.circular(90),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 34),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Center(widthFactor: 1, heightFactor: 1, child: label),
-            ),
-          ),
-        ),
-      ),
+      onPressed: onTap,
+      tint: preset.panelColor,
+      child: label,
     );
   }
 }
@@ -544,46 +460,16 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 ExcludeFocus(
-                  child: AppUiScope.isClassic(context)
-                      ? Switch(
-                          value: value,
-                          onChanged: update,
-                          materialTapTargetSize: compact
-                              ? MaterialTapTargetSize.padded
-                              : null,
-                          thumbColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? (preset.isDark
-                                      ? preset.backgroundColor
-                                      : Colors.white)
-                                : preset.mutedTextColor,
-                          ),
-                          trackColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? preset.accentColor
-                                : preset.fieldColor,
-                          ),
-                          trackOutlineColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? Colors.transparent
-                                : preset.borderColor,
-                          ),
-                          overlayColor: WidgetStatePropertyAll(
-                            preset.accentColor.withValues(alpha: 0.12),
-                          ),
-                        )
-                      : GlassControls.toggle(
-                          context,
-                          value: value,
-                          onChanged: update,
-                          accentColor: preset.accentColor,
-                          trackColor: preset.borderColor,
-                          thumbColor: preset.isDark
-                              ? preset.textColor
-                              : Colors.white,
-                          tint: preset.panelColor,
-                          plainFallback: true,
-                        ),
+                  child: GlassControls.toggle(
+                    context,
+                    value: value,
+                    onChanged: update,
+                    accentColor: preset.accentColor,
+                    trackColor: preset.borderColor,
+                    thumbColor: preset.isDark ? preset.textColor : Colors.white,
+                    tint: preset.panelColor,
+                    plainFallback: true,
+                  ),
                 ),
               ],
             ),

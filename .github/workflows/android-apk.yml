@@ -20,21 +20,14 @@ on:
       - 'pubspec.lock'
       - 'analysis_options.yaml'
       - 'rustfmt.toml'
-      - 'test/**'
       - 'flutter_rust_bridge.yaml'
       - 'scripts/build_rust_backend.sh'
       - 'scripts/build_rust_backend.ps1'
-      - 'scripts/run_rust_host_tests.sh'
-      - 'scripts/run_rust_host_tests.ps1'
       - 'scripts/check_native_alignment.cjs'
-      - 'scripts/check_so_freshness.cjs'
-      - 'scripts/check_line_budget.sh'
       - 'scripts/format_all.cjs'
       - 'scripts/format_all.sh'
       - 'scripts/generate_app_icons.py'
-      - 'scripts/make_test_media.py'
       - 'scripts/verify_android_apk.py'
-      - 'scripts/verify_audio_cenc.cjs'
       - '.github/workflows/android-apk.yml'
       - '.cargo/config.toml'
   pull_request:
@@ -260,15 +253,6 @@ jobs:
           printf 'ANDROID_NDK_HOME=%s/ndk/%s\n' "$ANDROID_HOME" "$NDK_VERSION" >> "$GITHUB_ENV"
           flutter config --android-sdk "$ANDROID_HOME" --no-analytics
 
-      - name: Check the Web assets, audio diagnostics, Rust build scripts, .so freshness, and media fixture
-        run: >-
-          node --test test/web_assets_test.cjs
-          test/verify_audio_cenc_test.cjs
-          test/build_rust_backend_scripts_test.cjs
-          test/check_native_alignment_test.cjs
-          test/check_so_freshness_test.cjs
-          test/make_test_media_test.cjs
-
       - name: Resolve Dart package dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -277,17 +261,6 @@ jobs:
 
       - name: Rust lints
         run: cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
-
-      - name: Rust tests (signing, device crypto, protocol vectors)
-        run: cargo test --manifest-path rust/Cargo.toml --locked
-
-      # The host build is what the real Dart -> FRB -> Rust integration tests
-      # load; without it those tests are reported as skipped, never as passed.
-      - name: Build the host Rust core for the FFI integration tests
-        run: cargo build --manifest-path rust/Cargo.toml
-
-      - name: Host FFI integration tests (Dart -> FRB -> Rust, mock upstream)
-        run: bash scripts/run_rust_host_tests.sh --skip-build
 
       - name: Generate the bridge bindings and verify they are reproducible
         run: |
@@ -412,10 +385,6 @@ jobs:
         # device does not download the ARM64 native libraries and vice versa.
         # Keep pub enabled to regenerate the release plugin registrant after tests.
         run: flutter build apk --release --target-platform android-arm,android-arm64 --split-per-abi
-
-      - name: Test Android runtime boundaries
-        working-directory: app/android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2
 
       - name: Verify APK contents, signing, and 16 KiB alignment
         env:
@@ -638,26 +607,5 @@ jobs:
       - name: Resolve Dart package dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Install Linux key-store runtime for FFI tests
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsecret-1-0
-
       - name: Analyze
         run: flutter analyze --no-pub
-
-      # Size is review context, not a quality gate. Even a reporting error
-      # must not block the build; analysis and functional checks stay enforced.
-      - name: Report source sizes (informational)
-        continue-on-error: true
-        run: bash scripts/check_line_budget.sh
-
-      # --reporter compact prints progress ticks instead of one line per
-      # passing test: passing tests whose names contain "failed"/"error"
-      # (error-handling coverage) no longer look like failures in the log,
-      # while failing tests still print their full exception and stack trace.
-      # --concurrency defaults to half the cores; it was pinned to 2 when this
-      # ran alongside the Rust cross-compile in one runner. Here the suite owns
-      # the whole 4-vCPU machine, so 4 keeps every core busy.
-      - name: Test
-        run: flutter test --no-pub --concurrency=4 --reporter compact

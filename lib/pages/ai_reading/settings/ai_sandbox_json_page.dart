@@ -29,7 +29,7 @@ class AiSandboxJsonPage extends StatefulWidget {
 
 class _AiSandboxJsonPageState extends State<AiSandboxJsonPage> {
   @override
-  Widget build(BuildContext context) => AppFeaturePage(
+  Widget build(BuildContext context) => ArchiveFeaturePage(
     title: 'JSON 校验',
     code: 'JSON / VALIDATION',
     child: AiSandboxLayout(

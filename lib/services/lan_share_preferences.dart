@@ -31,16 +31,6 @@ class LanSharePreferences {
     }
   }
 
-  /// Forgets the loaded state so the next [load] re-reads SharedPreferences.
-  ///
-  /// Only for tests: `_loaded` is a process-wide one-shot guard, so a value
-  /// swapped in by `setMockInitialValues` is not picked up otherwise.
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    enabled.value = false;
-  }
-
   /// Writes the new value and persists it; a failed write keeps the in-session
   /// value so the switch still reflects what the user chose.
   Future<void> setEnabled(bool value) async {

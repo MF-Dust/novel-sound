@@ -3,11 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/poster_cache.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart' show mediaLengthLabel;
-import 'classic_home_cover_artwork.dart';
 import 'home_cover_gradient.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
@@ -57,18 +55,7 @@ class StoryCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final fallback = AppStyleTokens.of(context).isClassic
-        ? CustomPaint(
-            painter: ClassicHomeCoverArtwork(item.kind),
-            child: Center(
-              child: Icon(
-                homeKindIcon(item.kind),
-                color: Colors.white.withValues(alpha: 0.32),
-                size: 38,
-              ),
-            ),
-          )
-        : CustomPaint(painter: _CoverArtwork(item));
+    final fallback = CustomPaint(painter: _CoverArtwork(item));
     final Widget art;
     if (item.cover.isEmpty) {
       art = fallback;
@@ -223,9 +210,6 @@ class HomeMediaCard extends StatelessWidget {
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final scaler = MediaQuery.textScalerOf(context);
     final meta = _metaText(item, showLength: showLength);
-    final archiveCode = AppStyleTokens.of(context).showDecorativeCodes
-        ? this.archiveCode
-        : null;
     return _CardWidth(
       width: coverWidth,
       builder: (width) => HomePressable(
@@ -263,32 +247,6 @@ class HomeMediaCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (item.ep.isNotEmpty && isVideoKind(item.kind))
-                        Positioned(
-                          left: 8,
-                          right: 8,
-                          bottom: 8,
-                          child: Align(
-                            alignment: Alignment.bottomRight,
-                            child: Text(
-                              item.ep,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                height: 1.2,
-                                fontWeight: FontWeight.w600,
-                                shadows: [
-                                  Shadow(
-                                    color: Color(0xCC000000),
-                                    blurRadius: 2,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -309,10 +267,10 @@ class HomeMediaCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (archiveCode != null) ...[
+            if (archiveCode case final code?) ...[
               const SizedBox(height: 5),
               Text(
-                archiveCode,
+                code,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: homeCodeStyle(

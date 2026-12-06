@@ -475,12 +475,4 @@ class BossKeyPreferences {
   }
 
   Future<bool> resetShortcut() => setShortcut(BossKeyShortcut.defaultShortcut);
-
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    _loading = null;
-    enabled.value = false;
-    shortcut.value = BossKeyShortcut.defaultShortcut;
-  }
 }

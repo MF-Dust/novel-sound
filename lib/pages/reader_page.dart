@@ -21,9 +21,7 @@ import '../models/audio_extra.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
 import '../models/book_detail.dart';
-import 'author_page.dart';
 import '../models/shuqi_book.dart';
-import 'shuqi_detail_page.dart';
 import '../services/backend_transport.dart' show BackendRequest;
 import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
@@ -51,18 +49,14 @@ import '../services/fair_memory.dart';
 import '../services/haptic_preferences.dart';
 import '../services/volume_key.dart';
 import '../services/reader_bookmark_store.dart';
-import '../services/system_share.dart';
-import '../services/reader_full_search.dart';
 import '../services/reader_history.dart';
 import '../services/audio_preferences.dart';
 import '../services/reader_preferences.dart';
 import '../services/reader_tap_zones.dart';
 import '../services/reader_underline_store.dart';
-import '../services/shelf_store.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/shelf_toggle.dart';
 import '../services/system_tts.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/chapter_cache_sheet.dart';
 import '../widgets/reader/reader_appearance_sheet.dart';
 import '../widgets/reader/reader_bubble.dart';
@@ -70,15 +64,7 @@ import '../widgets/reader/reader_chapter_layout.dart';
 import '../widgets/reader/reader_joined_scroll.dart';
 import '../widgets/reader/cue_index.dart';
 import '../widgets/reader/reader_bookmarks_panel.dart';
-import '../widgets/reader/reader_book_panel.dart';
-import '../widgets/reader/reader_book_notes.dart';
 import '../widgets/reader/reader_chrome.dart';
-import '../widgets/reader/reader_classic_chrome.dart';
-import '../widgets/reader/reader_classic_more_sheet.dart';
-import '../widgets/reader/reader_toast.dart';
-import '../widgets/reader/reader_bookmark_ribbon.dart';
-import '../widgets/reader/reader_bookmark_pull.dart';
-import '../widgets/reader/reader_full_search_panel.dart';
 import '../widgets/reader/reader_find_panel.dart';
 import '../widgets/reader/reader_controls.dart';
 import '../widgets/reader/reader_cutout_insets.dart';
@@ -98,7 +84,6 @@ import '../widgets/reader/settings/reader_settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'audio_page.dart';
 import 'text_replacement_page.dart';
-import 'detail_page.dart';
 
 part 'reader/reader_page_fields.dart';
 part 'reader/reader_page_listening.dart';
@@ -109,8 +94,6 @@ part 'reader/reader_page_chapter_loading.dart';
 part 'reader/reader_page_ideas.dart';
 part 'reader/reader_page_preferences.dart';
 part 'reader/reader_page_navigation.dart';
-part 'reader/reader_page_book_panel.dart';
-part 'reader/reader_page_full_search.dart';
 part 'reader/reader_page_progress.dart';
 part 'reader/reader_page_build.dart';
 part 'reader/reader_page_content.dart';
@@ -119,25 +102,6 @@ part 'reader/reader_page_menu_players.dart';
 
 typedef ChapterTextLoader = Future<String> Function(Chapter chapter);
 typedef _LoadedChapter = ({String text, bool fetched});
-
-/// Loads a chapter's paragraph ideas (段评).
-typedef ChapterIdeasLoader = Future<ChapterIdeas> Function(String itemId);
-
-/// Resolves the comment bodies for one paragraph's idea bucket. [cursor] is
-/// the previous page's offset while paging, null on the first request.
-typedef ParagraphCommentResolver =
-    Future<BookCommentPage> Function(
-      String itemId,
-      ParagraphIdeas paragraph,
-      String? cursor,
-    );
-
-/// 朗读句高亮的底色要不要画。
-///
-/// 用户要求单独验证「双击 / 中键跳到那一段」这件事，先把暖黄底色关掉：
-/// 底色会盖住正文，也容易让人把"跳转生效"误认成"高亮亮了"。关掉之后
-/// 跳转链路（字幕 → 时间 → seek）完全不变，见 `_seekToTappedSentence`。
-const bool kReaderHighlightWash = false;
 
 class ReaderPage extends StatefulWidget {
   final String bookId;
@@ -163,20 +127,10 @@ class ReaderPage extends StatefulWidget {
   final TextReplacementStore? replacementStore;
   final TextReplacementEngine? replacementEngine;
 
-  /// Paragraph ideas for the current chapter. When both this and
-  /// [commentResolver] are null the reader fetches them itself, unless a
-  /// [chapterCache] was injected (an injected cache marks the caller as
-  /// driving its own data).
-  final ChapterIdeasLoader? ideasLoader;
-
-  /// Resolves one paragraph's comment bodies. See [ParagraphCommentResolver].
-  final ParagraphCommentResolver? commentResolver;
-
   /// 加入书架时用的条目（issue #103）。详情页传入原 `MediaItem`，书架卡片因此
   /// 保留作者/徽标等字段；其他入口省略，按 [bookId]/[title]/[cover] 兜底成小说。
   final MediaItem? shelfItem;
   final BookDetail? bookDetail;
-  final Future<BookDetail> Function()? bookDetailLoader;
 
   const ReaderPage({
     super.key,
@@ -192,11 +146,8 @@ class ReaderPage extends StatefulWidget {
     this.chapterCache,
     this.readerDevice,
     this.imageProviderFactory,
-    this.ideasLoader,
-    this.commentResolver,
     this.shelfItem,
     this.bookDetail,
-    this.bookDetailLoader,
     this.underlineStore,
     this.replacementStore,
     this.replacementEngine,
@@ -403,8 +354,6 @@ class _ReaderPageState extends State<ReaderPage>
         : widget.chapters[_index].itemId;
     EinkRefreshService.instance.flashRequest.addListener(_onEinkFlashRequest);
     _scrollController.addListener(_onScroll);
-    _bookmarkStore.changes.addListener(_refreshPageBookmarks);
-    unawaited(_refreshPageBookmarks());
     _preferencesFuture = _loadPreferences();
     if (widget.chapters.isEmpty) {
       _loading = false;
@@ -444,10 +393,6 @@ class _ReaderPageState extends State<ReaderPage>
         MediaQuery.accessibleNavigationOf(context) ||
         !PerformanceScope.of(context).motion;
     if (_reduceReaderMotion) _chrome.value = _controlsVisible ? 1 : 0;
-    final classic = AppUiScope.isClassic(context);
-    if (_readerNoticeClassic != null && _readerNoticeClassic != classic) {
-      _dismissReaderNotice();
-    }
     final current = ModalRoute.isCurrentOf(context) ?? true;
     if (_routeCurrent != current) {
       _routeCurrent = current;
@@ -482,9 +427,6 @@ class _ReaderPageState extends State<ReaderPage>
     if (isWindowsDesktop) {
       DesktopShellState.clearReaderChrome(_desktopShellOwner);
     }
-    _bookmarkStore.changes.removeListener(_refreshPageBookmarks);
-    _pageBookmarksGeneration++;
-    _readerToastTimer?.cancel();
     _chrome.dispose();
     _locationHighlightTimer?.cancel();
     _progressPreviewActive = false;

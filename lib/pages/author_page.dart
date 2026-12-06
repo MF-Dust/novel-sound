@@ -3,42 +3,26 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/author_profile.dart';
 import '../models/media_item.dart';
 import '../services/api_client.dart';
-import '../services/app_style_tokens.dart';
-import '../services/app_theme_style.dart';
 import '../services/poster_cache.dart';
 import '../services/user_facing_error.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
-import '../widgets/app_ui/content_anchor.dart';
 import '../widgets/detail/detail_archive.dart';
-import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
-import '../widgets/home/home_feed_states.dart';
 import '../widgets/home/home_media_card.dart';
-import '../widgets/home/home_shelf.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
-
-part 'detail/author_page_classic.dart';
 
 /// Loads an author profile. Injectable so the page can be tested offline.
 typedef AuthorLoader = Future<AuthorProfile> Function(String authorId);
 
 /// Author home: profile header plus the author's works.
 ///
-/// 档案 is the port of Wenku8_Flutter `lib/author_works_page.dart` (revision
-/// ebcd7f1): `ArchiveFeaturePage` + `sectionHeader` + the `NovelRow` list. fqapp
-/// keeps its richer profile payload (avatar, level, followers, bio) above the
-/// works; the work rows replace the old home-style grid with upstream's
-/// cover/title rows.
-///
-/// 经典 (`detail/author_page_classic.dart`) restores that old grid: a Material
-/// AppBar, the same profile header and the works as `HomeMediaCard`s. Both
-/// branches share `_AuthorPageState`, its loader/retry and `openBookDetail`.
+/// Port of Wenku8_Flutter `lib/author_works_page.dart` (revision ebcd7f1):
+/// `ArchiveFeaturePage` + `sectionHeader` + the `NovelRow` list. fqapp keeps
+/// its richer profile payload (avatar, level, followers, bio) above the works.
 ///
 /// Note: the works come from `author_book_info` on the profile response, not
 /// from `/authors/{id}/bookshelf` — see
@@ -65,32 +49,7 @@ class _AuthorPageState extends State<AuthorPage> {
   String? _error;
   int _generation = 0;
 
-  /// Classic keeps works in a home-card grid, archive in the upstream rows;
-  /// both scroll the same list, so one controller serves both bodies.
   final _scroll = ScrollController();
-
-  /// 经典 ⇄ 档案 swaps the whole tree: keep the visible work (or the section
-  /// header) instead of relying on a recreated ScrollPosition. A work deep in
-  /// the list is not built after the swap, so its data index locates it first.
-  late final _anchors = ContentAnchorKeeper(
-    _scroll,
-    indexOf: _anchorIndexOf,
-    visibleTopInset: _anchorTopInset,
-  );
-
-  /// 档案 (WenkuPage) paints the glass header over the scrolling body; 经典 puts
-  /// a Material AppBar above it. The anchor is measured from that visible edge.
-  double _anchorTopInset(BuildContext context, AppThemeStyle style) =>
-      style == AppThemeStyle.classic ? 0 : archiveChromeInset(context);
-
-  /// Data index of an anchored work row, or null for section anchors.
-  int? _anchorIndexOf(String anchorId) {
-    const prefix = 'works/work:';
-    if (!anchorId.startsWith(prefix)) return null;
-    final id = anchorId.substring(prefix.length);
-    final index = _profile.works.indexWhere((work) => work.id == id);
-    return index < 0 ? null : index;
-  }
 
   @override
   void initState() {
@@ -99,14 +58,7 @@ class _AuthorPageState extends State<AuthorPage> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _anchors.attach(AppUiScope.maybeOf(context)?.notifier, context);
-  }
-
-  @override
   void dispose() {
-    _anchors.detach();
     _scroll.dispose();
     super.dispose();
   }
@@ -142,11 +94,6 @@ class _AuthorPageState extends State<AuthorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppUiScope.of(context);
-    _anchors.noteLayoutStyle(style);
-    if (style == AppThemeStyle.classic) {
-      return _buildClassicPage(context, HomePalette.of(context));
-    }
     return ArchiveFeaturePage(
       title: '作者作品',
       code: 'AUTHOR / WORKS',
@@ -210,10 +157,7 @@ class _AuthorPageState extends State<AuthorPage> {
         SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverToBoxAdapter(
-            child: KeyedSubtree(
-              key: contentAnchorKey('header'),
-              child: _profileHeader(context),
-            ),
+            child: _profileHeader(context),
           ),
         ),
         if (works.isEmpty)
@@ -231,13 +175,10 @@ class _AuthorPageState extends State<AuthorPage> {
           SliverPadding(
             padding: padding.copyWith(top: 28, bottom: 10),
             sliver: SliverToBoxAdapter(
-              child: KeyedSubtree(
-                key: contentAnchorKey('works'),
-                child: ArchiveSection(
-                  title: '全部作品',
-                  code: '02 / ARCHIVE INDEX',
-                  subtitle: '${works.length} 部作品',
-                ),
+              child: ArchiveSection(
+                title: '全部作品',
+                code: '02 / ARCHIVE INDEX',
+                subtitle: '${works.length} 部作品',
               ),
             ),
           ),
@@ -245,10 +186,7 @@ class _AuthorPageState extends State<AuthorPage> {
             padding: padding.copyWith(top: 0),
             sliver: SliverList.builder(
               itemCount: works.length,
-              itemBuilder: (context, index) => KeyedSubtree(
-                key: contentAnchorKey('works/work:${works[index].id}'),
-                child: _workRow(context, works[index]),
-              ),
+              itemBuilder: (context, index) => _workRow(context, works[index]),
             ),
           ),
         ],
@@ -383,9 +321,7 @@ class _AuthorPageState extends State<AuthorPage> {
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(
-                AppStyleTokens.of(context).coverRadius,
-              ),
+              borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
               child: SizedBox(
                 width: 56,
                 height: 76,
@@ -399,10 +335,8 @@ class _AuthorPageState extends State<AuthorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-                    ArchiveCode(detailArchiveFileCode(work.id)),
-                    const SizedBox(height: 4),
-                  ],
+                  ArchiveCode(detailArchiveFileCode(work.id)),
+                  const SizedBox(height: 4),
                   AppText(
                     work.title,
                     maxLines: 2,

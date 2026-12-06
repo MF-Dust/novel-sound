@@ -32,9 +32,6 @@ class AudioPlaybackScope extends StatefulWidget {
   }
 
   /// 在后台起播，不打开听书页；实现见 [ReaderAudioBridge]（同库 part）。
-  @visibleForTesting
-  static BackgroundStartHandler? startListeningOverride;
-
   static Future<bool> startListeningInBackground(
     BuildContext context,
     AudioPage request,
@@ -52,9 +49,6 @@ class AudioPlaybackScope extends StatefulWidget {
     paraIndex: paraIndex,
     ordinal: ordinal,
   );
-
-  @visibleForTesting
-  static ParagraphJumpHandler? jumpToParagraphOverride;
 
   /// 把正在进行的朗读跳到 [position]（阅读页双击跳读用）。
   ///
@@ -95,10 +89,6 @@ class AudioPlaybackScope extends StatefulWidget {
     String chapterId,
     Duration position,
   ) => ReaderAudioBridge.jumpToChapter(context, chapterId, position);
-
-  /// 测试缝：拦截句级/段首毫秒跳转（双击跳读用例）。
-  @visibleForTesting
-  static ChapterJumpHandler? jumpToChapterOverride;
 
   /// 取指定章节的逐句字幕（阅读页跨章双击跳读用）。
   ///
@@ -484,12 +474,6 @@ class _AudioPlaybackScopeState extends State<AudioPlaybackScope> {
         startIndex: tts.index,
       );
       try {
-        final override = AudioPlaybackScope.startListeningOverride;
-        if (override != null) {
-          final accepted = await override(context, request);
-          if (accepted) await _closeTts();
-          return accepted;
-        }
         if (book.localOnly) return false;
         // 当前 context 属于 scope 自身，不能经祖先查找取回自己；切换由队列接管。
         return await acquire(request) != null;

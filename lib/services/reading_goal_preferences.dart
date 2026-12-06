@@ -51,12 +51,4 @@ class ReadingGoalPreferences extends ValueNotifier<int> {
       // 会话内立即生效，落盘失败不阻断使用。
     }
   }
-
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    _loading = null;
-    _revision++;
-    value = defaultMinutes;
-  }
 }

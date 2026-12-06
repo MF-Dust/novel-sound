@@ -5,7 +5,6 @@ import '../../../services/ai_reading/ai_chapter_snapshot.dart';
 import '../../../services/ai_reading/ai_models.dart';
 import '../../../services/ai_reading/ai_protocol.dart';
 import '../../../services/chapter_text_formatter.dart';
-import '../../../widgets/app_ui/app_ui_scope.dart';
 import '../../../widgets/home/home_design.dart';
 import 'ai_sandbox_request_page.dart';
 import 'ai_sandbox_style.dart';
@@ -58,8 +57,7 @@ class AiSandboxLayout extends StatelessWidget {
   final bool empty;
   final Widget input;
   final Widget result;
-  // Resolve above AppFeaturePage: Scaffold changes the body MediaQuery in
-  // classic mode, so reading featurePadding inside this layout counts chrome twice.
+  // Resolved by caller above ArchiveFeaturePage.
   final EdgeInsets padding;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -143,9 +141,7 @@ class AiSandboxProviderSummary extends StatelessWidget {
               height: 30,
               decoration: BoxDecoration(
                 color: AiSandboxStyle(context).soft,
-                borderRadius: BorderRadius.circular(
-                  AppUiScope.isClassic(context) ? 9 : 4,
-                ),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: Icon(LucideIcons.sparkle, size: 17, color: palette.muted),
             ),

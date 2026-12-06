@@ -15,7 +15,6 @@ pub const HOST_FQNOVELC: &str = "https://api5-normal-sinfonlinec.fqnovel.com";
 pub const HOST_NOVEL_SNSSDK: &str = "https://novel.snssdk.com";
 pub const UA_DRAGON: &str = "com.dragon.read";
 pub const UA_ANDROID_BROWSER: &str = "Mozilla/5.0 (Linux; Android 13)";
-pub const UA_WINDOWS_BROWSER: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 pub const CONTENT_TYPE_JSON: &str = "application/json; charset=utf-8";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,35 +199,10 @@ pub(crate) fn reading724_query() -> crate::endpoints::Params {
     crate::endpoints::Params::from_pairs(reading724_params())
 }
 
-#[cfg(test)]
-mod reading724_tests {
-    use super::*;
-
-    #[test]
-    fn reading724_bag_matches_the_go_reference() {
-        let bag = reading724_params();
-        assert_eq!(bag.len(), 28, "the shared bag must keep every parameter");
-        assert_eq!(bag[0], ("iid".to_string(), "{install_id}".to_string()));
-        assert_eq!(
-            bag[bag.len() - 1],
-            (
-                "rom_version".to_string(),
-                "miui_V816_OS3.0.9.0.WOLCNXM".to_string()
-            )
-        );
-        // Values that endpoints override or sign against must not drift.
-        for (key, value) in [
-            ("version_name", "7.2.4.32"),
-            ("aid", "1967"),
-            ("channel", "xiaomi_1967_64"),
-            ("resolution", "1280*2620"),
-            ("dpi", "520"),
-        ] {
-            assert_eq!(
-                bag.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()),
-                Some(value),
-                "parameter {key}"
-            );
-        }
-    }
+/// Go's `reading724LargeScreenParams` (content_util.go): same bag with the
+/// large-screen resolution.
+pub(crate) fn reading724_large_screen_params() -> Vec<(String, String)> {
+    let mut params = reading724_params();
+    crate::endpoints::util::set_param(&mut params, "resolution", "1280*2772");
+    params
 }

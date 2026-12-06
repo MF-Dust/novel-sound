@@ -49,15 +49,6 @@ pub fn keystream() -> &'static [u8] {
     KS.get_or_init(|| STANDARD.decode(KS_B64.as_bytes()).unwrap_or_default())
 }
 
-/// 当前毫秒时间戳（13 位十进制字符串）。
-pub fn now_ms() -> String {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
-        .to_string()
-}
-
 /// JS `encodeURIComponent` 等价实现。
 ///
 /// 已知不确定性：源脚本调用的是宿主 `native.urlencode`，其精确字符集无法从

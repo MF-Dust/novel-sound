@@ -53,20 +53,6 @@ pub fn argus_query_hash(query: &str) -> [u8; 6] {
     sm3_prefix6(query.as_bytes())
 }
 
-/// `encryptEncPb($data, $length)` with `length = len(data) + 8`.
-pub fn argus_encrypt_enc_pb(data: &[u8], length: usize) -> Vec<u8> {
-    let mut buf = vec![0u8; length];
-    let n = data.len().min(length);
-    buf[..n].copy_from_slice(&data[..n]);
-    let xor_key = &data[..8];
-    for i in 8..length {
-        let src = if i < data.len() { data[i] } else { 0 };
-        buf[i] = src ^ xor_key[i % 8];
-    }
-    buf.reverse();
-    buf
-}
-
 fn simon_key_list() -> [u64; 4] {
     let key = sign_key();
     let mut out = [0u64; 4];
@@ -97,22 +83,6 @@ fn simon_encrypt_padded(protobuf: &[u8]) -> Vec<u8> {
 fn pkcs7_align(data: &mut Vec<u8>) {
     let pad_len = 16 - (data.len() % 16);
     data.extend(std::iter::repeat_n(pad_len as u8, pad_len));
-}
-
-/// Legacy (PHP 55 / SignatureManager) encryption path.
-pub fn argus_encrypt(bean: &ProtoBuf) -> String {
-    let mut protobuf = bean.to_buf();
-    pkcs7_align(&mut protobuf);
-    let new_len = protobuf.len();
-
-    let enc_pb = simon_encrypt_padded(&protobuf);
-    let mut b_buffer = argus_encrypt_enc_pb(&enc_pb, new_len + 8);
-    b_buffer.push(b'a');
-    b_buffer.push(b'o');
-
-    pkcs7_align(&mut b_buffer);
-    let out = aes_cbc_encrypt(&b_buffer, aes_key(), aes_iv());
-    base64::engine::general_purpose::STANDARD.encode(out)
 }
 
 const ARGUS_551_PREFIX: [u8; 2] = [0xf2, 0x81];
@@ -148,13 +118,6 @@ pub fn argus_encrypt_551(bean: &ProtoBuf) -> String {
     base64::engine::general_purpose::STANDARD.encode(raw)
 }
 
-/// Bean layout selector for x-argus.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ArgusBeanStyle {
-    /// Current layout: fields 8-11 plus the 551 framing.
-    ArgusBean551,
-}
-
 /// Runtime inputs for building the x-argus bean.
 #[derive(Debug, Clone)]
 pub struct ArgusParams {
@@ -166,7 +129,6 @@ pub struct ArgusParams {
     pub device_id: String,
     /// Written to bean field 16 when non-empty.
     pub install_id: String,
-    pub style: ArgusBeanStyle,
     pub rand_field: i32,
 }
 
@@ -194,14 +156,10 @@ pub fn argus_get_sign(p: &ArgusParams) -> String {
         7,
         &crate::sign::query_param(&p.query_string, "version_name").unwrap_or_default(),
     );
-    match p.style {
-        ArgusBeanStyle::ArgusBean551 => {
-            bean.put_utf8(8, "v04.04.05-ov-android");
-            bean.put_varint(9, 134_744_640);
-            bean.put_bytes(10, &[0u8; 8]);
-            bean.put_varint(11, 0);
-        }
-    }
+    bean.put_utf8(8, "v04.04.05-ov-android");
+    bean.put_varint(9, 134_744_640);
+    bean.put_bytes(10, &[0u8; 8]);
+    bean.put_varint(11, 0);
     bean.put_varint(12, p.timestamp << 1);
     bean.put_bytes(13, &argus_body_hash(&p.stub_hex));
     bean.put_bytes(14, &argus_query_hash(&p.query_string));
@@ -225,9 +183,5 @@ pub fn argus_get_sign(p: &ArgusParams) -> String {
 
     bean.put_varint(25, 2);
 
-    if p.style == ArgusBeanStyle::ArgusBean551 {
-        argus_encrypt_551(&bean)
-    } else {
-        argus_encrypt(&bean)
-    }
+    argus_encrypt_551(&bean)
 }

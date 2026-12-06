@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
 import '../../models/shuqi_book.dart';
-import '../../services/app_style_tokens.dart';
 import '../home/home_media_card.dart';
 import '../media_card.dart';
 import '../wenku/wenku_archive.dart';
@@ -42,7 +41,6 @@ class SearchNovelRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final style = AppStyleTokens.of(context);
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     return Semantics(
       button: true,
@@ -50,9 +48,7 @@ class SearchNovelRow extends StatelessWidget {
       child: JellyTapSurface(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(
-            vertical: style.isClassic ? style.entryGap : 13,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(color: Theme.of(context).dividerColor),
@@ -61,7 +57,7 @@ class SearchNovelRow extends StatelessWidget {
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(style.coverRadius),
+                borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
                 child: SizedBox(
                   width: 56,
                   height: 76,
@@ -71,15 +67,13 @@ class SearchNovelRow extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(width: style.isClassic ? style.panelPadding : 15),
+              const SizedBox(width: 15),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (style.showDecorativeCodes) ...[
-                      ArchiveCode(_fileCode(item)),
-                      const SizedBox(height: 4),
-                    ],
+                    ArchiveCode(_fileCode(item)),
+                    const SizedBox(height: 4),
                     Text(
                       item.title,
                       maxLines: 2,
@@ -92,10 +86,7 @@ class SearchNovelRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      joinMetaSegments([
-                        shuqiMarker(item, isClassic: style.isClassic) ?? '',
-                        searchMediaMeta(item),
-                      ]),
+                      searchMediaMeta(item),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -130,7 +121,6 @@ class SearchBookGridTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final style = AppStyleTokens.of(context);
     return Semantics(
       button: true,
       label: item.title,
@@ -146,7 +136,7 @@ class SearchBookGridTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(style.coverRadius),
+                  borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
                   child: SizedBox(
                     height: coverHeight,
                     child: StoryCover(
@@ -168,10 +158,7 @@ class SearchBookGridTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  joinMetaSegments([
-                    shuqiMarker(item, isClassic: style.isClassic) ?? '',
-                    searchMediaMeta(item),
-                  ]),
+                  searchMediaMeta(item),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

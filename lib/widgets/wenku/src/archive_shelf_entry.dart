@@ -90,12 +90,6 @@ class ArchiveShelfEntry {
   /// The narrow caption's second line. Always carries reading progress.
   String get detailLine => chapterLabel ?? subtitleLine;
 
-  /// Badges for the cover face: update/cache state, then the source label.
-  List<String> get coverBadges => [
-    if (updated) '更新' else if (cached) '缓存',
-    if (sourceLabel case final label? when label.isNotEmpty) label,
-  ];
-
   /// FQ-/SQ- file code, matching the search result tiles' convention.
   String get fileCode {
     final prefix = item.source == 'shuqi' ? 'SQ' : 'FQ';

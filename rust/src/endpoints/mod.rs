@@ -98,7 +98,6 @@ pub struct Ctx {
     pub up: Arc<UpstreamClient>,
     pub pool: Arc<DevicePool>,
     pub cfg: Arc<Config>,
-    pub src_dir: String,
     pub filters: Arc<FilterManager>,
 }
 

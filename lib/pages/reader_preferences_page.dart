@@ -285,7 +285,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
 
   @override
   Widget build(BuildContext context) {
-    return AppFeaturePage(
+    return ArchiveFeaturePage(
       title: '小说阅读器',
       code: 'READING / APPEARANCE',
       child: ReaderSettingsTheme(

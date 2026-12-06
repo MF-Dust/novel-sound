@@ -15,9 +15,6 @@ class DetailSectionHeader extends StatelessWidget {
   final String title;
   final Widget? action;
 
-  /// Gap between the header and the content below (mockup default 10).
-  final double bottomGap;
-
   /// Overrides the default 16dp gutter + 20dp top gap. Callers that already
   /// own the horizontal gutter (a `flush` block, a nested panel) pass their own
   /// padding instead of stacking a second one.
@@ -27,7 +24,6 @@ class DetailSectionHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.action,
-    this.bottomGap = 10,
     this.padding,
   });
 
@@ -37,11 +33,11 @@ class DetailSectionHeader extends StatelessWidget {
     return Padding(
       padding:
           padding ??
-          EdgeInsets.fromLTRB(
+          const EdgeInsets.fromLTRB(
             homeGutter,
             homeSectionGap,
             homeGutter,
-            bottomGap,
+            10,
           ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

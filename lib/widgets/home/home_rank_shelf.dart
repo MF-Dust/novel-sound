@@ -10,7 +10,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/book_detail.dart' show formatCounter;
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/poster_cache.dart';
 import 'home_archive.dart';
 import 'home_cover_gradient.dart';
@@ -153,7 +152,6 @@ class HomeRankShelf extends StatefulWidget {
     required this.books,
     required this.onOpen,
     this.stepped = false,
-    this.flat = false,
   });
 
   final List<MediaItem> books;
@@ -161,12 +159,6 @@ class HomeRankShelf extends StatefulWidget {
 
   /// 墨水屏 / 减少动效：不做连续波动，按整本切换。
   final bool stepped;
-
-  /// 强制使用平面封面轨道（测试和低性能设备的显式入口）。
-  ///
-  /// 运行时探针判定设备吃力时会自动把 [degraded] 置位，之后所有书架都走
-  /// 平面轨道；这里给测试和外部降级留一个人工开关。
-  final bool flat;
 
   /// 本进程是否已因帧耗时过高降级到平面轨道。
   ///
@@ -245,7 +237,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
   @override
   void initState() {
     super.initState();
-    _flat = widget.flat || HomeRankShelf.degraded;
+    _flat = HomeRankShelf.degraded;
     _scroll.addListener(_onScroll);
     _flatScroll.addListener(_onFlatScroll);
     _startProbe();
@@ -261,9 +253,6 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
   @override
   void didUpdateWidget(covariant HomeRankShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.flat && !_flat) {
-      _switchToFlat();
-    }
     if (!_sameBooks(oldWidget.books, widget.books)) {
       // 换榜才回到第一本；同一批书的父级重建不能冲掉当前名次。
       _focus = 0;
@@ -509,9 +498,6 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                                   volumes: volumes,
                                   geometry: geometry,
                                   palette: palette,
-                                  coverRadius: AppStyleTokens.of(
-                                    context,
-                                  ).coverRadius,
                                   stepped: widget.stepped,
                                 ),
                               ),
@@ -567,7 +553,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     _ShelfGeometry geometry,
   ) {
     final index = _focus.clamp(0, books.length - 1);
-    final coverRadius = AppStyleTokens.of(context).coverRadius;
+    const coverRadius = homeCoverRadius;
     final innerWidth = math.max(1.0, geometry.width - 32);
     const gap = 12.0;
     final pitch = geometry.flatCover + gap;
@@ -772,9 +758,7 @@ class _InfoRow extends StatelessWidget {
       child: HomePressable(
         onTap: onOpen,
         semanticLabel: '打开 ${book.title}',
-        borderRadius: BorderRadius.circular(
-          AppStyleTokens.of(context).panelRadius,
-        ),
+        borderRadius: BorderRadius.circular(homePanelRadius),
         child: SizedBox(
           height: heightFor(MediaQuery.textScalerOf(context)),
           child: Padding(
@@ -1032,7 +1016,6 @@ class _ShelfPainter extends CustomPainter {
     required this.volumes,
     required this.geometry,
     required this.palette,
-    required this.coverRadius,
     required this.stepped,
   }) : super(repaint: controller);
 
@@ -1041,7 +1024,6 @@ class _ShelfPainter extends CustomPainter {
   final List<_Volume> volumes;
   final _ShelfGeometry geometry;
   final HomePalette palette;
-  final double coverRadius;
   final bool stepped;
 
   @override
@@ -1163,13 +1145,11 @@ class _ShelfPainter extends CustomPainter {
     );
     volume.rank.paint(canvas, Offset(centreX - volume.rank.width / 2, y + 7));
 
-    if (!palette.isClassic) {
-      final circle = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = palette.muted;
-      canvas.drawCircle(Offset(centreX, y + g.bodyHeight - 12), 2.2, circle);
-    }
+    final circle = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..color = palette.muted;
+    canvas.drawCircle(Offset(centreX, y + g.bodyHeight - 12), 2.2, circle);
   }
 
   /// 抽出后露出的侧封：有图就画图（斜切进侧面的平行四边形），没有就退到
@@ -1207,11 +1187,6 @@ class _ShelfPainter extends CustomPainter {
       g.bodyHeight - 46,
     );
     canvas.save();
-    if (palette.isClassic) {
-      canvas.clipRRect(
-        RRect.fromRectAndRadius(art, Radius.circular(coverRadius)),
-      );
-    }
     final image = volume.image;
     if (image != null) {
       canvas.drawImageRect(
@@ -1259,9 +1234,7 @@ class _ShelfPainter extends CustomPainter {
     }
     canvas.restore();
     volume.sideRank.paint(canvas, Offset(margin, 7));
-    if (!palette.isClassic) {
-      volume.sideRk.paint(canvas, Offset(margin, g.bodyHeight - 18));
-    }
+    volume.sideRk.paint(canvas, Offset(margin, g.bodyHeight - 18));
     canvas.restore();
     canvas.restore();
   }

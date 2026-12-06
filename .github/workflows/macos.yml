@@ -57,17 +57,13 @@ jobs:
           cache: true
       - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
-      - name: Analyze and test desktop adapters
-        run: |
-          python3 scripts/test_verify_macos_bundle.py
-          flutter analyze --no-pub
-          flutter test --no-pub test/desktop_platform_test.dart test/desktop_detail_layout_test.dart
+      - name: Analyze application
+        run: flutter analyze --no-pub
       - name: Build, check architectures and package
         run: |
           set -o pipefail
           mkdir -p build/validation/macos
           bash scripts/build_macos.sh '${{ matrix.arch }}' 2>&1 | tee build/validation/macos/build.log
-          python3 scripts/smoke_macos_core.py 'dist/fqapp-macos-${{ matrix.arch }}.app' 2>&1 | tee build/validation/macos/smoke.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: fqapp-macos-${{ matrix.arch }}

@@ -39,19 +39,6 @@ class JoinedReaderChapter {
   /// Travels with the content/layout so adopting a neighbor also adopts its
   /// chapter-specific snapshot, rather than reusing the previously read one.
   final AiChapterView? aiView;
-
-  JoinedReaderChapter withLayout(ReaderChapterLayout value) =>
-      JoinedReaderChapter(
-        text,
-        content,
-        replacement,
-        value,
-        ideas: ideas,
-        underlines: underlines,
-        rangeUnderlines: rangeUnderlines,
-        displayRevision: displayRevision,
-        aiView: aiView,
-      );
 }
 
 class JoinedReaderPosition {

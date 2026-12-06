@@ -12,20 +12,14 @@ use regex::Regex;
 use serde_json::{json, Value};
 
 use crate::endpoints::base::{
-    dragon_read_headers, dragon_read_json_headers, reading724_query, Upstream, UpstreamMode,
-    UpstreamRequestSpec, HOST_FQNOVEL, HOST_NOVEL_SNSSDK, UA_ANDROID_BROWSER,
+    dragon_read_headers, dragon_read_json_headers, reading724_large_screen_params,
+    reading724_query, Upstream, UpstreamMode, UpstreamRequestSpec, HOST_FQNOVEL, HOST_NOVEL_SNSSDK,
+    UA_ANDROID_BROWSER,
 };
 use crate::endpoints::util::{clean_item_ids, default_val, go_query_escape, user_agent_headers};
 use crate::endpoints::{Ctx, Params, Server};
 use crate::error::{ApiError, ApiResult};
 use crate::sign::abogus::generate_a_bogus;
-
-/// Go's `reading724LargeScreenParams` (content_util.go).
-fn reading724_large_screen_params() -> Vec<(String, String)> {
-    let mut p = reading724_query();
-    p.set("resolution", "1280*2772");
-    p.to_pairs()
-}
 
 // -------------------------------------------------------------------------
 // book_detail_legacy

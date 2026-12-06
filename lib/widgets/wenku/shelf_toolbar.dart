@@ -1,6 +1,5 @@
 // Ported from Wenku8_Flutter (revision ebcd7f1):
 //   lib/library_toolbar.dart            -> ShelfToolbar (LibraryToolbar)
-//   lib/book_collection_region_toolbar.dart -> ShelfRegionToolbar
 //   lib/pages.dart (today-reading pill) -> ShelfTodayReadingPill
 //
 // Mechanical substitutions for dependencies fqapp does not carry:
@@ -20,8 +19,6 @@
 // fqapp additions:
 // - `ShelfToolbar.leading` hosts the page's today-reading pill without
 //   changing the upstream category/count/filter/view lanes.
-// - `ShelfRegionToolbar.trailing`/`below` replace the upstream `onLayout`
-//   button; the page owns whatever extra action it needs.
 // - `ShelfTodayReadingPill` is the archive-styled replacement for the page's
 //   old HomeChip pill (same text, e-ink keeps a black outline).
 
@@ -30,7 +27,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_icons.dart';
 import 'wenku_loading.dart';
@@ -179,70 +175,6 @@ class ShelfToolbar extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A region's controls stay beside the books they affect, using the same
-/// category, filter and view hit areas as the shelf toolbar.
-class ShelfRegionToolbar extends StatelessWidget {
-  const ShelfRegionToolbar({
-    super.key,
-    required this.title,
-    required this.category,
-    required this.count,
-    this.onCategory,
-    this.onFilter,
-    this.onView,
-    this.code = 'COLLECTION / REGION',
-    this.subtitle = '',
-    this.activeFilters = 0,
-    this.categoryKey,
-    this.filterKey,
-    this.viewKey,
-    this.trailing,
-    this.below,
-    this.loading = false,
-    this.showCategory = true,
-    this.showFilter = true,
-    this.showView = true,
-  });
-  final String title, code, subtitle, category;
-  final int count, activeFilters;
-  final VoidCallback? onCategory, onFilter, onView;
-  final Key? categoryKey, filterKey, viewKey;
-  final Widget? trailing, below;
-  final bool loading, showCategory, showFilter, showView;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: ArchiveSection(title: title, code: code, subtitle: subtitle),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-        ],
-      ),
-      const SizedBox(height: 12),
-      ShelfToolbar(
-        category: category,
-        count: count,
-        onCategory: onCategory,
-        onFilter: onFilter,
-        onView: onView,
-        categoryKey: categoryKey,
-        filterKey: filterKey,
-        viewKey: viewKey,
-        loading: loading,
-        activeFilters: activeFilters,
-        showCategory: showCategory,
-        showFilter: showFilter,
-        showView: showView,
-      ),
-      if (below != null) ...[const SizedBox(height: 10), below!],
-    ],
-  );
 }
 
 /// The archive-styled "今日已读 N 分钟" pill.

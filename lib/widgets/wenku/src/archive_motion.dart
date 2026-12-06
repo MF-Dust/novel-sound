@@ -100,8 +100,6 @@ abstract class _ArchiveAnimatedRender extends RenderProxyBox {
 
   Animation<double> _animation;
   Animation<double> get animation => _animation;
-  int debugLayoutCount = 0;
-  int debugPaintCount = 0;
 
   void tick() {
     markNeedsPaint();
@@ -115,13 +113,6 @@ abstract class _ArchiveAnimatedRender extends RenderProxyBox {
     if (attached) _animation.addListener(tick);
   }
 
-  void recordPaint() {
-    assert(() {
-      debugPaintCount++;
-      return true;
-    }());
-  }
-
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
@@ -132,15 +123,6 @@ abstract class _ArchiveAnimatedRender extends RenderProxyBox {
   void detach() {
     _animation.removeListener(tick);
     super.detach();
-  }
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    assert(() {
-      debugLayoutCount++;
-      return true;
-    }());
   }
 }
 
@@ -215,7 +197,6 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    recordPaint();
     if (child == null || size.isEmpty || progress == 0) return;
     if (progress == 1) {
       _clipLayer.layer = null;
@@ -379,7 +360,6 @@ class ArchivePlaneRender extends _ArchiveAnimatedRender {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    recordPaint();
     if (child == null || size.isEmpty) return;
     if (_kind != ArchivePlaneKind.outgoing && progress == 0) return;
     if (_kind != ArchivePlaneKind.outgoing && progress == 1) {

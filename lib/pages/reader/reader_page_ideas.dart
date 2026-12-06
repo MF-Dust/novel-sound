@@ -6,14 +6,13 @@ extension _ReaderPageIdeas on _ReaderPageState {
   /// reader fully usable with the段评 action hidden.
   Future<void> _loadIdeas(Chapter chapter, int generation) async {
     if (widget.localOnly) return;
-    final loader = widget.ideasLoader;
-    if (loader == null && widget.chapterCache != null) {
+    if (widget.chapterCache != null) {
       // An injected cache means the caller drives its own data; do not reach
       // for the network behind its back.
       return;
     }
     try {
-      final ideas = await (loader ?? _defaultIdeas)(chapter.itemId);
+      final ideas = await _defaultIdeas(chapter.itemId);
       if (!mounted || generation != _loadGeneration) return;
       if (chapter.itemId != widget.chapters[_index].itemId) return;
       final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
@@ -111,18 +110,12 @@ extension _ReaderPageIdeas on _ReaderPageState {
             preset: _effectivePreset,
             // Each bubble opens only that paragraph's comments.
             initialParaIndex: focusParaIndex,
-            loadComments: (paragraph, cursor) async {
-              final resolver = widget.commentResolver;
-              if (resolver != null) {
-                return resolver(chapter.itemId, paragraph, cursor);
-              }
-              return _defaultComments(
-                chapter,
-                paragraph,
-                ideaSnapshot.itemVersion,
-                cursor,
-              );
-            },
+            loadComments: (paragraph, cursor) => _defaultComments(
+              chapter,
+              paragraph,
+              ideaSnapshot.itemVersion,
+              cursor,
+            ),
             // 回复按需展开（issue #95）。与段评正文同一套「注入即离线」
             // 约定：调用方自己提供数据时不接网络，也就不给可点的回复入口。
             replyLoader: _ideasReplyLoader(),
@@ -148,7 +141,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
     }
   }
 
-  /// Default idea fetch and comment resolution; see [ReaderPage.ideasLoader].
+  /// Default idea fetch and comment resolution.
   Future<ChapterIdeas> _defaultIdeas(String itemId) =>
       ApiClient.instance.chapterIdeas(itemId);
 
@@ -178,9 +171,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
   /// cache was injected (both mark an offline caller), which keeps the reply
   /// counter a plain read-only number for them.
   Future<CommentReplyPage> Function(String commentId)? _ideasReplyLoader() {
-    if (widget.commentResolver != null ||
-        widget.ideasLoader != null ||
-        widget.chapterCache != null) {
+    if (widget.chapterCache != null) {
       return null;
     }
     if (widget.bookId.isEmpty) return null;

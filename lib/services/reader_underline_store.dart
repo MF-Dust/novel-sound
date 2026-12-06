@@ -190,19 +190,18 @@ class ReaderRangeUnderline {
 /// paragraph), and a paragraph's id wins over its ordinal because titles and
 /// pictures can shift the ordinal between parses.
 class ReaderUnderlineStore {
-  ReaderUnderlineStore({HiveInterface? hive, this.maxEntries = 2000})
-    : _hive = hive ?? Hive;
+  ReaderUnderlineStore._();
 
-  static final ReaderUnderlineStore instance = ReaderUnderlineStore();
+  static final ReaderUnderlineStore instance = ReaderUnderlineStore._();
   static const _boxName = 'reader_underlines_v1';
+  static const int maxEntries = 2000;
 
   /// Set once Hive has a directory (app bootstrap). Widget tests that never
   /// call Hive.initFlutter() leave this false, so nothing touches a box that
   /// cannot be opened yet.
   static bool hiveReady = false;
 
-  final HiveInterface _hive;
-  final int maxEntries;
+  final HiveInterface _hive = Hive;
   final ValueNotifier<int> changes = ValueNotifier(0);
 
   Future<Box<dynamic>>? _opening;

@@ -225,10 +225,6 @@ class AudioRealSubtitle extends StatelessWidget {
   /// 固定行高：16sp 正文 + 上下各 10dp 内边距 ≈ 40dp。
   static const double rowHeight = AudioSubtitleScroller.realRowHeight;
 
-  /// 当前句字号。
-  static const double currentFontSize =
-      AudioSubtitleScroller.realCurrentFontSize;
-
   /// 「展开」距右、距底（样稿）。
   static const double expandRight = 20;
   static const double expandBottom = 6;

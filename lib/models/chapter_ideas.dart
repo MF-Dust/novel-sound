@@ -59,9 +59,6 @@ class ParagraphIdeas {
       ? ParagraphBubbleVariant.users
       : ParagraphBubbleVariant.plain;
 
-  /// Count for one channel, or 0 when the upstream did not report it.
-  int countForChannel(int channel) => channelCounts[channel] ?? 0;
-
   /// Whether the reader should draw an in-text bubble for this paragraph.
   ///
   /// Any paragraph with ideas gets one. The official client also carries a
@@ -75,10 +72,6 @@ class ParagraphIdeas {
   ///
   /// See .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
   bool get showsBubble => hasIdeas;
-
-  /// The `bubble_data` key the official gate reads. Kept for reference so the
-  /// channel semantics stay documented next to the decision.
-  static const bubbleGateChannel = 3;
 }
 
 /// Every paragraph idea bucket for one chapter.

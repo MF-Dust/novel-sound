@@ -177,9 +177,6 @@ dependencies {
     // action buttons stay hidden until the user expands it, and the app never shows
     // up in the system media controls (Quick Settings card, lock screen, headset keys).
     implementation("androidx.media:media:1.7.0")
-
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito:mockito-core:5.23.0")
 }
 
 flutter {

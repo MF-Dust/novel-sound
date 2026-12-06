@@ -11,7 +11,9 @@ use crate::endpoints::{Ctx, Params};
 use crate::error::{ApiError, ApiResult};
 use crate::upstream::shuqi as proto;
 
-use super::common::{as_i64, browser_headers, get_text, plain, post_enc, resolve_book_id};
+use super::common::{
+    as_i64, browser_headers, get_text, plain, post_enc, resolve_book_id, whitespace_regex,
+};
 
 /// 目录递推的章数上限：`chapterTotalNum` 完全来自上游，异常值不能直接变成
 /// 一个巨型数组。真实长篇到两万章已经极端。
@@ -35,11 +37,6 @@ fn toc_inline_tag_regex() -> &'static Regex {
 fn any_tag_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r"<[^>]*>").expect("any tag regex"))
-}
-
-fn whitespace_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\s+").expect("whitespace regex"))
 }
 
 /// 章名前的 "1001." / "1001、" 序号前缀。

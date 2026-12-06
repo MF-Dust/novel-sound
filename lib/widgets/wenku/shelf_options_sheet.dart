@@ -209,12 +209,6 @@ class ShelfFilterOptions extends StatelessWidget {
     required this.onSort,
     required this.onReading,
     required this.onSource,
-    this.sourceOptions = const {
-      'all': '全部',
-      'local': '本地导入',
-      'cached': '已缓存',
-      'online': '在线收藏',
-    },
     this.cachedAvailable = true,
   });
   final ShelfSort sort;
@@ -223,7 +217,6 @@ class ShelfFilterOptions extends StatelessWidget {
   final ValueChanged<ShelfSort> onSort;
   final ValueChanged<ShelfReadingFilter> onReading;
   final ValueChanged<ShelfSourceFilter> onSource;
-  final Map<String, String> sourceOptions;
 
   /// False while the offline-cache scan is running: the cached option stays
   /// visible but cannot be chosen.
@@ -231,11 +224,12 @@ class ShelfFilterOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sources = <ShelfSourceFilter, String>{};
-    for (final entry in sourceOptions.entries) {
-      final value = ShelfSourceFilter.tryParse(entry.key);
-      if (value != null) sources[value] = entry.value;
-    }
+    const sources = <ShelfSourceFilter, String>{
+      ShelfSourceFilter.all: '全部',
+      ShelfSourceFilter.local: '本地导入',
+      ShelfSourceFilter.cached: '已缓存',
+      ShelfSourceFilter.online: '在线收藏',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -254,18 +248,17 @@ class ShelfFilterOptions extends StatelessWidget {
           optionName: (value) => value.storageValue,
           onChanged: onReading,
         ),
-        if (sources.isNotEmpty)
-          GlassChoiceGroup<ShelfSourceFilter>(
-            name: 'shelf-filter-source',
-            label: '书籍来源',
-            value: source,
-            options: sources,
-            optionName: (value) => value.storageValue,
-            disabledOptions: cachedAvailable
-                ? const {}
-                : const {ShelfSourceFilter.cached},
-            onChanged: onSource,
-          ),
+        GlassChoiceGroup<ShelfSourceFilter>(
+          name: 'shelf-filter-source',
+          label: '书籍来源',
+          value: source,
+          options: sources,
+          optionName: (value) => value.storageValue,
+          disabledOptions: cachedAvailable
+              ? const {}
+              : const {ShelfSourceFilter.cached},
+          onChanged: onSource,
+        ),
         GlassChoiceGroup<ShelfSort>(
           name: 'shelf-filter-sort',
           label: '排列顺序',

@@ -21,11 +21,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_ui/app_ui_scope.dart';
-import '../home/home_design.dart';
 import '../wenku/wenku_ui.dart';
-import 'classic_settings_icons.dart';
-import 'settings_widgets.dart';
 
 /// Upstream `ContentPanel` with the settings-section dividers between rows.
 class SettingsPanel extends StatelessWidget {
@@ -78,25 +74,6 @@ class SettingsToggleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final change = onChanged;
-    if (AppUiScope.isClassic(context)) {
-      void toggle(bool next) {
-        if (change != null) unawaited(Future<void>.sync(() => change(next)));
-      }
-
-      return SettingsRow(
-        icon: classicSettingsIcon(title, icon),
-        iconTile: true,
-        title: title,
-        subtitle: description,
-        showChevron: false,
-        onTap: change == null ? null : () => toggle(!value),
-        trailing: SettingsSwitch(
-          value: value,
-          semanticLabel: title,
-          onChanged: change == null ? null : toggle,
-        ),
-      );
-    }
     return JellyTapSurface(
       onTap: change == null ? null : () => change(!value),
       child: Column(
@@ -159,16 +136,6 @@ class SettingsLinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      return SettingsRow(
-        icon: classicSettingsIcon(title, icon),
-        iconTile: true,
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing,
-        onTap: onTap,
-      );
-    }
     return JellyTapSurface(
       onTap: onTap,
       child: Padding(
@@ -211,8 +178,7 @@ class SettingsLinkRow extends StatelessWidget {
 
 /// Secondary copy under a settings panel.
 ///
-/// Classic uses the muted home ink from f329399; archive keeps the archive
-/// supporting style. [emphasis] promotes a warning line to the main ink colour.
+/// [emphasis] promotes a warning line to the main ink colour.
 class SettingsHint extends StatelessWidget {
   const SettingsHint(
     this.text, {
@@ -226,17 +192,6 @@ class SettingsHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppUiScope.isClassic(context)) {
-      final palette = HomePalette.of(context);
-      return Text(
-        text,
-        style: TextStyle(
-          fontSize: fontSize,
-          height: 1.6,
-          color: emphasis ? palette.ink : palette.muted,
-        ),
-      );
-    }
     return AppText(
       text,
       style: TextStyle(

@@ -4,13 +4,12 @@ import '../secure_key_provider.dart';
 /// API keys live only in platform secure storage. The settings box stores a
 /// random `credentialRef`; backups and logs never contain this value.
 class AiCredentialStore {
-  AiCredentialStore({SecureKeyStorage? storage})
-    : _storage = storage ?? defaultSecureKeyStorage();
+  AiCredentialStore._();
 
-  static final instance = AiCredentialStore();
+  static final instance = AiCredentialStore._();
   static const _prefix = 'fqapp_ai_credential_';
 
-  final SecureKeyStorage _storage;
+  final SecureKeyStorage _storage = defaultSecureKeyStorage();
 
   String _key(String ref) => '$_prefix$ref';
 

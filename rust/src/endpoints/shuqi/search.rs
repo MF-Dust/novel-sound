@@ -104,7 +104,7 @@ pub(super) fn handle_search<'a>(
         if key.is_empty() {
             return Err(ApiError::BadRequest("missing key parameter".into()));
         }
-        let ts = proto::now_ms();
+        let ts = crate::timeutil::now_millis().to_string();
         // 注意：`page` 是模块名常量，不是页码 —— 书旗搜索不支持分页。
         let payload = post_enc(
             ctx,

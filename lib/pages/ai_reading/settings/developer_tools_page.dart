@@ -19,8 +19,7 @@ import 'ai_sandbox_widgets.dart';
 import 'ai_settings_widgets.dart';
 
 class DeveloperToolsPage extends StatefulWidget {
-  const DeveloperToolsPage({super.key, this.coordinator});
-  final AiCoordinator? coordinator;
+  const DeveloperToolsPage({super.key});
   @override
   State<DeveloperToolsPage> createState() => _DeveloperToolsPageState();
 }
@@ -158,7 +157,7 @@ class _DeveloperToolsPageState extends State<DeveloperToolsPage> {
       await AiReadingController.instance.init();
       if (!mounted || cancel.isCompleted) return;
       Future<AiTaskResult> attempt({bool confirmed = false}) =>
-          (widget.coordinator ?? AiCoordinator.instance).runFormal(
+          AiCoordinator.instance.runFormal(
             bookId: _bookId,
             chapterId: 'sample',
             chapterTitle: '',
@@ -297,7 +296,7 @@ class _DeveloperToolsPageState extends State<DeveloperToolsPage> {
             ? _request?.settings.modelId
             : _settings.global.modelId;
         final progress = _progress;
-        return AppFeaturePage(
+        return ArchiveFeaturePage(
           title: 'AI 测试台',
           code: 'AI / SANDBOX',
           actions: [

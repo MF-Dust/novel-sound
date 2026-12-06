@@ -54,10 +54,6 @@ pub fn java_big_int_bytes(n: &BigUint) -> Vec<u8> {
     }
 }
 
-pub fn pkcs7_pad_to(data: &[u8], block: usize) -> Vec<u8> {
-    crate::crypto::pkcs7_pad(data, block)
-}
-
 /// base64 "rCXGfd2POMGzeiNIgo4iLg=="
 pub fn dh_req_key() -> Vec<u8> {
     base64::engine::general_purpose::STANDARD
@@ -74,7 +70,7 @@ pub fn generate_y() -> Result<(String, DHState), String> {
     let a_bytes = java_big_int_bytes(&big_a);
 
     let iv: [u8; 16] = rand::Rng::gen(&mut rng);
-    let padded = pkcs7_pad_to(&a_bytes, 16);
+    let padded = crate::crypto::pkcs7_pad(&a_bytes, 16);
     let key = dh_req_key();
     let ct = crate::crypto::aes_cbc_encrypt(&padded, &key, &iv);
 

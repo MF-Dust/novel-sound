@@ -20,10 +20,6 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../services/app_style_tokens.dart';
-import '../widgets/settings/classic_settings_icons.dart';
-import '../widgets/settings/settings_widgets.dart';
-
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/wenku/wenku_ui.dart';
@@ -66,7 +62,6 @@ class SettingsItem {
   final String title;
   final String? subtitle;
   final Widget? trailing;
-  final Widget Function(BuildContext context)? trailingBuilder;
   final void Function(BuildContext context, StateSetter setState)? onTap;
 
   /// Full-width custom row (e.g. an upstream `GlassSettingMenu`). When set,
@@ -78,7 +73,6 @@ class SettingsItem {
     required this.title,
     this.subtitle,
     this.trailing,
-    this.trailingBuilder,
     this.onTap,
     this.rowBuilder,
   });
@@ -125,21 +119,6 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
   @override
   Widget build(BuildContext context) {
     final items = widget.itemsBuilder?.call(context) ?? widget.items;
-    if (AppStyleTokens.of(context).isClassic) {
-      return SettingsScaffold(
-        title: widget.title,
-        showBack: Navigator.of(context).canPop(),
-        body: ListView(
-          key: PageStorageKey('settings-category-classic-${widget.title}'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            SettingsGroupCard(
-              children: [for (final item in items) _buildItem(item)],
-            ),
-          ],
-        ),
-      );
-    }
     return SettingsArchivePage(
       title: widget.title,
       code: widget.code ?? settingsCategoryCode(widget.title),
@@ -169,22 +148,11 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
   Widget _buildItem(SettingsItem item) {
     final rowBuilder = item.rowBuilder;
     if (rowBuilder != null) return rowBuilder(context);
-    final trailing = item.trailingBuilder?.call(context) ?? item.trailing;
-    if (AppStyleTokens.of(context).isClassic) {
-      return SettingsRow(
-        icon: classicSettingsIcon(item.title, item.icon),
-        iconTile: true,
-        title: item.title,
-        subtitle: item.subtitle,
-        trailing: trailing,
-        onTap: item.onTap == null ? null : () => item.onTap!(context, setState),
-      );
-    }
     return SettingsLinkRow(
       icon: item.icon,
       title: item.title,
       subtitle: item.subtitle,
-      trailing: trailing,
+      trailing: item.trailing,
       onTap: item.onTap == null ? null : () => item.onTap!(context, setState),
     );
   }

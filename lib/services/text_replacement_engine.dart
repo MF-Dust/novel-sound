@@ -139,9 +139,9 @@ class TextReplacementResult {
 }
 
 class TextReplacementEngine {
-  TextReplacementEngine({this.timeout = const Duration(seconds: 1)});
-  static final instance = TextReplacementEngine();
-  final Duration timeout;
+  TextReplacementEngine._();
+  static final instance = TextReplacementEngine._();
+  static const Duration timeout = Duration(seconds: 1);
   final _cache = <String, TextReplacementResult>{};
 
   Future<void> validateRule(TextReplacementRule rule) => validateRules([rule]);

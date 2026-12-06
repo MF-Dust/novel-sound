@@ -2,7 +2,6 @@ import 'platform_channel.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class ReaderDeviceStatus {
@@ -185,10 +184,6 @@ class ReaderFonts {
   static int _nextFamily = 0;
   static int _loadedFamilies = 0;
 
-  /// Test seam: replaces the real file/FontLoader path in unit tests.
-  @visibleForTesting
-  static Future<void> Function(String path)? debugLoader;
-
   static Future<String?> load(String path) async {
     if (path.isEmpty) return null;
     final pending = _families[path];
@@ -233,11 +228,6 @@ class ReaderFonts {
 
   static Future<String> _load(String path) async {
     final family = 'ReaderImported${_nextFamily++}';
-    final debug = debugLoader;
-    if (debug != null) {
-      await debug(path);
-      return family;
-    }
     final file = File(path);
     final length = await file.length();
     if (length < 12 || length > 32 * 1024 * 1024) {
@@ -248,20 +238,5 @@ class ReaderFonts {
       ..addFont(Future.value(ByteData.sublistView(bytes)));
     await loader.load();
     return family;
-  }
-
-  @visibleForTesting
-  static int get debugLoadedFamilies => _loadedFamilies;
-
-  @visibleForTesting
-  static int get debugCachedPaths => _families.length;
-
-  @visibleForTesting
-  static void debugReset() {
-    _families.clear();
-    _order.clear();
-    _nextFamily = 0;
-    _loadedFamilies = 0;
-    debugLoader = null;
   }
 }

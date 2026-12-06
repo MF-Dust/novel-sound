@@ -15,7 +15,6 @@ import '../services/reader_bookmark_store.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
 import '../services/shuqi_reader_source.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_widgets.dart';
@@ -57,12 +56,10 @@ class MyNotesPage extends StatefulWidget {
     super.key,
     this.bookmarkStore,
     this.underlineStore,
-    this.cacheStore,
   });
 
   final ReaderBookmarkStore? bookmarkStore;
   final ReaderUnderlineStore? underlineStore;
-  final ChapterCacheStore? cacheStore;
 
   @override
   State<MyNotesPage> createState() => _MyNotesPageState();
@@ -73,8 +70,6 @@ class _MyNotesPageState extends State<MyNotesPage> {
       widget.bookmarkStore ?? ReaderBookmarkStore.instance;
   late final ReaderUnderlineStore _underlineStore =
       widget.underlineStore ?? ReaderUnderlineStore.instance;
-  late final ChapterCacheStore _cacheStore =
-      widget.cacheStore ?? ChapterCacheStore.instance;
 
   final _searchController = TextEditingController();
   _NotesFilter _filter = _NotesFilter.all;
@@ -170,7 +165,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
             item;
       }
       try {
-        final cached = await _cacheStore.books();
+        final cached = await ChapterCacheStore.instance.books();
         for (final summary in cached) {
           final book = summary.book;
           final shuqiId = shuqiBookIdFromReaderId(book.id);
@@ -284,10 +279,9 @@ class _MyNotesPageState extends State<MyNotesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
     final palette = HomePalette.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final muted = classic ? palette.muted : scheme.onSurfaceVariant;
+    final muted = scheme.onSurfaceVariant;
     final bookmarkCount = _notes.where((n) => n.isBookmark).length;
     final underlineCount = _notes.length - bookmarkCount;
     final filtered = _filteredNotes;
@@ -313,7 +307,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
       body = Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: classic ? 680 : 760),
+          constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
             key: const ValueKey('my-notes-list'),
             padding: featurePadding(context),
@@ -336,7 +330,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
                         ),
                   isDense: true,
                   filled: true,
-                  fillColor: classic ? palette.surface : scheme.surface,
+                  fillColor: scheme.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: palette.line),
@@ -377,7 +371,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: classic ? palette.ink : scheme.onSurface,
+                          color: scheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -397,7 +391,6 @@ class _MyNotesPageState extends State<MyNotesPage> {
                   _NoteCard(
                     note: filtered[i],
                     bookTitle: _bookItemFor(filtered[i].bookId).title,
-                    classic: classic,
                     onOpen: () => _openBook(filtered[i]),
                     onCopy: () => _copy(filtered[i]),
                     onDelete: () => _delete(filtered[i]),
@@ -421,7 +414,6 @@ class _NoteCard extends StatelessWidget {
   const _NoteCard({
     required this.note,
     required this.bookTitle,
-    required this.classic,
     required this.onOpen,
     required this.onCopy,
     required this.onDelete,
@@ -429,7 +421,6 @@ class _NoteCard extends StatelessWidget {
 
   final _NoteEntry note;
   final String bookTitle;
-  final bool classic;
   final VoidCallback onOpen;
   final VoidCallback onCopy;
   final VoidCallback onDelete;
@@ -438,8 +429,8 @@ class _NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final ink = classic ? palette.ink : scheme.onSurface;
-    final muted = classic ? palette.muted : scheme.onSurfaceVariant;
+    final ink = scheme.onSurface;
+    final muted = scheme.onSurfaceVariant;
     final date = _formatTimestamp(note.createdAt);
 
     final content = Column(
@@ -464,7 +455,7 @@ class _NoteCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: palette.eink
                     ? Colors.transparent
-                    : (classic ? palette.soft : scheme.primaryContainer),
+                    : scheme.primaryContainer,
                 border: palette.eink
                     ? Border.all(color: Colors.black, width: 0.7)
                     : null,
@@ -479,9 +470,7 @@ class _NoteCard extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     color: palette.eink
                         ? Colors.black
-                        : (classic
-                              ? palette.accentText
-                              : scheme.onPrimaryContainer),
+                        : scheme.onPrimaryContainer,
                   ),
                 ),
               ),
@@ -552,19 +541,6 @@ class _NoteCard extends StatelessWidget {
       ],
     );
 
-    if (classic) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: palette.line, width: 0.7),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-          child: content,
-        ),
-      );
-    }
     return ContentPanel(onTap: onOpen, child: content);
   }
 

@@ -2,11 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import 'home_design.dart';
-
-// Archive defaults remain available to callers without theme tokens.
-// The home presentation resolves its cover/panel radii from AppStyleTokens.
 
 /// 封面圆角。
 const double homeCoverRadius = 3;
@@ -103,9 +99,6 @@ class HomeCode extends StatelessWidget {
 }
 
 /// 分区标签：等宽编号 → 一条细线 → 一个 4dp 定位方块，下一行是标题。
-///
-/// Section codes describe the archive's organisation, not a book's rank.
-/// Classic omits that row and its spacing; real rank labels use HomeCode.
 class HomeSectionLabel extends StatelessWidget {
   const HomeSectionLabel({
     super.key,
@@ -134,18 +127,16 @@ class HomeSectionLabel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-            Row(
-              children: [
-                HomeCode(code),
-                const SizedBox(width: 10),
-                Expanded(child: Container(height: 1, color: palette.line)),
-                const SizedBox(width: 8),
-                Container(width: 4, height: 4, color: palette.mark),
-              ],
-            ),
-            const SizedBox(height: 4),
-          ],
+          Row(
+            children: [
+              HomeCode(code),
+              const SizedBox(width: 10),
+              Expanded(child: Container(height: 1, color: palette.line)),
+              const SizedBox(width: 8),
+              Container(width: 4, height: 4, color: palette.mark),
+            ],
+          ),
+          const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -188,9 +179,7 @@ class HomeSectionAction extends StatelessWidget {
     final palette = HomePalette.of(context);
     return HomePressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(
-        AppStyleTokens.of(context).panelRadius,
-      ),
+      borderRadius: BorderRadius.circular(homePanelRadius),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 2),
         child: Row(

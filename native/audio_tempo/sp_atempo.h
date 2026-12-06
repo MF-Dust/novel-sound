@@ -33,7 +33,6 @@ void sp_atempo_destroy(struct sp_atempo *atempo);
 
 /* 切换倍速。生效点与上游一致：下一次 process 时记入 origin 快照。 */
 int sp_atempo_set_tempo(struct sp_atempo *atempo, double tempo);
-double sp_atempo_get_tempo(const struct sp_atempo *atempo);
 
 /*
  * 喂入 src_bytes、最多写出 dst_capacity。
@@ -61,12 +60,6 @@ int sp_atempo_flush(struct sp_atempo *atempo,
 
 /* 当前分帧窗口长度（样本数），便于宿主决定缓冲大小。 */
 int sp_atempo_window(const struct sp_atempo *atempo);
-
-/* 单测用：读内部位置状态。 */
-void sp_atempo_debug_state(const struct sp_atempo *atempo,
-                           int *window,
-                           int64_t *in_position,
-                           int64_t *out_position);
 
 #ifdef __cplusplus
 }

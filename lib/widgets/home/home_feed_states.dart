@@ -181,25 +181,13 @@ class HomeFeedError extends StatelessWidget {
   final String detail;
   final Future<void> Function() onRetry;
 
-  /// 经典皮肤沿用 f329399 的大圆角与纯文本细节，并且不出现档案编号词汇
-  /// （经典皮肤测试断言这里没有 [HomeCode]）。
-  final bool classic;
-
   const HomeFeedError({
     super.key,
     required this.headline,
     required this.message,
     required this.detail,
     required this.onRetry,
-  }) : classic = false;
-
-  const HomeFeedError.classic({
-    super.key,
-    required this.headline,
-    required this.message,
-    required this.detail,
-    required this.onRetry,
-  }) : classic = true;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -213,10 +201,8 @@ class HomeFeedError extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: palette.soft,
-              borderRadius: BorderRadius.circular(
-                classic ? 20 : homePanelRadius,
-              ),
-              border: classic ? null : Border.all(color: palette.line),
+              borderRadius: BorderRadius.circular(homePanelRadius),
+              border: Border.all(color: palette.line),
             ),
             child: const Icon(
               LucideIcons.cloud_off,
@@ -225,10 +211,8 @@ class HomeFeedError extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          if (!classic) ...[
-            HomeCode('ERR / FEED', size: 9, color: palette.muted),
-            const SizedBox(height: 10),
-          ],
+          HomeCode('ERR / FEED', size: 9, color: palette.muted),
+          const SizedBox(height: 10),
           Text(
             headline,
             style: TextStyle(
@@ -249,20 +233,16 @@ class HomeFeedError extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: palette.soft,
-              borderRadius: BorderRadius.circular(
-                classic ? 16 : homePanelRadius,
-              ),
-              border: classic ? null : Border.all(color: palette.line),
+              borderRadius: BorderRadius.circular(homePanelRadius),
+              border: Border.all(color: palette.line),
             ),
             child: Text(
               detail,
-              style: classic
-                  ? TextStyle(fontSize: 12, height: 1.6, color: palette.muted)
-                  : homeCodeStyle(
-                      palette,
-                      size: 11,
-                      color: palette.muted,
-                    ).copyWith(height: 1.6),
+              style: homeCodeStyle(
+                palette,
+                size: 11,
+                color: palette.muted,
+              ).copyWith(height: 1.6),
             ),
           ),
           const SizedBox(height: 24),
@@ -275,9 +255,7 @@ class HomeFeedError extends StatelessWidget {
               backgroundColor: HomePalette.accentStrong,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(
-                  classic ? 14 : homePanelRadius,
-                ),
+                borderRadius: BorderRadius.circular(homePanelRadius),
               ),
             ),
           ),

@@ -134,23 +134,11 @@ abstract class BackendTransport {
 /// flutter_rust_bridge transport. The Rust core owns the HTTP client, the
 /// device pool and the signing keys; Dart only passes method/path/query/body.
 class RustBackendTransport implements BackendTransport {
-  RustBackendTransport({
-    this.port = defaultPort,
-    this.mockUpstreamOrigin = '',
-    http.Client? fallbackClient,
-  }) : _baseUrl = 'http://127.0.0.1:$port',
-       // Created eagerly so it captures the ambient `http.Client` of the Zone
-       // that built this transport. That is what keeps `ApiClient` injectable:
-       // a Dart test that replaces `http.Client` through `http.runWithClient`
-       // still drives the same request surface before the core is up.
-       //
-       // [fallbackClient] lets a test observe the fallback path (how many
-       // requests actually went out over HTTP) instead of guessing from the
-       // result alone.
-       _httpFallback = HttpBackendTransport(
-         baseUrl: 'http://127.0.0.1:$port',
-         client: fallbackClient,
-       );
+  RustBackendTransport({this.port = defaultPort})
+    : _baseUrl = 'http://127.0.0.1:$port',
+      _httpFallback = HttpBackendTransport(
+        baseUrl: 'http://127.0.0.1:$port',
+      );
 
   /// Listener port used when the caller does not supply one.
   ///
@@ -161,10 +149,6 @@ class RustBackendTransport implements BackendTransport {
   static const defaultPort = 18921;
 
   final int port;
-
-  /// Empty in the shipping app. The host integration test sets it to a local
-  /// mock server so the real FFI path can be verified offline.
-  final String mockUpstreamOrigin;
 
   /// Process-wide flutter_rust_bridge runtime handle.
   ///
@@ -235,16 +219,18 @@ class RustBackendTransport implements BackendTransport {
   static Future<void> ensureRuntime() {
     final cached = _runtimeReady;
     if (cached != null) return cached;
-    if (runtimeInitialized()) return _runtimeReady = Future<void>.value();
+    if (RustLib.instance.initialized) {
+      return _runtimeReady = Future<void>.value();
+    }
     late final Future<void> attempt;
-    attempt = Future<void>.sync(runtimeInitializer).catchError((
+    attempt = Future<void>.sync(initRustRuntime).catchError((
       Object error,
       StackTrace stack,
     ) {
       if (identical(_runtimeReady, attempt)) _runtimeReady = null;
-      if (runtimeInitialized()) {
+      if (RustLib.instance.initialized) {
         try {
-          disposeRuntime();
+          RustLib.dispose();
         } catch (resetError, resetStack) {
           // FRB could not release the half-initialized state. There is no
           // other reset entry point, so the process cannot retry cleanly;
@@ -267,40 +253,6 @@ class RustBackendTransport implements BackendTransport {
     });
     _runtimeReady = attempt;
     return attempt;
-  }
-
-  /// The loader [ensureRuntime] runs on first use; production always uses
-  /// [RustLib.init]. A seam rather than a direct call, so the retry behavior
-  /// can be tested without loading the shared library.
-  @visibleForTesting
-  static Future<void> Function() runtimeInitializer = initRustRuntime;
-
-  /// Whether FRB already installed its process-wide state.
-  ///
-  /// Read before initializing (a runtime loaded by the host is reused) and
-  /// after a failure (only a half-initialized bridge needs [disposeRuntime]).
-  @visibleForTesting
-  static bool Function() runtimeInitialized = () =>
-      RustLib.instance.initialized;
-
-  /// FRB's own reset entry point (`disposeImpl` clears the singleton state).
-  @visibleForTesting
-  static void Function() disposeRuntime = RustLib.dispose;
-
-  /// Forgets the process-wide runtime handle. Only for tests.
-  @visibleForTesting
-  static void resetRuntimeForTest() {
-    _runtimeReady = null;
-    runtimeInitializer = initRustRuntime;
-    runtimeInitialized = () => RustLib.instance.initialized;
-    disposeRuntime = RustLib.dispose;
-  }
-
-  /// Records that the runtime is already initialized, for hosts that load the
-  /// shared library themselves (the host integration test opens an explicit
-  /// path).
-  static void markRuntimeReady() {
-    _runtimeReady ??= Future<void>.value();
   }
 
   final HttpBackendTransport _httpFallback;
@@ -397,7 +349,7 @@ class RustBackendTransport implements BackendTransport {
                   runtimeDir: runtimeDir,
                   port: listenPort ?? port,
                   lanShare: lanShare,
-                  mockUpstreamOrigin: mockUpstreamOrigin,
+                  mockUpstreamOrigin: '',
                 );
                 checkCurrent();
                 if (result != 'running') {
@@ -508,9 +460,7 @@ class RustBackendTransport implements BackendTransport {
   /// 返回 `null` 表示调用方原本就没有 deadline（Rust 侧 `timeout_ms <= 0`），
   /// 等待不能替它加上限时；返回非空表示「扣掉等待后的剩余预算」。
   ///
-  /// 抽成静态方法是为了能脱离 FRB 桥单测：等待期间必须响应
   /// [BackendRequest.whenCancelled]，核心启动失败/停止要立刻失败。
-  @visibleForTesting
   static Future<Duration?> awaitCoreReady({
     required Future<void> ready,
     required BackendRequest? request,

@@ -2,10 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/library_store.dart';
 import '../../services/media_history_store.dart';
-import 'classic_home_continue_row.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
 
@@ -104,15 +102,7 @@ class HomeContinueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final tokens = AppStyleTokens.of(context);
-    if (tokens.isClassic) {
-      return ClassicHomeContinueRow(
-        now: now,
-        onOpen: onOpen,
-        onDismiss: onDismiss,
-      );
-    }
-    final panelRadius = BorderRadius.circular(tokens.panelRadius);
+    final panelRadius = BorderRadius.circular(homePanelRadius);
     final percent = (now.progress * 100).round();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -137,19 +127,7 @@ class HomeContinueRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (tokens.showDecorativeCodes)
-                        HomeCode('CONTINUE / ${now.detail}')
-                      else
-                        Text(
-                          '${now.verb} · ${now.detail}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.25,
-                            color: palette.muted,
-                          ),
-                        ),
+                      HomeCode('CONTINUE / ${now.detail}'),
                       const SizedBox(height: 5),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.baseline,

@@ -145,22 +145,6 @@ JNIEXPORT jint JNICALL Java_com_fqapp_fqapp_SpeechTempo_nativeWindow(
     return sp_atempo_window(chain->atempo);
 }
 
-JNIEXPORT jint JNICALL Java_com_fqapp_fqapp_SpeechTempo_nativeOutputBound(
-    JNIEnv *env, jclass clazz, jint handle, jint input_bytes) {
-    (void)env;
-    (void)clazz;
-    Chain *chain = get_handle(handle);
-    if (!chain || input_bytes < 0) return -1;
-    const size_t stride = (size_t)chain->channels * sizeof(int16_t);
-    if ((size_t)input_bytes % stride) return -1;
-    const size_t frames = (size_t)input_bytes / stride;
-    const size_t resampled = chain->resampler
-        ? sp_resampler_output_bound(chain->resampler, frames) : frames;
-    const size_t maximum = (size_t)INT_MAX / stride;
-    if (resampled == SIZE_MAX || maximum < 8192 || resampled > (maximum - 8192) / 2) return -1;
-    return (jint)((resampled * 2 + 8192) * stride);
-}
-
 static int preprocess(Chain *chain, const int16_t *src, size_t frames, size_t bound) {
     size_t produced = frames;
     if (chain->resampler) {

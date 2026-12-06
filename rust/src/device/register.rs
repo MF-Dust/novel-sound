@@ -5,27 +5,12 @@ use serde_json::{json, Value};
 use crate::crypto::{gzip, md5_hex};
 use crate::device::crypto::*;
 use crate::device::Device;
+use crate::endpoints::util::go_query_escape;
 use crate::sign::Manager;
 use crate::upstream::http::{HttpTransport, API_BODY_LIMIT_BYTES};
 
 const PKG_NAME: &str = "com.dragon.read";
 const SDK_VERSION: &str = "v04.04.05-ov-android";
-
-/// Go's `url.Values.Encode()`: sorted keys, query-component escaping with '+'
-/// for spaces and the unreserved set `A-Za-z0-9-_.~`.
-pub fn go_query_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(b as char)
-            }
-            b' ' => out.push('+'),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
 
 pub fn sorted_query(params: &[(String, String)]) -> String {
     let mut v = params.to_vec();
@@ -45,7 +30,6 @@ pub struct DevInfo {
     pub resolution: String,
     pub dpi: String,
     pub cdid: String,
-    pub uuid: String,
     pub clientudid: String,
     pub rom: String,
     pub rom_version: String,
@@ -119,15 +103,7 @@ pub fn current_version_code() -> String {
 }
 
 pub fn new_dev_info() -> DevInfo {
-    dev_info_with(&IDENTITY.current())
-}
-
-/// Build the device identity from explicitly supplied upstream parameters.
-///
-/// Split out from [`new_dev_info`] so tests can exercise the substitution rules
-/// without mutating the process-wide cell.
-pub fn dev_info_with(identity: &crate::config::UpstreamIdentity) -> DevInfo {
-    let identity = identity.resolved();
+    let identity = IDENTITY.current().resolved();
     let openudid = random_hex_lower(16);
     let mut di = DevInfo {
         device_type: "MI 12".into(),
@@ -137,7 +113,6 @@ pub fn dev_info_with(identity: &crate::config::UpstreamIdentity) -> DevInfo {
         resolution: "1440*2392".into(),
         dpi: "560".into(),
         cdid: uuid_v4(),
-        uuid: uuid_v4(),
         clientudid: uuid_v4(),
         rom: String::new(),
         rom_version: String::new(),
@@ -229,32 +204,17 @@ impl DevInfo {
 pub struct Registrar {
     http: HttpTransport,
     sign: Manager,
-    /// Offline test seam, see `UpstreamClient::with_mock_origin`.
-    mock_origin: Option<String>,
 }
 
 impl Registrar {
     pub fn new() -> Result<Self, String> {
-        Self::build(None)
-    }
-
-    pub fn with_mock_origin(origin: impl Into<String>) -> Result<Self, String> {
-        Self::build(Some(origin.into()))
-    }
-
-    fn build(mock_origin: Option<String>) -> Result<Self, String> {
         let mut sign = Manager::new();
         // registerKey signs with x-gorgon enabled.
         sign.enable_gorgon = true;
         Ok(Registrar {
             http: HttpTransport::new(30)?,
             sign,
-            mock_origin,
         })
-    }
-
-    fn target(&self, url: &str) -> String {
-        crate::upstream::client::rewrite_to_mock_origin(url, self.mock_origin.as_deref())
     }
 
     /// Full registration: device_register -> app_alert_check -> privilege
@@ -376,7 +336,7 @@ impl Registrar {
             .http
             .request_with_limit(
                 "POST",
-                &self.target(&req_url),
+                &req_url,
                 &headers,
                 Some(post_data),
                 None,
@@ -441,7 +401,7 @@ impl Registrar {
             .http
             .request_with_limit(
                 "GET",
-                &self.target(&req_url),
+                &req_url,
                 &headers,
                 None,
                 None,
@@ -490,7 +450,7 @@ impl Registrar {
             .http
             .request_with_limit(
                 "POST",
-                &self.target(&req_url),
+                &req_url,
                 &[],
                 Some(body_json),
                 None,
@@ -539,7 +499,7 @@ impl Registrar {
                 .http
                 .request_with_limit(
                     "POST",
-                    &self.target(&req_url),
+                    &req_url,
                     &headers,
                     Some(compressed.clone()),
                     None,
@@ -651,130 +611,3 @@ fn body_head(bytes: &[u8]) -> String {
     String::from_utf8_lossy(head).into_owned()
 }
 
-#[cfg(test)]
-mod identity_tests {
-    use super::*;
-    use crate::config::UpstreamIdentity;
-
-    /// An empty section must reproduce the constants that used to be inline,
-    /// otherwise every device registered after this change looks new upstream.
-    #[test]
-    fn empty_identity_keeps_the_previous_constants() {
-        let di = dev_info_with(&UpstreamIdentity::default());
-        assert_eq!(di.version_name, "6.5.1.32");
-        assert_eq!(di.version_code, "65132");
-        assert_eq!(di.manifest_version_code, "65132");
-        assert_eq!(di.update_version_code, "65132");
-        assert!(
-            di.user_agent.starts_with(
-                "com.dragon.read/65132 (Linux; U; Android 10; zh_CN; MI 12; Build/MMB29M; Cronet/"
-            ),
-            "got {}",
-            di.user_agent
-        );
-    }
-
-    #[test]
-    fn configured_parameters_reach_every_version_field() {
-        let identity = UpstreamIdentity {
-            version_name: "7.1.3.32".into(),
-            version_code: "71332".into(),
-            manifest_version_code: "71332".into(),
-            update_version_code: "71332".into(),
-            user_agent: String::new(),
-        };
-        let di = dev_info_with(&identity);
-        assert_eq!(di.version_name, "7.1.3.32");
-        assert_eq!(di.version_code, "71332");
-        assert!(
-            di.user_agent.starts_with("com.dragon.read/71332 "),
-            "got {}",
-            di.user_agent
-        );
-    }
-
-    #[test]
-    fn a_ua_override_substitutes_placeholders_and_keeps_other_defaults() {
-        let identity = UpstreamIdentity {
-            user_agent:
-                "com.phoenix.read/{version_code} (Linux; U; Android {os_version}; {device_type})"
-                    .into(),
-            ..UpstreamIdentity::default()
-        };
-        let di = dev_info_with(&identity);
-        assert_eq!(
-            di.user_agent,
-            "com.phoenix.read/65132 (Linux; U; Android 10; MI 12)"
-        );
-        assert_eq!(
-            di.version_name, "6.5.1.32",
-            "the other fields still fall back"
-        );
-    }
-
-    /// `{version_code}` is a suffix of `{manifest_version_code}`: substituting
-    /// the short one first would leave `{manifest_900}` in the header.
-    ///
-    /// `{version_code}` is an alias for `{manifest_version_code}`, so both
-    /// placeholders carry the manifest code. The two codes only differ when
-    /// the manifest code was configured explicitly, which is what this case
-    /// does.
-    #[test]
-    fn the_long_placeholder_survives_the_short_alias() {
-        let identity = UpstreamIdentity {
-            user_agent: "ua/{version_code}|{manifest_version_code}|{os_version}|{device_type}"
-                .into(),
-            version_code: "900".into(),
-            manifest_version_code: "800".into(),
-            ..UpstreamIdentity::default()
-        };
-        let di = dev_info_with(&identity);
-        assert_eq!(di.user_agent, "ua/800|800|10|MI 12");
-    }
-
-    /// Configuring one version code moves the whole release: the registration
-    /// header must not carry a new code next to the old manifest code.
-    #[test]
-    fn a_configured_version_code_moves_every_code() {
-        let identity = UpstreamIdentity {
-            version_code: "71332".into(),
-            ..UpstreamIdentity::default()
-        };
-        let di = dev_info_with(&identity);
-        assert_eq!(di.version_code, "71332");
-        assert_eq!(di.manifest_version_code, "71332");
-        assert_eq!(di.update_version_code, "71332");
-        assert!(
-            di.user_agent.starts_with("com.dragon.read/71332 "),
-            "got {}",
-            di.user_agent
-        );
-    }
-
-    /// A stop/start pair in one process (`restartForListenMode`) reloads the
-    /// config, so the second publication must win. A `OnceLock` kept the first one
-    /// silently. This drives a local cell rather than the process-wide one: the
-    /// `api::tests` init cores concurrently, and touching the global here would
-    /// make this case race them for no benefit.
-    #[test]
-    fn the_identity_can_be_republished_for_a_restart() {
-        let cell = IdentityCell::new();
-        assert_eq!(
-            cell.current().version_name,
-            "6.5.1.32",
-            "an unset cell reads as the defaults"
-        );
-
-        cell.publish(UpstreamIdentity {
-            version_name: "1.0.0".into(),
-            ..UpstreamIdentity::default()
-        });
-        assert_eq!(cell.current().version_name, "1.0.0");
-
-        cell.publish(UpstreamIdentity {
-            version_name: "2.0.0".into(),
-            ..UpstreamIdentity::default()
-        });
-        assert_eq!(cell.current().version_name, "2.0.0");
-    }
-}

@@ -1,7 +1,6 @@
 import 'platform_channel.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
@@ -29,7 +28,7 @@ class FairMemoryService {
   final List<Future<void> Function()> _flushHandlers = [];
 
   /// Dart 侧 KILL 刷盘预算：必须在原生侧 2.5 秒兜底之前返回。
-  Duration _flushTimeout = const Duration(seconds: 2);
+  static const Duration _flushTimeout = Duration(seconds: 2);
 
   FairMemoryService._() {
     _channel.setMethodCallHandler(_handleMethodCall);
@@ -45,16 +44,6 @@ class FairMemoryService {
     return () {
       _flushHandlers.remove(handler);
     };
-  }
-
-  @visibleForTesting
-  void setFlushTimeoutForTest(Duration timeout) {
-    _flushTimeout = timeout;
-  }
-
-  @visibleForTesting
-  void clearFlushHandlersForTest() {
-    _flushHandlers.clear();
   }
 
   Future<dynamic> _handleMethodCall(MethodCall call) async {

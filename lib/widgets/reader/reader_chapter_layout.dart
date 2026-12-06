@@ -192,7 +192,6 @@ class ReaderContentBlock {
   int get end => start + text.length;
   bool get isTitle => index == 0;
   bool get isImage => illustration != null;
-  bool get hasBubble => bubbleCount != null;
 }
 
 /// Translates a TTS sentence range into layout display-text coordinates.

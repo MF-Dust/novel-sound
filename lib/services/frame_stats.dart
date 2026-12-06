@@ -132,25 +132,7 @@ class FrameStats {
     );
   }
 
-  static double _ms(Duration value) => value.inMicroseconds / 1000.0;
-
-  /// 直接把一批帧喂给采集器（不经 `PlatformDispatcher`），供单测验证窗口
-  /// 切分与聚合口径。release 里显式空转，避免调试入口被误用到线上路径。
-  @visibleForTesting
-  static void debugIngest(List<FrameTiming> timings) {
-    if (kReleaseMode) return;
-    _onTimings(timings);
-  }
-
-  @visibleForTesting
-  static void debugFlush() {
-    if (kReleaseMode) return;
-    _flush();
-  }
-
-  /// 当前窗口里已累计的帧数。
-  @visibleForTesting
-  static int get debugWindowFrames => _frames.length;
+    static double _ms(Duration value) => value.inMicroseconds / 1000.0;
 
   static double _p50(List<double> sorted) =>
       sorted.isEmpty ? 0 : sorted[sorted.length ~/ 2];
@@ -159,19 +141,4 @@ class FrameStats {
       sorted.isEmpty ? 0 : sorted[((sorted.length - 1) * 0.9).round()];
 
   static double _max(List<double> sorted) => sorted.isEmpty ? 0 : sorted.last;
-
-  @visibleForTesting
-  static void resetForTest() {
-    // 摘掉回调，否则紧跟着的 install() 会再注册一份，每批帧被统计两次。
-    // 只有确实装着才能摘：`removeTimingsCallback` 对不存在的回调会断言。
-    if (_installed) {
-      SchedulerBinding.instance.removeTimingsCallback(_onTimings);
-    }
-    _frames.clear();
-    _windowStartUs = null;
-    _lastVsyncUs = null;
-    _gapCount = 0;
-    _worstGapMs = 0;
-    _installed = false;
-  }
 }

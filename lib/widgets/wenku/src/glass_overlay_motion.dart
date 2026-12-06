@@ -55,8 +55,6 @@ class GlassMenuStretchRender extends RenderProxyBox {
   Rect _anchor;
   RenderBox? _coordinateSpace;
   final _transformLayer = LayerHandle<TransformLayer>();
-  int debugLayoutCount = 0;
-  int debugPaintCount = 0;
 
   double get progress => Curves.easeOutCubic.transform(_animation.value);
 
@@ -164,24 +162,11 @@ class GlassMenuStretchRender extends RenderProxyBox {
   }
 
   @override
-  void performLayout() {
-    super.performLayout();
-    assert(() {
-      debugLayoutCount++;
-      return true;
-    }());
-  }
-
-  @override
   Rect get paintBounds => (Offset.zero & size).inflate(24);
 
   @override
   void paint(PaintingContext context, Offset offset) {
     if (size.isEmpty || child == null) return;
-    assert(() {
-      debugPaintCount++;
-      return true;
-    }());
     _transformLayer.layer = context.pushTransform(
       needsCompositing,
       offset,
@@ -271,7 +256,6 @@ class GlassMenuContentsRender extends RenderBox
   final _sourceLayer = LayerHandle<TransformLayer>();
   final _menuOpacity = LayerHandle<OpacityLayer>();
   final _sourceOpacity = LayerHandle<OpacityLayer>();
-  int debugLayoutCount = 0;
 
   double get _phase => _animation.value.clamp(0.0, 1.0);
   Size get _viewport => _stretch?.localCurrentRect.size ?? size;
@@ -367,10 +351,6 @@ class GlassMenuContentsRender extends RenderBox
     firstChild!.layout(constraints, parentUsesSize: true);
     size = constraints.constrain(firstChild!.size);
     lastChild!.layout(BoxConstraints.tight(_sourceSize));
-    assert(() {
-      debugLayoutCount++;
-      return true;
-    }());
   }
 
   @override

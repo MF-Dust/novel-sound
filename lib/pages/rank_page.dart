@@ -20,34 +20,12 @@ import '../widgets/rank/rank_state_view.dart';
 import '../widgets/rank/rank_tabs.dart';
 import 'detail_page.dart';
 
-/// Loads the rank catalogue.
-typedef RankCatalogLoader = Future<RankCatalog> Function();
-
-/// Loads one page of a rank.
-typedef RankPageLoader =
-    Future<RankBoard> Function({
-      required String rankId,
-      required int algo,
-      required int categoryId,
-      required int offset,
-      required int startAt,
-    });
-
 /// Rank board: pick a rank and a category, then browse the ranked works.
 ///
 /// Note: where the catalogue and the rank id come from — see
 /// .agents/notes/implemented/feature/2026-09-11-discovery-pages.md
 class RankPage extends StatefulWidget {
-  final RankCatalogLoader? catalogLoader;
-  final RankPageLoader? pageLoader;
-  final RankCache? rankCache;
-
-  const RankPage({
-    super.key,
-    this.catalogLoader,
-    this.pageLoader,
-    this.rankCache,
-  });
+  const RankPage({super.key});
 
   @override
   State<RankPage> createState() => _RankPageState();
@@ -67,8 +45,6 @@ class _RankPageState extends State<RankPage> {
   int _rankIndex = 0;
   int _categoryIndex = 0;
   int _generation = 0;
-
-  RankCache get _cache => widget.rankCache ?? RankCache.instance;
 
   RankTab? get _rank =>
       _rankIndex < _catalog.tabs.length ? _catalog.tabs[_rankIndex] : null;
@@ -91,7 +67,7 @@ class _RankPageState extends State<RankPage> {
     });
     var catalog = RankCatalog.empty;
     try {
-      catalog = await (widget.catalogLoader ?? _defaultCatalog)();
+      catalog = await ApiClient.instance.rankCatalog();
     } catch (_) {
       // The loader normally swallows failures; a stale cache still applies.
     }
@@ -99,7 +75,7 @@ class _RankPageState extends State<RankPage> {
     if (catalog.isEmpty) {
       // A failed refresh falls back to the stored catalogue instead of an
       // error page; the board below keeps its own cached content too.
-      final snapshot = _cache.loadCatalog();
+      final snapshot = RankCache.instance.loadCatalog();
       if (snapshot == null) {
         setState(() {
           _loading = false;
@@ -109,31 +85,16 @@ class _RankPageState extends State<RankPage> {
       }
       catalog = snapshot.catalog;
     } else {
-      unawaited(_cache.saveCatalog(catalog));
+      unawaited(RankCache.instance.saveCatalog(catalog));
     }
     setState(() => _catalog = catalog);
     await _loadFirst(generation);
   }
 
-  Future<RankCatalog> _defaultCatalog() => ApiClient.instance.rankCatalog();
-
   Future<RankBoard> _fetch({required int offset, required int startAt}) {
     final rank = _rank;
     if (rank == null) return Future.value(RankBoard.empty);
-    // The catalogue's sub-categories are novel genres (穿越 / 系统 …);
-    // they mean nothing for drama boards, so drama requests always use
-    // 全部 (0) instead of a stale novel category.
-    final categoryId = rank.isDrama ? 0 : (_category?.id ?? 0);
-    final loader = widget.pageLoader;
-    if (loader != null) {
-      return loader(
-        rankId: _catalog.rankId,
-        algo: rank.algo,
-        categoryId: categoryId,
-        offset: offset,
-        startAt: startAt,
-      );
-    }
+    final categoryId = _category?.id ?? 0;
     return ApiClient.instance.rankBoard(
       rankId: _catalog.rankId,
       algo: rank.algo,
@@ -149,7 +110,7 @@ class _RankPageState extends State<RankPage> {
     // (fresh ones skip the network entirely), the refresh replaces it.
     final snapshot = rank == null
         ? null
-        : _cache.loadBoard(
+        : RankCache.instance.loadBoard(
             rankId: _catalog.rankId,
             algo: rank.algo,
             categoryId: _category?.id ?? 0,
@@ -186,7 +147,7 @@ class _RankPageState extends State<RankPage> {
         _error = null;
       });
       unawaited(
-        _cache.saveBoard(
+        RankCache.instance.saveBoard(
           rankId: _catalog.rankId,
           algo: rank?.algo ?? 0,
           categoryId: _category?.id ?? 0,
@@ -281,7 +242,7 @@ class _RankPageState extends State<RankPage> {
                   selectedIndex: _rankIndex,
                   onSelect: _selectRank,
                 ),
-              if (_catalog.categories.isNotEmpty && !(_rank?.isDrama ?? false))
+              if (_catalog.categories.isNotEmpty)
                 _categoryChips(palette),
               Expanded(child: _body()),
             ],

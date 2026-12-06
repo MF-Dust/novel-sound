@@ -14,7 +14,6 @@ class ReaderChromeLayer extends StatelessWidget {
     required this.animation,
     required this.child,
     this.slide = Offset.zero,
-    this.paintPadding = EdgeInsets.zero,
     this.curve = Curves.easeOutCubic,
     this.scaleFrom = 1,
     this.clip = true,
@@ -25,7 +24,6 @@ class ReaderChromeLayer extends StatelessWidget {
   final Animation<double> animation;
   final Widget child;
   final Offset slide;
-  final EdgeInsets paintPadding;
   final Curve curve;
   final double scaleFrom;
   final bool clip;
@@ -52,7 +50,7 @@ class ReaderChromeLayer extends StatelessWidget {
                 translation: slide * (1 - progress),
                 child: Transform.scale(
                   scale: scaleFrom + (1 - scaleFrom) * progress,
-                  child: Padding(padding: paintPadding, child: child),
+                  child: child,
                 ),
               ),
             ),
@@ -75,16 +73,12 @@ class ReaderChromeLayer extends StatelessWidget {
 
 /// The reader's paper stays untouched; only the visible controls own live edges.
 class ReaderEdgeBlur extends StatelessWidget {
-  const ReaderEdgeBlur({
-    super.key,
-    required this.animation,
-    this.headerExtent = 66,
-    this.bottomExtent = 140,
-  });
+  const ReaderEdgeBlur({super.key, required this.animation});
+
+  static const _headerExtent = 66.0;
+  static const _bottomExtent = 140.0;
 
   final Animation<double> animation;
-  final double headerExtent;
-  final double bottomExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +103,7 @@ class ReaderEdgeBlur extends StatelessWidget {
           );
           return EasyScrollEdge(
             blur: blur * strength,
-            plateau: bottom ? safe.bottom + 12 : safe.top + headerExtent,
+            plateau: bottom ? safe.bottom + 12 : safe.top + _headerExtent,
             fromBottom: bottom,
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -132,14 +126,14 @@ class ReaderEdgeBlur extends StatelessWidget {
                   top: 0,
                   left: 0,
                   right: 0,
-                  height: safe.top + headerExtent + 48,
+                  height: safe.top + _headerExtent + 48,
                   child: edge(bottom: false),
                 ),
                 Positioned(
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  height: safe.bottom + bottomExtent,
+                  height: safe.bottom + _bottomExtent,
                   child: edge(bottom: true),
                 ),
               ],

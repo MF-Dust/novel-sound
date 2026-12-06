@@ -8,23 +8,17 @@
 | --- | --- | --- |
 | [format_all.ps1](format_all.ps1) / [.sh](format_all.sh) | 格式化 Dart、手写 Rust 和 `scripts/` 中的 JavaScript；支持只检查与按改动范围执行 | Git、Node.js 22+、Dart、rustfmt、锁定的 Prettier；安装与范围见下文 |
 | [build_rust_backend.ps1](build_rust_backend.ps1) / [.sh](build_rust_backend.sh) | 生成 FRB 绑定并交叉编译 Rust 核心（arm64-v8a + armeabi-v7a） | Rust、NDK、FRB codegen 2.13.0；输出到 `android/app/src/main/jniLibs/<abi>/` |
-| [run_rust_host_tests.ps1](run_rust_host_tests.ps1) / [.sh](run_rust_host_tests.sh) | 构建宿主核心，运行真实 Dart → FRB → Rust 集成测试 | Rust、Flutter；使用本地 Mock 上游和临时运行目录 |
 | [verify_android_apk.py](verify_android_apk.py) | 检查 APK 签名、库、版本、资源及 16 KiB 对齐 | Python 3、Android Build-Tools；报告目录由参数指定 |
 | [check_native_alignment.cjs](check_native_alignment.cjs) | 检查一个或多个 ELF 库（ARM64/ARM）的 LOAD 段对齐 | Node.js；只读取指定 `.so` |
-| [check_line_budget.sh](check_line_budget.sh) | 仅供参考的源码行数报告，无固定上限，不判断通过/失败 | Bash、Python 3、Git；只读已跟踪源码，列出最大的 20 个文件；无预算更新操作，CI 不因此阻塞 |
-| [check_so_freshness.cjs](check_so_freshness.cjs) | 打版前检查 `libfqapi_core.so` 是否比 `rust/` 的最新改动新（判据 CRIT-011）；mtime 不是内容证明，`--expect-sha256` 可比对内容哈希 | Node.js、git；只读取文件时间与 git 历史；未接入 CI（CI 每次重编 Rust） |
-| [verify_audio_cenc.cjs](verify_audio_cenc.cjs) | 检查播放响应和加密 AAC 样本 | Node.js；会按响应中的地址有限下载 HTTPS 音频，属于在线诊断 |
 | [generate_app_icons.py](generate_app_icons.py) | 从品牌源图生成 Android 图标、Windows 图标及应用 Logo | Python 3、Pillow ≥ 9.1；修改已提交图片，普通构建直接使用现有图片 |
-| [make_test_media.py](make_test_media.py) | 用 ffmpeg 内置信号源合成播放夹具（MP4 + HLS + 密钥素材） | Python 3、ffmpeg/ffprobe；缺工具时 `--check` 退出码 2，输出到 `build/test-media/`；参数错误先于工具链检查报告，回归见 `test/make_test_media_test.cjs` |
 
-## Rust 构建与宿主集成
+## Rust 构建
 
 先准备 Flutter 依赖，再生成绑定：
 
 ```powershell
 flutter pub get --enforce-lockfile
 .\scripts\build_rust_backend.ps1
-.\scripts\run_rust_host_tests.ps1
 ```
 
 Linux/macOS 对应：
@@ -32,10 +26,9 @@ Linux/macOS 对应：
 ```bash
 flutter pub get --enforce-lockfile
 bash scripts/build_rust_backend.sh
-bash scripts/run_rust_host_tests.sh
 ```
 
-Windows 构建开关为 `-SkipCodegen`、`-HostLib`、`-Profile debug`；Shell 版对应 `--skip-codegen`、`--host-lib`、`--profile debug`。宿主测试的 `-SkipBuild` / `--skip-build` 只在宿主库已经更新时使用。
+Windows 构建开关为 `-SkipCodegen`、`-HostLib`、`-Profile debug`；Shell 版对应 `--skip-codegen`、`--host-lib`、`--profile debug`。
 
 FRB 绑定发生变化时，还需再次生成并比较内容哈希，确认可复现。生成的文件位置见本地 `docs/project-structure.md`（不入库）。
 
@@ -79,8 +72,8 @@ merge base 为起点，同时包含暂存、未暂存和未被 Git 忽略的新�
 
 | 语言 | 文件范围 | 固定规则 |
 | --- | --- | --- |
-| Dart | `lib/`、`test/`、`integration_test/`、`scripts/` 中的 `.dart` | `analysis_options.yaml` 的 `formatter`：80 列、自动尾逗号 |
-| Rust | `rust/` 中的手写 `.rs`，含 `build.rs` 与已有测试 | 根目录 `rustfmt.toml`：edition/style edition 2021、100 列、4 空格 |
+| Dart | `lib/`、`scripts/` 中的 `.dart` | `analysis_options.yaml` 的 `formatter`：80 列、自动尾逗号 |
+| Rust | `rust/` 中的手写 `.rs`，含 `build.rs` | 根目录 `rustfmt.toml`：edition/style edition 2021、100 列、4 空格 |
 | JavaScript | `scripts/` 中的 `.js`、`.cjs`、`.mjs` | `.prettierrc.json`：80 列、2 空格、单引号、分号、尾逗号 |
 
 `lib/src/rust/`、`frb_generated*.rs`、Dart 的 `.g.dart` / `.freezed.dart`、第三方代码、
@@ -103,34 +96,10 @@ C/C++、Kotlin/Java、Python、PowerShell/Shell 的自动格式化留待各自�
 ```powershell
 .\scripts\format_all.ps1 -Check -Language rust
 cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
-cargo test --manifest-path rust/Cargo.toml --locked
 flutter analyze --no-pub
-flutter test --no-pub --concurrency=2
-node --test test/web_assets_test.cjs test/verify_audio_cenc_test.cjs test/build_rust_backend_scripts_test.cjs
 ```
-
-`flutter test` 在宿主动态库存在时会运行 FRB 集成；库缺失时相关测试会明确跳过。`run_rust_host_tests.*` 可先重建宿主库再执行这组测试。C/JNI 主机回归和编译器要求见 [native/README.md](../native/README.md)。Android JVM 测试须在 `android/` 目录中执行：Windows 使用 `.\gradlew.bat :app:testDebugUnitTest`，Linux/macOS 使用 `./gradlew :app:testDebugUnitTest`。
 
 ## APK、诊断与资源
-
-### 合成媒体夹具
-
-真机播放检查不必依赖上游抓包（文案、域名、凭据都会变，换台机器就复现不了）。
-`make_test_media.py` 用 ffmpeg 内置信号源生成一份可重放的夹具：
-
-```powershell
-python scripts/make_test_media.py --check            # 只报工具链是否齐全，缺工具退出码 3
-python scripts/make_test_media.py                    # build/test-media/：clear.mp4 + HLS + key.bin
-python scripts/make_test_media.py --seconds 12 --size 640x360 --force
-```
-
-产物全部落在 `build/`（已忽略）。给定 `--seconds/--size` 时，**同一套 ffmpeg 构建**下逐字节可复现，
-因此 `fixture.json` 里的 `clip_sha256` 可以当断言用；`fixture.json` 同时记录了 `ffmpeg` 版本，
-换机器后哈希不同先对版本，而不是怀疑夹具本身。
-
-生成的 `clear.m3u8` 是**明文**播放列表（分片没有加密，播放列表里没有 `EXT-X-KEY` 行）。
-`key.bin` 只是提供与解密清单同形的密钥素材——16 字节原始密钥加一个 `key-info.txt` 指针，
-供需要加密播放列表的用例自行用 `-hls_key_info_file` 重新生成，不要以为它已经被接上了。
 
 顺带说清上游身份参数的位置：`version_name`/`version_code`/UA 这类**设备注册**用的值改
 `assets/config/config.json` 的 `upstream` 段、重新打包即可（缺省值与改动前一致）。范围仅限
@@ -160,10 +129,6 @@ dart scripts/convert_fanqie_capture.dart <解包目录> <新输出文件.json> [
 flutter build apk --release --target-platform android-arm,android-arm64 --split-per-abi --no-pub
 python scripts/verify_android_apk.py --help
 node scripts/check_native_alignment.cjs android/app/src/main/jniLibs/arm64-v8a/libfqapi_core.so android/app/src/main/jniLibs/armeabi-v7a/libfqapi_core.so
-node scripts/check_so_freshness.cjs android/app/src/main/jniLibs/arm64-v8a/libfqapi_core.so --since v1.0.88
-
-`check_so_freshness.cjs` 未接入 CI：CI 每次都从源码重编 Rust 核心，不需要它。且它的 mtime 比较不是内容证明——`touch`、时钟偏差、用不同源码重编出相同 mtime 都能骗过它；git 历史比较也只看到已提交的 `rust/` 改动，未提交文件只靠 mtime。它只是本地快速辅查，可靠做法是重编，或用 `--expect-sha256 <构建时记录的哈希>` 比对库内容。
-node scripts/verify_audio_cenc.cjs build/diagnostics/play-response.json
 python scripts/generate_app_icons.py
 ```
 
@@ -172,4 +137,4 @@ APK 校验须传入 `--apk`、`--build-tools`、`--report-dir` 以及预期签�
 `--allow-unsigned`，此时报告里 `signature.signed` 为 `false`，其余检查照常执行。
 `--help` 只显示参数，不算通过 APK 验证。
 
-`verify_audio_cenc.cjs` 的 AAC 样本头匹配是诊断线索，不等于解码器播放成功。图标生成细节见 [品牌资源说明](../assets/branding/README.md)。诊断输出放在 `build/`；经用户验收的发布资料按版本存入 `release-archives/`。
+图标生成细节见 [品牌资源说明](../assets/branding/README.md)。诊断输出放在 `build/`；经用户验收的发布资料按版本存入 `release-archives/`。

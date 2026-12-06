@@ -17,7 +17,6 @@ class AudioSubtitleScroller extends StatefulWidget {
     this.duration = Duration.zero,
     this.fontSize = 16,
     this.startLine = 1,
-    this.statusText = '',
     this.currentLineKey = const Key('audio-subtitle-current'),
   });
 
@@ -31,7 +30,6 @@ class AudioSubtitleScroller extends StatefulWidget {
   final Duration duration;
   final double fontSize;
   final int startLine;
-  final String statusText;
   final Key currentLineKey;
 
   /// 真人讲书的固定行高（样稿）。
@@ -223,7 +221,7 @@ class _AudioSubtitleScrollerState extends State<AudioSubtitleScroller>
           return const SizedBox.shrink();
         }
         _syncLayout(constraints.maxWidth, style, scaler, direction, locale);
-        if (_lines.isEmpty) return _statusLine(style);
+        if (_lines.isEmpty) return const SizedBox.shrink();
         final rows = <Widget>[];
         for (var i = _firstRow(); i < _lines.cues.length; i++) {
           if (_topOf(i) >= widget.viewportHeight) break;
@@ -246,21 +244,6 @@ class _AudioSubtitleScrollerState extends State<AudioSubtitleScroller>
   }
 
   double _topOf(int index) => _baseOffset + _offsets[index] - _offset;
-
-  Widget _statusLine(TextStyle style) {
-    return Align(
-      alignment: Alignment.topLeft,
-      child: Padding(
-        // 真人讲书整块有 24dp 渐隐，状态文案要避开它。
-        padding: EdgeInsets.only(top: widget.realBook ? 24 : 0),
-        child: Text(
-          widget.statusText,
-          key: const Key('audio-subtitle-status'),
-          style: style,
-        ),
-      ),
-    );
-  }
 
   Widget _rowAt(
     int index, {

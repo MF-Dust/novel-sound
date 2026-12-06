@@ -26,10 +26,7 @@ export 'secure_key_storage.dart';
 /// (no platform channel, Keystore failure), `null` is returned and callers
 /// degrade per their own policy instead of failing startup.
 class SecureKeyProvider {
-  SecureKeyProvider({
-    SecureKeyStorage? storage,
-    this.storageTimeout = const Duration(seconds: 10),
-  }) : _storage = storage ?? defaultSecureKeyStorage();
+  SecureKeyProvider();
 
   static final SecureKeyProvider instance = SecureKeyProvider();
 
@@ -45,7 +42,7 @@ class SecureKeyProvider {
   /// an unmocked channel whose Future never resolves — would hang startup
   /// forever instead of letting callers degrade. Linux deliberately waits for
   /// completion under the process writer lock to avoid late key writes.
-  final Duration storageTimeout;
+  static const Duration storageTimeout = Duration(seconds: 10);
 
   /// Cooldown after a failed key load: lookups within one startup return the
   /// cached failure instead of each waiting out the full storage timeout.
@@ -53,7 +50,7 @@ class SecureKeyProvider {
   /// attempts the platform channel again.
   static const _failureCooldown = Duration(seconds: 30);
 
-  final SecureKeyStorage _storage;
+  final SecureKeyStorage _storage = defaultSecureKeyStorage();
   final Map<String, Uint8List> _cache = {};
   final Map<String, Future<Uint8List?>> _pending = {};
   final Map<String, DateTime> _failedAt = {};
@@ -120,11 +117,4 @@ class SecureKeyProvider {
   /// Device-pool file key for the P1-2 FRB handoff. Same infrastructure as
   /// the Hive key, separate key material.
   Future<Uint8List?> devicePoolKey() => getOrCreateKey(name: devicePoolKeyName);
-
-  @visibleForTesting
-  void resetForTest() {
-    _cache.clear();
-    _pending.clear();
-    _failedAt.clear();
-  }
 }

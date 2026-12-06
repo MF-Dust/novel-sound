@@ -19,7 +19,6 @@ class AudioOfflineSection extends StatefulWidget {
     required this.cover,
     required this.toneId,
     required this.chapters,
-    this.downloader,
     this.store,
   });
 
@@ -32,7 +31,6 @@ class AudioOfflineSection extends StatefulWidget {
   final List<Chapter> chapters;
 
   /// 测试注入用；生产走单例。
-  final AudioDownloader? downloader;
   final AudioDownloadStore? store;
 
   @override
@@ -40,8 +38,7 @@ class AudioOfflineSection extends StatefulWidget {
 }
 
 class _AudioOfflineSectionState extends State<AudioOfflineSection> {
-  AudioDownloader get _downloader =>
-      widget.downloader ?? AudioDownloader.instance;
+  AudioDownloader get _downloader => AudioDownloader.instance;
   AudioDownloadStore get _store =>
       widget.store ?? HiveAudioDownloadStore.instance;
 

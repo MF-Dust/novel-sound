@@ -134,7 +134,7 @@ pub(super) fn as_i64(v: Option<&Value>) -> i64 {
     }
 }
 
-fn whitespace_regex() -> &'static Regex {
+pub(super) fn whitespace_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r"\s+").expect("whitespace regex"))
 }

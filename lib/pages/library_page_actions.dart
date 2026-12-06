@@ -227,7 +227,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       if (await openRecentBook(
         context,
         item,
-        cache: widget.cacheStore,
         readerStore: widget.readerStore,
         directoryLoader: widget.directoryLoader,
       )) {
@@ -249,7 +248,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
         await openRecentBook(
           context,
           item,
-          cache: widget.cacheStore,
           readerStore: widget.readerStore,
           directoryLoader: widget.directoryLoader,
         )) {
@@ -309,7 +307,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   /// 仅无网且来源对应的章节缓存可用时，才抢在联网详情页前面。
   Future<bool> _openCached(MediaItem item) async {
     if (item.source != ShelfIdentity.fanqie && !isShuqiItem(item)) return false;
-    final cache = widget.cacheStore ?? ChapterCacheStore.instance;
+    final cache = ChapterCacheStore.instance;
     final book = await cachedBookForOfflineOpen(
       item,
       cache: cache,

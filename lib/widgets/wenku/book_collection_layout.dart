@@ -160,10 +160,6 @@ class BookGridViewport {
         ((height - statusHeight + gap) / (minimumRowHeight + gap)).floor(),
       )
       .clamp(0, 10);
-  bool canFit(BookGridDensity density) =>
-      density.automatic ||
-      density.size != null ||
-      (density.columns <= maximumColumns && density.rows <= maximumRows);
 
   BookGridGeometry resolve(BookGridDensity requested) {
     if (requested.size case final size?) {

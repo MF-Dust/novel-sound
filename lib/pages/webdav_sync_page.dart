@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/app_style_tokens.dart';
 import '../widgets/wenku/wenku_ui.dart';
-import '../widgets/settings/settings_widgets.dart';
 import 'multi_device_sync_page.dart';
 
 class WebDavSyncPage extends StatelessWidget {
@@ -10,18 +8,15 @@ class WebDavSyncPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppStyleTokens.of(context).isClassic;
     final body = SafeArea(
-      top: classic,
-      bottom: classic,
+      top: false,
+      bottom: false,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
-            padding: classic
-                ? const EdgeInsets.all(16)
-                : featurePadding(context),
+            padding: featurePadding(context),
             children: [
               const Text(
                 '旧版 WebDAV 直接同步已停用',
@@ -52,12 +47,10 @@ class WebDavSyncPage extends StatelessWidget {
         ),
       ),
     );
-    return classic
-        ? SettingsScaffold(title: 'WebDAV 安全升级', body: body)
-        : ArchiveFeaturePage(
-            title: 'WebDAV 安全升级',
-            code: 'SYNC / WEBDAV',
-            child: body,
-          );
+    return ArchiveFeaturePage(
+      title: 'WebDAV 安全升级',
+      code: 'SYNC / WEBDAV',
+      child: body,
+    );
   }
 }

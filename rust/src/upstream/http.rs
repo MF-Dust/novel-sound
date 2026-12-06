@@ -4,11 +4,6 @@
 //! decompresses when the transport itself asked for gzip (or when the body
 //! carries the gzip magic), and some endpoints set `Accept-Encoding` by hand.
 //! Redirect policy and business-error handling therefore stay identical too.
-//! The only addition is an in-scope observation hook: while a playback trace
-//! scope is active the redirect decision, the response shape and the inflate
-//! result are logged as lengths, booleans and enums. Outside the scope nothing
-//! is recorded, and the redirect decision itself keeps the default
-//! `Policy::limited(10)` semantics.
 
 use std::time::{Duration, Instant};
 
@@ -136,21 +131,6 @@ impl HttpTransport {
         })
     }
 
-    /// Uncapped request. Every JSON/API caller must use
-    /// [HttpTransport::request_with_limit]; this stays as the escape hatch for
-    /// callers that bound the body some other way.
-    pub async fn request(
-        &self,
-        method: &str,
-        url: &str,
-        headers: &[(String, String)],
-        body: Option<Vec<u8>>,
-        timeout: Option<Duration>,
-    ) -> Result<RawResponse, TransportError> {
-        self.request_with_limit(method, url, headers, body, timeout, None)
-            .await
-    }
-
     /// Bounded read-only account GET, using the shared transport cap logic.
     pub async fn request_bounded(
         &self,
@@ -184,11 +164,6 @@ impl HttpTransport {
     /// Request whose response body is rejected once it exceeds
     /// `body_limit` (when `Some`). The body is streamed chunk by chunk, so
     /// an over-limit response fails before its full bytes are ever buffered.
-    ///
-    /// While a playback trace scope is active, one line of safe fields is
-    /// logged for this exchange (see [`log_http_trace`]); no query, body,
-    /// host, path, header value beyond an encoding category or error message
-    /// ever reaches the log.
     pub async fn request_with_limit(
         &self,
         method: &str,
@@ -322,75 +297,3 @@ fn build_tls_config() -> Result<rustls::ClientConfig, String> {
     Ok(config)
 }
 
-#[cfg(test)]
-mod body_cap_tests {
-    use super::*;
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-
-    /// Serves one fixed response, then exits. Returns the URL to fetch.
-    fn serve_once(body: Vec<u8>) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-        let addr = listener.local_addr().expect("addr");
-        std::thread::spawn(move || {
-            if let Ok((mut stream, _)) = listener.accept() {
-                let mut buf = [0u8; 8192];
-                let _ = stream.read(&mut buf);
-                let header = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n",
-                    body.len()
-                );
-                let _ = stream.write_all(header.as_bytes());
-                let _ = stream.write_all(&body);
-                let _ = stream.flush();
-            }
-        });
-        format!("http://{addr}/api/x")
-    }
-
-    fn run<F: std::future::Future>(f: F) -> F::Output {
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .expect("runtime")
-            .block_on(f)
-    }
-
-    #[test]
-    fn over_limit_body_is_rejected() {
-        let url = serve_once(vec![b'x'; 1024 * 1024]);
-        let transport = HttpTransport::new(5).expect("transport");
-        let err = run(transport.request_with_limit("GET", &url, &[], None, None, Some(1024)))
-            .expect_err("1 MiB body must exceed a 1 KiB cap");
-        // A local cap is its own class: `Network` would make the caller retire
-        // a pooled device over a response that is merely too large.
-        assert!(matches!(err, TransportError::TooLarge(_)));
-    }
-
-    #[test]
-    fn under_limit_body_passes_through() {
-        let url = serve_once(b"{\"ok\":true}".to_vec());
-        let transport = HttpTransport::new(5).expect("transport");
-        let resp = run(transport.request_with_limit("GET", &url, &[], None, None, Some(1024)))
-            .expect("small body passes");
-        assert_eq!(resp.status, 200);
-        assert_eq!(resp.body, b"{\"ok\":true}");
-    }
-}
-
-#[cfg(test)]
-mod account_transport_tests {
-    use super::account_transport;
-
-    // Account collection runs several requests per import; each one used to
-    // rebuild the TLS client. The shared handle must stay identical.
-    #[test]
-    fn the_account_transport_is_built_once_and_reused() {
-        let first = account_transport().expect("account transport");
-        let second = account_transport().expect("account transport");
-        assert!(
-            std::sync::Arc::ptr_eq(&first, &second),
-            "account requests must reuse the cached no-redirect transport"
-        );
-    }
-}

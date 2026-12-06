@@ -74,17 +74,6 @@ class BookOpenPreferences {
     }
   }
 
-  /// 忘掉已加载状态，让下一次 [load] 重新读 SharedPreferences。
-  ///
-  /// 只为测试存在：`_loaded` 是进程级一次性守卫，`setMockInitialValues`
-  /// 换掉的初值不会被已加载过的实例重新读取。
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    shelfDirectReader.value = defaultShelfDirectReader;
-    discoverDirectReader.value = defaultDiscoverDirectReader;
-  }
-
   /// 某个入口当前是否直达阅读器。调用前应确保 [load] 已完成。
   bool directReaderFor(BookOpenEntry entry) => switch (entry) {
     BookOpenEntry.shelf => shelfDirectReader.value,

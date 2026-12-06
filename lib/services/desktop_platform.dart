@@ -59,22 +59,13 @@ XTypeGroup _openTypeGroup({
     ? XTypeGroup(label: label, uniformTypeIdentifiers: iosTypes)
     : XTypeGroup(label: label, extensions: extensions);
 
-/// On Windows an inactive window is still visible; it simply lacks input focus.
-/// Only hidden/paused/detached windows should defer foreground video playback.
-bool playbackAppIsActive(AppLifecycleState? state) =>
-    !(isLinuxDesktop && DesktopSystemSession.instance.blocked) &&
-    (state == null ||
-        state == AppLifecycleState.resumed ||
-        (isMediaDesktop && state == AppLifecycleState.inactive));
-
 /// 桌面窗口只是失焦时，是否仍算「在前台」。
 ///
 /// Flutter 3.13 起桌面端有真正的生命周期：窗口失去焦点报 `inactive`，
 /// 最小化报 `hidden` / `paused`。**失焦不是退到后台** —— 窗口还在、渲染还在
 /// 跑；把它当后台会让听书跟随停止翻页（鼠标点一下别的窗口，页面就不跟了）。
 ///
-/// 与 [playbackAppIsActive] 是同一件事的两处用法：那个管视频前台播放，这个
-/// 管阅读页的跟随与高亮。平台范围比它宽一点，三个桌面平台都成立。
+/// 管阅读页的跟随与高亮；三个桌面平台都成立。
 bool desktopInactiveStillVisible(AppLifecycleState state) =>
     !(isLinuxDesktop && DesktopSystemSession.instance.blocked) &&
     (state == AppLifecycleState.resumed ||
@@ -1121,7 +1112,6 @@ String _decodeGb18030Iconv(Uint8List bytes) {
 /// 与 Android 端约定一致；Dart 侧 `NativePlayer` 也已按起点显示进度和弹幕锚点。
 /// 加密流走本地 CENC 代理，起点处的读取是普通的 `Range: bytes=N-` 请求，
 /// 与拖动进度条走同一条路。
-@visibleForTesting
 Media desktopPlaybackMedia(String uri, Object? startPositionMs) {
   final startMs = startPositionMs is num ? startPositionMs.toInt() : 0;
   return Media(
@@ -1203,7 +1193,6 @@ class _DesktopPlayer {
       if (disposed) return;
       ready.complete();
       emit({'playerId': id, 'type': 'created', 'value': id});
-      _size();
     } catch (error) {
       if (!ready.isCompleted) ready.completeError(StateError('无法打开媒体'));
       final value = desktopOpenFailure(id, error);
@@ -1262,7 +1251,6 @@ class _DesktopPlayer {
         'value': id,
         'requestId': request,
       });
-      _size();
     } catch (error) {
       nextMedia?.close();
       final value = desktopOpenFailure(id, error);
@@ -1277,18 +1265,6 @@ class _DesktopPlayer {
     } finally {
       _reopening = false;
       if (disposed) nextMedia?.close();
-    }
-  }
-
-  void _size() {
-    if (!disposed) {
-      emit({
-        'playerId': id,
-        'type': 'videoSize',
-        'width': player.state.width ?? 0,
-        'height': player.state.height ?? 0,
-        'rotationCorrection': 0,
-      });
     }
   }
 

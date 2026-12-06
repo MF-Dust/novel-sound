@@ -825,11 +825,6 @@ int sp_atempo_set_tempo(struct sp_atempo *atempo, double tempo)
     return 0;
 }
 
-double sp_atempo_get_tempo(const struct sp_atempo *atempo)
-{
-    return atempo ? atempo->tempo : 1.0;
-}
-
 int sp_atempo_process(struct sp_atempo *atempo,
                       const void *src,
                       size_t src_bytes,
@@ -870,16 +865,4 @@ int sp_atempo_flush(struct sp_atempo *atempo,
 int sp_atempo_window(const struct sp_atempo *atempo)
 {
     return atempo ? atempo->window : 0;
-}
-
-/* 供单测读取的内部状态，避免把字段暴露到公开头文件。 */
-void sp_atempo_debug_state(const struct sp_atempo *atempo,
-                           int *window,
-                           int64_t *in_position,
-                           int64_t *out_position)
-{
-    if (!atempo) return;
-    if (window) *window = atempo->window;
-    if (in_position) *in_position = atempo->position[0];
-    if (out_position) *out_position = atempo->position[1];
 }

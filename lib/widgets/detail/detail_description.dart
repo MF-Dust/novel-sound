@@ -1,28 +1,21 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_ui/app_ui_scope.dart';
 import '../copyable_text.dart';
-import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
-import 'detail_states.dart';
 
 /// `简介` block: the section heading, the clamped summary and an inline
 /// expand/collapse control.
 ///
 /// The heading is a plain `简介` on every kind: the old `书籍简介` read as
-/// nonsense on audio. 档案 keeps the `01 / SYNOPSIS` archive heading;
-/// 经典 uses the old 15sp text header, so the classic phone detail page and the
-/// Windows desktop column follow the selected style.
+/// nonsense on audio. Keeps the `01 / SYNOPSIS` archive heading.
 class DetailDescription extends StatefulWidget {
   final String text;
   final bool desktop;
   final String title;
   final bool showHeader;
 
-  /// Controlled expansion when non-null: the detail page owns the value so a
-  /// layout swap (经典 ⇄ 档案) cannot fold the synopsis back to three lines.
   final bool? expanded;
   final ValueChanged<bool>? onExpandedChanged;
 
@@ -62,12 +55,9 @@ class _DetailDescriptionState extends State<DetailDescription> {
 
   @override
   Widget build(BuildContext context) {
-    final classic = AppUiScope.isClassic(context);
-    final palette = HomePalette.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final bodyColor = classic ? palette.ink : scheme.onSurface;
     final style = TextStyle(
-      color: bodyColor,
+      color: scheme.onSurface,
       fontSize: widget.desktop ? 15 : 13,
       height: widget.desktop ? 1.65 : 1.5,
     );
@@ -77,9 +67,6 @@ class _DetailDescriptionState extends State<DetailDescription> {
               .merge(style)
               .merge(const TextStyle(fontWeight: FontWeight.bold))
         : defaultTextStyle.style.merge(style);
-    // 经典窄屏手机才加 48dp 触摸目标;桌面/档案/经典平板保持原样。
-    final classicPhone =
-        classic && !widget.desktop && MediaQuery.sizeOf(context).width < 600;
     final toggle = JellyTapSurface(
       key: const Key('detail_description_toggle'),
       onTap: _toggle,
@@ -91,7 +78,7 @@ class _DetailDescriptionState extends State<DetailDescription> {
             AppText(
               _isExpanded ? '收起' : '展开全部',
               style: TextStyle(
-                color: classic ? palette.muted : scheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
                 fontSize: 13,
                 height: 1.5,
               ),
@@ -113,21 +100,16 @@ class _DetailDescriptionState extends State<DetailDescription> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.showHeader)
-          if (classic)
-            DetailSectionHeader(title: widget.title)
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: homeGutter),
-              child: sectionHeader(context, widget.title, ''),
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: homeGutter),
+            child: sectionHeader(context, widget.title, ''),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: homeGutter),
           child: widget.text.isEmpty
               ? Text(
                   '暂无简介',
-                  style: style.copyWith(
-                    color: classic ? palette.muted : scheme.onSurfaceVariant,
-                  ),
+                  style: style.copyWith(color: scheme.onSurfaceVariant),
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
@@ -160,15 +142,7 @@ class _DetailDescriptionState extends State<DetailDescription> {
                             style: style,
                           ),
                         ),
-                        if (canExpand)
-                          classicPhone
-                              ? ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 48,
-                                  ),
-                                  child: toggle,
-                                )
-                              : toggle,
+                        if (canExpand) toggle,
                       ],
                     );
                   },

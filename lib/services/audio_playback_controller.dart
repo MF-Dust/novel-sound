@@ -435,10 +435,6 @@ class _AudioPlaybackController extends ChangeNotifier
         if (savedRate is num && isSupportedRate(savedRate.toDouble())) {
           _rate = savedRate.toDouble();
         }
-        final initialRate = request.initialRate;
-        if (initialRate != null && isSupportedRate(initialRate)) {
-          _rate = initialRate;
-        }
       }
       if (forceToneId != null && forceToneId.isNotEmpty) {
         _toneId = _requestedToneId = forceToneId;

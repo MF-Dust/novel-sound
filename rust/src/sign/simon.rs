@@ -43,23 +43,3 @@ pub fn simon_enc(pt: [u64; 2], k: [u64; 4]) -> [u64; 2] {
     }
     [xi, xi1]
 }
-
-/// Inverse of `simon_enc`; used by offline diff/verify tooling.
-pub fn simon_dec(ct: [u64; 2], k: [u64; 4]) -> [u64; 2] {
-    let mut key = [0u64; 72];
-    key[0] = k[0];
-    key[1] = k[1];
-    key[2] = k[2];
-    key[3] = k[3];
-    simon_key_expansion(&mut key);
-
-    let mut x_left = ct[0];
-    let mut x_right = ct[1];
-    for i in (0..72).rev() {
-        let tmp = x_left;
-        let f = rotl(x_left, 1) & rotl(x_left, 8);
-        x_left = x_right ^ f ^ rotl(x_left, 2) ^ key[i];
-        x_right = tmp;
-    }
-    [x_left, x_right]
-}

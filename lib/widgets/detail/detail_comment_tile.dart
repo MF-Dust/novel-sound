@@ -22,14 +22,10 @@ class DetailCommentTile extends StatefulWidget {
   final BookComment comment;
   final ReviewReplyLoader? replyLoader;
 
-  /// Clamp for the review body; null shows the full text (the sheet).
-  final int? maxTextLines;
-
   const DetailCommentTile({
     super.key,
     required this.comment,
     this.replyLoader,
-    this.maxTextLines,
   });
 
   @override
@@ -144,10 +140,6 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
             CopyableText(
               comment.text,
               textKey: ValueKey('detail_review_text_${comment.id}'),
-              maxLines: widget.maxTextLines,
-              overflow: widget.maxTextLines == null
-                  ? TextOverflow.visible
-                  : TextOverflow.ellipsis,
               style: TextStyle(
                 color: palette.ink,
                 fontSize: 13.5,

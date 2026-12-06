@@ -316,34 +316,4 @@ class ShelfViewStore extends ChangeNotifier {
     _writes = work.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return work;
   }
-
-  @visibleForTesting
-  void resetForTest() {
-    _state = const ShelfViewState();
-    _isLoaded = false;
-    _loadFuture = null;
-    _writes = Future<void>.value();
-    _fieldVersion.clear();
-    _scopedCategory
-      ..clear()
-      ..[ShelfTabScope.history] = ShelfCategory.all
-      ..[ShelfTabScope.collection] = ShelfCategory.all;
-  }
-
-  @visibleForTesting
-  Future<void> whenIdle() async {
-    final load = _loadFuture;
-    if (load != null) {
-      try {
-        await load;
-      } catch (_) {
-        // load swallows its own failures; kept defensive for fake stores.
-      }
-    }
-    try {
-      await _writes;
-    } catch (_) {
-      // A failed write is reported to its own caller.
-    }
-  }
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 目录正序/倒序的持久化偏好（上游 `DetailPage` 把 `catalogueReversed` 写进
@@ -44,15 +43,5 @@ class CatalogueOrderPreferences {
     } catch (_) {
       return false;
     }
-  }
-
-  /// 忘掉已加载状态，让下一次 [load] 重新读 SharedPreferences。
-  ///
-  /// 只为测试存在：`_loaded` 是进程级一次性守卫，`setMockInitialValues` 换掉的
-  /// 初值不会被已加载过的实例重新读取。
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    _reversed = false;
   }
 }

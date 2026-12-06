@@ -16,7 +16,7 @@ By default, format all supported tracked and non-ignored new source files.
 --language    Limit the formatter to one language (default: all).
 --help        Show this help. Invalid arguments or unavailable tools exit 2.
 
-Scope: Dart in lib/, test/, integration_test/, scripts/; Rust in rust/;
+Scope: Dart in lib/, scripts/; Rust in rust/;
 JavaScript in scripts/. Generated bindings and third-party code are excluded.
 Setup: npm ci --ignore-scripts; see scripts/README.md for SDK versions.`;
 
@@ -62,7 +62,7 @@ function sourceLanguage(file) {
   ) {
     return null;
   }
-  if (/^(?:lib|test|integration_test|scripts)\/.*\.dart$/.test(file)) {
+  if (/^(?:lib|scripts)\/.*\.dart$/.test(file)) {
     return 'dart';
   }
   if (/^rust\/.*\.rs$/.test(file)) return 'rust';

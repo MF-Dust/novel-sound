@@ -198,7 +198,7 @@ class _AiPromptEditorPageState extends State<AiPromptEditorPage> {
     ];
     return widget.restoreText == null
         ? SettingsScaffold(title: widget.title, actions: actions, body: body)
-        : AppFeaturePage(
+        : ArchiveFeaturePage(
             title: widget.title,
             code: 'AI / PROMPT',
             actions: actions,

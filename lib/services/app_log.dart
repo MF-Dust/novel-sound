@@ -191,7 +191,6 @@ class AppLog with WidgetsBindingObserver {
   }
 
   /// Compatibility entry point; all sources share the same redaction codec.
-  @visibleForTesting
   static String sanitizeLogText(String input) => LogCodec.sanitizeText(input);
 
   /// 清空当前可查看的日志（历史 + 本次会话）；不删除落盘文件。
@@ -203,15 +202,13 @@ class AppLog with WidgetsBindingObserver {
 
   // ── 文件持久化 ─────────────────────────────────────────────────────────
 
-  /// 开启文件轮换持久化。`directory` 仅供测试注入；生产用应用私有目录。
+  /// 开启文件轮换持久化；生产用应用私有目录。
   ///
   /// 任何失败都只退化为「内存模式」，绝不抛给调用方（启动路径）。
   Future<void> startPersistence({
-    Directory? directory,
     Duration flushInterval = const Duration(seconds: 5),
   }) => _files.start(
     resolveDirectory: () async {
-      if (directory != null) return directory;
       try {
         final support = await getApplicationSupportDirectory();
         return Directory('${support.path}/$logDirName');
@@ -249,15 +246,4 @@ class AppLog with WidgetsBindingObserver {
   /// 导出为纯文本（可用作剪贴板/分享正文）。覆盖上次会话回读 + 本次会话。
   String exportText({int? maxLines}) =>
       formatLogLines(entries, maxLines: maxLines);
-
-  @visibleForTesting
-  Future<void> resetForTest() async {
-    uninstall();
-    await _files.close();
-    _history.clear();
-    _entries.clear();
-    revision.value++;
-    _capacity = defaultCapacity;
-    _minLevel = LogLevel.debug;
-  }
 }

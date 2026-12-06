@@ -23,19 +23,14 @@ struct FileConfig {
 }
 
 #[derive(Debug, Default)]
-pub struct FilterManager {
-    /// Routes that are enabled in configuration but unsupported in this build.
-    pub enabled_unsupported: Vec<String>,
-}
+pub struct FilterManager;
 
 impl FilterManager {
     /// Reads filter.json. A missing file yields a no-op manager (like Go).
-    pub fn load_with_base(config_path: &str, _base_dir: &str) -> Result<Self, String> {
+    pub fn load_with_base(config_path: &str) -> Result<Self, String> {
         let data = match std::fs::read(config_path) {
             Ok(d) => d,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(FilterManager::default())
-            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(FilterManager),
             Err(e) => return Err(format!("read filter.json: {e}")),
         };
         let cfg: FileConfig =
@@ -55,9 +50,7 @@ impl FilterManager {
                 enabled.join(", ")
             ));
         }
-        Ok(FilterManager {
-            enabled_unsupported: enabled,
-        })
+        Ok(FilterManager)
     }
 
     /// Longest-prefix route match. With no enabled routes this is always a

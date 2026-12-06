@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../services/app_style_tokens.dart';
-
 import 'home_archive.dart';
 import 'home_design.dart';
 
@@ -49,10 +47,8 @@ class HomeMasthead extends StatelessWidget {
                     color: palette.ink,
                   ),
                 ),
-                if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-                  const SizedBox(height: 3),
-                  const HomeCode(brandCode, size: 8),
-                ],
+                const SizedBox(height: 3),
+                const HomeCode(brandCode, size: 8),
               ],
             ),
           ),

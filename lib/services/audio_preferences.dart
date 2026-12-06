@@ -103,21 +103,6 @@ class AudioPreferences {
     }
   }
 
-  /// 重置测试状态，让下一次 [load] 重新读取 SharedPreferences。
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    defaultVoice.value = DefaultListeningVoice.automatic;
-    backgroundPlayback.value = true;
-    rateEngine.value = AudioRateEngine.builtIn;
-    rateLocked = false;
-    sleepAtChapterEnd = false;
-    listenEngine.value = ListenEngine.smart;
-    _skipIntro.clear();
-    _skipOutro.clear();
-    _skipLoaded.clear();
-  }
-
   /// 把这本书的跳过片头/片尾读进内存（控制器需要在开章时同步读）。
   Future<void> ensureSkipPoints(String bookId) async {
     if (bookId.isEmpty || _skipLoaded.contains(bookId)) return;

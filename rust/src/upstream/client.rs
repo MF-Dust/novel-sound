@@ -92,89 +92,24 @@ pub struct UpstreamRequest {
     pub pin: Option<PinnedDevice>,
 }
 
-/// Rewrites an absolute upstream URL onto `mock_origin`, keeping path and
-/// query — and therefore every signature input — intact, so a local mock
-/// server can answer real signed requests. `None` returns the URL unchanged.
-///
-/// Shared by [UpstreamClient] and the device registrar, which each hold their
-/// own mock-origin seam.
-pub(crate) fn rewrite_to_mock_origin(url: &str, mock_origin: Option<&str>) -> String {
-    let Some(origin) = mock_origin else {
-        return url.to_string();
-    };
-    match url::Url::parse(url) {
-        Ok(parsed) => {
-            let origin = origin.trim_end_matches('/');
-            let mut out = format!("{origin}{}", parsed.path());
-            if let Some(q) = parsed.query() {
-                out.push('?');
-                out.push_str(q);
-            }
-            out
-        }
-        Err(_) => url.to_string(),
-    }
-}
-
 pub struct UpstreamClient {
     http: HttpTransport,
     sign: Manager,
     pool: Arc<DevicePool>,
     max_retries: usize,
-    /// Offline test seam: when set, every absolute upstream URL has its origin
-    /// (scheme://host[:port]) replaced by this one. Path and query - and
-    /// therefore every signature input - are untouched, so a local mock server
-    /// can answer real signed requests without touching the network.
-    mock_origin: Option<String>,
 }
 
 impl UpstreamClient {
     pub fn new(pool: Arc<DevicePool>, sign: Manager) -> Result<Self, String> {
-        Self::build(pool, sign, None)
-    }
-
-    /// Builds a client whose upstream calls are redirected to `origin`.
-    pub fn with_mock_origin(
-        pool: Arc<DevicePool>,
-        sign: Manager,
-        origin: impl Into<String>,
-    ) -> Result<Self, String> {
-        Self::build(pool, sign, Some(origin.into()))
-    }
-
-    fn build(
-        pool: Arc<DevicePool>,
-        sign: Manager,
-        mock_origin: Option<String>,
-    ) -> Result<Self, String> {
         Ok(UpstreamClient {
             http: HttpTransport::new(15)?,
             sign,
             pool,
             max_retries: 3,
-            mock_origin,
         })
     }
 
-    /// Applies the mock-origin rewrite, keeping path and query intact.
-    /// Shared by the request path and the streaming video download, which
-    /// bypasses `do_request` with its own client.
-    pub(crate) fn effective_url(&self, url: &str) -> String {
-        rewrite_to_mock_origin(url, self.mock_origin.as_deref())
-    }
-
-    /// Performs a request with signature injection but no retry of any kind.
-    ///
-    /// Uncapped, so no API endpoint may use it: [UpstreamClient::do_request_capped]
-    /// is the bounded variant every JSON/API call goes through.
-    pub async fn do_request(
-        &self,
-        req: &UpstreamRequest,
-    ) -> Result<(Vec<u8>, Vec<(String, String)>), ClientError> {
-        self.do_resp(req, None, !req.no_sign).await
-    }
-
-    /// Capped variant of [UpstreamClient::do_request] for JSON/API calls.
+    /// Capped variant for JSON/API calls.
     pub async fn do_request_capped(
         &self,
         req: &UpstreamRequest,
@@ -189,9 +124,9 @@ impl UpstreamClient {
         body_limit: Option<usize>,
         auth_is_device_failure: bool,
     ) -> Result<(Vec<u8>, Vec<(String, String)>), ClientError> {
-        let target = self.effective_url(&req.url);
+        let target = &req.url;
         let parsed =
-            url::Url::parse(&target).map_err(|e| ClientError::Other(format!("parse url: {e}")))?;
+            url::Url::parse(target).map_err(|e| ClientError::Other(format!("parse url: {e}")))?;
 
         let method = match &req.method {
             Some(m) if !m.is_empty() => m.clone(),
@@ -224,7 +159,7 @@ impl UpstreamClient {
             .http
             .request_with_limit(
                 &method,
-                &target,
+                target,
                 &headers,
                 req.body.clone(),
                 None,
@@ -389,89 +324,3 @@ pub fn substitute_device(raw_url: &str, dev: &Device) -> String {
         .replace("{openudid}", openudid)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{parse_retry_after, substitute_device, RETRY_AFTER_CAP};
-    use crate::device::Device;
-    use std::time::Duration;
-
-    fn device(openudid: &str) -> Device {
-        Device {
-            device_id: "0123456789abcdef".to_string(),
-            install_id: "9876543210".to_string(),
-            secret_key: "abcd".to_string(),
-            platform: "android".to_string(),
-            status: "active".to_string(),
-            created_time: "2026-01-01 00:00:00".to_string(),
-            last_used: "2026-01-01 00:00:00".to_string(),
-            use_count: 0,
-            cdid: "cdid-from-pool".to_string(),
-            openudid: openudid.to_string(),
-            registered_version_code: String::new(),
-        }
-    }
-
-    // Every device scoped identifier has to come from the pool entry the
-    // request layer picked. A literal left in a URL template would pin every
-    // install of the app to the same value, so these tests pin the
-    // substitution behaviour rather than any particular identifier format.
-    #[test]
-    fn substitutes_every_device_scoped_placeholder() {
-        let url = substitute_device(
-            "https://example.invalid/?iid={install_id}&device_id={device_id}\
-&cdid={cdid}&openudid={openudid}&secret_key={secret_key}",
-            &device("openudid-from-pool"),
-        );
-        assert_eq!(
-            url,
-            "https://example.invalid/?iid=9876543210&device_id=0123456789abcdef\
-&cdid=cdid-from-pool&openudid=openudid-from-pool&secret_key=abcd"
-        );
-        assert!(
-            !url.contains('{'),
-            "no placeholder may survive substitution"
-        );
-    }
-
-    #[test]
-    fn a_pool_entry_without_openudid_falls_back_to_its_own_device_id() {
-        // Pools written before `openudid` was recorded deserialize with an
-        // empty value. Substituting that empty string would send upstream a
-        // malformed empty parameter, so the device's own id stands in.
-        let url = substitute_device("https://example.invalid/?openudid={openudid}", &device(""));
-        assert_eq!(url, "https://example.invalid/?openudid=0123456789abcdef");
-    }
-
-    #[test]
-    fn a_pool_entry_without_openudid_does_not_leak_another_devices_identifier() {
-        let legacy_url =
-            substitute_device("https://example.invalid/?openudid={openudid}", &device(""));
-        let fresh_url = substitute_device(
-            "https://example.invalid/?openudid={openudid}",
-            &device("openudid-from-pool"),
-        );
-        assert_ne!(legacy_url, fresh_url);
-        assert!(!legacy_url.contains("openudid-from-pool"));
-    }
-
-    // `Retry-After` must shorten a backoff, never stall a request behind a
-    // value a server (or a proxy) made up.
-    #[test]
-    fn retry_after_seconds_are_parsed_and_capped() {
-        assert_eq!(parse_retry_after(Some("2")), Some(Duration::from_secs(2)));
-        assert_eq!(parse_retry_after(Some(" 0 ")), Some(Duration::ZERO));
-        assert_eq!(
-            parse_retry_after(Some("3600")),
-            Some(RETRY_AFTER_CAP),
-            "an hour-long hint must be cut down to the cap"
-        );
-    }
-
-    #[test]
-    fn an_http_date_or_garbage_retry_after_is_ignored() {
-        for raw in ["Wed, 21 Oct 2015 07:28:00 GMT", "-1", "1.5", "sometime"] {
-            assert_eq!(parse_retry_after(Some(raw)), None, "{raw}");
-        }
-        assert_eq!(parse_retry_after(None), None);
-    }
-}

@@ -52,7 +52,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../shelf/shelf_cover_image.dart';
-import '../../services/app_style_tokens.dart';
 import 'book_source_badge.dart';
 import 'src/app_text.dart';
 import 'src/archive_icons.dart';
@@ -132,26 +131,6 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
     duration: const Duration(milliseconds: 520),
     value: widget.animateEntrance ? 0 : 1,
   );
-
-  @visibleForTesting
-  bool get entranceCompleted => _entrance.isCompleted;
-
-  @visibleForTesting
-  String? get focusedIdentity => widget.entries.isEmpty
-      ? null
-      : widget.entries[_pose.bookIndex(_pose.focus.round())].identity;
-
-  @visibleForTesting
-  int get debugCentreSlot => _pose.bookIndex(_pose.focus.round());
-
-  @visibleForTesting
-  int get debugPoolCount => _pose.poolCount;
-
-  @visibleForTesting
-  double get debugFocus => _pose.logicalFocus;
-
-  @visibleForTesting
-  AnimationController get debugEntranceClock => _entrance;
 
   void _finishEntrance() {
     if (!_entrance.isCompleted) _entrance.value = 1;
@@ -884,8 +863,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                           ],
                         ),
                       ),
-                      if (widget.showChrome &&
-                          AppStyleTokens.of(context).showDecorativeCodes) ...[
+                      if (widget.showChrome) ...[
                         const SizedBox(height: 4),
                         ArchiveCode(entry.fileCode),
                       ],
@@ -1500,24 +1478,10 @@ class ArchiveShelfSceneRender extends RenderBox
   final _boxes = <RenderBox>[];
   final _x = <double>[];
   final _clipLayer = LayerHandle<ClipRectLayer>();
-  int debugLayoutCount = 0;
-
-  /// Static shadow ink is shared by every translated volume in this scene.
-  @visibleForTesting
-  int debugFloorShaderBuildCount = 0;
   Path? _floorPath;
   Paint? _floorPaint;
-
-  /// Number of visibility projections, shared by paint and touch.
-  @visibleForTesting
-  int debugVisibilityCount = 0;
   int _visibleRevision = -1;
   List<int> _visibleSlots = const [];
-  double get debugFocus => _pose.logicalFocus;
-  int get debugCentreSlot => _pose.focus.round();
-  int get debugPoolCount => _pose.poolCount;
-  double get debugPitch => _pose.pitch;
-  List<int> get debugPaintOrder => _visible;
 
   Rect get _viewport => Offset.zero & size;
   Offset _offset(int i) =>
@@ -1525,7 +1489,6 @@ class ArchiveShelfSceneRender extends RenderBox
   List<int> get _visible {
     if (_visibleRevision == _pose.revision) return _visibleSlots;
     _visibleRevision = _pose.revision;
-    debugVisibilityCount++;
     return _visibleSlots = [
       for (var i = 0; i < _boxes.length; i++)
         if (_viewport.overlaps(_boxes[i].paintBounds.shift(_offset(i)))) i,
@@ -1627,7 +1590,6 @@ class ArchiveShelfSceneRender extends RenderBox
       _boxes.add(child);
       child = childAfter(child);
     }
-    debugLayoutCount++;
   }
 
   void _floor(Canvas canvas, Offset offset, List<int> visible) {
@@ -1654,7 +1616,6 @@ class ArchiveShelfSceneRender extends RenderBox
           end: Alignment.bottomLeft,
           colors: [ink.withValues(alpha: .10), ink.withValues(alpha: 0)],
         ).createShader(_floorPath!.getBounds());
-      debugFloorShaderBuildCount++;
     }
     for (final i in visible) {
       final origin =
@@ -1811,36 +1772,19 @@ class ArchiveBoxDepthRender extends RenderBox
   late final LongPressGestureRecognizer _capLongPress;
   final _spineLayer = LayerHandle<TransformLayer>();
   final _coverLayer = LayerHandle<TransformLayer>();
-  int debugLayoutCount = 0;
-
-  /// Translation does not change a book's cap geometry or gradient.
-  @visibleForTesting
-  int debugTopShaderBuildCount = 0;
   Path? _capPath;
   Paint? _capFill, _capStroke;
-
-  /// Culling, paint and accessibility reuse one exact pose per wave revision.
-  @visibleForTesting
-  int debugGeometryCount = 0;
   int _geometryRevision = -1;
   Offset _resolvedOrigin = Offset.zero;
   Matrix4? _resolvedBase, _resolvedCover;
   Path? _resolvedTop;
   double get debugOpenFraction => _pose.weight(_index);
   bool get debugSelected => _pose.focus.round() == _index;
-  Matrix4 get debugTransform => _coverTransform.clone();
-  Matrix4 get debugSpineTransform => _base.clone();
   double get debugFootprint => _WavePose.footprint(_spine, _cover);
-
-  /// Local-space centre of the projected top cap, used by the hit-test
-  /// regression to prove that long-press also starts inside that face.
-  @visibleForTesting
-  Offset get debugCapCentre => _topPath.getBounds().center;
 
   Offset get _origin {
     if (_geometryRevision != _pose.revision) {
       _geometryRevision = _pose.revision;
-      debugGeometryCount++;
       _resolvedBase = null;
       _resolvedCover = null;
       _resolvedTop = null;
@@ -1952,7 +1896,6 @@ class ArchiveBoxDepthRender extends RenderBox
     size = constraints.biggest;
     firstChild!.layout(BoxConstraints.tight(Size(_spine, _height)));
     lastChild!.layout(BoxConstraints.tight(Size(_cover, _height)));
-    debugLayoutCount++;
   }
 
   @override
@@ -1983,7 +1926,6 @@ class ArchiveBoxDepthRender extends RenderBox
         ..strokeWidth = .4
         ..color = (_dark ? ArchiveDesign.darkMilk : const Color(0xFF9A927F))
             .withValues(alpha: .24);
-      debugTopShaderBuildCount++;
     }
     final canvas = context.canvas;
     final origin = offset + _origin;

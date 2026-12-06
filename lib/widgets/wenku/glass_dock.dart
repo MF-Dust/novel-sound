@@ -17,7 +17,6 @@ class GlassDockItem {
     this.label, {
     this.enabled = true,
     this.semanticLabel,
-    this.selectableOnDrag = true,
     this.id,
     this.symbol,
     this.haptic = HapticCue.selection,
@@ -26,7 +25,6 @@ class GlassDockItem {
   final String label;
   final bool enabled;
   final String? semanticLabel;
-  final bool selectableOnDrag;
   final Object? id;
   final ArchiveSymbol? symbol;
   final HapticCue haptic;
@@ -50,15 +48,12 @@ class GlassDock extends StatefulWidget {
     required this.onSelected,
     this.onReselected,
     this.reduceMotion = false,
-    this.animateInactiveIcons = false,
-    this.itemWidth = DockLayout.itemWidth,
     this.items = const [
       GlassDockItem(CupertinoIcons.house, '发现'),
       GlassDockItem(CupertinoIcons.book, '书架', symbol: ArchiveSymbol.shelf),
       GlassDockItem(CupertinoIcons.settings, '设置'),
     ],
-  }) : assert(items.length >= 2 && items.length <= 5),
-       assert(itemWidth >= 48);
+  }) : assert(items.length >= 2 && items.length <= 5);
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -66,14 +61,7 @@ class GlassDock extends StatefulWidget {
   /// A deliberate tap on the selected item, not a drag ending in its lane.
   final ValueChanged<int>? onReselected;
   final bool reduceMotion;
-
-  /// Navigation only animates the destination. Action docks (previous/next
-  /// chapter) can also animate invoked controls without selecting their lane.
-  final bool animateInactiveIcons;
   final List<GlassDockItem> items;
-
-  /// Optional narrow-screen lanes; existing navigation keeps its geometry.
-  final double itemWidth;
 
   @override
   State<GlassDock> createState() => _GlassDockState();
@@ -118,7 +106,8 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _slots = [
-      for (final item in widget.items) _DockSlot(item, widget.itemWidth, true),
+      for (final item in widget.items)
+        _DockSlot(item, DockLayout.itemWidth, true),
     ];
   }
 
@@ -154,8 +143,12 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
       final progress = WenkuMotion.ease.transform(_membership.value);
       _slots = [
         for (final slot in _slots)
-          if (slot.width(progress, widget.itemWidth) > .001)
-            _DockSlot(slot.item, slot.width(progress, widget.itemWidth), false),
+          if (slot.width(progress, DockLayout.itemWidth) > .001)
+            _DockSlot(
+              slot.item,
+              slot.width(progress, DockLayout.itemWidth),
+              false,
+            ),
       ];
       for (var index = 0; index < widget.items.length; index++) {
         final item = widget.items[index];
@@ -310,8 +303,7 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
   }
 
   void _commit(int index, {double velocity = 0, bool fromDrag = false}) {
-    if (!widget.items[index].enabled ||
-        (fromDrag && !widget.items[index].selectableOnDrag)) {
+    if (!widget.items[index].enabled) {
       _cancel();
       return;
     }
@@ -362,10 +354,10 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
       final height = DockLayout.heightOf(context);
       final progress = WenkuMotion.ease.transform(_membership.value);
       final width = _membership.isCompleted
-          ? widget.items.length * widget.itemWidth + _edge * 2
+          ? widget.items.length * DockLayout.itemWidth + _edge * 2
           : _slots.fold<double>(
               _edge * 2,
-              (sum, slot) => sum + slot.width(progress, widget.itemWidth),
+              (sum, slot) => sum + slot.width(progress, DockLayout.itemWidth),
             );
       final pressure = _reduceMotion ? 0.0 : _press.value.clamp(0.0, 1.0);
       final flow = _reduceMotion ? 0.0 : _stretch.value;
@@ -401,54 +393,52 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
                   ),
                 ),
                 Positioned.fill(
-                  child: GlassForeground(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        _segmentWidth =
-                            (constraints.maxWidth - _edge * 2) /
-                            widget.items.length;
-                        return IgnorePointer(
-                          ignoring: _membership.isAnimating,
-                          child: Listener(
-                            onPointerDown: _down,
-                            onPointerUp: (event) {
-                              if (event.pointer == _pointer) _release();
-                            },
-                            onPointerCancel: (event) {
-                              if (event.pointer == _pointer) {
-                                _pointerCancelled = true;
-                                _cancel();
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      _segmentWidth =
+                          (constraints.maxWidth - _edge * 2) /
+                          widget.items.length;
+                      return IgnorePointer(
+                        ignoring: _membership.isAnimating,
+                        child: Listener(
+                          onPointerDown: _down,
+                          onPointerUp: (event) {
+                            if (event.pointer == _pointer) _release();
+                          },
+                          onPointerCancel: (event) {
+                            if (event.pointer == _pointer) {
+                              _pointerCancelled = true;
+                              _cancel();
+                            }
+                          },
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (details) {
+                              if (!_dragging && !_pointerCancelled) {
+                                _commit(
+                                  _fingerPosition(
+                                    details.localPosition.dx,
+                                  ).round().clamp(0, widget.items.length - 1),
+                                );
                               }
                             },
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapUp: (details) {
-                                if (!_dragging && !_pointerCancelled) {
-                                  _commit(
-                                    _fingerPosition(
-                                      details.localPosition.dx,
-                                    ).round().clamp(0, widget.items.length - 1),
-                                  );
-                                }
-                              },
-                              onHorizontalDragStart: _dragStart,
-                              onHorizontalDragUpdate: _dragUpdate,
-                              onHorizontalDragEnd: _dragEnd,
-                              onHorizontalDragCancel: _cancel,
-                              // Input spans the visible capsule, including
-                              // its padded rim; labels retain their gutter.
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: _edge,
-                                  vertical: compact ? 0 : 3,
-                                ),
-                                child: _foreground(progress, compact: compact),
+                            onHorizontalDragStart: _dragStart,
+                            onHorizontalDragUpdate: _dragUpdate,
+                            onHorizontalDragEnd: _dragEnd,
+                            onHorizontalDragCancel: _cancel,
+                            // Input spans the visible capsule, including
+                            // its padded rim; labels retain their gutter.
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: _edge,
+                                vertical: compact ? 0 : 3,
                               ),
+                              child: _foreground(progress, compact: compact),
                             ),
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -463,7 +453,7 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
     var left = 0.0;
     final children = <Widget>[];
     for (final slot in _slots) {
-      final width = slot.width(progress, widget.itemWidth);
+      final width = slot.width(progress, DockLayout.itemWidth);
       if (width <= .001) continue;
       children.add(
         Positioned(
@@ -473,13 +463,13 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
           bottom: 0,
           width: width,
           child: ClipRect(
-            clipBehavior: width >= widget.itemWidth - .001
+            clipBehavior: width >= DockLayout.itemWidth - .001
                 ? Clip.none
                 : Clip.hardEdge,
             child: OverflowBox(
               alignment: Alignment.centerRight,
-              minWidth: widget.itemWidth,
-              maxWidth: widget.itemWidth,
+              minWidth: DockLayout.itemWidth,
+              maxWidth: DockLayout.itemWidth,
               child: ExcludeSemantics(
                 excluding: !slot.present,
                 child: _nav(
@@ -521,7 +511,7 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
         animate:
             !widget.reduceMotion &&
             !PerformanceScope.reduceMotionOf(context) &&
-            (widget.animateInactiveIcons || widget.selectedIndex == index),
+            widget.selectedIndex == index,
       ),
     );
     final label = AppText(
@@ -536,7 +526,7 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
       ),
     );
     return SizedBox(
-      width: widget.itemWidth,
+      width: DockLayout.itemWidth,
       child: Semantics(
         key: ValueKey(
           index < 0 ? 'dock-outgoing-${item.identity}' : 'dock-tab-$index',

@@ -19,7 +19,6 @@ class EasyGlassSurface extends StatelessWidget {
     required this.tint,
     required this.emission,
     required this.activation,
-    this.independent = false,
     this.physicalOptics = false,
     this.morph,
   });
@@ -32,7 +31,6 @@ class EasyGlassSurface extends StatelessWidget {
   final ui.Color tint;
   final double emission;
   final double activation;
-  final bool independent;
   final bool physicalOptics;
 
   /// Resolves the material from the originating control to the overlay. Only
@@ -99,7 +97,7 @@ class EasyGlassSurface extends StatelessWidget {
         : material;
     // Activation changes batching, not subtree identity. Replacing this
     // wrapper would dispose an active TextField at the end of its jelly motion.
-    return LiquidGlassBatch.inherit(enabled: !independent, child: surface);
+    return LiquidGlassBatch.inherit(enabled: true, child: surface);
   }
 }
 

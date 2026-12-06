@@ -182,12 +182,6 @@ class ChapterCacheStore implements ChapterCache {
   final _byteCounter = ChapterCacheByteCounter();
   int _lastAccessTime = 0;
 
-  /// Number of texts encoded to measure their size, so a regression test can
-  /// assert that a reopened cache reuses the persisted measurement instead of
-  /// re-encoding every chapter.
-  @visibleForTesting
-  int get textEncodes => _byteCounter.encodes;
-
   Future<Box<dynamic>> _box() async {
     // Make sure the catalogue has been migrated before the chapter box is
     // opened. Migration only reads book records from the old box lazily, so it

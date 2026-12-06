@@ -2,16 +2,9 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'app_style_tokens.dart';
-import 'app_theme_style.dart';
-
 /// Persisted theme-mode preference key: 'theme_mode' = 'light'|'dark'|'system'.
 /// 墨水屏是第四种外观，单独存 [einkModeKey]。
 const themeModeKey = 'theme_mode';
-
-/// Brand seed color for the whole app (also used by the player slider and
-/// the detail page's accent text).
-const appSeedColor = Color(0xFFEF5038);
 
 /// Global theme-mode notifier; the settings page writes it, MaterialApp
 /// rebuilds with the new mode.
@@ -93,12 +86,13 @@ class AppTheme {
   static const Color accent = Color(0xFFEF5038);
   static const Color accentStrong = Color(0xFFC73D29);
   static const Color accentDark = Color(0xFFF05E47);
+  static const Color deleteRed = Color(0xFFF43207);
 
   /// Pure black-on-white theme for e-ink (#15/#9). No tonal / seed palette,
   /// no grey scale except black-on-white, no ripple, no page transition.
   /// Dark mode is intentionally not honoured here: inverted e-ink pages
   /// ghost badly and the issue asks for #FFFFFF surface / #000000 text.
-  static ThemeData _createEinkTheme(List<ThemeExtension<dynamic>> extensions) {
+  static ThemeData _createEinkTheme() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
       primary: Colors.black,
@@ -134,7 +128,6 @@ class AppTheme {
       muted: Colors.black,
       line: Colors.black,
       snackBarBackground: Colors.black,
-      extensions: extensions,
       eink: true,
     );
   }
@@ -143,10 +136,8 @@ class AppTheme {
     Brightness brightness, {
     bool einkMode = false,
     bool oledMode = false,
-    AppThemeStyle style = AppThemeStyle.archive,
   }) {
-    final tokens = AppStyleTokens.forStyle(style);
-    if (einkMode) return _createEinkTheme([tokens]);
+    if (einkMode) return _createEinkTheme();
     final isDark = brightness == Brightness.dark;
     // OLED 纯黑只在深色下成立；浅色模式忽略该开关。
     final oled = oledMode && isDark;
@@ -156,8 +147,6 @@ class AppTheme {
     // 深色 / OLED / 墨水屏本来就与 HomePalette.canvas 一致。
     final canvas = oled
         ? Colors.black
-        : tokens.isClassic
-        ? (isDark ? const Color(0xFF151517) : const Color(0xFFF6F6F6))
         : (isDark ? const Color(0xFF191919) : const Color(0xFFF4F3EF));
     final surface = oled
         ? const Color(0xFF0C0C0E)
@@ -234,7 +223,6 @@ class AppTheme {
       snackBarBackground: isDark
           ? const Color(0xFF2C2C30)
           : const Color(0xFF2C2825),
-      extensions: [tokens],
     );
   }
 
@@ -250,11 +238,9 @@ class AppTheme {
     required Color muted,
     required Color line,
     required Color snackBarBackground,
-    required List<ThemeExtension<dynamic>> extensions,
     bool eink = false,
   }) {
     return ThemeData(
-      extensions: extensions,
       colorScheme: scheme,
       useMaterial3: true,
       brightness: scheme.brightness,

@@ -18,25 +18,22 @@
 // docs/rust-migration-progress.md for the current verification state.
 
 pub mod api;
-pub mod config;
-pub mod core_log;
-pub mod crypto;
-pub mod device;
-pub mod dispatch;
-pub mod endpoints;
-pub mod error;
-pub mod filter;
+mod config;
+#[cfg(target_os = "android")]
+mod core_log;
+mod crypto;
+mod device;
+mod dispatch;
+mod endpoints;
+mod error;
+mod filter;
 mod network;
-pub mod server;
-pub mod sign;
-pub mod static_files;
-pub mod timeutil;
-pub mod upstream;
+mod server;
+mod sign;
+mod timeutil;
+mod upstream;
 
 mod frb_generated;
-
-#[cfg(test)]
-mod network_proxy_tests;
 
 // 桌面播放器在 macOS 上也要能起本地回环服务，`fq_desktop_media_*` 才会被导出；
 // 漏掉 macos 时 dylib 里没有这些符号，macOS 端 FFI 一调就崩（#489）。

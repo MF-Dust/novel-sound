@@ -13,7 +13,6 @@ import '../models/media_item.dart';
 import '../models/media_description.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
-import '../services/app_theme_style.dart';
 import '../services/audio_history.dart';
 import '../services/book_open_preferences.dart';
 import '../services/catalogue_order_preferences.dart';
@@ -24,10 +23,6 @@ import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
-import '../widgets/app_ui/content_anchor.dart';
-import '../widgets/detail/classic_detail_directory_section.dart';
-import '../widgets/detail/classic_detail_read_bar.dart';
 import '../widgets/detail/detail_archive.dart';
 import '../widgets/detail/detail_description.dart';
 import '../widgets/detail/detail_directory_sheet.dart';
@@ -50,27 +45,12 @@ import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
 import 'ai_reading/settings/ai_book_settings_page.dart';
 
-part 'detail/detail_page_classic.dart';
-
-/// How many chapter rows the classic 目录 preview lists (current ±1).
-const _classicPreviewChapterCount = 3;
-
 /// Optional decorations for the detail page (currently the review block).
-/// Kept as one injected bundle so callers that already stub the detail and
-/// directory loaders can stay fully offline.
-///
-/// Note: 详情页版式复刻、以及「注入过 loader 即视为离线」的规则 — 见
-/// .agents/notes/implemented/feature/2026-09-10-detail-audio-replica.md
 class DetailExtras {
   const DetailExtras({this.comments = const BookCommentPage()});
 
   final BookCommentPage comments;
 }
-
-typedef DetailExtrasLoader = Future<DetailExtras> Function(String bookId);
-
-Future<DetailExtras> _defaultExtras(String bookId) async =>
-    DetailExtras(comments: await ApiClient.instance.bookComments(bookId));
 
 class _Captured<T> {
   final T? value;
@@ -90,11 +70,8 @@ Future<_Captured<T>> _capture<T>(Future<T> future) async {
 
 class DetailPage extends StatefulWidget {
   final MediaItem item;
-  final Future<Map<String, dynamic>> Function(String bookId, {String tab})?
-  detailLoader;
   final Future<List<List<Chapter>>> Function(String bookId, {String tab})?
   directoryLoader;
-  final DetailExtrasLoader? extrasLoader;
   final ReaderStore? readerStore;
 
   /// Offline chapter cache behind the download action. Injectable so tests can
@@ -111,9 +88,7 @@ class DetailPage extends StatefulWidget {
   const DetailPage({
     super.key,
     required this.item,
-    this.detailLoader,
     this.directoryLoader,
-    this.extrasLoader,
     this.readerStore,
     this.chapterCache,
     this.chapterLoader,
@@ -168,45 +143,9 @@ class _DetailPageState extends State<DetailPage> {
   bool _catalogueOrderSaving = false;
   Set<String> _cachedChapterIds = const {};
 
-  /// 简介 expand/collapse, owned here so the classic `DetailDescription` and the
-  /// archive `DetailArchiveSynopsis` share one value across a layout swap.
-  /// Reset only when a different synopsis actually arrives.
+  /// 简介 expand/collapse state. Reset only when a different synopsis actually arrives.
   bool _synopsisExpanded = false;
   String _synopsisOwner = '';
-
-  /// Keeps the visible content across 经典 ⇄ 档案: the two layouts are different
-  /// widget trees, so the ScrollPosition is recreated and would otherwise
-  /// restart at the top. The index resolver lets a row that the incoming
-  /// layout has not built yet be located instead of collapsed to its section.
-  late final _anchors = ContentAnchorKeeper(
-    _scroll,
-    indexOf: _anchorIndexOf,
-    visibleTopInset: _anchorTopInset,
-  );
-
-  /// The archive phone shell scrolls under the floating glass header, so its
-  /// content starts below [archiveChromeInset]; the classic shell has a real
-  /// AppBar above the body. Desktop shares one widget tree for both styles and
-  /// has no anchor keys.
-  double _anchorTopInset(BuildContext context, AppThemeStyle style) =>
-      style == AppThemeStyle.classic ? 0 : archiveChromeInset(context);
-
-  /// Data index of an anchored catalogue row, or null for section anchors.
-  int? _anchorIndexOf(String anchorId) {
-    const chapterPrefix = 'directory/chapter:';
-    if (anchorId.startsWith(chapterPrefix)) {
-      final id = anchorId.substring(chapterPrefix.length);
-      final index = _allChapters.indexWhere((chapter) => chapter.itemId == id);
-      return index < 0 ? null : index;
-    }
-    const volumePrefix = 'directory/volume:';
-    if (anchorId.startsWith(volumePrefix)) {
-      final key = anchorId.substring(volumePrefix.length);
-      final index = _volumes.indexWhere((volume) => volume.key == key);
-      return index < 0 ? null : index;
-    }
-    return null;
-  }
 
   bool get _supported => kindLabels.containsKey(widget.item.kind);
   bool get _isAudio => widget.item.kind == 'audio';
@@ -310,14 +249,6 @@ class _DetailPageState extends State<DetailPage> {
     unawaited(_loadCatalogueOrder());
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The keeper measures the outgoing layout from the style store's listener:
-    // build has not started at that point, so the old tree can still be walked.
-    _anchors.attach(AppUiScope.maybeOf(context)?.notifier, context);
-  }
-
   void _setSynopsisExpanded(bool value) {
     if (!mounted || _synopsisExpanded == value) return;
     setState(() => _synopsisExpanded = value);
@@ -338,7 +269,6 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   void dispose() {
-    _anchors.detach();
     _scroll.dispose();
     final download = _download;
     if (download != null) {
@@ -387,7 +317,7 @@ class _DetailPageState extends State<DetailPage> {
     unawaited(_resolveCachedCatalogue(generation));
 
     final detailFuture = _capture(
-      (widget.detailLoader ?? ApiClient.instance.detail)(_contentId, tab: _tab),
+      ApiClient.instance.detail(_contentId, tab: _tab),
     );
     final directoryFuture = _capture(
       (widget.directoryLoader ?? ApiClient.instance.directoryChapters)(
@@ -516,24 +446,23 @@ class _DetailPageState extends State<DetailPage> {
 
   /// Resolves the optional review payload.
   ///
-  /// A caller that already injects its own detail or directory loader is
-  /// offline by construction (tests, previews), so the page must not reach for
-  /// the network behind its back; such callers inject [DetailExtrasLoader] when
-  /// they want the review block exercised.
-  Future<DetailExtras> _loadExtras(String bookId) {
-    final loader = widget.extrasLoader;
-    if (loader != null) return loader(bookId);
-    if (widget.detailLoader != null || widget.directoryLoader != null) {
-      return Future.value(const DetailExtras());
+  /// A caller that already injects its own directory loader is offline by
+  /// construction (tests, previews), so the page must not reach for the network
+  /// behind its back.
+  Future<DetailExtras> _loadExtras(String bookId) async {
+    if (widget.directoryLoader != null) {
+      return const DetailExtras();
     }
-    return _defaultExtras(bookId);
+    return DetailExtras(
+      comments: await ApiClient.instance.bookComments(bookId),
+    );
   }
 
   /// Reply fetching is opt-in for the same reason as [_loadExtras]: a caller
   /// that injected its own loaders is offline, so the review list must not
   /// reach for the network when a row is tapped.
   ReviewReplyLoader? _replyLoader(String bookId) {
-    if (widget.detailLoader != null || widget.directoryLoader != null) {
+    if (widget.directoryLoader != null) {
       return null;
     }
     if (bookId.isEmpty) return null;
@@ -545,9 +474,7 @@ class _DetailPageState extends State<DetailPage> {
   /// [_replyLoader]: injected-loader callers drive their own data, and the
   /// 「全部书评」 affordance stays hidden for them.
   Future<BookCommentPage> Function(int offset)? _commentsLoader() {
-    if (widget.detailLoader != null ||
-        widget.directoryLoader != null ||
-        widget.extrasLoader != null) {
+    if (widget.directoryLoader != null) {
       return null;
     }
     if (_contentId.isEmpty) return null;
@@ -593,9 +520,6 @@ class _DetailPageState extends State<DetailPage> {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final style = AppUiScope.of(context);
-    _anchors.noteLayoutStyle(style);
-    final classic = style == AppThemeStyle.classic;
     final desktop = isWindowsDesktop && MediaQuery.sizeOf(context).width >= 700;
     final overlay =
         (palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
@@ -603,9 +527,6 @@ class _DetailPageState extends State<DetailPage> {
               statusBarColor: Colors.transparent,
               systemNavigationBarColor: palette.canvas,
             );
-    // Desktop keeps fqapp's two/three-column workspace for both styles; only
-    // the phone layout has a 经典/档案 split (frosted header + archive sections +
-    // dock vs the old AppBar + hero + 目录 preview + fixed read bar).
     if (desktop) {
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay,
@@ -613,12 +534,6 @@ class _DetailPageState extends State<DetailPage> {
           backgroundColor: palette.canvas,
           body: _desktopBody(palette),
         ),
-      );
-    }
-    if (classic) {
-      return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlay,
-        child: _buildClassicPage(context, palette),
       );
     }
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -824,15 +739,12 @@ class _DetailPageState extends State<DetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        KeyedSubtree(
-          key: contentAnchorKey('hero'),
-          child: DetailArchiveIdentity(
-            item: widget.item,
-            detail: _bookDetail,
-            onOpenAuthor: _openAuthorAction,
-            lastChapterTitle: _latestChapterTitle,
-            sourceLabel: _sourceLabel,
-          ),
+        DetailArchiveIdentity(
+          item: widget.item,
+          detail: _bookDetail,
+          onOpenAuthor: _openAuthorAction,
+          lastChapterTitle: _latestChapterTitle,
+          sourceLabel: _sourceLabel,
         ),
         if (!_supported) ...[
           const SizedBox(height: 28),
@@ -863,13 +775,10 @@ class _DetailPageState extends State<DetailPage> {
           ],
           if (summary.trim().isNotEmpty) ...[
             const SizedBox(height: 28),
-            KeyedSubtree(
-              key: contentAnchorKey('synopsis'),
-              child: DetailArchiveSynopsis(
-                text: summary,
-                expanded: _synopsisExpanded,
-                onExpandedChanged: _setSynopsisExpanded,
-              ),
+            DetailArchiveSynopsis(
+              text: summary,
+              expanded: _synopsisExpanded,
+              onExpandedChanged: _setSynopsisExpanded,
             ),
           ],
           if (_detailError != null) ...[
@@ -878,36 +787,27 @@ class _DetailPageState extends State<DetailPage> {
           ],
           if (hasReviews || _reviewsError != null) ...[
             const SizedBox(height: 30),
-            KeyedSubtree(
-              key: contentAnchorKey('reviews'),
-              child: _reviewsSection(
-                HomePalette.of(context),
-                hasReviews: hasReviews,
-                showEmpty: false,
-                flush: true,
-              ),
+            _reviewsSection(
+              HomePalette.of(context),
+              hasReviews: hasReviews,
+              showEmpty: false,
+              flush: true,
             ),
           ],
           // Baseline order: 简介 → 目录预览 → 书评 → ID. The inline catalogue
           // replaces the preview, so the ID row stays above the catalogue
           // heading (and after the reviews) to remain reachable on long books.
           const SizedBox(height: 30),
-          KeyedSubtree(
-            key: contentAnchorKey('id'),
-            child: DetailIdRow(id: _contentId),
-          ),
+          DetailIdRow(id: _contentId),
           const SizedBox(height: 30),
-          KeyedSubtree(
-            key: contentAnchorKey('directory'),
-            child: DetailArchiveContentsHeading(
-              countLabel: _directoryCountLabel,
-              reversed: _catalogueReversed,
-              onToggleOrder: _allChapters.length < 2
-                  ? null
-                  : _toggleCatalogueOrder,
-              onOpenSheet: _allChapters.isEmpty ? null : _openDirectory,
-              progress: _archiveProgress,
-            ),
+          DetailArchiveContentsHeading(
+            countLabel: _directoryCountLabel,
+            reversed: _catalogueReversed,
+            onToggleOrder: _allChapters.length < 2
+                ? null
+                : _toggleCatalogueOrder,
+            onOpenSheet: _allChapters.isEmpty ? null : _openDirectory,
+            progress: _archiveProgress,
           ),
           if (_directoryError != null)
             DetailInlineError(message: _directoryError!, onRetry: _load)
@@ -948,33 +848,27 @@ class _DetailPageState extends State<DetailPage> {
     final volume = entry.volume;
     if (volume != null) {
       final expanded = _expandedVolumes.contains(volume.key);
-      return KeyedSubtree(
-        key: contentAnchorKey('directory/volume:${volume.key}'),
-        child: DetailArchiveVolumeRow(
-          volume: volume,
-          expanded: expanded,
-          chapterCount: volume.length,
-          cacheLabel: _cacheLabel(volume.indexes),
-          onTap: () => setState(() {
-            if (!_expandedVolumes.add(volume.key)) {
-              _expandedVolumes.remove(volume.key);
-            }
-          }),
-        ),
+      return DetailArchiveVolumeRow(
+        volume: volume,
+        expanded: expanded,
+        chapterCount: volume.length,
+        cacheLabel: _cacheLabel(volume.indexes),
+        onTap: () => setState(() {
+          if (!_expandedVolumes.add(volume.key)) {
+            _expandedVolumes.remove(volume.key);
+          }
+        }),
       );
     }
     final index = entry.chapterIndex!;
     final chapter = _allChapters[index];
-    return KeyedSubtree(
-      key: contentAnchorKey('directory/chapter:${chapter.itemId}'),
-      child: DetailArchiveChapterRow(
-        key: ValueKey('detail-directory-entry-$index'),
-        index: chapter.hasKnownIndex ? index : null,
-        title: chapter.title,
-        current: _resumeIndex == index,
-        cached: _cachedChapterIds.contains(chapter.itemId),
-        onTap: () => _openChapter(chapter),
-      ),
+    return DetailArchiveChapterRow(
+      key: ValueKey('detail-directory-entry-$index'),
+      index: chapter.hasKnownIndex ? index : null,
+      title: chapter.title,
+      current: _resumeIndex == index,
+      cached: _cachedChapterIds.contains(chapter.itemId),
+      onTap: () => _openChapter(chapter),
     );
   }
 
@@ -2171,9 +2065,7 @@ class _DetailPageState extends State<DetailPage> {
     // drives its own data, so the page must not open the real cache behind it.
     final cache =
         widget.chapterCache ??
-        (widget.detailLoader != null || widget.directoryLoader != null
-            ? null
-            : ChapterCacheStore.instance);
+        (widget.directoryLoader != null ? null : ChapterCacheStore.instance);
     if (cache == null) return;
     try {
       final ids = await cache.cachedChapterIds(_contentId);

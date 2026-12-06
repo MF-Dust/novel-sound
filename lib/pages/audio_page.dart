@@ -82,7 +82,6 @@ class AudioPage extends StatefulWidget {
   /// history, else the chapter opening.
   final Duration? startPosition;
   final String? initialToneId;
-  final double? initialRate;
   final bool autoplay;
 
   /// Paragraph anchor for chapters whose body carries no `<span start_time>`
@@ -120,10 +119,6 @@ class AudioPage extends StatefulWidget {
   /// 没有映射时不高亮，而不是猜一个位置。
   final TimePointLoader? timePointLoader;
 
-  /// 展开态全文：按原著章节 id 取整章正文。默认走 `/novel` 接口；
-  /// 测试可以注入一份 [ChapterContent]，不让页面偷偷联网。
-  final ChapterContentLoader? contentLoader;
-
   /// Current-chapter opening excerpt shown under the cover, mirroring the
   /// official listening page. Defaults to `/chapters/summary`.
   final Future<String?> Function(String itemId)? excerptLoader;
@@ -146,7 +141,6 @@ class AudioPage extends StatefulWidget {
     this.startParagraph,
     this.startFraction,
     this.initialToneId,
-    this.initialRate,
     this.autoplay = true,
     this.resumeSession = true,
     this.cover = '',
@@ -157,7 +151,6 @@ class AudioPage extends StatefulWidget {
     this.extrasLoader,
     this.subtitleLoader,
     this.timePointLoader,
-    this.contentLoader,
     this.excerptLoader,
     this.directoryLoader,
     this.downloadStore,
@@ -191,9 +184,6 @@ typedef SubtitleLoader =
 
 typedef TimePointLoader =
     Future<AudioTimeTrack> Function(String itemId, String toneId);
-
-/// 展开态正文加载器：`itemId` 是原著章节 id（时间点里的 `novel_item_id`）。
-typedef ChapterContentLoader = Future<ChapterContent> Function(String itemId);
 
 typedef _ReadAlongSnapshot = ({
   String chapterTitle,
@@ -424,11 +414,6 @@ class _AudioPageState extends State<AudioPage> {
   }
 
   Future<ChapterContent?> _fetchExpandedText(String itemId) async {
-    final loader = widget.contentLoader;
-    if (loader != null) {
-      final content = await loader(itemId);
-      return content.isEmpty ? null : content;
-    }
     // 与控制器一致：注入了播放器/音源的测试页面不偷偷走网络。
     if (widget.sourceLoader != null || widget.playerFactory != null) {
       return null;
@@ -1063,19 +1048,9 @@ class _AudioPageState extends State<AudioPage> {
             cover: novel.cover.isEmpty ? c._cover : novel.cover,
             chapters: chapters,
             startIndex: index,
-            // 注入正文加载器说明调用方自己驱动数据（测试/离线缓存），阅读器
-            // 不再去碰磁盘缓存和上游接口。
-            localOnly: widget.contentLoader != null,
             // 阅读进度与听书历史共用调用方提供的存储；不传的话阅读页会在
             // 应用级 LibraryStore 里再开一套记录。
             readerStore: widget.historyStore,
-            // 展开态已按原著章节取过正文：同一份 loader 交给阅读器，既省一次
-            // 请求，也保证两处看到的正文一致。
-            chapterLoader: widget.contentLoader == null
-                ? null
-                : (chapter) async => (await widget.contentLoader!(
-                    chapter.itemId,
-                  )).toCacheText(),
           ),
         ),
       );

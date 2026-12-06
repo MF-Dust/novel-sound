@@ -265,7 +265,6 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
   Widget _editBottomBar(BuildContext context) {
     final removing = _tab != 1;
     final scheme = Theme.of(context).colorScheme;
-    final style = AppStyleTokens.of(context);
     return SafeArea(
       top: false,
       child: DecoratedBox(
@@ -276,10 +275,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
           ),
         ),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: style.pageGutter,
-            vertical: 8,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8),
           child: Wrap(
             spacing: 16,
             runSpacing: 8,

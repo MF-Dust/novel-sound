@@ -24,7 +24,6 @@ import '../services/logging/log_export.dart';
 import '../services/logging/log_viewer_controller.dart';
 import '../services/book_txt_export.dart';
 import '../services/system_share.dart';
-import '../widgets/app_ui/app_ui_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_sheet.dart';
 import '../widgets/logs/log_entry_card.dart';
@@ -40,9 +39,8 @@ enum _LogAction { copy, exportVisible, exportAll, exportBoth, share, clear }
 // Note: 查看历史时冻结列表，导出复用 TXT 通道；见本地
 // .agents/notes/implemented/feature/2026-10-12-log-viewer-redesign.md。
 class LogViewerPage extends StatefulWidget {
-  const LogViewerPage({super.key, this.exportSink = const PlatformTxtSink()});
+  const LogViewerPage({super.key});
 
-  final TxtSink exportSink;
   static const Duration rustRefresh = Duration(seconds: 2);
 
   @override
@@ -149,7 +147,7 @@ class _LogViewerPageState extends State<LogViewerPage>
     );
     setState(() => _exporting = true);
     try {
-      final target = await widget.exportSink.saveText(
+      final target = await const PlatformTxtSink().saveText(
         fileName: snapshot.fileName,
         text: snapshot.text(all: all),
       );
@@ -184,7 +182,7 @@ class _LogViewerPageState extends State<LogViewerPage>
         );
         return;
       }
-      final target = await widget.exportSink.saveText(
+      final target = await const PlatformTxtSink().saveText(
         fileName: snapshot.fileName,
         text: snapshot.text,
       );
@@ -378,23 +376,15 @@ class _LogViewerPageState extends State<LogViewerPage>
       for (var i = 0; i < displayEntries.length; i++)
         ObjectKey(displayEntries[i]): displayEntries.length - 1 - i,
     };
-    final classic = AppUiScope.isClassic(context);
     return SettingsArchivePage(
       title: '日志',
       code: 'SYSTEM / LOGS',
       actions: [
-        if (classic)
-          IconButton(
-            tooltip: '日志操作',
-            icon: const Icon(LucideIcons.ellipsis),
-            onPressed: _exporting ? null : _showActions,
-          )
-        else
-          GlassIconButton(
-            icon: CupertinoIcons.ellipsis,
-            label: '日志操作',
-            onPressed: _exporting ? null : _showActions,
-          ),
+        GlassIconButton(
+          icon: CupertinoIcons.ellipsis,
+          label: '日志操作',
+          onPressed: _exporting ? null : _showActions,
+        ),
       ],
       child: Padding(
         // The archive header floats above the body; the log toolbar is the
@@ -468,7 +458,6 @@ class _LogViewerPageState extends State<LogViewerPage>
     final filtered = _logs.hasFilters;
     return SettingsNotice(
       icon: filtered ? CupertinoIcons.search : CupertinoIcons.doc_plaintext,
-      classicIcon: filtered ? LucideIcons.search : LucideIcons.file_text,
       title: filtered
           ? '没有匹配的日志'
           : _logs.source == LogSource.app

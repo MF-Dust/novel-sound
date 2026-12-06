@@ -12,26 +12,6 @@ import '../services/home_feed_cache.dart';
 import '../services/home_page_affinity.dart';
 import '../services/user_facing_error.dart';
 
-typedef HomepageLoader =
-    Future<HomepagePage> Function({int tabType, int offset, String? sessionId});
-
-/// 生产加载器（[ApiClient.homepagePage]）的形状。
-///
-/// 顶栏选中下标是这一页自己的状态，测试里的 loader 只关心 `tabType`，
-/// 所以注入点保持 [HomepageLoader] 的宽签名，真正要下发的下标在
-/// [_loadInitial] / [_loadNext] 里按形状喂给生产加载器。
-typedef HomepageLoaderWithIndex =
-    Future<HomepagePage> Function({
-      int tabType,
-      int offset,
-      String? sessionId,
-      int? tabIndex,
-      int? lastTabIndex,
-    });
-typedef SearchTabsLoader =
-    Future<List<SearchTab>> Function(String query, {int page});
-typedef CategorySearchLoader = Future<List<SearchTab>> Function({int offset});
-
 /// Immutable view-model of the home recommendation feed.
 class HomeState {
   final List<MediaItem> items;
@@ -281,12 +261,7 @@ class HomeNotifier extends Notifier<HomeState> {
     );
   }
 
-  final HomepageLoaderWithIndex _indexedHomepageLoader;
-  final SearchTabsLoader _searchLoader;
-  final CategorySearchLoader _audioSearchLoader;
-
-  /// 拉一页首页流，带上顶栏选中下标——上游按 `tab_index` 决定回哪个分类
-  /// 的区块。测试注入的加载器在构造期已适配成同一形状（多余参数被忽略）。
+  /// 拉一页首页流，带上顶栏选中下标——上游按 `tab_index` 决定回哪个分类的区块。
   ///
   /// [tabIndex] 缺省取当前顶栏选中项，而不是传进来的 `tabType` 对应的位置：
   /// 「全部」在内部是以小说（`tab_type=2`）去拉的，顶栏上却停在第 0 项，
@@ -296,7 +271,7 @@ class HomeNotifier extends Notifier<HomeState> {
     int? tabIndex,
     int offset = 0,
     String? sessionId,
-  }) => _indexedHomepageLoader(
+  }) => ApiClient.instance.homepagePage(
     tabType: tabType,
     offset: offset,
     sessionId: sessionId,
@@ -313,55 +288,16 @@ class HomeNotifier extends Notifier<HomeState> {
       homePageAffinity(page, tabType: tabType, kind: kind) ==
       HomePageAffinity.ours;
 
-  final HomeFeedCache? _feedCache;
-  final int initialTabIndex;
   final bool usesLocalTabs;
 
-  HomeNotifier({
-    /// 只关心 `tabType` 的加载器（测试注入点）。给了它就不再看下标，所以
-    /// 这里在构造期直接把它适配成带下标的形状。
-    HomepageLoader? homepageLoader,
-
-    /// 需要顶栏下标的加载器；缺省走 [ApiClient.homepagePage]。
-    HomepageLoaderWithIndex? indexedHomepageLoader,
-    SearchTabsLoader? searchLoader,
-    CategorySearchLoader? audioSearchLoader,
-    HomeFeedCache? feedCache,
-    this.initialTabIndex = 0,
-    this.usesLocalTabs = false,
-  }) : _feedCache = feedCache ?? HomeFeedCache.instance,
-       // 注入的 loader 只认 `tabType`；生产路径要额外带上顶栏下标，所以
-       // 缺省时直接用带下标的那个（见 [HomepageLoaderWithIndex]）；注入的
-       // 测试加载器只认 `tabType`，这里补一层适配，多余的下标参数丢弃。
-       _indexedHomepageLoader =
-           indexedHomepageLoader ??
-           (homepageLoader == null
-               ? ApiClient.instance.homepagePage
-               : ({
-                   int tabType = 2,
-                   int offset = 0,
-                   String? sessionId,
-                   int? tabIndex,
-                   int? lastTabIndex,
-                 }) => homepageLoader(
-                   tabType: tabType,
-                   offset: offset,
-                   sessionId: sessionId,
-                 )),
-       _searchLoader = searchLoader ?? ApiClient.instance.searchTabs,
-       _audioSearchLoader =
-           audioSearchLoader ??
-           (searchLoader == null
-               ? _searchAudio
-               : ({int offset = 0}) =>
-                     searchLoader('听书', page: offset ~/ 10 + 1));
+  HomeNotifier({this.usesLocalTabs = false});
 
   static Future<List<SearchTab>> _searchAudio({int offset = 0}) =>
       ApiClient.instance.searchTabs('听书', tabType: 2, offset: offset);
 
   Future<List<SearchTab>> _requestAudioSearch({int offset = 0}) {
     AppLog.d('home', '听书搜索请求 offset=$offset');
-    return _audioSearchLoader(offset: offset);
+    return _searchAudio(offset: offset);
   }
 
   Future<List<SearchTab>> _searchByType(
@@ -370,7 +306,7 @@ class HomeNotifier extends Notifier<HomeState> {
     int offset = 0,
   }) => switch (name) {
     '听书' => _requestAudioSearch(offset: offset),
-    _ => _searchLoader(name, page: page),
+    _ => ApiClient.instance.searchTabs(name, page: page),
   };
 
   final Map<int, _TabFeed> _feeds = {};
@@ -407,7 +343,7 @@ class HomeNotifier extends Notifier<HomeState> {
     });
     _activeRequest?.cancel();
     _feeds.clear();
-    return HomeState(tabIndex: initialTabIndex);
+    return const HomeState();
   }
 
   _TabFeed _feedFor(int tabIndex) => _feeds.putIfAbsent(tabIndex, _TabFeed.new);
@@ -429,7 +365,7 @@ class HomeNotifier extends Notifier<HomeState> {
     final feed = _feedFor(tabIndex)..reset();
     // Stale-while-revalidate: show the last rendered cards while the network
     // refresh runs. Cursors stay reset; grids replace page one.
-    final snapshot = manualRefresh ? null : _feedCache?.load(tabIndex);
+    final snapshot = manualRefresh ? null : HomeFeedCache.instance.load(tabIndex);
     if (snapshot != null) {
       feed.items = snapshot.items;
       if (snapshot.cells.isNotEmpty) {
@@ -640,11 +576,10 @@ class HomeNotifier extends Notifier<HomeState> {
   /// Writes one tab's current feed to the snapshot store, fire-and-forget.
   void _writeSnapshot(int tabIndex) {
     final feed = _feeds[tabIndex];
-    final cache = _feedCache;
-    if (feed == null || cache == null || feed.items.isEmpty) return;
+    if (feed == null || feed.items.isEmpty) return;
     FrameStats.mark('snapshot tab=$tabIndex items=${feed.items.length}');
     unawaited(
-      cache.save(
+      HomeFeedCache.instance.save(
         tabIndex,
         feed.items,
         hasMore: feed.hasMore,

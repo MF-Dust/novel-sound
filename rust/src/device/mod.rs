@@ -181,7 +181,6 @@ struct PoolFile {
 struct PoolState {
     devices: Vec<Device>,
     version: u64,
-    last_update: String,
     /// Usage counters changed since the last snapshot was taken.
     dirty: bool,
     /// When the last snapshot was taken; bounds how often usage-only updates
@@ -205,28 +204,15 @@ pub struct DevicePool {
 }
 
 impl DevicePool {
-    pub async fn new(file: impl AsRef<Path>) -> Result<Arc<Self>, String> {
-        Self::build(file, None).await
-    }
-
-    /// Linux production storage fails closed; legacy/mock constructors retain
+    /// Linux production storage fails closed; legacy constructors retain
     /// their existing contract on every host.
     pub async fn for_runtime(file: impl AsRef<Path>) -> Result<Arc<Self>, String> {
         Self::build_with_policy(
             file,
-            None,
             register::current_version_code(),
             cfg!(target_os = "linux"),
         )
         .await
-    }
-
-    /// Pool whose registration traffic is redirected to a local mock origin.
-    pub async fn with_mock_origin(
-        file: impl AsRef<Path>,
-        origin: impl Into<String>,
-    ) -> Result<Arc<Self>, String> {
-        Self::build(file, Some(origin.into())).await
     }
 
     /// Renames `file` to `<file>.corrupt-<unix-seconds>` and logs `reason`.
@@ -246,29 +232,8 @@ impl DevicePool {
         }
     }
 
-    async fn build(
-        file: impl AsRef<Path>,
-        mock_origin: Option<String>,
-    ) -> Result<Arc<Self>, String> {
-        Self::build_with_version(file, mock_origin, register::current_version_code()).await
-    }
-
-    /// The version the pool's devices must have been registered with.
-    ///
-    /// It is a parameter rather than a read of the process-wide identity cell
-    /// so that the retirement rule can be exercised without mutating global
-    /// state that other tests share.
-    async fn build_with_version(
-        file: impl AsRef<Path>,
-        mock_origin: Option<String>,
-        current_version: String,
-    ) -> Result<Arc<Self>, String> {
-        Self::build_with_policy(file, mock_origin, current_version, false).await
-    }
-
     async fn build_with_policy(
         file: impl AsRef<Path>,
-        mock_origin: Option<String>,
         current_version: String,
         strict: bool,
     ) -> Result<Arc<Self>, String> {
@@ -391,14 +356,10 @@ impl DevicePool {
             state: Arc::new(Mutex::new(PoolState {
                 devices,
                 version: 0,
-                last_update: String::new(),
                 dirty: false,
                 last_save: None,
             })),
-            registrar: match mock_origin {
-                Some(origin) => Registrar::with_mock_origin(origin)?,
-                None => Registrar::new()?,
-            },
+            registrar: Registrar::new()?,
             register_lock: Mutex::new(()),
             maintenance_lock: Arc::new(Mutex::new(())),
             commit: Arc::new(CommitGate::new()),
@@ -630,50 +591,8 @@ impl DevicePool {
         self.commit.is_retired()
     }
 
-    /// Reports pool counts for the device_pool admin view and /health.
-    pub async fn status(&self) -> serde_json::Value {
-        let count = self.state.lock().await.devices.len();
-        serde_json::json!({
-            "android_count": count,
-            "min_pool_size": MIN_POOL_SIZE,
-            "max_pool_size": MAX_POOL_SIZE,
-        })
-    }
-
     pub async fn count(&self) -> usize {
         self.state.lock().await.devices.len()
-    }
-
-    /// Manually adds `count` devices to the pool.
-    pub async fn refill(&self, count: usize) -> Result<(), String> {
-        let _maintenance = self.maintenance_lock.lock().await;
-        let room = {
-            let s = self.state.lock().await;
-            MAX_POOL_SIZE.saturating_sub(s.devices.len()).min(count)
-        };
-        let mut last_err = None;
-        for _ in 0..room {
-            match self.register_one().await {
-                // Registration can "succeed" with an empty `secret_key` when
-                // `registerKey` fails (register.rs). Such a device still takes
-                // a pool slot under MAX_POOL_SIZE and counts as healthy in
-                // `status()`, while every decrypting request against it fails,
-                // so it is reported as an error instead of admitted.
-                Ok(dev) if !dev.secret_key.is_empty() => {
-                    let mut s = self.state.lock().await;
-                    s.devices.push(dev);
-                }
-                Ok(_) => last_err = Some("registered device has no secret key".to_string()),
-                Err(e) => last_err = Some(e),
-            }
-        }
-        if !self.state.lock().await.devices.is_empty() {
-            self.save().await?;
-        }
-        match last_err {
-            Some(e) => Err(e),
-            None => Ok(()),
-        }
     }
 
     /// Number of registrations needed to bring the pool back to
@@ -796,7 +715,6 @@ impl DevicePool {
         let (version, snapshot) = {
             let mut s = self.state.lock().await;
             let now = crate::timeutil::now_string();
-            s.last_update = now.clone();
             s.version += 1;
             s.dirty = false;
             s.last_save = Some(Instant::now());
@@ -841,6 +759,3 @@ impl DevicePool {
         }
     }
 }
-
-#[cfg(test)]
-mod persistence_tests;

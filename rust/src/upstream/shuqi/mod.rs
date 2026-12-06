@@ -23,11 +23,7 @@ mod params;
 mod request;
 mod url;
 
-pub use content::{decode_content, parse_cdn_payload, rot13, strip_tags};
-pub use crypto::{enc18, keystream, now_ms, public_str, sign};
-pub use params::{Device, APP_USER_ID, CI_UID};
-pub use request::{app_body, app_body_with_device, AppRequest};
+pub use content::{decode_content, parse_cdn_payload, strip_tags};
+pub use params::{APP_USER_ID, CI_UID};
+pub use request::app_body;
 pub use url::{content_cdn_url, path, toc_h5_url, HOST, UA};
-
-#[cfg(test)]
-mod tests;

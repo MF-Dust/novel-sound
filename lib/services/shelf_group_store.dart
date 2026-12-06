@@ -50,12 +50,9 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   static const int hardMaxGroupRecords = 1000;
   static const int hardMaxAssignments = 10000;
 
-  @visibleForTesting
-  int maxVisibleGroups = 100;
-  @visibleForTesting
-  int maxGroupRecords = hardMaxGroupRecords;
-  @visibleForTesting
-  int maxAssignments = hardMaxAssignments;
+  static const int maxVisibleGroups = 100;
+  static const int maxGroupRecords = hardMaxGroupRecords;
+  static const int maxAssignments = hardMaxAssignments;
 
   Box<dynamic>? _box;
   final ValueNotifier<int> _revision = ValueNotifier<int>(0);
@@ -66,12 +63,6 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   int _clock = 0;
   int _generation = 0;
   Future<void> _writes = Future<void>.value();
-
-  /// Test seam for the single atomic document write: `null` means the real
-  /// `put` + `flush`. Tests inject a failing write to prove that a failed
-  /// commit restores the previous in-memory snapshot (D-M2).
-  @visibleForTesting
-  Future<void> Function(Box<dynamic> box, String encoded)? writeOrganization;
 
   ValueListenable<int> get listenable => _revision;
 
@@ -104,27 +95,6 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
       if (valid != null) _adopt(valid);
     }
     _revision.value++;
-  }
-
-  /// Closes only this store's box, then reopens it. Never calls `Hive.close`,
-  /// which would pull the box out from under other users.
-  @visibleForTesting
-  Future<void> reload() async {
-    try {
-      await _writes;
-    } catch (_) {
-      // A failed write was already reported to its caller.
-    }
-    final box = _box;
-    _box = null;
-    if (box != null && box.isOpen) {
-      try {
-        await box.close();
-      } catch (error, stack) {
-        AppLog.w('shelf_group', '关闭分类箱失败', error: error, stack: stack);
-      }
-    }
-    await init();
   }
 
   Future<void> _quarantine(Box<dynamic> box, Object? raw) async {
@@ -414,15 +384,6 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     });
   }
 
-  @visibleForTesting
-  Future<void> whenIdle() async {
-    try {
-      await _writes;
-    } catch (_) {
-      // A failed write is reported to its own caller.
-    }
-  }
-
   /// Strict validation; throws [FormatException] before any merge write.
   static Map<String, dynamic> validateOrganization(
     Object? input, {
@@ -533,7 +494,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     final previous = exportOrganization();
     final generation = _generation;
     try {
-      await (writeOrganization ?? _writeDocument)(box, jsonEncode(next));
+      await _writeDocument(box, jsonEncode(next));
     } catch (_) {
       // The visible state never changed before the write; restore the snapshot
       // defensively so a partial Hive update cannot leak through.

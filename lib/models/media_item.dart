@@ -5,22 +5,7 @@
 /// pages only deal with stable, typed values.
 library;
 
-import 'dart:isolate';
-
 bool isVideoKind(String kind) => kind == 'video' || kind == 'manju';
-
-/// Runs [parseMediaItems] on a background isolate so deep recursive payload
-/// traversal never janks the UI thread.
-Future<List<MediaItem>> parseMediaItemsAsync(Map<String, dynamic> payload) =>
-    Isolate.run(() => parseMediaItems(payload));
-
-/// Runs [parseSearchTabs] on a background isolate.
-Future<List<SearchTab>> parseSearchTabsAsync(Map<String, dynamic> payload) =>
-    Isolate.run(() => parseSearchTabs(payload));
-
-/// Runs [parseDirectory] on a background isolate (large chapter lists).
-Future<List<List<Chapter>>> parseDirectoryAsync(Map<String, dynamic> payload) =>
-    Isolate.run(() => parseDirectory(payload));
 
 class MediaItem {
   static final _videoRe = RegExp(r'短剧|短片|剧集|video|drama', caseSensitive: false);
@@ -66,10 +51,6 @@ class MediaItem {
   /// `video_detail`). Empty when the card carries none.
   final String intro;
 
-  /// 追剧人数 (`followed_cnt` in `video_detail`), 0 when absent. This is the
-  /// count the official right rail shows under the star button.
-  final int followerCount;
-
   /// Category names for the info panel's chip row: `secondary_infos` entries
   /// with `data_type == 3` (categories), falling back to `category_schema`
   /// names. Empty when the card carries neither.
@@ -84,15 +65,6 @@ class MediaItem {
   /// `#tag_list_0`）：推荐理由 chips，文字与配色都来自服务端
   /// （`rec_reason_style` 的番茄金是当前线上的统一样式）。
   final List<MediaRecTag> recTags;
-
-  /// 「作者声明：内容由AI生成」行（`video_detail.ai_usage_type > 0`，
-  /// 官方播放页信息层按它渲染声明行）。
-  final bool aiGenerated;
-
-  /// Server-authored pill copy (`style.episode_list_text`, e.g.
-  /// 「观看完整漫剧·全153集」). The feed card's pill builds its own
-  /// 「观看全集·N集」 from the episode count, so this is informational.
-  final String episodeListText;
 
   /// 数据源标识：`fanqie`（默认）或 `shuqi`。
   ///
@@ -117,12 +89,9 @@ class MediaItem {
     this.seriesId,
     this.episodeId,
     this.intro = '',
-    this.followerCount = 0,
     this.categories = const [],
     this.rankTags = const [],
     this.recTags = const [],
-    this.episodeListText = '',
-    this.aiGenerated = false,
     this.source = 'fanqie',
   });
 
@@ -150,12 +119,9 @@ class MediaItem {
     String? seriesId,
     String? episodeId,
     String? intro,
-    int? followerCount,
     List<String>? categories,
     List<String>? rankTags,
     List<MediaRecTag>? recTags,
-    String? episodeListText,
-    bool? aiGenerated,
     String? source,
   }) => MediaItem(
     id: id ?? this.id,
@@ -173,12 +139,9 @@ class MediaItem {
     seriesId: seriesId ?? this.seriesId,
     episodeId: episodeId ?? this.episodeId,
     intro: intro ?? this.intro,
-    followerCount: followerCount ?? this.followerCount,
     categories: categories ?? this.categories,
     rankTags: rankTags ?? this.rankTags,
     recTags: recTags ?? this.recTags,
-    episodeListText: episodeListText ?? this.episodeListText,
-    aiGenerated: aiGenerated ?? this.aiGenerated,
     source: source ?? this.source,
   );
 
@@ -263,16 +226,8 @@ class MediaItem {
     // and carries its own label and both light/dark gradients.
     final tagInfo = _mapFrom(item['tag_info']) ?? _mapFrom(bd['tag_info']);
 
-    // 短剧模板卡的信息面板数据：简介/追剧数在 video_detail（visit() 已摊平到
-    // item 上），分类 chip 在 secondary_infos（data_type=3），其 fallback 是
-    // category_schema 里的 name 列表。style 骑在模板 cell 本体上。
-    final followedCount =
-        _asInt(item['followed_cnt']) ?? _asInt(bd['followed_cnt']) ?? 0;
-    final aiUsageType =
-        _asInt(item['ai_usage_type']) ?? _asInt(bd['ai_usage_type']) ?? 0;
-    final styleInfo = _mapFrom(item['style']) ?? _mapFrom(bd['style']);
-    final episodeListText =
-        _firstString(styleInfo ?? const {}, ['episode_list_text']) ?? '';
+    // 分类 chip 在 secondary_infos（data_type=3），其 fallback 是
+    // category_schema 里的 name 列表。
     final categories = _secondaryCategories(
       item['secondary_infos'] ?? bd['secondary_infos'],
       fallback: item['category_schema'] ?? bd['category_schema'],
@@ -360,7 +315,6 @@ class MediaItem {
           _firstString(item, ['series_intro', 'intro', 'abstract']) ??
           _firstString(bd, ['series_intro', 'intro', 'abstract']) ??
           '',
-      followerCount: followedCount,
       readCount:
           _firstString(bd, ['read_count']) ??
           _firstString(item, ['read_count']) ??
@@ -370,8 +324,6 @@ class MediaItem {
       categories: categories,
       rankTags: rankTags,
       recTags: recTags,
-      episodeListText: episodeListText,
-      aiGenerated: aiUsageType > 0,
     );
   }
 
@@ -773,23 +725,6 @@ class Chapter {
   /// .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
   final String version;
 
-  /// 官方选集格子的元数据（`hj3/r0.java:413-419,539-554` 的
-  /// `SaasVideoData` 字段）。JSON 侧的键名**未取证**（Gson 按字段名原样
-  /// 读写，上游可能换成下划线风格），因此解析时多种拼写都接受，
-  /// 读不到就当 false——这是「宁可不显示角标」而不是「宁可不显示入口」。
-  final bool trailer;
-  final bool highlight;
-  final bool disabled;
-  final bool newlyUpdate;
-
-  /// 服务端分集方向（官方 `EpisodeInfo.vertical` / `VideoInfo.vertical`）。
-  ///
-  /// 播放页「全屏观看」只在 `!isVertical()` 时出现（`wp3/o1.java:301-347`）。
-  /// `null` = 回包没有该字段（旧缓存/离线）：与官方一致按「不竖屏」处理，
-  /// 保留按钮。官方字段是 primitive `boolean`，Gson 缺字段即为 false，
-  /// 所以这里的 null 与 false 在展示上等价，但保留 null 让「未知」可区分。
-  final bool? vertical;
-
   /// False for a playable video supplied without its series catalogue. Its
   /// position in a fallback list must not become a global episode number.
   final bool hasKnownIndex;
@@ -799,11 +734,6 @@ class Chapter {
     required this.title,
     required this.volumeName,
     this.version = '',
-    this.trailer = false,
-    this.highlight = false,
-    this.disabled = false,
-    this.newlyUpdate = false,
-    this.vertical,
     this.hasKnownIndex = true,
   });
 
@@ -812,93 +742,11 @@ class Chapter {
     title: _entryTitle(m, index: index),
     volumeName: (m['volume_name'] ?? m['volumeName'] ?? '').toString(),
     version: (m['version'] ?? '').toString(),
-    // 目录行可能带同一批官方选集字段（见 [Episode.fromRaw]）。不在这里
-    // 读出来，`_withVersion` 和分卷归一化重建 Chapter 时「预告 / 不可播 /
-    // 新」角标就全没了。
-    trailer: _flag(m, const [
-      'is_preview_material',
-      'isPreviewMaterial',
-      'is_trailer',
-    ]),
-    disabled:
-        _flag(m, const ['disable_play', 'disablePlay']) ||
-        (_asInt(m['item_status']) ?? 0) != 0,
-    newlyUpdate: _flag(m, const ['is_newly_update', 'isNewlyUpdate']),
-    vertical: _optionalFlag(m, const ['vertical']),
   );
 }
 
 bool hasCompleteEpisodeCatalogue(List<Chapter> episodes) =>
     episodes.isNotEmpty && episodes.every((episode) => episode.hasKnownIndex);
-
-/// Explicit short-drama model used by the player and directory parser.
-class Episode {
-  final String itemId;
-  final String title;
-  final int index;
-  final int durationSeconds;
-  final bool trailer;
-  final bool highlight;
-  final bool disabled;
-  final bool newlyUpdate;
-
-  /// 服务端分集方向（官方 `EpisodeInfo.vertical`）。见 [Chapter.vertical]。
-  final bool? vertical;
-
-  Episode({
-    required this.itemId,
-    required this.title,
-    required this.index,
-    this.durationSeconds = 0,
-    this.trailer = false,
-    this.highlight = false,
-    this.disabled = false,
-    this.newlyUpdate = false,
-    this.vertical,
-  });
-
-  factory Episode.fromRaw(Map<String, dynamic> m, {int index = 0}) => Episode(
-    itemId: _entryId(m),
-    title: _entryTitle(m, index: index, fallbackPrefix: '第', suffix: '集'),
-    index: _asInt(m['index'] ?? m['episode_index'] ?? m['episode_no']) ?? index,
-    durationSeconds: _asInt(m['duration'] ?? m['duration_seconds']) ?? 0,
-    // 官方字段名（`EpisodeInfo.java` 的 @SerializedName）：
-    // 预告 = `is_preview_material`（`th3/e.java:119` 把它映射成
-    // `SaasVideoData.isTrailer`）。
-    trailer: _flag(m, const [
-      'is_preview_material',
-      'isPreviewMaterial',
-      'is_trailer',
-    ]),
-    // `is_inserted_from_feed` **不是**接口字段：官方由客户端在插入推荐视频时
-    // 自己 set（`wp3/a.java:42`、`yw2/j.java:34`），所以不从 JSON 里读。
-    highlight: false,
-    // item_status != 0 表示该集不可播（与 chapter_media.dart 对 item_status
-    // 的处理同一含义）。
-    // 官方 `EpisodeInfo.disable_play`（`th3/e.java:116`）；
-    // 目录侧的 `item_status != 0` 是另一条等价信号。
-    disabled:
-        _flag(m, const ['disable_play', 'disablePlay']) ||
-        (_asInt(m['item_status']) ?? 0) != 0,
-    // 官方 `EpisodeInfo.is_newly_update`（`th3/e.java:133` 映射到
-    // `SaasVideoData.isNewlyUpdate`，选集格子的「新」角标就看它）。
-    newlyUpdate: _flag(m, const ['is_newly_update', 'isNewlyUpdate']),
-    // 官方 `EpisodeInfo.vertical`（`th3/e.java:95`）原样透传；
-    // 缺字段为 null，播放页据此保持「显示全屏观看」的旧行为。
-    vertical: _optionalFlag(m, const ['vertical']),
-  );
-
-  Chapter toChapter() => Chapter(
-    itemId: itemId,
-    title: title,
-    volumeName: '剧集',
-    trailer: trailer,
-    highlight: highlight,
-    disabled: disabled,
-    newlyUpdate: newlyUpdate,
-    vertical: vertical,
-  );
-}
 
 class SearchTab {
   final String title;
@@ -961,11 +809,6 @@ List<List<Chapter>> parseDirectory(Map<String, dynamic> payload) {
                 ? volumeName
                 : chapter.volumeName,
             version: _withVersion(chapter, versions).version,
-            trailer: chapter.trailer,
-            highlight: chapter.highlight,
-            disabled: chapter.disabled,
-            newlyUpdate: chapter.newlyUpdate,
-            vertical: chapter.vertical,
             hasKnownIndex: chapter.hasKnownIndex,
           ),
         );
@@ -974,21 +817,12 @@ List<List<Chapter>> parseDirectory(Map<String, dynamic> payload) {
     }
   }
 
-  // Pseries responses are commonly returned as data.episodes.  The Go
-  // bridge also exposes them under chapterListWithVolume, but accepting both
-  // keeps the client compatible with older local binaries.
   if (volumes.isEmpty) {
     final found = _findDirectoryEntries(inner);
     if (found != null) {
       final chapters = <Chapter>[];
-      for (var i = 0; i < found.entries.length; i++) {
-        // `episodes` are drama-shaped (numbered, one implicit volume) while
-        // `item_data_list` is novel-shaped and carries `volume_name` plus the
-        // `version` the paragraph-comment endpoint needs. Reading a novel list
-        // with the episode parser dropped both.
-        final chapter = found.drama
-            ? Episode.fromRaw(found.entries[i], index: i).toChapter()
-            : Chapter.fromRaw(found.entries[i], index: i);
+      for (var i = 0; i < found.length; i++) {
+        final chapter = Chapter.fromRaw(found[i], index: i);
         if (chapter.itemId.isNotEmpty) {
           chapters.add(_withVersion(chapter, versions));
         }
@@ -1008,11 +842,6 @@ Chapter _withVersion(Chapter chapter, Map<String, String> versions) =>
         title: chapter.title,
         volumeName: chapter.volumeName,
         version: versions[chapter.itemId]!,
-        trailer: chapter.trailer,
-        highlight: chapter.highlight,
-        disabled: chapter.disabled,
-        newlyUpdate: chapter.newlyUpdate,
-        vertical: chapter.vertical,
         hasKnownIndex: chapter.hasKnownIndex,
       )
     : chapter;
@@ -1039,9 +868,7 @@ Map<String, String> _directoryVersions(dynamic value, [int depth = 0]) {
   return versions;
 }
 
-/// Directory entries plus whether they came from the drama-shaped `episodes`
-/// key, so each shape can be read by the parser that understands it.
-({List<Map<String, dynamic>> entries, bool drama})? _findDirectoryEntries(
+List<Map<String, dynamic>>? _findDirectoryEntries(
   dynamic value, [
   int depth = 0,
 ]) {
@@ -1049,13 +876,11 @@ Map<String, String> _directoryVersions(dynamic value, [int depth = 0]) {
   if (value is Map) {
     for (final key in ['episodes', 'item_data_list', 'lists', 'item_list']) {
       final found = _asMapList(value[key]);
-      if (found != null && found.isNotEmpty) {
-        return (entries: found, drama: key == 'episodes');
-      }
+      if (found != null && found.isNotEmpty) return found;
     }
     for (final nested in value.values) {
       final found = _findDirectoryEntries(nested, depth + 1);
-      if (found != null && found.entries.isNotEmpty) return found;
+      if (found != null && found.isNotEmpty) return found;
     }
   }
   return null;
@@ -1436,40 +1261,6 @@ int? _asInt(dynamic value) {
   return int.tryParse('$value');
 }
 
-/// 布尔标记的宽松解析：上游可能给 bool、0/1 或 "true"/"1"。
-bool _flag(Map<String, dynamic> m, List<String> keys) {
-  for (final key in keys) {
-    final value = m[key];
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    if (value is String) {
-      final text = value.trim().toLowerCase();
-      if (text == 'true' || text == '1') return true;
-    }
-  }
-  return false;
-}
-
-/// 与 [_flag] 同源，但把「字段缺失」保留为 null。
-///
-/// 官方 `EpisodeInfo.vertical` 是 primitive boolean：Gson 缺字段读成 false。
-/// 因此调用方把 null 与 false 都当作「不竖屏」（保留「全屏观看」），
-/// 同时仍能区分这是一次真实下发还是老缓存/老后端。
-bool? _optionalFlag(Map<String, dynamic> m, List<String> keys) {
-  for (final key in keys) {
-    if (!m.containsKey(key)) continue;
-    final value = m[key];
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    if (value is String) {
-      final text = value.trim().toLowerCase();
-      if (text == 'true' || text == '1') return true;
-      if (text == 'false' || text == '0') return false;
-    }
-  }
-  return null;
-}
-
 /// 排行行副标题（`secondary_info_list`，`SecondaryInfo.java` 的 wire 格式）。
 ///
 /// 官方按 `line_idx` 把条目分成两行（`ItemDataModel.setAllInfoList`），排行
@@ -1605,14 +1396,11 @@ extension MediaItemJson on MediaItem {
     if (seriesId != null) 'seriesId': seriesId,
     if (episodeId != null) 'episodeId': episodeId,
     if (intro.isNotEmpty) 'intro': intro,
-    if (followerCount > 0) 'followerCount': followerCount,
     if (readCount.isNotEmpty) 'readCount': readCount,
     if (creationStatus >= 0) 'creationStatus': creationStatus,
     if (categories.isNotEmpty) 'categories': categories,
     if (rankTags.isNotEmpty) 'rankTags': rankTags,
     if (recTags.isNotEmpty) 'recTags': [for (final t in recTags) t.toJson()],
-    if (episodeListText.isNotEmpty) 'episodeListText': episodeListText,
-    if (aiGenerated) 'aiGenerated': true,
     // The promotional badge must survive a round-trip; the keys reuse
     // [MediaTag.fromRaw]'s payload shape so both paths stay lossless.
     if (tag != null)
@@ -1649,7 +1437,6 @@ extension MediaItemJson on MediaItem {
       seriesId: (map['seriesId'] as String?),
       episodeId: (map['episodeId'] as String?),
       intro: field('intro'),
-      followerCount: _asInt(map['followerCount']) ?? 0,
       readCount: field('readCount'),
       creationStatus: _asInt(map['creationStatus']) ?? -1,
       categories: map['categories'] is List
@@ -1663,8 +1450,6 @@ extension MediaItemJson on MediaItem {
           for (final e in map['recTags'] as List)
             if (e is Map) ...MediaRecTag.fromJson(Map<String, dynamic>.from(e)),
       ],
-      episodeListText: field('episodeListText'),
-      aiGenerated: map['aiGenerated'] == true,
     );
   }
 }

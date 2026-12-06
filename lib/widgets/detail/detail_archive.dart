@@ -28,7 +28,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/book_detail.dart';
 import '../../models/media_item.dart';
-import '../../services/app_style_tokens.dart';
 import '../copyable_text.dart';
 import '../home/home_media_card.dart';
 import '../wenku/src/easy_glass.dart';
@@ -111,9 +110,7 @@ class DetailArchiveIdentity extends StatelessWidget {
         // cover stays tappable even when the payload has no image URL.
         onTap: () => showDetailCover(context, item),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(
-            AppStyleTokens.of(context).coverRadius,
-          ),
+          borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
           child: SizedBox(
             width: width,
             height: height,
@@ -220,10 +217,8 @@ class DetailArchiveIdentity extends StatelessWidget {
           const SizedBox(height: 8),
           _RankLabel(label: rank),
         ],
-        if (AppStyleTokens.of(context).showDecorativeCodes) ...[
-          const SizedBox(height: 12),
-          ArchiveCode(detailArchiveFileCode(item.id), inverse: true),
-        ],
+        const SizedBox(height: 12),
+        ArchiveCode(detailArchiveFileCode(item.id), inverse: true),
       ],
     );
   }

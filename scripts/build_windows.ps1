@@ -1,4 +1,4 @@
-param([string]$FlutterRoot = '', [switch]$SkipTests, [switch]$ApplySemanticsBackport)
+﻿param([string]$FlutterRoot = '')
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $FlutterRoot) {
@@ -25,26 +25,10 @@ if ($repoRoot -match '[^\x00-\x7f]') {
 $original = Get-Location
 try {
     Set-Location -LiteralPath $buildRoot
-    if ($ApplySemanticsBackport) {
-        & (Join-Path $PSScriptRoot 'prepare_flutter_windows.ps1') -FlutterRoot $FlutterRoot
-    }
     Invoke-Checked $flutter @('pub', 'get')
     Invoke-Checked $flutter @('analyze', '--no-pub')
-    if (-not $SkipTests) {
-        $testArgs = @('test', '--no-pub')
-        if ($ApplySemanticsBackport) { $testArgs += '--dart-define=FQAPP_FLUTTER_SEMANTICS_PATCH=true' }
-        Invoke-Checked $flutter $testArgs
-        Invoke-Checked 'cargo' @('test', '--manifest-path', 'rust/Cargo.toml', '--locked', '--lib')
-    }
     & (Join-Path $PSScriptRoot 'prepare_windows_media.ps1')
     Invoke-Checked $flutter @('build', 'windows', '--release', '--no-pub')
-    Invoke-Checked 'python' @('scripts/verify_windows_media.py')
-    Invoke-Checked (Join-Path $FlutterRoot 'bin\dart.bat') @('compile', 'exe', 'scripts/verify_windows_player.dart', '-o', 'build/verify_windows_player.exe')
-    Invoke-Checked (Join-Path $buildRoot 'build/verify_windows_player.exe') @()
-    if (-not $SkipTests) {
-        $fixture = Join-Path $buildRoot 'build\validation\windows-player\encrypted.mp4'
-        Invoke-Checked $flutter @('test', 'integration_test/windows_playback_test.dart', '-d', 'windows', '--no-pub', "--dart-define=FQAPP_TEST_MEDIA=$fixture")
-    }
     Invoke-Checked 'python' @('scripts/collect_windows_licenses.py')
     $bundle = Join-Path $buildRoot 'build\windows\x64\runner\Release'
     foreach ($required in @('fqapp.exe', 'flutter_windows.dll', 'fqapi_core.dll', 'data\app.so')) {

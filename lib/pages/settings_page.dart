@@ -27,8 +27,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/app_theme.dart';
-import '../services/app_theme_style.dart';
-import '../services/app_style_tokens.dart';
 import '../services/audio_preferences.dart';
 import '../models/audio_extra.dart';
 import '../services/desktop_platform.dart';
@@ -41,7 +39,6 @@ import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
-import '../widgets/settings/classic_settings_icons.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'about_page.dart';
 import 'api_service_page.dart';
@@ -53,7 +50,6 @@ import 'multi_device_sync_page.dart';
 import 'settings_category_page.dart';
 import 'system_tts_settings_page.dart';
 import 'text_replacement_page.dart';
-import 'theme_page.dart';
 import 'reader_preferences_page.dart';
 import 'ai_reading/settings/ai_settings_page.dart';
 
@@ -95,7 +91,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildContent(BuildContext context) {
-    final style = AppStyleTokens.of(context);
     final bossKeyPrefs = BossKeyPreferences.instance;
     final bossKeyValue = bossKeyPrefs.enabled.value
         ? bossKeyPrefs.shortcut.value.formatLabel()
@@ -119,14 +114,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ))
             _oledModeItem(),
         ],
-      ),
-      SettingsCategory(
-        icon: CupertinoIcons.paintbrush,
-        title: '主题',
-        subtitle: '经典主题、档案主题',
-        value: AppThemeStyleStore.instance.value.label,
-        pageBuilder: (_) => const ThemePage(),
-        items: const [],
       ),
       SettingsCategory(
         icon: SettingsCategoryIcons.reading,
@@ -252,48 +239,11 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ];
 
-    // Keep the desktop body at one element path while switching themes: its
-    // nested Navigator owns the theme picker and must not be recreated mid-tap.
     if (isWindowsDesktop) {
       final palette = HomePalette.of(context);
       return Scaffold(
         backgroundColor: palette.canvas,
-        body: DesktopSettingsBody(
-          categories: style.isClassic
-              ? [for (final category in categories) _classicCategory(category)]
-              : categories,
-        ),
-      );
-    }
-
-    if (style.isClassic) {
-      // Restore the single grouped card from f329399, not rounded archive
-      // FeatureEntry cards. The category models still own all current actions.
-      final classicCategories = [
-        for (final category in categories) _classicCategory(category),
-      ];
-      return SettingsScaffold(
-        title: '设置',
-        body: ListView(
-          key: const PageStorageKey('settings-classic'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            SettingsGroupCard(
-              children: [
-                for (final category in classicCategories)
-                  SettingsRow(
-                    key: ValueKey('settings-entry-${category.title}'),
-                    icon: category.icon,
-                    iconTile: true,
-                    title: category.title,
-                    subtitle: category.subtitle,
-                    value: category.value,
-                    onTap: () => _openCategory(context, category),
-                  ),
-              ],
-            ),
-          ],
-        ),
+        body: DesktopSettingsBody(categories: categories),
       );
     }
 
@@ -308,7 +258,7 @@ class _SettingsPageState extends State<SettingsPage> {
             padding: featurePadding(context),
             children: [
               for (var index = 0; index < categories.length; index++) ...[
-                if (index > 0) SizedBox(height: style.entryGap),
+                if (index > 0) const SizedBox(height: 14),
                 FeatureEntry(
                   key: ValueKey('settings-entry-${categories[index].title}'),
                   title: categories[index].title,
@@ -327,17 +277,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
-
-  static SettingsCategory _classicCategory(SettingsCategory category) =>
-      SettingsCategory(
-        icon: classicSettingsIcon(category.title, category.icon),
-        title: category.title,
-        subtitle: category.subtitle,
-        value: category.value,
-        items: category.items,
-        itemsBuilder: category.itemsBuilder,
-        pageBuilder: category.pageBuilder,
-      );
 
   /// Settings is opened as a route (the “我的” entry and the Windows rail),
   /// so the upstream tab-style [ArchiveMasthead] needs a way back. The

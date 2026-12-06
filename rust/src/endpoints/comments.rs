@@ -5,8 +5,8 @@ use futures::future::BoxFuture;
 use serde_json::{json, Value};
 
 use crate::endpoints::base::{
-    dragon_read_headers, dragon_read_json_headers, reading724_params, Upstream, UpstreamMode,
-    UpstreamRequestSpec, HOST_FQNOVEL,
+    dragon_read_headers, dragon_read_json_headers, reading724_large_screen_params,
+    reading724_params, Upstream, UpstreamMode, UpstreamRequestSpec, HOST_FQNOVEL,
 };
 use crate::endpoints::util::{clean_item_ids, default_val, int_default, set_param};
 use crate::endpoints::{Ctx, Params, Server};
@@ -46,13 +46,6 @@ fn go_path_escape(s: &str) -> String {
         }
     }
     out
-}
-
-/// reading724LargeScreenParams(): same bag with the large-screen resolution.
-fn reading724_large_screen_params() -> Vec<(String, String)> {
-    let mut params = reading724_params();
-    set_param(&mut params, "resolution", "1280*2772");
-    params
 }
 
 fn split_csv(value: &str) -> Vec<String> {

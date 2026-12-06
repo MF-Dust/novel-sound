@@ -75,19 +75,14 @@ class ReaderBookmark {
 /// Device-only bookmarks. Reads join the write queue so a reload always sees
 /// preceding saves/deletions. Failed operations do not poison subsequent work.
 class ReaderBookmarkStore {
-  ReaderBookmarkStore({HiveInterface? hive, this.maxEntries = 2000})
-    : _hive = hive ?? Hive {
-    if (maxEntries < 1) {
-      throw ArgumentError.value(maxEntries, 'maxEntries', 'must be positive');
-    }
-  }
+  ReaderBookmarkStore._();
 
-  static final ReaderBookmarkStore instance = ReaderBookmarkStore();
+  static final ReaderBookmarkStore instance = ReaderBookmarkStore._();
   static bool hiveReady = false;
   static const _boxName = 'reader_bookmarks_v1';
+  static const int maxEntries = 2000;
 
-  final HiveInterface _hive;
-  final int maxEntries;
+  final HiveInterface _hive = Hive;
   final ValueNotifier<int> changes = ValueNotifier(0);
   Future<Box<dynamic>>? _opening;
   Future<void>? _writes;

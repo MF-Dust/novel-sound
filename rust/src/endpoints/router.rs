@@ -42,7 +42,6 @@ pub fn match_rest_path(path: &str, query: &Params) -> Option<RouteMatch> {
         "authors" => match_authors(tail, query),
         "recommend" => match_recommend(tail, query),
         "rank" => match_rank(tail, query),
-        "articles" => match_articles(tail, query),
         "items" => match_items(tail, query),
         "comments" => match_comments(tail, query),
         "booklists" => Some(RouteMatch {
@@ -95,7 +94,6 @@ fn match_chapters(parts: &[&str], q: &Params) -> Option<RouteMatch> {
         });
     }
     match parts[1] {
-        // 短剧：/api/v1/series/:id/... （官方短剧 ID 是 series id）
         "novel" => {
             p.set("item_ids", id);
             p.set("api_type", "novel");
@@ -210,8 +208,6 @@ fn match_books(parts: &[&str], q: &Params) -> Option<RouteMatch> {
             api: "book_share",
             params: p,
         }),
-        // 短剧剧评与弹幕走 `/api/v1/series/...` / `/api/v1/videos/...`，
-        // 见 `match_series` / `match_videos`。
         "reviews" => Some(RouteMatch {
             api: "book_reviews",
             params: p,
@@ -431,18 +427,6 @@ fn match_rank(parts: &[&str], q: &Params) -> Option<RouteMatch> {
     p.set("rank_id", parts[0]);
     Some(RouteMatch {
         api: "rank_data",
-        params: p,
-    })
-}
-
-fn match_articles(parts: &[&str], q: &Params) -> Option<RouteMatch> {
-    if parts.is_empty() {
-        return None;
-    }
-    let mut p = q.clone();
-    p.set("item_ids", parts[0]);
-    Some(RouteMatch {
-        api: "toutiao_article",
         params: p,
     })
 }

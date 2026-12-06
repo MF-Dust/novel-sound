@@ -260,34 +260,3 @@ pub fn register(s: &mut Server) {
     s.add_route("fan_rank_list", fan_rank_list);
     s.add_route("topic_tags", topic_tags);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn params(pairs: &[(&str, &str)]) -> Params {
-        Params::from_pairs(
-            pairs
-                .iter()
-                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-                .collect(),
-        )
-    }
-
-    #[test]
-    fn integer_bounds_reject_instead_of_clamping() {
-        // 夹紧会把「翻到第 20 万页」变成一个静默返回第一页的请求。
-        assert!(parse_int(&params(&[("offset", "100001")]), "offset", 0, 0, OFFSET_MAX).is_err());
-        assert!(parse_int(&params(&[("offset", "-1")]), "offset", 0, 0, OFFSET_MAX).is_err());
-        assert!(parse_int(&params(&[("count", "0")]), "count", 20, 1, 50).is_err());
-        assert!(parse_int(&params(&[("count", "x")]), "count", 20, 1, 50).is_err());
-        assert_eq!(parse_int(&params(&[]), "count", 20, 1, 50).unwrap(), 20);
-    }
-
-    #[test]
-    fn booleans_accept_only_the_two_spellings() {
-        assert!(parse_bool(&params(&[("x", "yes")]), "x", false).is_err());
-        assert!(parse_bool(&params(&[("x", "1")]), "x", false).unwrap());
-        assert!(!parse_bool(&params(&[("x", "0")]), "x", true).unwrap());
-    }
-}

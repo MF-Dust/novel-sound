@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_style_tokens.dart';
-import 'classic_home_tab_bar.dart';
 import 'home_design.dart';
 
 class HomeCategory {
@@ -27,13 +25,6 @@ class HomeTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final List<HomeCategory> categories;
-
-  /// The live horizontal swipe progress: -1 is the previous tab, 0 the current
-  /// one, 1 the next one. See [ClassicHomeTabBar.progress].
-  ///
-  /// **只有经典主题（[ClassicHomeTabBar]）会消费它**：档案风格的标签条是
-  /// 每个标签自己带一条下划线，横滑时不做跟手位移，这里仅透传、不参与布局。
-  final double? progress;
   final bool showBottomBorder;
 
   const HomeTabBar({
@@ -41,20 +32,11 @@ class HomeTabBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelect,
     this.categories = homeCategories,
-    this.progress,
     this.showBottomBorder = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (AppStyleTokens.of(context).isClassic) {
-      return ClassicHomeTabBar(
-        selectedIndex: selectedIndex,
-        onSelect: onSelect,
-        categories: categories,
-        progress: progress,
-      );
-    }
     final palette = HomePalette.of(context);
     final duration = palette.eink || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero

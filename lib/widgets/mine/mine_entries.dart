@@ -8,7 +8,6 @@ import '../../pages/library_backup_page.dart';
 import '../../pages/multi_device_sync_page.dart';
 import '../../pages/my_notes_page.dart';
 import '../../pages/settings_page.dart';
-import '../../services/app_style_tokens.dart';
 import '../../services/chapter_cache_store.dart';
 import '../../services/fanqie_account_service.dart';
 import '../../services/sync/multi_device_sync_service.dart';
@@ -30,7 +29,6 @@ class MineEntries extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppStyleTokens.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([
         FanqieAccountService.instance,
@@ -50,7 +48,7 @@ class MineEntries extends StatelessWidget {
               icon: CupertinoIcons.person_crop_circle,
               onTap: () => _push(context, const FanqieAccountPage()),
             ),
-            SizedBox(height: style.entryGap),
+            const SizedBox(height: 14),
             FeatureEntry(
               key: const ValueKey('mine-settings'),
               title: '设置',
@@ -58,7 +56,7 @@ class MineEntries extends StatelessWidget {
               icon: CupertinoIcons.settings,
               onTap: () => _push(context, const SettingsPage()),
             ),
-            SizedBox(height: style.entryGap),
+            const SizedBox(height: 14),
             FeatureEntry(
               key: const ValueKey('mine-cache'),
               title: '离线缓存',
@@ -67,7 +65,7 @@ class MineEntries extends StatelessWidget {
               icon: CupertinoIcons.tray_arrow_down,
               onTap: () => _push(context, const CachedBooksPage()),
             ),
-            SizedBox(height: style.entryGap),
+            const SizedBox(height: 14),
             FeatureEntry(
               key: const ValueKey('mine-sync'),
               title: '多端同步',
@@ -76,7 +74,7 @@ class MineEntries extends StatelessWidget {
               icon: CupertinoIcons.arrow_2_circlepath,
               onTap: () => _push(context, const MultiDeviceSyncPage()),
             ),
-            SizedBox(height: style.entryGap),
+            const SizedBox(height: 14),
             FeatureEntry(
               key: const ValueKey('mine-notes'),
               title: '书签与划线',
@@ -85,7 +83,7 @@ class MineEntries extends StatelessWidget {
               icon: CupertinoIcons.bookmark,
               onTap: () => _push(context, const MyNotesPage()),
             ),
-            SizedBox(height: style.entryGap),
+            const SizedBox(height: 14),
             FeatureEntry(
               key: const ValueKey('mine-backup'),
               title: '备份与导入',
@@ -93,7 +91,7 @@ class MineEntries extends StatelessWidget {
               icon: CupertinoIcons.archivebox,
               onTap: () => _push(context, const LibraryBackupPage()),
             ),
-            SizedBox(height: style.entryGap),
+            const SizedBox(height: 14),
             FeatureEntry(
               key: const ValueKey('mine-about'),
               title: '关于',
