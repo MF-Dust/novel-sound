@@ -7,6 +7,7 @@
 mod account;
 pub mod account_history;
 pub mod account_library;
+pub mod account_profile;
 pub mod audio;
 pub mod audio_text;
 pub mod author;
@@ -16,6 +17,8 @@ pub mod comments;
 pub mod content;
 pub mod content_util;
 pub mod dhcontent;
+pub mod discovery;
+pub mod font;
 pub mod full;
 pub mod home;
 pub mod router;
@@ -143,5 +146,7 @@ pub mod server {
         comments::register(s);
         author::register(s);
         audio::register(s);
+        font::register(s);
+        discovery::register(s);
     }
 }

@@ -298,6 +298,10 @@ async fn loopback_adapter_forwards_account_post_bodies() {
             "/api/v1/account/fanqie/library",
             r#"{"cookie":"not-a-session","resource":"history"}"#,
         ),
+        (
+            "/api/v1/account/fanqie/profile",
+            r#"{"cookie":"not-a-session","resource":"info"}"#,
+        ),
     ];
     for (path, body) in cases {
         let resp = client

@@ -263,6 +263,39 @@ fn rest_paths_match_the_go_route_table() {
             "book_detail_legacy",
             vec![("book_id", "123")],
         ),
+        // 官方 7.4.3.32 新增能力
+        ("/api/v1/booklists", vec![("genre", "2")], "booklist", vec![("genre", "2")]),
+        ("/api/v1/fonts", vec![], "font_types", vec![]),
+        (
+            "/api/v1/fonts/30",
+            vec![],
+            "font_data",
+            vec![("font_size", "30")],
+        ),
+        (
+            "/api/v1/books/123/fan-rank",
+            vec![("rank_type", "1")],
+            "fan_rank_list",
+            vec![("book_id", "123"), ("rank_type", "1")],
+        ),
+        (
+            "/api/v1/books/123/fan-rank/tabs",
+            vec![],
+            "fan_rank_tabs",
+            vec![("book_id", "123")],
+        ),
+        (
+            "/api/v1/books/123/topic-tags",
+            vec![],
+            "topic_tags",
+            vec![("book_id", "123")],
+        ),
+        (
+            "/api/v1/topic-tags",
+            vec![("forum_id", "f1")],
+            "topic_tags",
+            vec![("forum_id", "f1")],
+        ),
     ];
 
     for (path, pre_query, want_api, want_params) in cases {
@@ -288,6 +321,10 @@ fn rest_paths_that_must_not_match() {
         "/api/v1/unknown-segment",
         "/api/v1/books",
         "/api/v1/manga/7097103732478837255",
+        // 新增路径的边界：非数字字号、多余层级都不能命中。
+        "/api/v1/fonts/abc",
+        "/api/v1/fonts/30/extra",
+        "/api/v1/books/123/fan-rank/extra",
         "/health",
         "/src/img.png",
         "?api=content",

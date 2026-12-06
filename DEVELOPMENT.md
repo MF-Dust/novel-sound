@@ -804,6 +804,13 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 | GET | `/api/v1/chapters/{id}/timeline` | 边听边读字幕（`data.speech_text`，格式 `[起始毫秒,0]<...>文本`）。**必须显式传 `genre` 与有效 `tone_id`**：后端默认的 `genre=4, tone_id=99` 恒返回 `1301008`，无字幕是该端点的正常答案 |
 | GET | `/api/v1/search?query=漫剧&tab_type=11&offset=&count=10` | 漫剧首页推荐耗尽后的搜索来源，仅保留明确漫剧类型，沿用返回的 `next_offset` |
 | GET | `/api/v1/audio/play?book_id=&item_ids=&tone_id=0` | 听书播放模型和时长，默认音色为 0 |
+| GET | `/api/v1/fonts?font_order_key=&require_variable_fonts=` | 官方字体包列表（`data[]` 每项带 `readerFontId`/`fontTitle`/`fontFamily`/`fileUrl`/`fontPic`/`fontVipType`/`fileSize`）。失败时客户端回空表，阅读设置继续只用内置字体 |
+| GET | `/api/v1/fonts/{font_size}` | 官方按当前字号回的 `FontData`（`data.fontSize`） |
+| POST | `/api/v1/account/fanqie/profile` | 账号资料与会员状态。body `{cookie, resource: info\|vip, device_id?}`，cookie 只进请求体；`info` 回 `{balance, ticket}`，`vip` 回 `{isVip, updateTime, vipPriceInfo}`，响应一律 `no-store` |
+| GET | `/api/v1/booklists?genre=&page_index=&page_count=` | 官方书单（`data.bookList[]`、`data.totalCount`）；`page_count` 上限 50 |
+| GET | `/api/v1/books/{id}/fan-rank?rank_type=&offset=&count=` | 某本书的粉丝榜／人气榜列表（`data.userList[]`）；`book_id` 必填，`count` 上限 50。**上游当前恒回 `101003`**（同书的 `/fan-rank/tabs` 正常），响应原样透传，不伪装成空榜单 |
+| GET | `/api/v1/books/{id}/fan-rank/tabs?rank_type=&is_previous=` | 同一本书的榜单页签（`data.tabInfo[]`） |
+| GET | `/api/v1/books/{id}/topic-tags?forum_id=&need_recommend_tag=` | 发帖／书评用的话题标签（`data.topicTags[]`、`data.recommendTags[]`）；`book_id` 与 `forum_id` 至少给一个 |
 | GET | `/api/search?source=番茄&query=&page=` | 旧版搜索桥接，仍供部分首页回退调用 |
 | GET | `/api/detail?source=番茄&book_id=&tab=` | 详情（tab=听书 走有声详情） |
 | GET | `/api/directory?source=番茄&book_id=&tab=` | 目录（短剧走剧集；输出 `chapterListWithVolume` 格式） |
@@ -812,6 +819,8 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 | GET | `/api/content?source=番茄&item_id=&tab=短剧&mode=stream` | 短剧和漫剧视频流地址与内容密钥 |
 | GET | `/api/resolve?url=` | 分享链接解析 |
 | GET | `/health` | 健康检查（返回设备池数量） |
+
+**枚举原值不做本地映射**：粉丝榜的 `rank_type`、话题标签的 `content_type`/`post_type` 在官方包里是 Kotlin 枚举，数值序数在 `<clinit>` 里，JADX 反汇编取不到（`body_status: not_available`）。这些参数一律按调用方给的原值转发，不在本地枚举里猜序数 —— 猜错会静默换成另一个榜单类型，比让调用方显式给出数字更糟。
 
 **响应信封**：客户端接受 `code=200`（Web 桥接）或 `code=0`（上游兼容接口）的成功响应；
 其他显式状态码或 `success=false` 视为错误。

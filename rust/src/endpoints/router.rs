@@ -45,6 +45,17 @@ pub fn match_rest_path(path: &str, query: &Params) -> Option<RouteMatch> {
         "articles" => match_articles(tail, query),
         "items" => match_items(tail, query),
         "comments" => match_comments(tail, query),
+        "booklists" => Some(RouteMatch {
+            api: "booklist",
+            params: query.clone(),
+        }),
+        // 话题标签的论坛入口：书页走 `/books/:id/topic-tags`，论坛页没有书 ID，
+        // 所以另开一条把 `forum_id` 放在 query 里的路由。
+        "topic-tags" => Some(RouteMatch {
+            api: "topic_tags",
+            params: query.clone(),
+        }),
+        "fonts" => match_fonts(tail, query),
         "forum-id" => Some(RouteMatch {
             api: "forum_id",
             params: query.clone(),
@@ -219,8 +230,32 @@ fn match_books(parts: &[&str], q: &Params) -> Option<RouteMatch> {
             api: "related",
             params: p,
         }),
+        "topic-tags" => Some(RouteMatch {
+            api: "topic_tags",
+            params: p,
+        }),
+        // 粉丝榜／人气榜：`/api/v1/books/:id/fan-rank`（列表）与
+        // `/api/v1/books/:id/fan-rank/tabs`（页签）。榜单是「这本书的粉丝」，
+        // 所以 `book_id` 从路径取。
+        "fan-rank" => match_fan_rank(parts, p),
         _ => None,
     }
+}
+
+fn match_fan_rank(parts: &[&str], p: Params) -> Option<RouteMatch> {
+    if parts.len() == 2 {
+        return Some(RouteMatch {
+            api: "fan_rank_list",
+            params: p,
+        });
+    }
+    if parts.len() == 3 && parts[2] == "tabs" {
+        return Some(RouteMatch {
+            api: "fan_rank_tabs",
+            params: p,
+        });
+    }
+    None
 }
 
 fn match_novels(parts: &[&str], q: &Params) -> Option<RouteMatch> {
@@ -348,6 +383,28 @@ fn match_authors(parts: &[&str], q: &Params) -> Option<RouteMatch> {
         });
     }
     None
+}
+
+/// 官方字体包与字号数据。
+///
+/// - `/api/v1/fonts`：可下载字体包列表（`reader/font/get_font_types`）。
+/// - `/api/v1/fonts/:font_size`：官方按字号回的 `FontData`（`reader/font/get`）。
+fn match_fonts(parts: &[&str], q: &Params) -> Option<RouteMatch> {
+    let mut p = q.clone();
+    if parts.is_empty() {
+        return Some(RouteMatch {
+            api: "font_types",
+            params: p,
+        });
+    }
+    if parts.len() != 1 || !parts[0].bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    p.set("font_size", parts[0]);
+    Some(RouteMatch {
+        api: "font_data",
+        params: p,
+    })
 }
 
 fn match_recommend(parts: &[&str], q: &Params) -> Option<RouteMatch> {
