@@ -541,7 +541,7 @@ extension _ReaderPageBuild on _ReaderPageState {
         child: Row(
           children: [
             SizedBox(
-              width: 88,
+              width: 44,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: GlassIconButton(
@@ -565,17 +565,6 @@ extension _ReaderPageBuild on _ReaderPageState {
                   height: 1.25,
                   fontWeight: FontWeight.w700,
                 ),
-              ),
-            ),
-            SizedBox(
-              width: 44,
-              child: GlassIconButton(
-                key: const ValueKey('reader-header-listen'),
-                icon: CupertinoIcons.headphones,
-                label: '听书',
-                onPressed: _loading || _error != null
-                    ? null
-                    : () => unawaited(_openListening(fromPage: true)),
               ),
             ),
             SizedBox(
