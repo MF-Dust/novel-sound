@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../services/online_font_store.dart';
 import '../../../services/reader_device.dart';
 import '../../../services/reader_preferences.dart';
 import '../reader_theme.dart';
@@ -60,6 +61,53 @@ class _ReaderFontPickerSheet extends StatefulWidget {
 class _ReaderFontPickerSheetState extends State<_ReaderFontPickerSheet> {
   bool _importing = false;
   String? _error;
+
+  /// 官方字体包（`/api/v1/fonts`）。null 表示还没加载完。
+  List<OnlineFont>? _onlineFonts;
+  bool _onlineFailed = false;
+  /// 正在下载的字体 id，用于按钮态与防止重复点击。
+  int? _downloadingId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOnlineFonts();
+  }
+
+  Future<void> _loadOnlineFonts() async {
+    final fonts = await OnlineFontStore.instance.loadCatalog();
+    if (!mounted) return;
+    setState(() {
+      _onlineFonts = fonts;
+      _onlineFailed = fonts.isEmpty;
+    });
+  }
+
+  /// 下载（或复用已缓存的）官方字体，然后把本地路径交给调用方。
+  Future<void> _pickOnline(OnlineFont font) async {
+    if (_downloadingId != null) return;
+    setState(() {
+      _downloadingId = font.id;
+      _error = null;
+    });
+    try {
+      final path = await OnlineFontStore.instance.ensure(font);
+      if (!mounted) return;
+      Navigator.pop(context, (
+        path: path,
+        name: font.title,
+        builtinSerif: false,
+      ));
+    } on OnlineFontException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = '字体下载失败，请检查网络后重试');
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
+  }
 
   Future<void> _import() async {
     setState(() {
@@ -133,6 +181,55 @@ class _ReaderFontPickerSheetState extends State<_ReaderFontPickerSheet> {
             ],
           ),
         ),
+        // 官方字体包：`/api/v1/fonts` 拉的列表，选中时先下载解压到本地再把
+        // 路径交回去。加载失败不报错，只保留内置三项。
+        if (_onlineFonts != null && _onlineFonts!.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+            child: Text(
+              '官方字体',
+              style: TextStyle(
+                color: preset.mutedTextColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final font in _onlineFonts!)
+                  ReaderSettingsChip(
+                    key: ValueKey('reader-font-online-${font.id}'),
+                    label: font.title,
+                    selected:
+                        hasCustom && widget.currentName == font.title,
+                    onTap: _downloadingId == null
+                        ? () => _pickOnline(font)
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+        ] else if (_onlineFailed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Text(
+              '官方字体暂时不可用，可继续使用内置字体或导入本地文件',
+              style: TextStyle(color: preset.mutedTextColor, fontSize: 12),
+            ),
+          ),
+        if (_downloadingId != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              '正在下载字体…',
+              style: TextStyle(color: preset.mutedTextColor, fontSize: 12),
+            ),
+          ),
         if (hasCustom)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

@@ -24,6 +24,13 @@ use crate::endpoints::Ctx;
 const ACCOUNT_INFO_PATH: &str = "/api/novel/account/v1/info/";
 const ACCOUNT_VIP_PATH: &str = "/api/novel/account/v1/vip/info/";
 
+/// 当前登录用户的公开资料（昵称、头像、会员标记）。
+///
+/// 不传 `user_id` 时上游回的就是**当前登录用户**，所以这条路由不需要调用方
+/// 先知道自己的 uid —— cookie 本身就确定了身份。响应字段来自
+/// `UserBaseInfo`：`user_name`、`user_avatar`、`expand_user_avatar`。
+const USER_PROFILE_PATH: &str = "/reading/user/basic_info/get/v";
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Resource {
@@ -31,6 +38,8 @@ enum Resource {
     Info,
     /// 会员状态。
     Vip,
+    /// 当前登录用户的昵称与头像。
+    User,
 }
 
 impl Resource {
@@ -38,6 +47,7 @@ impl Resource {
         match self {
             Resource::Info => ACCOUNT_INFO_PATH,
             Resource::Vip => ACCOUNT_VIP_PATH,
+            Resource::User => USER_PROFILE_PATH,
         }
     }
 }

@@ -66,9 +66,10 @@ class _MinePageState extends State<MinePage> {
   Future<void> _initAccountSession() async {
     final account = FanqieAccountService.instance;
     await account.initialize();
-    if (mounted && account.available) {
-      await account.refreshSession();
-    }
+    if (!mounted || !account.available) return;
+    final loggedIn = await account.refreshSession();
+    // 顶部头像与昵称只在已登录时才有意义；未登录保持本地身份。
+    if (loggedIn) await account.loadIdentity();
   }
 
   void _onGoalChanged() {
@@ -420,6 +421,15 @@ class _LocalIdentityPanel extends StatelessWidget {
       builder: (context, _) {
         final account = FanqieAccountService.instance;
         final loggedIn = account.available && account.loggedIn;
+        final identity = loggedIn ? account.identity : null;
+        // 顶部身份区：已登录且有番茄身份时展示真实头像与昵称，否则回退到
+        // 本地品牌。下面四个指标与目标条不受影响。
+        final displayName = identity?.name.isNotEmpty == true
+            ? identity!.name
+            : '什锦铺';
+        final subtitle = identity != null
+            ? '番茄账号 · 本地阅读档案'
+            : '本地阅读档案 · 小说与听书';
         return ContentPanel(
           key: const ValueKey('mine-local-identity'),
           child: Column(
@@ -427,19 +437,9 @@ class _LocalIdentityPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/images/app_logo.webp',
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                      cacheWidth: (48 * MediaQuery.devicePixelRatioOf(context))
-                          .ceil(),
-                      cacheHeight: (48 * MediaQuery.devicePixelRatioOf(context))
-                          .ceil(),
-                      excludeFromSemantics: true,
-                    ),
+                  _IdentityAvatar(
+                    avatarUrl: identity?.avatarUrl,
+                    loading: account.identityLoading,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -451,9 +451,11 @@ class _LocalIdentityPanel extends StatelessWidget {
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text(
-                              '什锦铺',
-                              style: TextStyle(
+                            Text(
+                              displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
                                 fontSize: 19,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -501,7 +503,9 @@ class _LocalIdentityPanel extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '本地阅读档案 · 小说与听书',
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.4,
@@ -581,8 +585,57 @@ class _LocalIdentityPanel extends StatelessWidget {
   }
 }
 
-class _IdentityMetric extends StatelessWidget {
-  const _IdentityMetric({super.key, required this.label, required this.value});
+/// 「我的」页顶部的头像。
+///
+/// 已登录时显示番茄头像，未登录或加载失败时回退到本地 logo：头像只是身份
+/// 装饰，不能因为网络失败就变成空白。
+class _IdentityAvatar extends StatelessWidget {
+  const _IdentityAvatar({this.avatarUrl, this.loading = false});
+
+  final String? avatarUrl;
+  final bool loading;
+
+  static const double _size = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final url = avatarUrl;
+    final fallback = Image.asset(
+      'assets/images/app_logo.webp',
+      width: _size,
+      height: _size,
+      fit: BoxFit.cover,
+      cacheWidth: (_size * dpr).ceil(),
+      cacheHeight: (_size * dpr).ceil(),
+      excludeFromSemantics: true,
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        width: _size,
+        height: _size,
+        child: url == null || url.isEmpty
+            ? fallback
+            : Image.network(
+                url,
+                width: _size,
+                height: _size,
+                fit: BoxFit.cover,
+                cacheWidth: (_size * dpr).ceil(),
+                cacheHeight: (_size * dpr).ceil(),
+                excludeFromSemantics: true,
+                // 头像加载失败时回退到本地 logo，而不是留一块空白。
+                errorBuilder: (_, _, _) => fallback,
+                loadingBuilder: (context, child, progress) =>
+                    progress == null ? child : fallback,
+              ),
+      ),
+    );
+  }
+}
+
+class _IdentityMetric extends StatelessWidget {  const _IdentityMetric({super.key, required this.label, required this.value});
 
   final String label;
   final String value;

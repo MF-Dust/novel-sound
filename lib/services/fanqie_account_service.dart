@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_log.dart';
+import 'api_client.dart';
 import 'backend_service.dart';
 import 'backend_transport.dart';
 import 'fanqie_library_capture_service.dart';
@@ -17,6 +18,35 @@ class FanqieNotLoggedInException implements Exception {
 
   @override
   String toString() => '尚未登录番茄账号';
+}
+
+/// 当前登录用户在番茄的公开身份：昵称与头像。
+///
+/// 只保留「我的」页顶部需要展示的两项；余额、会员状态等属于账号页，不在这里
+/// 缓存。字段名沿用上游 `UserBaseInfo`（`user_name` / `user_avatar`）。
+@immutable
+class FanqieAccountIdentity {
+  const FanqieAccountIdentity({required this.name, this.avatarUrl});
+
+  final String name;
+  final String? avatarUrl;
+
+  bool get isEmpty => name.isEmpty && (avatarUrl ?? '').isEmpty;
+
+  static FanqieAccountIdentity? fromPayload(Map<String, dynamic> payload) {
+    final data = payload['data'];
+    if (data is! Map) return null;
+    final name = (data['user_name'] ?? '').toString().trim();
+    // 头像优先用 expand_user_avatar（原图），回退到 user_avatar。
+    final avatar = (data['expand_user_avatar'] ?? data['user_avatar'] ?? '')
+        .toString()
+        .trim();
+    if (name.isEmpty && avatar.isEmpty) return null;
+    return FanqieAccountIdentity(
+      name: name,
+      avatarUrl: avatar.isEmpty ? null : avatar,
+    );
+  }
 }
 
 /// One completed pull from the official account.
@@ -118,6 +148,8 @@ class FanqieAccountService extends ChangeNotifier {
   FanqieSyncSummary? _lastSummary;
   String? _status;
   Future<void>? _initializing;
+  FanqieAccountIdentity? _identity;
+  bool _identityLoading = false;
 
   /// Web has no native login window. Android, iOS, Windows, macOS and Linux
   /// each provide an official login surface.
@@ -128,6 +160,10 @@ class FanqieAccountService extends ChangeNotifier {
   bool get autoSync => _autoSync;
   DateTime? get lastSync => _lastSync;
   FanqieSyncSummary? get lastSummary => _lastSummary;
+
+  /// 当前登录用户的昵称与头像；未登录或尚未读到时为 null。
+  FanqieAccountIdentity? get identity => _identity;
+  bool get identityLoading => _identityLoading;
 
   /// Human-readable capture/parse progress while [busy].
   String? get status => _status;
@@ -181,11 +217,44 @@ class FanqieAccountService extends ChangeNotifier {
       AppLog.w('fanqie_account', '退出番茄登录失败', error: error, stack: stack);
     }
     _cookie = null;
+    _identity = null;
     _lastSync = null;
     _lastSummary = null;
     _status = null;
     await _persist();
     notifyListeners();
+  }
+
+  /// 读取当前登录用户的昵称与头像，供「我的」页顶部展示。
+  ///
+  /// 失败不抛：顶部只需要一个能降级的显示，未登录时返回 false，调用方继续用
+  /// 本地身份。结果缓存在 [_identity] 里，重复调用直接复用，不重复发请求。
+  Future<bool> loadIdentity({bool force = false}) async {
+    if (!available) return false;
+    if (_identity != null && !force) return true;
+    if (_identityLoading) return false;
+    final cookie = _cookie;
+    if (cookie == null) {
+      _identity = null;
+      return false;
+    }
+    _identityLoading = true;
+    notifyListeners();
+    try {
+      final payload = await ApiClient.instance.fanqieAccountProfile(
+        cookie: cookie,
+        resource: 'user',
+      );
+      final identity = FanqieAccountIdentity.fromPayload(payload);
+      _identity = identity;
+      return identity != null;
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '读取番茄账号身份失败', error: error, stack: stack);
+      return false;
+    } finally {
+      _identityLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> setAutoSync(bool value) async {
