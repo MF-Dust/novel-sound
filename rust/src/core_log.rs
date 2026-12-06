@@ -200,4 +200,3 @@ fn level_token(level: log::Level) -> char {
 fn iso_utc_now() -> String {
     crate::timeutil::format_unix(crate::timeutil::now_secs()).replacen(' ', "T", 1)
 }
-

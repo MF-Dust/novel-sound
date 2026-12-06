@@ -210,4 +210,3 @@ fn content_range(value: &str) -> Option<(u64, u64, u64)> {
     let (start, end, total) = (start.parse().ok()?, end.parse().ok()?, total.parse().ok()?);
     (start <= end && end < total).then_some((start, end, total))
 }
-

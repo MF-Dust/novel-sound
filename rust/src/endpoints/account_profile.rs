@@ -84,9 +84,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     let upstream = match signed_request(&url, cookie, "GET", None).await {
         Ok(response) => response,
         Err(RequestFailure::Transport) => return failure(503, "无法初始化账号资料连接"),
-        Err(RequestFailure::Upstream) => {
-            return failure(502, "无法连接番茄账号接口，请稍后重试")
-        }
+        Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄账号接口，请稍后重试"),
     };
     if upstream.status != 200 {
         return failure(502, "番茄未接受账号资料请求，网页登录态可能不兼容 App 接口");

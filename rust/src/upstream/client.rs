@@ -274,11 +274,7 @@ impl UpstreamClient {
             attempt.pin = None;
 
             match self
-                .do_resp_with_transient_retry(
-                    || Ok(attempt.clone()),
-                    body_limit,
-                    !attempt.no_sign,
-                )
+                .do_resp_with_transient_retry(|| Ok(attempt.clone()), body_limit, !attempt.no_sign)
                 .await
             {
                 Ok((data, _)) => return Ok((data, dev)),
@@ -323,4 +319,3 @@ pub fn substitute_device(raw_url: &str, dev: &Device) -> String {
         .replace("{cdid}", &dev.cdid)
         .replace("{openudid}", openudid)
 }
-

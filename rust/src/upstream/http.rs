@@ -296,4 +296,3 @@ fn build_tls_config() -> Result<rustls::ClientConfig, String> {
         .with_no_client_auth();
     Ok(config)
 }
-

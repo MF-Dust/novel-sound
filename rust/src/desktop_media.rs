@@ -565,4 +565,3 @@ pub unsafe extern "C" fn fq_desktop_media_free(value: *mut c_char) {
         drop(CString::from_raw(value));
     }
 }
-

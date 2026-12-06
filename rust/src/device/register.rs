@@ -610,4 +610,3 @@ fn body_head(bytes: &[u8]) -> String {
     let head = &bytes[..bytes.len().min(256)];
     String::from_utf8_lossy(head).into_owned()
 }
-

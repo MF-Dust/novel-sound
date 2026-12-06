@@ -125,7 +125,8 @@ pub(crate) fn push_base_query(url: &mut reqwest::Url, device: &Device) {
             .append_pair("openudid", device.openudid.as_str());
     }
     if !device.cdid.is_empty() {
-        url.query_pairs_mut().append_pair("cdid", device.cdid.as_str());
+        url.query_pairs_mut()
+            .append_pair("cdid", device.cdid.as_str());
     }
 }
 

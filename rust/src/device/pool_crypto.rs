@@ -197,4 +197,3 @@ pub(crate) fn decrypt_pool_file_with_key(data: &[u8], key: &[u8; 32]) -> Result<
     let pt = crate::crypto::aes_cbc_decrypt(ct, &enc_key, iv);
     Ok(crate::crypto::pkcs7_unpad_strict(&pt, crate::crypto::BLOCK)?.to_vec())
 }
-

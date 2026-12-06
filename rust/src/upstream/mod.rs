@@ -44,4 +44,3 @@ pub fn validate_peer_pubkey(y: &BigUint, p: &BigUint, q: &BigUint) -> Result<(),
     }
     Ok(())
 }
-
