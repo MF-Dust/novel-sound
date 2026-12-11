@@ -28,6 +28,7 @@ import 'backend_service.dart';
 import 'backend_transport.dart';
 import 'chapter_text_formatter.dart';
 import 'request_gate.dart';
+import 'rust_reader_bridge.dart';
 
 export '../models/homepage_page.dart';
 part 'ugc_story_api.dart';
@@ -1177,6 +1178,28 @@ class ApiClient {
       final status = response.statusCode;
       final bytes = response.bodyBytes;
       final baseUrl = _resourceBase;
+      if (RustReaderBridge.isReady) {
+        final html = await decodeResponseBody<String>(bytes.length, () {
+          final payload = _decodeEnvelope(status, bytes);
+          final data = payload['data'];
+          // Older backends return code=0 with ciphertext still in content.
+          // Only consume a chapter the backend explicitly decrypted successfully.
+          if (data is! Map ||
+              data['content_decrypted'] != true ||
+              data['content'] is! String) {
+            throw const ApiException('图文正文尚未解密');
+          }
+          return data['content'] as String;
+        });
+        final content = await RustReaderBridge.parseChapterHtml(
+          html,
+          baseUrl: baseUrl,
+        );
+        if (content != null) {
+          if (content.isEmpty) throw const ApiException('正文为空');
+          return content;
+        }
+      }
       return await Isolate.run(() {
         final payload = _decodeEnvelope(status, bytes);
         final data = payload['data'];

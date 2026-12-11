@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 仿真卷页：直折线 + 镜像翻页 + 折线两侧渐变阴影。
@@ -20,7 +22,8 @@ import 'package:material_ui/material_ui.dart';
 class ReaderPageCurl extends StatelessWidget {
   final Widget outgoing;
   final Widget incoming;
-  final double progress;
+  final double? progress;
+  final Animation<double>? progressListenable;
   final bool forward;
   final Color backgroundColor;
 
@@ -28,54 +31,264 @@ class ReaderPageCurl extends StatelessWidget {
     super.key,
     required this.outgoing,
     required this.incoming,
-    required this.progress,
+    this.progress,
+    this.progressListenable,
     required this.forward,
     required this.backgroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (progress <= 0.001) return outgoing;
-    if (progress >= 0.999) return incoming;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        if (size.isEmpty) return outgoing;
-        final geo = ReaderPageCurlGeometry(
-          size: size,
-          progress: progress,
-          forward: forward,
-        );
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: backgroundColor, child: incoming),
-            ClipPath(
-              clipper: _CurlPathClipper(geo.visiblePath),
-              child: ColoredBox(color: backgroundColor, child: outgoing),
-            ),
-            Transform(
-              transform: geo.reflection,
-              child: ClipPath(
-                clipper: _CurlPathClipper(geo.flapPath),
-                child: ColoredBox(
-                  color: backgroundColor,
-                  child: Stack(
-                    children: [
-                      outgoing,
-                      const Positioned.fill(
-                        child: ColoredBox(color: Color.fromRGBO(0, 0, 0, 0.12)),
-                      ),
-                    ],
-                  ),
+    final listenable =
+        progressListenable ?? AlwaysStoppedAnimation<double>(progress ?? 0.0);
+    return _ReaderPageCurlRenderWidget(
+      progress: listenable,
+      forward: forward,
+      children: [
+        RepaintBoundary(
+          child: ColoredBox(color: backgroundColor, child: incoming),
+        ),
+        RepaintBoundary(
+          child: ColoredBox(color: backgroundColor, child: outgoing),
+        ),
+        RepaintBoundary(
+          child: ColoredBox(
+            color: backgroundColor,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                outgoing,
+                const Positioned.fill(
+                  child: ColoredBox(color: Color.fromRGBO(0, 0, 0, 0.12)),
                 ),
-              ),
+              ],
             ),
-            CustomPaint(painter: _CurlShadowPainter(geo)),
-          ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReaderPageCurlRenderWidget extends MultiChildRenderObjectWidget {
+  final Animation<double> progress;
+  final bool forward;
+
+  const _ReaderPageCurlRenderWidget({
+    required this.progress,
+    required this.forward,
+    required super.children,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReaderPageCurl(progress, forward);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderReaderPageCurl renderObject,
+  ) {
+    renderObject
+      ..progress = progress
+      ..forward = forward;
+  }
+}
+
+class _CurlParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderReaderPageCurl extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _CurlParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _CurlParentData> {
+  _RenderReaderPageCurl(this._progress, this._forward)
+    : _lastProgress = _progress.value;
+
+  Animation<double> _progress;
+  bool _forward;
+  double _lastProgress;
+
+  final LayerHandle<ClipPathLayer> _visibleClip = LayerHandle<ClipPathLayer>();
+  final LayerHandle<TransformLayer> _flapTransform =
+      LayerHandle<TransformLayer>();
+  final LayerHandle<ClipPathLayer> _flapClip = LayerHandle<ClipPathLayer>();
+  final Paint _shadowPaint = Paint();
+  final Path _shadowPath = Path();
+
+  set progress(Animation<double> value) {
+    if (identical(_progress, value)) return;
+    if (attached) _progress.removeListener(_onProgressChanged);
+    _progress = value;
+    if (attached) _progress.addListener(_onProgressChanged);
+    if (_progress.value != _lastProgress) {
+      _lastProgress = _progress.value;
+      markNeedsPaint();
+    }
+  }
+
+  set forward(bool value) {
+    if (_forward == value) return;
+    _forward = value;
+    markNeedsPaint();
+  }
+
+  void _onProgressChanged() {
+    final next = _progress.value;
+    if (next == _lastProgress) return;
+    _lastProgress = next;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _progress.addListener(_onProgressChanged);
+    final next = _progress.value;
+    if (next != _lastProgress) {
+      _lastProgress = next;
+      markNeedsPaint();
+    }
+  }
+
+  @override
+  void detach() {
+    _progress.removeListener(_onProgressChanged);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _clearLayers();
+    super.dispose();
+  }
+
+  void _clearLayers() {
+    _visibleClip.layer = null;
+    _flapTransform.layer = null;
+    _flapClip.layer = null;
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _CurlParentData) {
+      child.parentData = _CurlParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    size = constraints.biggest;
+    final childConstraints = BoxConstraints.tight(size);
+    var child = firstChild;
+    while (child != null) {
+      child.layout(childConstraints);
+      child = childAfter(child);
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final p = _progress.value;
+    final slot0 = firstChild;
+    final slot1 = slot0 == null ? null : childAfter(slot0);
+    if (p <= 0.001) {
+      return slot1 != null && slot1.hitTest(result, position: position);
+    }
+    if (p >= 0.999) {
+      return slot0 != null && slot0.hitTest(result, position: position);
+    }
+    return defaultHitTestChildren(result, position: position);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (size.isEmpty) {
+      _clearLayers();
+      return;
+    }
+    final slot0 = firstChild;
+    final slot1 = slot0 == null ? null : childAfter(slot0);
+    final slot2 = slot1 == null ? null : childAfter(slot1);
+    if (slot0 == null || slot1 == null || slot2 == null) {
+      _clearLayers();
+      return;
+    }
+    final p = _progress.value;
+    _lastProgress = p;
+    if (p <= 0.001) {
+      _clearLayers();
+      context.paintChild(slot1, offset);
+      return;
+    }
+    if (p >= 0.999) {
+      _clearLayers();
+      context.paintChild(slot0, offset);
+      return;
+    }
+
+    final geo = ReaderPageCurlGeometry(
+      size: size,
+      progress: p,
+      forward: _forward,
+    );
+    final bounds = Offset.zero & size;
+
+    context.paintChild(slot0, offset);
+    _visibleClip.layer = context.pushClipPath(
+      needsCompositing,
+      offset,
+      bounds,
+      geo.visiblePath,
+      (context, offset) {
+        context.paintChild(slot1, offset);
+      },
+      oldLayer: _visibleClip.layer,
+    );
+    _flapTransform.layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      geo.reflection,
+      (context, offset) {
+        _flapClip.layer = context.pushClipPath(
+          needsCompositing,
+          offset,
+          bounds,
+          geo.flapPath,
+          (context, offset) {
+            context.paintChild(slot2, offset);
+          },
+          oldLayer: _flapClip.layer,
         );
       },
+      oldLayer: _flapTransform.layer,
     );
+
+    final canvas = context.canvas;
+    if (offset != Offset.zero) {
+      canvas.save();
+      canvas.translate(offset.dx, offset.dy);
+    }
+    _paintShadowQuad(canvas, geo.incomingShadowQuad, 0.32);
+    _paintShadowQuad(canvas, geo.flapShadowQuad, 0.28);
+    if (offset != Offset.zero) {
+      canvas.restore();
+    }
+  }
+
+  void _paintShadowQuad(Canvas canvas, List<Offset> quad, double alpha) {
+    final foldMid = (quad[0] + quad[1]) / 2;
+    final outerMid = (quad[2] + quad[3]) / 2;
+    _shadowPaint.shader = ui.Gradient.linear(foldMid, outerMid, [
+      Colors.black.withValues(alpha: alpha),
+      Colors.black.withValues(alpha: 0),
+    ]);
+    _shadowPath
+      ..reset()
+      ..addPolygon(quad, true);
+    canvas.drawPath(_shadowPath, _shadowPaint);
   }
 }
 
@@ -196,50 +409,4 @@ class ReaderPageCurlGeometry {
     final n = _incomingNormal * 30;
     return [foldTop, foldBottom, foldBottom - n, foldTop - n];
   }
-}
-
-class _CurlPathClipper extends CustomClipper<Path> {
-  final Path path;
-
-  const _CurlPathClipper(this.path);
-
-  @override
-  Path getClip(Size size) => path;
-
-  @override
-  bool shouldReclip(covariant _CurlPathClipper oldClipper) => true;
-}
-
-class _CurlShadowPainter extends CustomPainter {
-  final ReaderPageCurlGeometry geo;
-
-  _CurlShadowPainter(this.geo);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    _paintQuad(canvas, size, geo.incomingShadowQuad, 0.32);
-    _paintQuad(canvas, size, geo.flapShadowQuad, 0.28);
-  }
-
-  void _paintQuad(Canvas canvas, Size size, List<Offset> quad, double alpha) {
-    final foldMid = (quad[0] + quad[1]) / 2;
-    final outerMid = (quad[2] + quad[3]) / 2;
-    final gradient = LinearGradient(
-      colors: [
-        Colors.black.withValues(alpha: alpha),
-        Colors.black.withValues(alpha: 0),
-      ],
-      begin: _align(foldMid, size),
-      end: _align(outerMid, size),
-    );
-    final paint = Paint()..shader = gradient.createShader(Offset.zero & size);
-    canvas.drawPath(Path()..addPolygon(quad, true), paint);
-  }
-
-  Alignment _align(Offset point, Size size) =>
-      Alignment(2 * point.dx / size.width - 1, 2 * point.dy / size.height - 1);
-
-  @override
-  bool shouldRepaint(covariant _CurlShadowPainter oldDelegate) => true;
 }

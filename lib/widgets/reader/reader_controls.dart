@@ -3,6 +3,7 @@
 // AI action use the upstream dock; progress scrubs within the current chapter.
 // fqapp's listening/video controls remain separate, above this dock.
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
@@ -17,7 +18,8 @@ class ReaderControls extends StatelessWidget {
     required this.preferences,
     required this.chapterIndex,
     required this.chapterTitle,
-    required this.fraction,
+    this.fraction,
+    this.fractionListenable,
     required this.animation,
     required this.previewing,
     required this.onPrevious,
@@ -39,6 +41,7 @@ class ReaderControls extends StatelessWidget {
   final int chapterIndex;
   final String chapterTitle;
   final double? fraction;
+  final ValueListenable<double?>? fractionListenable;
   final Animation<double> animation;
   final bool previewing;
   final VoidCallback? onPrevious;
@@ -64,6 +67,23 @@ class ReaderControls extends StatelessWidget {
     final progressAnimation = animation.drive(
       CurveTween(curve: const Interval(.10, 1)),
     );
+    Widget buildProgress(double? value) => ReaderChapterProgress(
+      key: ValueKey(('reader-chapter-progress', chapterIndex)),
+      preset: preset,
+      fraction: value,
+      chapterLabel: chapterTitle,
+      onPreview: onPreview,
+      onCommitted: onCommitted,
+      onPreviewChanged: onPreviewChanged,
+      onPrevious: onPrevious,
+      onNext: onNext,
+    );
+    final progressChild = fractionListenable != null
+        ? ValueListenableBuilder<double?>(
+            valueListenable: fractionListenable!,
+            builder: (context, value, _) => buildProgress(value),
+          )
+        : buildProgress(fraction);
     return Theme(
       data: preset.theme(Theme.of(context)),
       child: Align(
@@ -90,20 +110,7 @@ class ReaderControls extends StatelessWidget {
                       constraints: BoxConstraints(
                         maxWidth: DockLayout.widthFor(5) - 32,
                       ),
-                      child: ReaderChapterProgress(
-                        key: ValueKey((
-                          'reader-chapter-progress',
-                          chapterIndex,
-                        )),
-                        preset: preset,
-                        fraction: fraction,
-                        chapterLabel: chapterTitle,
-                        onPreview: onPreview,
-                        onCommitted: onCommitted,
-                        onPreviewChanged: onPreviewChanged,
-                        onPrevious: onPrevious,
-                        onNext: onNext,
-                      ),
+                      child: progressChild,
                     ),
                   ),
                   const SizedBox(height: 10),

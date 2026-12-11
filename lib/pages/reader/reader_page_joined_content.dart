@@ -41,64 +41,34 @@ extension _ReaderJoinedContent on _ReaderPageState {
     final ideasFuture = _joinedIdeas(chapter);
     final marksFuture = _joinedMarks(chapter);
     final loaded = await _chapterText(chapter);
-    final content = ChapterContent.fromCacheText(loaded.text);
-    if (content.withoutLeadingTitle(chapter.title).isEmpty) {
-      throw ApiException('正文为空');
-    }
-    await _replacementStore.load();
-    final view = await AiReadingController.instance.viewFor(
-      bookId: widget.bookId,
-      chapterId: chapter.itemId,
-      chapterTitle: chapter.title,
-      content: content,
-      customSnapshot: _replacementStore.snapshot,
-      temporaryOriginal: _aiTemporaryOriginal,
-      previewSourceStart: index == _index ? _aiPreviewSourceStart : null,
-      previewSourceEnd: index == _index ? _aiPreviewSourceEnd : null,
-      replacementEngine: widget.replacementEngine,
-    );
-    final replacement = view.composition.replacement;
     final ideas = await ideasFuture;
     final marks = await marksFuture;
     if (!mounted) throw StateError('Reader disposed');
-    final layout = ReaderChapterLayout(
-      title: chapter.title,
-      content: content,
-      replacement: replacement,
-      spec: spec,
-      paragraphBubbles: _preferences.showParagraphBubbles
-          ? ideas.bubbleCounts
-          : const {},
-      paragraphBubbleVariants: _preferences.showParagraphBubbles
-          ? ideas.bubbleVariants
-          : const {},
-      underlinedParagraphs: marks.ids,
-      bubbleBuilder: (paraIndex, count, variant) => ReaderParagraphBubble(
-        count: count,
-        metrics: ReaderBubbleMetrics.forFontSize(
-          spec.textScaler.scale(spec.bodyStyle.fontSize!),
-          variant: variant,
-        ),
-        preset: _effectivePreset,
-        onTap: () => unawaited(
-          _showIdeas(
-            focusParaIndex: paraIndex,
-            sourceChapter: chapter,
-            sourceIdeas: ideas,
-          ),
-        ),
-      ),
-    );
+    final _PreparedChapterEntry entry;
+    try {
+      entry = await _prepareChapterWithLayout(
+        chapter: chapter,
+        text: loaded.text,
+        spec: spec,
+        ideas: ideas,
+        underlines: marks.ids,
+        bubblesVisible: _preferences.showParagraphBubbles,
+        isCurrentChapter: index == _index,
+        isCancelled: () => !mounted,
+      );
+    } on ReaderLayoutCancelledException {
+      throw StateError('Reader disposed');
+    }
     return JoinedReaderChapter(
       loaded.text,
-      content,
-      replacement,
-      layout,
+      entry.content,
+      entry.replacement,
+      entry.layout!,
       ideas: ideas,
       underlines: marks.ids,
       rangeUnderlines: marks.ranges,
-      displayRevision: view.composition.displayRevision,
-      aiView: view,
+      displayRevision: entry.displayRevision,
+      aiView: entry.aiView,
     );
   }
 
@@ -139,6 +109,8 @@ extension _ReaderJoinedContent on _ReaderPageState {
       _clearLocationHighlight();
       _replacementCancellation?.cancel();
       AiReadingController.instance.cancelPrefetch();
+      _lastPrefetchBucket = -1;
+      _chapterDialogueRanges = null;
       final chapter = position.chapter;
       _setState(() {
         _index = position.index;
@@ -167,6 +139,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
     if (_settingsPreviewSourceOffset == null) {
       _textOffset = position.chapter.layout.textOffsetAtScroll(position.scroll);
     }
+    _syncProgressNotifiers();
     if (changed) unawaited(_persistProgress());
   }
 
@@ -226,7 +199,8 @@ extension _ReaderJoinedContent on _ReaderPageState {
                 )
               : null,
           selection: active ? _paintedSelection : null,
-          rangeUnderlines: active ? _displayRangeUnderlines : const [],
+          rangeUnderlines: active ? _underlinesForBlock(block.index) : const [],
+          underlinesPreFiltered: true,
           narrationRange: active ? _narrationRange : null,
           onParagraphLongPress: (block, global) {
             if (!active) {

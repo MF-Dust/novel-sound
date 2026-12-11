@@ -442,27 +442,37 @@ extension _ReaderPageBuild on _ReaderPageState {
                               unawaited(_openListening(fromPage: true)),
                           viewportChanges: _scrollController,
                           footerBuilder: _preferences.showReadingInfo
-                              ? (player) => ListenableBuilder(
-                                  listenable: _scrollController,
-                                  builder: (context, _) => ReaderStatusBar(
-                                    playerControl: player,
-                                    key: const ValueKey('reader-status-bar'),
-                                    preset: preset,
-                                    compact:
-                                        _preferences.readingInfoMode ==
-                                        ReaderInfoMode.compact,
-                                    showProgress: !_controlsVisible,
-                                    status: _deviceStatus,
-                                    progress: _chapterProgress(),
-                                    chapterIndex: _index,
-                                    chapterCount: widget.chapters.length,
-                                    paged: _paged,
-                                    pageIndex: _chapterLayout == null
-                                        ? null
-                                        : _pageIndex,
-                                    pageCount: _chapterLayout?.pages.length,
-                                  ),
-                                )
+                              ? (player) =>
+                                    ValueListenableBuilder<
+                                      ({
+                                        int permille,
+                                        int chapterIndex,
+                                        int? pageIndex,
+                                        int? pageCount,
+                                      })
+                                    >(
+                                      valueListenable: _statusBarNotifier,
+                                      builder: (context, info, _) =>
+                                          ReaderStatusBar(
+                                            playerControl: player,
+                                            key: const ValueKey(
+                                              'reader-status-bar',
+                                            ),
+                                            preset: preset,
+                                            compact:
+                                                _preferences.readingInfoMode ==
+                                                ReaderInfoMode.compact,
+                                            showProgress: !_controlsVisible,
+                                            status: _deviceStatus,
+                                            progress: info.permille / 1000.0,
+                                            chapterIndex: info.chapterIndex,
+                                            chapterCount:
+                                                widget.chapters.length,
+                                            paged: _paged,
+                                            pageIndex: info.pageIndex,
+                                            pageCount: info.pageCount,
+                                          ),
+                                    )
                               : null,
                           child: SizedBox.expand(
                             key: _viewportKey,
@@ -475,10 +485,7 @@ extension _ReaderPageBuild on _ReaderPageState {
                 ),
                 if (!_settingsPreviewActive && !_progressPreviewActive)
                   ReaderEdgeBlur(animation: _chrome),
-                _menuEdge(
-                  top: true,
-                  child: _buildToolbar(preset),
-                ),
+                _menuEdge(top: true, child: _buildToolbar(preset)),
                 Positioned(
                   bottom: 0,
                   left: 0,
@@ -595,8 +602,7 @@ extension _ReaderPageBuild on _ReaderPageState {
   /// 官方阅读器的菜单里固定有「书籍详情」，不管从哪里进的阅读器。所以这里
   /// 不靠调用方声明（那样只有详情页→阅读器一条路径能看到），而是看手里是否
   /// 有能构造作品页的条目：本地导入的书没有线上详情页，其余都能推。
-  bool get _canOpenBookDetail =>
-      !widget.localOnly && !_readerBookIsImported;
+  bool get _canOpenBookDetail => !widget.localOnly && !_readerBookIsImported;
 
   /// 打开作品详情页。
   ///
@@ -716,38 +722,32 @@ extension _ReaderPageBuild on _ReaderPageState {
           child: _buildReaderMenuPlayers(preset),
         ),
       ),
-      ListenableBuilder(
-        listenable: _scrollController,
-        builder: (context, _) => ReaderControls(
-          key: const ValueKey('reader-controls'),
-          preferences: _displayPreferences,
-          chapterIndex: _index,
-          chapterTitle: _chapter.title,
-          fraction: _chapterLocalFraction,
-          animation: _settingsPreviewActive
-              ? const AlwaysStoppedAnimation(0)
-              : _chrome,
-          previewing: _progressPreviewActive,
-          onPrevious: _index > 0 && !_loading ? _prev : null,
-          onNext: _index < widget.chapters.length - 1 && !_loading
-              ? _next
-              : null,
-          onPreview: _previewChapterFraction,
-          onCommitted: _commitChapterFraction,
-          onPreviewChanged: _setChapterPreview,
-          onDirectory: _showDirectory,
-          onBookmarks: _showBookmarks,
-          onNight: _toggleNightTheme,
-          onAppearance: () => _showAppearanceSettings(
-            section: ReaderSettingsSection.appearance,
-          ),
-          onOperations: () => _showAppearanceSettings(
-            section: ReaderSettingsSection.operations,
-          ),
-          onFind: _loading || !_progressReady ? null : _showFind,
-          onAi: _currentAiView?.aiEnabled == true ? _showAiPanel : null,
-          aiLabel: _currentAiView?.hasCache == true ? 'AI 已校对' : 'AI 校对',
-        ),
+      ReaderControls(
+        key: const ValueKey('reader-controls'),
+        preferences: _displayPreferences,
+        chapterIndex: _index,
+        chapterTitle: _chapter.title,
+        fraction: _chapterLocalFraction,
+        fractionListenable: _controlsFractionNotifier,
+        animation: _settingsPreviewActive
+            ? const AlwaysStoppedAnimation(0)
+            : _chrome,
+        previewing: _progressPreviewActive,
+        onPrevious: _index > 0 && !_loading ? _prev : null,
+        onNext: _index < widget.chapters.length - 1 && !_loading ? _next : null,
+        onPreview: _previewChapterFraction,
+        onCommitted: _commitChapterFraction,
+        onPreviewChanged: _setChapterPreview,
+        onDirectory: _showDirectory,
+        onBookmarks: _showBookmarks,
+        onNight: _toggleNightTheme,
+        onAppearance: () =>
+            _showAppearanceSettings(section: ReaderSettingsSection.appearance),
+        onOperations: () =>
+            _showAppearanceSettings(section: ReaderSettingsSection.operations),
+        onFind: _loading || !_progressReady ? null : _showFind,
+        onAi: _currentAiView?.aiEnabled == true ? _showAiPanel : null,
+        aiLabel: _currentAiView?.hasCache == true ? 'AI 已校对' : 'AI 校对',
       ),
     ],
   );

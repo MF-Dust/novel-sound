@@ -179,6 +179,17 @@ class AiReadingController extends ChangeNotifier {
     );
   }
 
+  static const _emptySnapshot = AiChapterSnapshot(
+    paragraphs: [],
+    paragraphBlockIndices: [],
+    paragraphStarts: [],
+    requestText: '',
+    canonicalHash: '',
+    canonicalVersion: 1,
+    sourceUtf16Length: 0,
+    paragraphBoundaryFingerprint: '',
+  );
+
   Future<AiChapterView> viewFor({
     required String bookId,
     required String chapterId,
@@ -189,14 +200,12 @@ class AiReadingController extends ChangeNotifier {
     int? previewSourceStart,
     int? previewSourceEnd,
     TextReplacementEngine? replacementEngine,
+    AiChapterSnapshot? precomputedSnapshot,
+    TextReplacementResult? precomputedCustomReplacement,
   }) async {
     // Reading never waits for AI storage. The app boot and settings pages
     // start [init]; before it finishes, compose with defaults and re-render
     // when the store notifies.
-    final snapshot = AiChapterSnapshotBuilder.fromContent(
-      content,
-      chapterTitle,
-    );
     final effective = _settings.resolve(bookId);
     final config = AiCompositionConfig(
       aiRequestEnabled: effective.enabled,
@@ -205,6 +214,10 @@ class AiReadingController extends ChangeNotifier {
       previewSourceStart: previewSourceStart,
       previewSourceEnd: previewSourceEnd,
     );
+    final snapshot = effective.enabled
+        ? (precomputedSnapshot ??
+              AiChapterSnapshotBuilder.fromContent(content, chapterTitle))
+        : _emptySnapshot;
     final composition = await _composition.compose(
       bookId: bookId,
       chapterId: chapterId,
@@ -214,6 +227,7 @@ class AiReadingController extends ChangeNotifier {
       customSnapshot: customSnapshot,
       config: config,
       replacementEngine: replacementEngine,
+      precomputedCustomReplacement: precomputedCustomReplacement,
     );
     final formal = composition.formal;
     if (formal != null) {

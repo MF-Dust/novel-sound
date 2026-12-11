@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
+import 'reader.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustLibApiImplPlatform({
@@ -22,13 +23,60 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AiSnapshotDto dco_decode_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  BlockDialogueRangesDto dco_decode_block_dialogue_ranges_dto(dynamic raw);
+
+  @protected
+  BlockReplacementDto dco_decode_block_replacement_dto(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AiSnapshotDto dco_decode_box_autoadd_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
   BridgeResponse dco_decode_bridge_response(dynamic raw);
 
   @protected
+  DialogueRangeDto dco_decode_dialogue_range_dto(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  List<BlockDialogueRangesDto> dco_decode_list_block_dialogue_ranges_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<BlockReplacementDto> dco_decode_list_block_replacement_dto(dynamic raw);
+
+  @protected
+  List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw);
+
+  @protected
+  List<ParsedBlkSpan> dco_decode_list_parsed_blk_span(dynamic raw);
+
+  @protected
+  List<ParsedChapterBlock> dco_decode_list_parsed_chapter_block(dynamic raw);
+
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -37,7 +85,57 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ReplacementRuleInput> dco_decode_list_replacement_rule_input(
+    dynamic raw,
+  );
+
+  @protected
+  List<TextOffsetEditDto> dco_decode_list_text_offset_edit_dto(dynamic raw);
+
+  @protected
+  List<TextOffsetStageDto> dco_decode_list_text_offset_stage_dto(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  AiSnapshotDto? dco_decode_opt_box_autoadd_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  ParsedBlkSpan dco_decode_parsed_blk_span(dynamic raw);
+
+  @protected
+  ParsedChapter dco_decode_parsed_chapter(dynamic raw);
+
+  @protected
+  ParsedChapterBlock dco_decode_parsed_chapter_block(dynamic raw);
+
+  @protected
+  PreparedChapterResult dco_decode_prepared_chapter_result(dynamic raw);
+
+  @protected
+  ReplacementRuleInput dco_decode_replacement_rule_input(dynamic raw);
+
+  @protected
+  RuleValidationOutcome dco_decode_rule_validation_outcome(dynamic raw);
+
+  @protected
+  TextOffsetEditDto dco_decode_text_offset_edit_dto(dynamic raw);
+
+  @protected
+  TextOffsetStageDto dco_decode_text_offset_stage_dto(dynamic raw);
+
+  @protected
   int dco_decode_u_16(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -49,13 +147,74 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AiSnapshotDto sse_decode_ai_snapshot_dto(SseDeserializer deserializer);
+
+  @protected
+  BlockDialogueRangesDto sse_decode_block_dialogue_ranges_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BlockReplacementDto sse_decode_block_replacement_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AiSnapshotDto sse_decode_box_autoadd_ai_snapshot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
   BridgeResponse sse_decode_bridge_response(SseDeserializer deserializer);
 
   @protected
+  DialogueRangeDto sse_decode_dialogue_range_dto(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  List<BlockDialogueRangesDto> sse_decode_list_block_dialogue_ranges_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BlockReplacementDto> sse_decode_list_block_replacement_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DialogueRangeDto> sse_decode_list_dialogue_range_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ParsedBlkSpan> sse_decode_list_parsed_blk_span(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ParsedChapterBlock> sse_decode_list_parsed_chapter_block(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
@@ -64,7 +223,75 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ReplacementRuleInput> sse_decode_list_replacement_rule_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TextOffsetEditDto> sse_decode_list_text_offset_edit_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TextOffsetStageDto> sse_decode_list_text_offset_stage_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  AiSnapshotDto? sse_decode_opt_box_autoadd_ai_snapshot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  ParsedBlkSpan sse_decode_parsed_blk_span(SseDeserializer deserializer);
+
+  @protected
+  ParsedChapter sse_decode_parsed_chapter(SseDeserializer deserializer);
+
+  @protected
+  ParsedChapterBlock sse_decode_parsed_chapter_block(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PreparedChapterResult sse_decode_prepared_chapter_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReplacementRuleInput sse_decode_replacement_rule_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RuleValidationOutcome sse_decode_rule_validation_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TextOffsetEditDto sse_decode_text_offset_edit_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TextOffsetStageDto sse_decode_text_offset_stage_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_u_16(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -73,13 +300,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ai_snapshot_dto(AiSnapshotDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_block_dialogue_ranges_dto(
+    BlockDialogueRangesDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_block_replacement_dto(
+    BlockReplacementDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_ai_snapshot_dto(
+    AiSnapshotDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_bridge_response(
@@ -88,7 +339,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_dialogue_range_dto(
+    DialogueRangeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_block_dialogue_ranges_dto(
+    List<BlockDialogueRangesDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_block_replacement_dto(
+    List<BlockReplacementDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_dialogue_range_dto(
+    List<DialogueRangeDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_parsed_blk_span(
+    List<ParsedBlkSpan> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_parsed_chapter_block(
+    List<ParsedChapterBlock> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
@@ -100,16 +399,91 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_replacement_rule_input(
+    List<ReplacementRuleInput> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_text_offset_edit_dto(
+    List<TextOffsetEditDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_text_offset_stage_dto(
+    List<TextOffsetStageDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_ai_snapshot_dto(
+    AiSnapshotDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_parsed_blk_span(ParsedBlkSpan self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_parsed_chapter(ParsedChapter self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_parsed_chapter_block(
+    ParsedChapterBlock self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_prepared_chapter_result(
+    PreparedChapterResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_replacement_rule_input(
+    ReplacementRuleInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_rule_validation_outcome(
+    RuleValidationOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_text_offset_edit_dto(
+    TextOffsetEditDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_text_offset_stage_dto(
+    TextOffsetStageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 }
 
 // Section: wire_class

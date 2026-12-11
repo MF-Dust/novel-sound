@@ -181,6 +181,16 @@ class ChapterCacheStore implements ChapterCache {
   final Map<String, int> _accessTimes = {};
   final _byteCounter = ChapterCacheByteCounter();
   int _lastAccessTime = 0;
+  bool _unpinnedIndexLoaded = false;
+  final Map<String, ({String bookId, int bytes, int accessedAt})>
+  _unpinnedIndex = {};
+  int _unpinnedTotalBytes = 0;
+
+  void _resetUnpinnedIndex() {
+    _unpinnedIndexLoaded = false;
+    _unpinnedIndex.clear();
+    _unpinnedTotalBytes = 0;
+  }
 
   Future<Box<dynamic>> _box() async {
     // Make sure the catalogue has been migrated before the chapter box is
@@ -197,6 +207,7 @@ class ChapterCacheStore implements ChapterCache {
     ));
     if (box.isOpen) return box;
     _opening = null;
+    _resetUnpinnedIndex();
     return _box();
   }
 
@@ -235,6 +246,7 @@ class ChapterCacheStore implements ChapterCache {
       },
       onError: (Object _) {
         _opening = null;
+        _resetUnpinnedIndex();
         if (identical(_writes, tail)) _writes = null;
       },
     );
@@ -315,6 +327,16 @@ class ChapterCacheStore implements ChapterCache {
         }
         final entry = _map(raw);
         final now = _touch(key);
+        if (_unpinnedIndexLoaded) {
+          final existing = _unpinnedIndex[key];
+          if (existing != null) {
+            _unpinnedIndex[key] = (
+              bookId: existing.bookId,
+              bytes: existing.bytes,
+              accessedAt: now,
+            );
+          }
+        }
         final lastSaved = _accessedAt(entry);
         if (now - lastSaved >= const Duration(hours: 1).inMicroseconds) {
           entry['accessedAt'] = now;
@@ -353,7 +375,7 @@ class ChapterCacheStore implements ChapterCache {
       'accessedAt': accessedAt,
       if (keepPinned) 'pinned': true,
     });
-    await _updateCatalogueAfterWrite(
+    final bookPinned = await _updateCatalogueAfterWrite(
       bookId: bookId,
       chapterId: chapterId,
       title: title,
@@ -361,6 +383,31 @@ class ChapterCacheStore implements ChapterCache {
       previousBytes: previousValid ? previousBytes : null,
       pinned: keepPinned,
     );
+    if (_unpinnedIndexLoaded) {
+      final previousIndexed = _unpinnedIndex.remove(key);
+      if (previousIndexed != null) {
+        _unpinnedTotalBytes -= previousIndexed.bytes;
+      }
+      if (keepPinned) {
+        _unpinnedIndex.removeWhere((_, entry) {
+          if (entry.bookId == bookId) {
+            _unpinnedTotalBytes -= entry.bytes;
+            return true;
+          }
+          return false;
+        });
+      } else if (!bookPinned) {
+        _unpinnedIndex[key] = (
+          bookId: bookId,
+          bytes: bytes,
+          accessedAt: accessedAt,
+        );
+        _unpinnedTotalBytes += bytes;
+      }
+      if (_unpinnedTotalBytes < 0) _unpinnedTotalBytes = 0;
+    } else if (!keepPinned) {
+      await _ensureUnpinnedIndex(box);
+    }
     // A pinned write does not consume the automatic budget, so it cannot make
     // an unpinned chapter overflow. Skipping trim here avoids scanning a
     // whole-book cache once per downloaded chapter.
@@ -392,7 +439,7 @@ class ChapterCacheStore implements ChapterCache {
     await _sweepCatalogues(box, keepBook: book.id);
   });
 
-  Future<void> _updateCatalogueAfterWrite({
+  Future<bool> _updateCatalogueAfterWrite({
     required String bookId,
     required String chapterId,
     required String title,
@@ -415,7 +462,8 @@ class ChapterCacheStore implements ChapterCache {
     record['cachedChapterCount'] = ids.length;
     final oldBytes = (record['cachedByteCount'] as num?)?.toInt() ?? 0;
     record['cachedByteCount'] = oldBytes + bytes - (previousBytes ?? 0);
-    record['pinned'] = record['pinned'] == true || pinned;
+    final isPinned = record['pinned'] == true || pinned;
+    record['pinned'] = isPinned;
     record['lastAccessedAt'] = DateTime.now().millisecondsSinceEpoch;
     final chapters = record['chapters'];
     if (chapters is! List || chapters.isEmpty) {
@@ -424,6 +472,7 @@ class ChapterCacheStore implements ChapterCache {
       ];
     }
     await box.put('book:$bookId', record);
+    return isPinned;
   }
 
   @override
@@ -512,6 +561,9 @@ class ChapterCacheStore implements ChapterCache {
       await box.clear();
       await catalog.clear();
       _accessTimes.clear();
+      _unpinnedIndex.clear();
+      _unpinnedTotalBytes = 0;
+      _unpinnedIndexLoaded = true;
     } else {
       await box.deleteAll([
         'book:$bookId',
@@ -523,6 +575,16 @@ class ChapterCacheStore implements ChapterCache {
         final parts = _chapterKeyParts(key);
         return key == 'book:$bookId' || (parts != null && parts[0] == bookId);
       });
+      if (_unpinnedIndexLoaded) {
+        _unpinnedIndex.removeWhere((_, entry) {
+          if (entry.bookId == bookId) {
+            _unpinnedTotalBytes -= entry.bytes;
+            return true;
+          }
+          return false;
+        });
+        if (_unpinnedTotalBytes < 0) _unpinnedTotalBytes = 0;
+      }
     }
     await box.compact();
     await catalog.compact();
@@ -533,7 +595,8 @@ class ChapterCacheStore implements ChapterCache {
   /// on the way past: it is the user's own copy and the LRU pass leaves it be.
   bool _isPinned(Map entry) => entry['pinned'] == true;
 
-  Future<void> _trim(Box<dynamic> box, {required String keepBook}) async {
+  Future<void> _ensureUnpinnedIndex(Box<dynamic> box) async {
+    if (_unpinnedIndexLoaded) return;
     final catalog = await _catalogBox();
     final pinnedBooks = <String>{};
     for (final key in catalog.keys) {
@@ -543,43 +606,60 @@ class ChapterCacheStore implements ChapterCache {
         pinnedBooks.add(key.substring('book:'.length));
       }
     }
-
-    final entries =
-        <({dynamic key, String bookId, int bytes, num accessedAt})>[];
-    var totalBytes = 0;
+    _unpinnedIndex.clear();
+    _unpinnedTotalBytes = 0;
     for (final key in box.keys) {
+      if (key is! String) continue;
       final parts = _chapterKeyParts(key);
       if (parts == null || pinnedBooks.contains(parts[0])) continue;
       final raw = await box.get(key);
       if (!_isChapter(raw)) continue;
       if (_isPinned(raw as Map)) continue;
       final bytes = _bytes(raw);
-      totalBytes += bytes;
-      entries.add((
-        key: key,
+      _unpinnedTotalBytes += bytes;
+      _unpinnedIndex[key] = (
         bookId: parts[0],
         bytes: bytes,
         accessedAt: _accessTimes[key] ?? _accessedAt(raw),
-      ));
+      );
     }
-    entries.sort((a, b) => a.accessedAt.compareTo(b.accessedAt));
+    _unpinnedIndexLoaded = true;
+  }
+
+  Future<void> _trim(Box<dynamic> box, {required String keepBook}) async {
+    await _ensureUnpinnedIndex(box);
+    if (_unpinnedIndex.length <= maxEntries &&
+        _unpinnedTotalBytes <= maxBytes) {
+      return;
+    }
+
+    final entries = _unpinnedIndex.entries.toList(growable: false)
+      ..sort((a, b) => a.value.accessedAt.compareTo(b.value.accessedAt));
     final removed =
         <({dynamic key, String bookId, int bytes, num accessedAt})>[];
     var remaining = entries.length;
     for (final entry in entries) {
-      if (remaining <= maxEntries && totalBytes <= maxBytes) break;
-      removed.add(entry);
+      if (remaining <= maxEntries && _unpinnedTotalBytes <= maxBytes) break;
+      final value = entry.value;
+      removed.add((
+        key: entry.key,
+        bookId: value.bookId,
+        bytes: value.bytes,
+        accessedAt: value.accessedAt,
+      ));
       remaining--;
-      totalBytes -= entry.bytes;
+      _unpinnedTotalBytes -= value.bytes;
+      _unpinnedIndex.remove(entry.key);
     }
+    if (_unpinnedTotalBytes < 0) _unpinnedTotalBytes = 0;
     if (removed.isNotEmpty) {
       await box.deleteAll([for (final entry in removed) entry.key]);
       for (final entry in removed) {
         _accessTimes.remove(entry.key);
       }
       await _removeFromCatalogue(removed);
+      await _sweepCatalogues(await _catalogBox(), keepBook: keepBook);
     }
-    await _sweepCatalogues(await _catalogBox(), keepBook: keepBook);
   }
 
   Future<void> _removeFromCatalogue(

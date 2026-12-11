@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/chapter_text_formatter.dart';
@@ -173,7 +175,7 @@ class ReaderContentBlock {
     required this.index,
     required this.text,
     required this.start,
-    required this.legacyStart,
+    this.legacyStart = 0,
     required this.top,
     required this.height,
     required this.span,
@@ -386,15 +388,75 @@ class _SourceBlock {
   int get end => start + text.length;
 }
 
+class ReaderLayoutCancelledException implements Exception {
+  const ReaderLayoutCancelledException();
+
+  @override
+  String toString() => 'Layout cancelled';
+}
+
+class _PreparedBlockInput {
+  const _PreparedBlockInput({
+    required this.element,
+    required this.index,
+    required this.text,
+    required this.offset,
+    required this.paraIndex,
+    required this.textId,
+    required this.startMs,
+    required this.blkSpans,
+    required this.bubbleCount,
+    required this.bubbleVariant,
+    required this.bubble,
+    required this.underlined,
+  });
+
+  final ChapterBlock element;
+  final int index;
+  final String text;
+  final int offset;
+  final int? paraIndex;
+  final int? textId;
+  final int? startMs;
+  final List<ChapterBlkSpan> blkSpans;
+  final int? bubbleCount;
+  final ParagraphBubbleVariant bubbleVariant;
+  final Widget? bubble;
+  final bool underlined;
+}
+
+class _PreparedLayoutInputs {
+  const _PreparedLayoutInputs({
+    required this.bodyLegacyText,
+    required this.sourceBlocks,
+    required this.inputs,
+    required this.textLength,
+    required this.sourceTextLength,
+  });
+
+  final String bodyLegacyText;
+  final List<_SourceBlock> sourceBlocks;
+  final List<_PreparedBlockInput> inputs;
+  final int textLength;
+  final int sourceTextLength;
+}
+
 class ReaderChapterLayout {
   final ReaderLayoutSpec spec;
   final List<ReaderContentBlock> blocks;
   final List<ReaderTextPage> pages;
   final int textLength;
   final double contentHeight;
-  final int legacyTextLength;
   final List<_SourceBlock> _sourceBlocks;
   final int sourceTextLength;
+  final String _title;
+  final String _bodyLegacyText;
+  final Map<int, List<(int, int)>>? _precomputedDialogueRanges;
+
+  late final ({int length, List<int> starts}) _legacyMapping =
+      _computeLegacyMapping();
+
+  int get legacyTextLength => _legacyMapping.length;
 
   /// Lazy, presentation-only ranges: toggling marks never reflows the text.
   late final Map<int, List<(int, int)>> dialogueRangesByBlock =
@@ -406,15 +468,16 @@ class ReaderChapterLayout {
     this.pages,
     this.textLength,
     this.contentHeight,
-    this.legacyTextLength,
     this._sourceBlocks,
     this.sourceTextLength,
+    this._title,
+    this._bodyLegacyText,
+    this._precomputedDialogueRanges,
   );
 
-  factory ReaderChapterLayout({
+  static _PreparedLayoutInputs _prepareInputs({
     required String title,
     required ChapterContent content,
-    required ReaderLayoutSpec spec,
     TextReplacementResult? replacement,
     Map<int, int> paragraphBubbles = const {},
     Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
@@ -428,16 +491,11 @@ class ReaderChapterLayout {
       for (var i = 0; i < source.blocks.length; i++) source.blocks[i]: i,
     };
     final sourceBlocks = <_SourceBlock>[];
+    final inputs = <_PreparedBlockInput>[];
     var sourceOffset = 0;
-    final legacyText = [
-      if (title.isNotEmpty) title,
-      ...splitChapterParagraphs(body.legacyText),
-    ].join('\n');
-    final blocks = <ReaderContentBlock>[];
     var offset = 0;
-    var legacyCursor = 0;
-    var top = 0.0;
     for (final element in [ChapterParagraph(title), ...body.blocks]) {
+      final blockIndex = inputs.length;
       final sourceText = element is ChapterParagraph ? element.text : '\uFFFC';
       final originalIndex = sourceIndices[element];
       final transformed = originalIndex == null
@@ -459,16 +517,7 @@ class ReaderChapterLayout {
         ),
       );
       sourceOffset +=
-          sourceText.length + (blocks.isEmpty && sourceText.isEmpty ? 0 : 1);
-      var legacyStart = legacyCursor;
-      if (element is ChapterParagraph) {
-        final found = legacyText.indexOf(sourceText, legacyCursor);
-        if (found >= 0) legacyStart = found;
-        legacyCursor = (legacyStart + sourceText.length).clamp(
-          0,
-          legacyText.length,
-        );
-      }
+          sourceText.length + (blockIndex == 0 && sourceText.isEmpty ? 0 : 1);
       final paraIndex = element is ChapterParagraph ? element.paraIndex : null;
       final startMs = element is ChapterParagraph ? element.startMs : null;
       final blkSpans = element is ChapterParagraph
@@ -483,7 +532,6 @@ class ReaderChapterLayout {
       final bubble = bubbleCount == null || bubbleBuilder == null
           ? null
           : bubbleBuilder(paraIndex!, bubbleCount, bubbleVariant);
-      final blockIndex = blocks.length;
       // The title is block 0 and is not an editable paragraph, so the ordinal
       // used for identity starts at the first body paragraph. The title itself
       // must not take a textId: its ordinal fallback would be -(-1 + 1) = 0,
@@ -496,34 +544,92 @@ class ReaderChapterLayout {
           : null;
       final underlined =
           textId != null && underlinedParagraphs.contains(textId);
-      final block = element is ChapterImage
-          ? _measureImage(
-              element,
-              index: blockIndex,
-              start: offset,
-              legacyStart: legacyStart,
-              top: top,
-              spec: spec,
-            )
-          : _measureBlock(
-              text,
-              index: blockIndex,
-              start: offset,
-              legacyStart: legacyStart,
-              top: top,
-              spec: spec,
-              paraIndex: paraIndex,
-              textId: textId,
-              startMs: startMs,
-              blkSpans: blkSpans,
-              bubbleCount: bubbleCount,
-              bubbleVariant: bubbleVariant,
-              bubble: bubble,
-              underlined: underlined,
-            );
-      blocks.add(block);
+      inputs.add(
+        _PreparedBlockInput(
+          element: element,
+          index: blockIndex,
+          text: text,
+          offset: offset,
+          paraIndex: paraIndex,
+          textId: textId,
+          startMs: startMs,
+          blkSpans: blkSpans,
+          bubbleCount: bubbleCount,
+          bubbleVariant: bubbleVariant,
+          bubble: bubble,
+          underlined: underlined,
+        ),
+      );
       // An absent title contributes neither text nor a leading newline.
-      offset += text.length + (block.isTitle && text.isEmpty ? 0 : 1);
+      offset += text.length + (blockIndex == 0 && text.isEmpty ? 0 : 1);
+    }
+    return _PreparedLayoutInputs(
+      bodyLegacyText: body.legacyText,
+      sourceBlocks: sourceBlocks,
+      inputs: inputs,
+      textLength: math.max(0, offset - 1),
+      sourceTextLength: math.max(0, sourceOffset - 1),
+    );
+  }
+
+  static ReaderContentBlock _measureInput(
+    _PreparedBlockInput input,
+    double top,
+    ReaderLayoutSpec spec,
+  ) {
+    final element = input.element;
+    if (element is ChapterImage) {
+      return _measureImage(
+        element,
+        index: input.index,
+        start: input.offset,
+        top: top,
+        spec: spec,
+      );
+    }
+    return _measureBlock(
+      input.text,
+      index: input.index,
+      start: input.offset,
+      top: top,
+      spec: spec,
+      paraIndex: input.paraIndex,
+      textId: input.textId,
+      startMs: input.startMs,
+      blkSpans: input.blkSpans,
+      bubbleCount: input.bubbleCount,
+      bubbleVariant: input.bubbleVariant,
+      bubble: input.bubble,
+      underlined: input.underlined,
+    );
+  }
+
+  factory ReaderChapterLayout({
+    required String title,
+    required ChapterContent content,
+    required ReaderLayoutSpec spec,
+    TextReplacementResult? replacement,
+    Map<int, int> paragraphBubbles = const {},
+    Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
+    Set<int> underlinedParagraphs = const {},
+    Widget Function(int paraIndex, int count, ParagraphBubbleVariant variant)?
+    bubbleBuilder,
+    Map<int, List<(int, int)>>? precomputedDialogueRanges,
+  }) {
+    final prepared = _prepareInputs(
+      title: title,
+      content: content,
+      replacement: replacement,
+      paragraphBubbles: paragraphBubbles,
+      paragraphBubbleVariants: paragraphBubbleVariants,
+      underlinedParagraphs: underlinedParagraphs,
+      bubbleBuilder: bubbleBuilder,
+    );
+    final blocks = <ReaderContentBlock>[];
+    var top = 0.0;
+    for (final input in prepared.inputs) {
+      final block = _measureInput(input, top, spec);
+      blocks.add(block);
       if (block.lines.isNotEmpty) {
         top += block.height + spec.paragraphSpacing;
       }
@@ -533,16 +639,128 @@ class ReaderChapterLayout {
       spec,
       List.unmodifiable(blocks),
       List.unmodifiable(pages),
-      math.max(0, offset - 1),
+      prepared.textLength,
       top,
-      legacyText.length,
-      List.unmodifiable(sourceBlocks),
-      math.max(0, sourceOffset - 1),
+      List.unmodifiable(prepared.sourceBlocks),
+      prepared.sourceTextLength,
+      title,
+      prepared.bodyLegacyText,
+      precomputedDialogueRanges,
     );
+  }
+
+  static Future<ReaderChapterLayout> buildAsync({
+    required String title,
+    required ChapterContent content,
+    required ReaderLayoutSpec spec,
+    TextReplacementResult? replacement,
+    Map<int, int> paragraphBubbles = const {},
+    Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
+    Set<int> underlinedParagraphs = const {},
+    Widget Function(int paraIndex, int count, ParagraphBubbleVariant variant)?
+    bubbleBuilder,
+    Map<int, List<(int, int)>>? precomputedDialogueRanges,
+    bool Function()? isCancelled,
+    Duration frameBudget = const Duration(milliseconds: 4),
+  }) async {
+    if (isCancelled?.call() == true) {
+      throw const ReaderLayoutCancelledException();
+    }
+    final prepared = _prepareInputs(
+      title: title,
+      content: content,
+      replacement: replacement,
+      paragraphBubbles: paragraphBubbles,
+      paragraphBubbleVariants: paragraphBubbleVariants,
+      underlinedParagraphs: underlinedParagraphs,
+      bubbleBuilder: bubbleBuilder,
+    );
+    final blocks = <ReaderContentBlock>[];
+    var top = 0.0;
+    final stopwatch = Stopwatch()..start();
+    final inputs = prepared.inputs;
+    for (var i = 0; i < inputs.length; i++) {
+      final block = _measureInput(inputs[i], top, spec);
+      blocks.add(block);
+      if (block.lines.isNotEmpty) {
+        top += block.height + spec.paragraphSpacing;
+      }
+      if (i + 1 < inputs.length && stopwatch.elapsed >= frameBudget) {
+        await _yieldFrame();
+        if (isCancelled?.call() == true) {
+          throw const ReaderLayoutCancelledException();
+        }
+        stopwatch
+          ..reset()
+          ..start();
+      }
+    }
+    final pages = _paginate(blocks, spec);
+    if (isCancelled?.call() == true) {
+      throw const ReaderLayoutCancelledException();
+    }
+    return ReaderChapterLayout._(
+      spec,
+      List.unmodifiable(blocks),
+      List.unmodifiable(pages),
+      prepared.textLength,
+      top,
+      List.unmodifiable(prepared.sourceBlocks),
+      prepared.sourceTextLength,
+      title,
+      prepared.bodyLegacyText,
+      precomputedDialogueRanges,
+    );
+  }
+
+  static Future<void> _yieldFrame() async {
+    try {
+      await SchedulerBinding.instance.scheduleTask(() {}, Priority.animation);
+    } catch (_) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  ({int length, List<int> starts}) _computeLegacyMapping() {
+    final legacyText = [
+      if (_title.isNotEmpty) _title,
+      ...splitChapterParagraphs(_bodyLegacyText),
+    ].join('\n');
+    final starts = List<int>.filled(blocks.length, 0);
+    var legacyCursor = 0;
+    for (var i = 0; i < blocks.length; i++) {
+      final block = blocks[i];
+      final sourceText = _sourceBlocks[i].text;
+      var legacyStart = legacyCursor;
+      if (!block.isImage) {
+        final found = legacyText.indexOf(sourceText, legacyCursor);
+        if (found >= 0) legacyStart = found;
+        legacyCursor = (legacyStart + sourceText.length).clamp(
+          0,
+          legacyText.length,
+        );
+      }
+      starts[i] = legacyStart;
+    }
+    return (length: legacyText.length, starts: starts);
   }
 
   Map<int, List<(int, int)>> _dialogueRangesByBlock() {
     if (blocks.length <= 1) return const {};
+    final precomputed = _precomputedDialogueRanges;
+    if (precomputed != null) {
+      if (precomputed.isEmpty) return const {};
+      final byBlock = <int, List<(int, int)>>{};
+      for (var i = 1; i < blocks.length; i++) {
+        final sourceIndex = _sourceBlocks[i].sourceIndex;
+        if (sourceIndex == null) continue;
+        final ranges = precomputed[sourceIndex];
+        if (ranges != null && ranges.isNotEmpty) {
+          byBlock[blocks[i].index] = ranges;
+        }
+      }
+      return Map.unmodifiable(byBlock);
+    }
     final body = blocks.skip(1);
     final base = blocks[1].start;
     final ranges = readerDialogueRanges(
@@ -677,32 +895,36 @@ class ReaderChapterLayout {
       List.unmodifiable(_paginate(blocks, spec, pageStart: start)),
       textLength,
       contentHeight,
-      legacyTextLength,
       _sourceBlocks,
       sourceTextLength,
+      _title,
+      _bodyLegacyText,
+      _precomputedDialogueRanges,
     );
   }
 
   int offsetFromLegacyText(int offset) {
     if (offset <= 0) return 0;
+    final starts = _legacyMapping.starts;
     final target = offset.clamp(0, legacyTextLength);
     var block = blocks.first;
     for (final candidate in blocks) {
       if (candidate.isImage || candidate.text.isEmpty) continue;
-      if (candidate.legacyStart > target) break;
+      if (starts[candidate.index] > target) break;
       block = candidate;
     }
     final raw = _sourceBlocks[block.index];
     return displayOffsetForSource(
-      raw.start + (target - block.legacyStart).clamp(0, raw.text.length),
+      raw.start + (target - starts[block.index]).clamp(0, raw.text.length),
     );
   }
 
   int legacyOffsetForText(int offset) {
     if (offset <= 0) return 0;
+    final starts = _legacyMapping.starts;
     final block =
         blocks[_floorIndex(blocks.length, (i) => blocks[i].start <= offset)];
-    return (block.legacyStart +
+    return (starts[block.index] +
             (block.isImage
                 ? 0
                 : (sourceOffsetForDisplay(offset) -
@@ -957,11 +1179,41 @@ class ReaderChapterLayout {
     return previous;
   }
 
+  static bool _isSafeBmpUnit(int unit) {
+    if (unit >= 0xD800 && unit <= 0xDFFF) return false;
+    if (unit == 0x200C || unit == 0x200D) return false;
+    if (unit >= 0xFE00 && unit <= 0xFE0F) return false;
+    if (unit >= 0x0300 && unit <= 0x036F) return false;
+    if (unit >= 0x1AB0 && unit <= 0x1AFF) return false;
+    if (unit >= 0x1DC0 && unit <= 0x1DFF) return false;
+    if (unit >= 0x20D0 && unit <= 0x20FF) return false;
+    if (unit >= 0xFE20 && unit <= 0xFE2F) return false;
+    if (unit == 0x000A || unit == 0x000D) return false;
+    if (unit >= 0x302A && unit <= 0x302F) return false;
+    if (unit == 0x3099 || unit == 0x309A) return false;
+    return true;
+  }
+
+  static bool _isSafeBmpCut(String text, int offset) =>
+      offset > 0 &&
+      offset < text.length &&
+      _isSafeBmpUnit(text.codeUnitAt(offset - 1)) &&
+      _isSafeBmpUnit(text.codeUnitAt(offset));
+
+  static Set<int> _characterBoundaries(String text) {
+    final boundaries = <int>{0};
+    var characterOffset = 0;
+    for (final character in text.characters) {
+      boundaries.add(characterOffset += character.length);
+    }
+    return boundaries;
+  }
+
   static ReaderContentBlock _measureBlock(
     String text, {
     required int index,
     required int start,
-    required int legacyStart,
+    int legacyStart = 0,
     required double top,
     required ReaderLayoutSpec spec,
     int? paraIndex,
@@ -1076,21 +1328,26 @@ class ReaderChapterLayout {
         starts.add(0);
         tops.add(0);
       }
-      final boundaries = <int>{0};
-      var characterOffset = 0;
-      for (final character in text.characters) {
-        boundaries.add(characterOffset += character.length);
-      }
       // Some fallback fonts wrap a multi-codepoint emoji onto several lines.
       // Such a cluster, and any indent-only line, must stay on the same page.
       // A line holding only the bubble also has no cut of its own: it keeps
       // riding with the previous line so the bubble never lands alone.
       final cuts = <int>[0];
-      for (var i = 1; i < starts.length; i++) {
-        if (starts[i] > starts[cuts.last] &&
-            starts[i] < text.length &&
-            boundaries.contains(starts[i])) {
-          cuts.add(i);
+      if (starts.length > 1) {
+        Set<int>? boundaries;
+        for (var i = 1; i < starts.length; i++) {
+          final cutOffset = starts[i];
+          if (cutOffset <= starts[cuts.last] || cutOffset >= text.length) {
+            continue;
+          }
+          if (_isSafeBmpCut(text, cutOffset)) {
+            cuts.add(i);
+            continue;
+          }
+          boundaries ??= _characterBoundaries(text);
+          if (boundaries.contains(cutOffset)) {
+            cuts.add(i);
+          }
         }
       }
       return ReaderContentBlock(
@@ -1127,7 +1384,7 @@ class ReaderChapterLayout {
     ChapterImage image, {
     required int index,
     required int start,
-    required int legacyStart,
+    int legacyStart = 0,
     required double top,
     required ReaderLayoutSpec spec,
   }) {
@@ -1252,6 +1509,7 @@ class ReaderBlockContent extends StatelessWidget {
   final ReaderSelectionScope? selectionScope;
   final ReaderTextSelection? selection;
   final List<ReaderRangeUnderline> rangeUnderlines;
+  final bool underlinesPreFiltered;
 
   /// The sentence being narrated, in chapter display-text coordinates.
   final (int, int)? narrationRange;
@@ -1267,6 +1525,7 @@ class ReaderBlockContent extends StatelessWidget {
     this.selectionScope,
     this.selection,
     this.rangeUnderlines = const [],
+    this.underlinesPreFiltered = false,
     this.narrationRange,
   });
 
@@ -1291,6 +1550,7 @@ class ReaderBlockContent extends StatelessWidget {
         scope: selectionScope!,
         selection: selection,
         rangeUnderlines: rangeUnderlines,
+        underlinesPreFiltered: underlinesPreFiltered,
         narrationRange: narrationRange,
         child: text,
       );

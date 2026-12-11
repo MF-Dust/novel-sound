@@ -181,6 +181,7 @@ class _ReaderPlayerPillHostState extends State<ReaderPlayerPillHost> {
   }
 
   void _scheduleRefresh() {
+    if (!_active && _snapshot == null) return;
     if (_refreshPending) return;
     _refreshPending = true;
     // The reader prepares/restores its layout below this host. Sample only
@@ -246,8 +247,9 @@ class _ReaderPlayerPillHostState extends State<ReaderPlayerPillHost> {
         setState(() => _weak = true);
       });
     }
-    if (_snapshot != next || wasWeak != _weak) {
-      setState(() => _snapshot = next);
+    final targetSnapshot = _active ? next : null;
+    if (_snapshot != targetSnapshot || wasWeak != _weak) {
+      setState(() => _snapshot = targetSnapshot);
       _scheduleRefresh();
     }
   }

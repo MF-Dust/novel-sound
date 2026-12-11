@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart' show ClampedSimulation;
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import '../../services/reader_underline_store.dart';
@@ -122,11 +123,15 @@ class _CurlTurn {
   final int direction;
   final int fromIndex;
   final int toIndex;
+  final Widget outgoing;
+  final Widget incoming;
 
   const _CurlTurn({
     required this.direction,
     required this.fromIndex,
     required this.toIndex,
+    required this.outgoing,
+    required this.incoming,
   });
 }
 
@@ -210,6 +215,22 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   /// move retreated, false when it advanced.
   bool _curlDragCancelled = false;
 
+  ReaderChapterTurn? _cachedTurn;
+  ReaderChapterLayout? _cachedTurnLayout;
+  int? _cachedTurnPageIndex;
+  Color? _cachedTurnBackgroundColor;
+  Widget? _cachedOutgoingPage;
+  Widget? _cachedIncomingPage;
+
+  void _clearChapterTurnCache() {
+    _cachedTurn = null;
+    _cachedTurnLayout = null;
+    _cachedTurnPageIndex = null;
+    _cachedTurnBackgroundColor = null;
+    _cachedOutgoingPage = null;
+    _cachedIncomingPage = null;
+  }
+
   bool get _animatesChapterTurn =>
       widget.chapterTurn != null &&
       widget.turnStyle != ReaderPageTurnStyle.none;
@@ -288,11 +309,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     return position.pixels / position.viewportDimension;
   }
 
-  double get _viewportWidth {
-    final width = _attachedPosition?.viewportDimension ?? 0;
-    return width > 0 ? width : 1;
-  }
-
   /// True while a tap/drag/curl/boundary turn is still committing. The host
   /// must not replace the layout under an in-flight PageView animation.
   bool get isTurning =>
@@ -333,6 +349,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       _curlTurn = null;
       _curlDragging = false;
       _curlAnimation.reset();
+      _clearChapterTurnCache();
       oldController.dispose();
     }
 
@@ -342,6 +359,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       _chapterTurnAnimation.forward(from: 0);
     } else if (widget.chapterTurn == null) {
       _chapterTurnAnimation.value = 0;
+      _clearChapterTurnCache();
     } else if (oldWidget.chapterTurn == null) {
       // turnStyle is `none`: nothing is painted, so the host must not wait.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -386,11 +404,14 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         _curlAnimation.reset();
         // 卷页：PageView 本身不滑动，覆盖层把去页卷到目标页上；动画跑完
         // 时状态回调完成跳页与清理。
+        final fromIndex = current.round();
         setState(() {
           _curlTurn = _CurlTurn(
             direction: direction,
-            fromIndex: current.round(),
+            fromIndex: fromIndex,
             toIndex: target,
+            outgoing: _pageWidget(fromIndex),
+            incoming: _pageWidget(target),
           );
         });
         await _curlAnimation.forward(from: 0).orCancel;
@@ -689,6 +710,8 @@ class ReaderPagedViewState extends State<ReaderPagedView>
               direction: direction,
               fromIndex: current,
               toIndex: target,
+              outgoing: _pageWidget(current),
+              incoming: _pageWidget(target),
             );
           });
           widget.onDragStart();
@@ -770,15 +793,12 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   Widget _buildCurlOverlay() {
     final turn = _curlTurn;
     if (turn == null) return const SizedBox.shrink();
-    return AnimatedBuilder(
-      animation: _curlAnimation,
-      builder: (context, _) => ReaderPageCurl(
-        outgoing: _pageWidget(turn.fromIndex),
-        incoming: _pageWidget(turn.toIndex),
-        progress: _curlAnimation.value,
-        forward: turn.direction >= 0,
-        backgroundColor: widget.backgroundColor,
-      ),
+    return ReaderPageCurl(
+      outgoing: turn.outgoing,
+      incoming: turn.incoming,
+      progressListenable: _curlAnimation,
+      forward: turn.direction >= 0,
+      backgroundColor: widget.backgroundColor,
     );
   }
 
@@ -861,22 +881,9 @@ class ReaderPagedViewState extends State<ReaderPagedView>
             // slides over it. PageView already slides the incoming page in
             // from the right, so only the page *behind* the fractional
             // position is translated to cancel its own slide.
-            content = AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                var shift = 0.0;
-                final current = _attachedPage;
-                if (current != null) {
-                  final delta = current - page;
-                  if (delta > 0 && delta < 1) {
-                    shift = delta * _viewportWidth;
-                  }
-                }
-                return Transform.translate(
-                  offset: Offset(shift, 0),
-                  child: child,
-                );
-              },
+            content = _CoverPagePin(
+              controller: _controller,
+              page: page,
               child: RepaintBoundary(
                 child: ColoredBox(
                   color: widget.backgroundColor,
@@ -884,6 +891,8 @@ class ReaderPagedViewState extends State<ReaderPagedView>
                 ),
               ),
             );
+          } else if (widget.turnStyle == ReaderPageTurnStyle.slide) {
+            content = RepaintBoundary(child: content);
           }
           return _wrapCurl(_wrapSwipe(content));
         },
@@ -902,63 +911,217 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     final pages = layout.pages;
     if (pages.isEmpty) return const SizedBox.shrink();
     final incomingIndex = widget.pageIndex.clamp(0, pages.length - 1);
-    final incoming = pages[incomingIndex];
-    final outgoingPage = _buildTurnPage(turn.page, turn.spec);
-    final incomingPage = _buildTurnPage(incoming, layout.spec);
+    if (!identical(_cachedTurn, turn) ||
+        !identical(_cachedTurnLayout, layout) ||
+        _cachedTurnPageIndex != incomingIndex ||
+        _cachedTurnBackgroundColor != widget.backgroundColor ||
+        _cachedOutgoingPage == null ||
+        _cachedIncomingPage == null) {
+      final incoming = pages[incomingIndex];
+      _cachedTurn = turn;
+      _cachedTurnLayout = layout;
+      _cachedTurnPageIndex = incomingIndex;
+      _cachedTurnBackgroundColor = widget.backgroundColor;
+      _cachedOutgoingPage = _buildTurnPage(turn.page, turn.spec);
+      _cachedIncomingPage = _buildTurnPage(incoming, layout.spec);
+    }
+    final outgoingPage = _cachedOutgoingPage!;
+    final incomingPage = _cachedIncomingPage!;
     final forward = turn.direction >= 0;
     // 卷页：章节边界也卷过去，与章节内翻页一致（线性，与 Legado
     // 的 Scroller 一样；缓动只用于覆盖/平移两种翻页方式）。
     if (widget.turnStyle == ReaderPageTurnStyle.curl) {
-      return AnimatedBuilder(
-        animation: _chapterTurnAnimation,
-        builder: (context, _) => ReaderPageCurl(
-          outgoing: outgoingPage,
-          incoming: incomingPage,
-          progress: _chapterTurnAnimation.value,
-          forward: forward,
-          backgroundColor: widget.backgroundColor,
-        ),
+      return ReaderPageCurl(
+        outgoing: outgoingPage,
+        incoming: incomingPage,
+        progressListenable: _chapterTurnAnimation,
+        forward: forward,
+        backgroundColor: widget.backgroundColor,
       );
     }
     // 覆盖 keeps the outgoing page pinned and slides the new one over it;
     // the slide style moves both.
     final cover = widget.turnStyle == ReaderPageTurnStyle.cover;
-    return AnimatedBuilder(
-      animation: _chapterTurnAnimation,
-      builder: (context, _) {
-        final t = Curves.easeOutCubic.transform(_chapterTurnAnimation.value);
-        final width = (_attachedPosition?.hasContentDimensions ?? false)
-            ? _viewportWidth
-            : MediaQuery.sizeOf(context).width;
-        final outgoingShift = cover ? 0.0 : (forward ? -width * t : width * t);
-        final incomingShift = (forward ? 1 - t : t - 1) * width;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: widget.backgroundColor),
-            Transform.translate(
-              offset: Offset(outgoingShift, 0),
-              child: outgoingPage,
-            ),
-            Transform.translate(
-              offset: Offset(incomingShift, 0),
-              child: incomingPage,
-            ),
-          ],
-        );
-      },
+    final curved = _chapterTurnAnimation.drive(
+      CurveTween(curve: Curves.easeOutCubic),
+    );
+    final outgoingPosition = cover
+        ? const AlwaysStoppedAnimation<Offset>(Offset.zero)
+        : curved.drive(
+            Tween<Offset>(begin: Offset.zero, end: Offset(forward ? -1 : 1, 0)),
+          );
+    final incomingPosition = curved.drive(
+      Tween<Offset>(begin: Offset(forward ? 1 : -1, 0), end: Offset.zero),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: widget.backgroundColor),
+        SlideTransition(position: outgoingPosition, child: outgoingPage),
+        SlideTransition(position: incomingPosition, child: incomingPage),
+      ],
     );
   }
 
   Widget _buildTurnPage(ReaderTextPage page, ReaderLayoutSpec spec) =>
-      ColoredBox(
-        color: widget.backgroundColor,
-        child: ReaderPageContent(
-          page: page,
-          spec: spec,
-          imageProviderFactory: widget.imageProviderFactory,
+      RepaintBoundary(
+        child: ColoredBox(
+          color: widget.backgroundColor,
+          child: ReaderPageContent(
+            page: page,
+            spec: spec,
+            imageProviderFactory: widget.imageProviderFactory,
+          ),
         ),
       );
+}
+
+class _CoverPagePin extends SingleChildRenderObjectWidget {
+  final PageController controller;
+  final int page;
+
+  const _CoverPagePin({
+    required this.controller,
+    required this.page,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCoverPagePin(controller, page);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderCoverPagePin renderObject,
+  ) {
+    renderObject
+      ..controller = controller
+      ..page = page;
+  }
+}
+
+class _RenderCoverPagePin extends RenderProxyBox {
+  _RenderCoverPagePin(this._controller, this._page);
+
+  PageController _controller;
+  int _page;
+  double _lastShift = 0.0;
+  final LayerHandle<TransformLayer> _transformLayer =
+      LayerHandle<TransformLayer>();
+
+  set controller(PageController value) {
+    if (identical(_controller, value)) return;
+    if (attached) _controller.removeListener(_onScroll);
+    _controller = value;
+    if (attached) _controller.addListener(_onScroll);
+    _onScroll();
+  }
+
+  set page(int value) {
+    if (_page == value) return;
+    _page = value;
+    _onScroll();
+  }
+
+  double _computeShift() {
+    ScrollPosition? position;
+    for (final p in _controller.positions) {
+      if (p.haveDimensions) {
+        position = p;
+        break;
+      }
+    }
+    if (position == null || !position.haveDimensions) return 0.0;
+    final width = position.viewportDimension;
+    if (width <= 0) return 0.0;
+    final current = position.pixels / width;
+    final delta = current - _page;
+    if (delta > 0 && delta < 1) {
+      return delta * width;
+    }
+    return 0.0;
+  }
+
+  void _onScroll() {
+    final next = _computeShift();
+    if ((next - _lastShift).abs() > 0.01 || (next == 0 && _lastShift != 0)) {
+      _lastShift = next;
+      markNeedsPaint();
+    }
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _controller.addListener(_onScroll);
+    final next = _computeShift();
+    if (next != _lastShift) {
+      _lastShift = next;
+      markNeedsPaint();
+    }
+  }
+
+  @override
+  void detach() {
+    _controller.removeListener(_onScroll);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _transformLayer.layer = null;
+    super.dispose();
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final shift = _lastShift;
+    if (shift == 0.0) {
+      return super.hitTestChildren(result, position: position);
+    }
+    return result.addWithPaintOffset(
+      offset: Offset(shift, 0.0),
+      position: position,
+      hitTest: (BoxHitTestResult result, Offset transformed) =>
+          super.hitTestChildren(result, position: transformed),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final shift = _lastShift;
+    if (shift != 0.0) {
+      transform.translateByDouble(shift, 0.0, 0.0, 1.0);
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) {
+      _transformLayer.layer = null;
+      return;
+    }
+    final shift = _computeShift();
+    _lastShift = shift;
+    if (shift == 0.0) {
+      _transformLayer.layer = null;
+      context.paintChild(child!, offset);
+      return;
+    }
+    _transformLayer.layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      Matrix4.translationValues(shift, 0.0, 0.0),
+      (context, offset) {
+        context.paintChild(child!, offset);
+      },
+      oldLayer: _transformLayer.layer,
+    );
+  }
 }
 
 class ReaderPageContent extends StatelessWidget {

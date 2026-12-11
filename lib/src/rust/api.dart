@@ -5,6 +5,7 @@
 
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'reader.dart';
 
 // These functions are ignored because they are not marked as `pub`: `cancelled_response`, `init_core`, `new`, `race_dispatch`, `release_inflight`, `take_pre_cancelled`, `timeout_response`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `RaceOutcome`
@@ -21,6 +22,41 @@ Future<void> setDevicePoolKey({required List<int> key}) =>
     RustLib.instance.api.crateApiSetDevicePoolKey(key: key);
 
 Future<String> version() => RustLib.instance.api.crateApiVersion();
+
+/// Parses upstream chapter HTML markup off the Dart UI thread.
+Future<ParsedChapter> parseChapterHtmlNative({
+  required String source,
+  String? baseUrl,
+}) => RustLib.instance.api.crateApiParseChapterHtmlNative(
+  source: source,
+  baseUrl: baseUrl,
+);
+
+/// Decodes a structured v2 chapter cache or plain chapter text off the Dart UI thread.
+Future<ParsedChapter> parseChapterCacheNative({required String cacheText}) =>
+    RustLib.instance.api.crateApiParseChapterCacheNative(cacheText: cacheText);
+
+/// Decodes cached chapter text and runs replacement, optional AI snapshot, and optional dialogue scan.
+Future<PreparedChapterResult> prepareChapterNative({
+  required String cacheText,
+  required String chapterTitle,
+  required bool replacementEnabled,
+  required List<ReplacementRuleInput> replacementRules,
+  required bool computeAiSnapshot,
+  required bool computeDialogueRanges,
+}) => RustLib.instance.api.crateApiPrepareChapterNative(
+  cacheText: cacheText,
+  chapterTitle: chapterTitle,
+  replacementEnabled: replacementEnabled,
+  replacementRules: replacementRules,
+  computeAiSnapshot: computeAiSnapshot,
+  computeDialogueRanges: computeDialogueRanges,
+);
+
+/// Validates replacement rules (structure, regex compilation, template group bounds).
+Future<RuleValidationOutcome> validateReplacementRulesNative({
+  required List<ReplacementRuleInput> rules,
+}) => RustLib.instance.api.crateApiValidateReplacementRulesNative(rules: rules);
 
 /// Idempotent initialization. A second call while running returns `"running"`.
 Future<String> init({

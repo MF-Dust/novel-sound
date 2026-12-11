@@ -77,6 +77,7 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _captureScrollProgress(updateTextOffset: true);
     }
     _setState(() => _chapterPreviewFraction = fraction);
+    _syncControlsFraction();
   }
 
   void _commitChapterFraction(double value) {
@@ -101,6 +102,7 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _chapterPreviewFraction = null;
       _previewLoadGeneration = null;
     });
+    _syncControlsFraction();
     // Joined scroll reports its actual chapter position after layout. Save that
     // position, not an old frame's cached value.
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -2,9 +2,29 @@ part of '../reader_page.dart';
 
 /// Paragraph selection, the action bar and underlines.
 extension _ReaderPageSelection on _ReaderPageState {
-  List<ReaderRangeUnderline> get _displayRangeUnderlines {
+  List<ReaderRangeUnderline> get _displayRangeUnderlines =>
+      _ensureDisplayUnderlines();
+
+  List<ReaderRangeUnderline> _underlinesForBlock(int blockIndex) {
+    if (_chapterLayout == null) return const [];
+    _ensureDisplayUnderlines();
+    return _cachedUnderlinesByBlock[blockIndex] ?? const [];
+  }
+
+  List<ReaderRangeUnderline> _ensureDisplayUnderlines() {
     final layout = _chapterLayout;
     if (layout == null) return _rangeUnderlines;
+    final markStyle = AiReadingController.instance.settings
+        .resolve(widget.bookId)
+        .markStyle;
+    if (identical(_cachedUnderlinesLayout, layout) &&
+        identical(_cachedUnderlinesSource, _rangeUnderlines) &&
+        _cachedUnderlinesRevision == _underlineRevision &&
+        _cachedUnderlinesAiRevision == _aiRevision &&
+        _cachedUnderlinesTemporaryOriginal == _aiTemporaryOriginal &&
+        _cachedUnderlinesMarkStyle == markStyle) {
+      return _cachedDisplayUnderlines;
+    }
     final marks = <ReaderRangeUnderline>[
       for (final mark in _rangeUnderlines)
         if (layout.displayOffsetForSource(
@@ -27,9 +47,6 @@ extension _ReaderPageSelection on _ReaderPageState {
     ];
     // AI changes are display-only marks, not user underlines. They live in
     // final display coordinates and never enter the underline store.
-    final markStyle = AiReadingController.instance.settings
-        .resolve(widget.bookId)
-        .markStyle;
     final composition = _currentAiView?.composition;
     final spans = composition?.displaySpans.isNotEmpty == true
         ? composition!.displaySpans
@@ -60,7 +77,51 @@ extension _ReaderPageSelection on _ReaderPageState {
         );
       }
     }
-    return marks;
+    final frozenMarks = List<ReaderRangeUnderline>.unmodifiable(marks);
+    final byBlock = <int, List<ReaderRangeUnderline>>{};
+    final blocks = layout.blocks;
+    if (frozenMarks.isNotEmpty && blocks.isNotEmpty) {
+      for (final mark in frozenMarks) {
+        var lo = 0;
+        var hi = blocks.length - 1;
+        var first = blocks.length;
+        while (lo <= hi) {
+          final mid = (lo + hi) >> 1;
+          final block = blocks[mid];
+          final passes = mark.deletion
+              ? block.end >= mark.start
+              : block.end > mark.start;
+          if (passes) {
+            first = mid;
+            hi = mid - 1;
+          } else {
+            lo = mid + 1;
+          }
+        }
+        for (var i = first; i < blocks.length; i++) {
+          final block = blocks[i];
+          if (mark.deletion) {
+            if (block.start > mark.start) break;
+          } else {
+            if (block.start >= mark.end) break;
+          }
+          if (block.isTitle || block.isImage || block.lines.isEmpty) continue;
+          (byBlock[block.index] ??= []).add(mark);
+        }
+      }
+    }
+    _cachedUnderlinesLayout = layout;
+    _cachedUnderlinesSource = _rangeUnderlines;
+    _cachedUnderlinesRevision = _underlineRevision;
+    _cachedUnderlinesAiRevision = _aiRevision;
+    _cachedUnderlinesTemporaryOriginal = _aiTemporaryOriginal;
+    _cachedUnderlinesMarkStyle = markStyle;
+    _cachedDisplayUnderlines = frozenMarks;
+    _cachedUnderlinesByBlock = {
+      for (final entry in byBlock.entries)
+        entry.key: List<ReaderRangeUnderline>.unmodifiable(entry.value),
+    };
+    return frozenMarks;
   }
 
   Future<void> _onParagraphLongPress(

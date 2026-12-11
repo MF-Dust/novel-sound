@@ -7,10 +7,12 @@ class ReaderScrollAnchor extends SingleChildRenderObjectWidget {
   const ReaderScrollAnchor({
     super.key,
     required this.takeCorrection,
+    this.hasCorrection = true,
     required Widget sliver,
   }) : super(child: sliver);
 
   final double Function() takeCorrection;
+  final bool hasCorrection;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -23,7 +25,9 @@ class ReaderScrollAnchor extends SingleChildRenderObjectWidget {
   ) {
     final anchor = renderObject as _RenderReaderScrollAnchor;
     anchor.takeCorrection = takeCorrection;
-    anchor.markNeedsLayout();
+    if (hasCorrection) {
+      anchor.markNeedsLayout();
+    }
   }
 }
 

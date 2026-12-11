@@ -32,6 +32,12 @@ use crate::filter::FilterManager;
 use crate::sign::Manager;
 use crate::upstream::UpstreamClient;
 
+pub use crate::reader::{
+    AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ParsedBlkSpan,
+    ParsedChapter, ParsedChapterBlock, PreparedChapterResult, ReplacementRuleInput,
+    RuleValidationOutcome, TextOffsetEditDto, TextOffsetStageDto,
+};
+
 #[derive(Debug, Clone)]
 pub struct BridgeResponse {
     pub status: u16,
@@ -76,6 +82,61 @@ pub fn set_device_pool_key(key: Vec<u8>) -> Result<(), String> {
 
 pub fn version() -> String {
     format!("fqapi_core {}", env!("CARGO_PKG_VERSION"))
+}
+
+/// Parses upstream chapter HTML markup off the Dart UI thread.
+pub async fn parse_chapter_html_native(
+    source: String,
+    base_url: Option<String>,
+) -> Result<ParsedChapter, String> {
+    tokio::task::spawn_blocking(move || {
+        crate::reader::html_parser::parse_chapter_html(&source, base_url.as_deref())
+    })
+    .await
+    .map_err(|e| format!("parse_chapter_html task failed: {e}"))
+}
+
+/// Decodes a structured v2 chapter cache or plain chapter text off the Dart UI thread.
+pub async fn parse_chapter_cache_native(cache_text: String) -> Result<ParsedChapter, String> {
+    tokio::task::spawn_blocking(move || {
+        crate::reader::html_parser::parse_chapter_cache_text(&cache_text)
+    })
+    .await
+    .map_err(|e| format!("parse_chapter_cache task failed: {e}"))?
+}
+
+/// Decodes cached chapter text and runs replacement, optional AI snapshot, and optional dialogue scan.
+pub async fn prepare_chapter_native(
+    cache_text: String,
+    chapter_title: String,
+    replacement_enabled: bool,
+    replacement_rules: Vec<ReplacementRuleInput>,
+    compute_ai_snapshot: bool,
+    compute_dialogue_ranges: bool,
+) -> Result<PreparedChapterResult, String> {
+    tokio::task::spawn_blocking(move || {
+        crate::reader::prepare_chapter(
+            &cache_text,
+            &chapter_title,
+            replacement_enabled,
+            &replacement_rules,
+            compute_ai_snapshot,
+            compute_dialogue_ranges,
+        )
+    })
+    .await
+    .map_err(|e| format!("prepare_chapter task failed: {e}"))?
+}
+
+/// Validates replacement rules (structure, regex compilation, template group bounds).
+pub async fn validate_replacement_rules_native(
+    rules: Vec<ReplacementRuleInput>,
+) -> Result<RuleValidationOutcome, String> {
+    tokio::task::spawn_blocking(move || {
+        crate::reader::replacement::validate_replacement_rules(&rules)
+    })
+    .await
+    .map_err(|e| format!("validate_replacement_rules task failed: {e}"))
 }
 
 /// Resolves the runtime root (contains web/, filters/).

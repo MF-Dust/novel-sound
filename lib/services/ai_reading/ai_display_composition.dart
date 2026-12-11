@@ -124,10 +124,15 @@ class AiDisplayComposition {
     required TextReplacementSnapshot customSnapshot,
     required AiCompositionConfig config,
     TextReplacementEngine? replacementEngine,
+    TextReplacementResult? precomputedCustomReplacement,
   }) async {
     final engine = replacementEngine ?? _replacement;
     final mode = config.effectiveMode;
-    final formal = await _store.formal(bookId, snapshot.canonicalHash);
+    final formal =
+        !config.aiRequestEnabled &&
+            (mode == AiDisplayMode.original || mode == AiDisplayMode.customOnly)
+        ? null
+        : await _store.formal(bookId, snapshot.canonicalHash);
     if (mode == AiDisplayMode.original) {
       final identity = TextReplacementResult(
         source: content,
@@ -149,10 +154,12 @@ class AiDisplayComposition {
     }
 
     if (mode == AiDisplayMode.customOnly) {
-      final custom = await engine.transform(
-        source: content,
+      final custom = await _customTransform(
+        engine: engine,
+        content: content,
         chapterTitle: chapterTitle,
-        snapshot: customSnapshot,
+        customSnapshot: customSnapshot,
+        precomputed: precomputedCustomReplacement,
       );
       return AiCompositionResult(
         replacement: custom,
@@ -176,10 +183,12 @@ class AiDisplayComposition {
         formal.canonicalVersion != snapshot.canonicalVersion ||
         formal.paragraphBoundaryFingerprint !=
             snapshot.paragraphBoundaryFingerprint) {
-      final custom = await engine.transform(
-        source: content,
+      final custom = await _customTransform(
+        engine: engine,
+        content: content,
         chapterTitle: chapterTitle,
-        snapshot: customSnapshot,
+        customSnapshot: customSnapshot,
+        precomputed: precomputedCustomReplacement,
       );
       return AiCompositionResult(
         replacement: custom,
@@ -200,10 +209,12 @@ class AiDisplayComposition {
       snapshot,
     );
     if (!rawValidation.valid) {
-      final custom = await engine.transform(
-        source: content,
+      final custom = await _customTransform(
+        engine: engine,
+        content: content,
         chapterTitle: chapterTitle,
-        snapshot: customSnapshot,
+        customSnapshot: customSnapshot,
+        precomputed: precomputedCustomReplacement,
       );
       return AiCompositionResult(
         replacement: custom,
@@ -306,10 +317,12 @@ class AiDisplayComposition {
           )
         : AiValidationResult.success(edits: const [], spans: const []);
     if (!validation.valid) {
-      final custom = await engine.transform(
-        source: content,
+      final custom = await _customTransform(
+        engine: engine,
+        content: content,
         chapterTitle: chapterTitle,
-        snapshot: customSnapshot,
+        customSnapshot: customSnapshot,
+        precomputed: precomputedCustomReplacement,
       );
       return AiCompositionResult(
         replacement: custom,
@@ -388,6 +401,25 @@ class AiDisplayComposition {
       displaySpans: displaySpans,
       blockedEdits: List.unmodifiable(blockedEdits),
       error: custom.error,
+    );
+  }
+
+  static Future<TextReplacementResult> _customTransform({
+    required TextReplacementEngine engine,
+    required ChapterContent content,
+    required String chapterTitle,
+    required TextReplacementSnapshot customSnapshot,
+    required TextReplacementResult? precomputed,
+  }) {
+    if (precomputed != null &&
+        identical(precomputed.source, content) &&
+        precomputed.snapshotRevision == customSnapshot.revision) {
+      return Future.value(precomputed);
+    }
+    return engine.transform(
+      source: content,
+      chapterTitle: chapterTitle,
+      snapshot: customSnapshot,
     );
   }
 

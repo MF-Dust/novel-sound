@@ -3,6 +3,28 @@ part of '../reader_page.dart';
 /// State storage for [ReaderPage]: chapter text, paging layout, selection,
 /// listening and device state.
 mixin _ReaderPageFields on State<ReaderPage> {
+  final _statusBarNotifier =
+      ValueNotifier<
+        ({int permille, int chapterIndex, int? pageIndex, int? pageCount})
+      >((permille: 0, chapterIndex: 0, pageIndex: null, pageCount: null));
+  final _controlsFractionNotifier = ValueNotifier<double?>(null);
+  int _lastScrollEventMs = 0;
+  int _lastPrefetchBucket = -1;
+
+  final LinkedHashMap<String, _PreparedChapterEntry> _preparedLayoutCache =
+      LinkedHashMap();
+  ReaderLayoutSpec? _lastLayoutSpec;
+  Map<int, List<(int, int)>>? _chapterDialogueRanges;
+
+  ReaderChapterLayout? _cachedUnderlinesLayout;
+  List<ReaderRangeUnderline>? _cachedUnderlinesSource;
+  int _cachedUnderlinesRevision = -1;
+  int _cachedUnderlinesAiRevision = -1;
+  bool _cachedUnderlinesTemporaryOriginal = false;
+  String _cachedUnderlinesMarkStyle = '';
+  List<ReaderRangeUnderline> _cachedDisplayUnderlines = const [];
+  Map<int, List<ReaderRangeUnderline>> _cachedUnderlinesByBlock = const {};
+
   final _joinedKey = GlobalKey<ReaderJoinedScrollState>();
   late int _index;
   final ScrollController _scrollController = ScrollController();

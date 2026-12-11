@@ -12,6 +12,7 @@ extension _ReaderPageProgress on _ReaderPageState {
           ? 'Home Serif'
           : _fontFamily ?? Theme.of(context).textTheme.bodyLarge?.fontFamily,
     );
+    _lastLayoutSpec = spec;
     if (_chapterLayout?.spec == spec &&
         _layoutMode == _preferences.pageMode &&
         _layoutIdeasRevision == _ideasRevision &&
@@ -35,28 +36,82 @@ extension _ReaderPageProgress on _ReaderPageState {
         _layoutDisplayRevision == _aiRevision;
     final layoutChapter = _chapter;
     final layoutIdeas = _ideas;
+    ReaderChapterLayout? prebuiltLayout;
+    if (!reusable) {
+      final cachedEntry = _findValidPreparedEntry(
+        chapterId: layoutChapter.itemId,
+        text: _content,
+        snapshotRevision: _replacementStore.snapshot.revision,
+        temporaryOriginal: _aiTemporaryOriginal,
+        previewSourceStart: _aiPreviewSourceStart,
+        previewSourceEnd: _aiPreviewSourceEnd,
+        spec: spec,
+        bubblesVisible: bubblesVisible,
+        ideas: layoutIdeas,
+        underlines: _underlines,
+      );
+      if (cachedEntry != null &&
+          cachedEntry.layout != null &&
+          identical(cachedEntry.content, _chapterContent) &&
+          cachedEntry.displayRevision == _aiRevision) {
+        prebuiltLayout = cachedEntry.layout;
+      }
+    }
     var layout = reusable
         ? _chapterLayout!
-        : ReaderChapterLayout(
-            title: _chapter.title,
-            content: _chapterContent,
-            replacement: _replacement,
-            spec: spec,
-            paragraphBubbles: bubblesVisible ? _ideas.bubbleCounts : const {},
-            paragraphBubbleVariants: bubblesVisible
-                ? _ideas.bubbleVariants
-                : const {},
-            underlinedParagraphs: _underlines,
-            bubbleBuilder: bubblesVisible
-                ? (paraIndex, count, variant) => _buildParagraphBubble(
-                    paraIndex,
-                    count,
-                    variant,
-                    sourceChapter: layoutChapter,
-                    sourceIdeas: layoutIdeas,
-                  )
-                : null,
-          );
+        : prebuiltLayout ??
+              ReaderChapterLayout(
+                title: _chapter.title,
+                content: _chapterContent,
+                replacement: _replacement,
+                spec: spec,
+                paragraphBubbles: bubblesVisible
+                    ? _ideas.bubbleCounts
+                    : const {},
+                paragraphBubbleVariants: bubblesVisible
+                    ? _ideas.bubbleVariants
+                    : const {},
+                underlinedParagraphs: _underlines,
+                bubbleBuilder: bubblesVisible
+                    ? (paraIndex, count, variant) => _buildParagraphBubble(
+                        paraIndex,
+                        count,
+                        variant,
+                        sourceChapter: layoutChapter,
+                        sourceIdeas: layoutIdeas,
+                      )
+                    : null,
+                precomputedDialogueRanges:
+                    _currentAiView?.composition.hasAiLayer == true
+                    ? null
+                    : _chapterDialogueRanges,
+              );
+    if (!reusable && prebuiltLayout == null && _content.isNotEmpty) {
+      _rememberPreparedLayout(
+        layoutChapter.itemId,
+        _PreparedChapterEntry(
+          chapterId: layoutChapter.itemId,
+          text: _content,
+          content: _chapterContent,
+          replacement: _replacement,
+          aiView: _currentAiView,
+          layout: layout,
+          ideas: layoutIdeas,
+          underlines: _underlines,
+          spec: spec,
+          bubblesVisible: bubblesVisible,
+          displayRevision: _aiRevision,
+          aiControllerRevision: AiReadingController.instance.revision,
+          customSnapshotRevision: _replacementStore.snapshot.revision,
+          temporaryOriginal: _aiTemporaryOriginal,
+          previewSourceStart: _aiPreviewSourceStart,
+          previewSourceEnd: _aiPreviewSourceEnd,
+          dialogueRanges: _currentAiView?.composition.hasAiLayer == true
+              ? null
+              : _chapterDialogueRanges,
+        ),
+      );
+    }
     _layoutIdeasRevision = _ideasRevision;
     _layoutUnderlineRevision = _underlineRevision;
     _layoutBubblesVisible = bubblesVisible;
@@ -125,6 +180,7 @@ extension _ReaderPageProgress on _ReaderPageState {
         _jumpScroll(restored.scroll);
       }
       _setState(() => _progressReady = true);
+      _syncProgressNotifiers();
       if (_appActive && !_sessionActive) {
         _sessionActive = true;
         _readStart = DateTime.now();
@@ -134,11 +190,29 @@ extension _ReaderPageProgress on _ReaderPageState {
     return layout;
   }
 
+  void _syncControlsFraction() {
+    _controlsFractionNotifier.value = _chapterLocalFraction;
+  }
+
+  void _syncProgressNotifiers() {
+    final permille = (_chapterProgress().clamp(0.0, 1.0) * 1000).round();
+    final layout = _chapterLayout;
+    _statusBarNotifier.value = (
+      permille: permille,
+      chapterIndex: _index,
+      pageIndex: layout == null ? null : _pageIndex,
+      pageCount: layout?.pages.length,
+    );
+    if (_chrome.value > 0 || _progressPreviewActive) {
+      _controlsFractionNotifier.value = _chapterLocalFraction;
+    }
+  }
+
   void _onScroll() {
-    _saveTimer?.cancel();
     if (!_progressReady || _paged) return;
     if (_progressPreviewActive || _settingsPreviewActive) {
       _captureScrollProgress(updateTextOffset: !_settingsPreviewActive);
+      _syncProgressNotifiers();
       return;
     }
     // 墨水屏滚动模式：按滚动距离累积，每滚够约 3 屏刷一次。
@@ -153,11 +227,32 @@ extension _ReaderPageProgress on _ReaderPageState {
       }
     }
     _captureScrollProgress(updateTextOffset: true);
-    unawaited(_maybeAiPrefetch());
-    _saveTimer = Timer(const Duration(milliseconds: 500), () {
-      _settleReadTime();
-      unawaited(_persistProgress());
-    });
+    _syncProgressNotifiers();
+    final progress = _lastMaxScroll > 0
+        ? (_lastPosition / _lastMaxScroll).clamp(0.0, 1.0)
+        : 0.0;
+    final bucket = (progress * 20).floor();
+    if (bucket != _lastPrefetchBucket) {
+      _lastPrefetchBucket = bucket;
+      _maybeAiPrefetch();
+    }
+    _lastScrollEventMs = DateTime.now().millisecondsSinceEpoch;
+    _saveTimer ??= Timer(const Duration(milliseconds: 500), _onScrollSaveTimer);
+  }
+
+  void _onScrollSaveTimer() {
+    _saveTimer = null;
+    if (!mounted) return;
+    final elapsed = DateTime.now().millisecondsSinceEpoch - _lastScrollEventMs;
+    if (elapsed < 450) {
+      _saveTimer = Timer(
+        Duration(milliseconds: 500 - elapsed),
+        _onScrollSaveTimer,
+      );
+      return;
+    }
+    _settleReadTime();
+    unawaited(_persistProgress());
   }
 
   /// Settles the reading-time delta since the last event, legado-style:
@@ -209,14 +304,11 @@ extension _ReaderPageProgress on _ReaderPageState {
     // the action bar's anchor would be stale. Reselecting is one long press.
     _closeSelectionBar(clearSelection: true);
     _clearLocationHighlight();
+    _pageIndex = page;
     if (_settingsPreviewSourceOffset == null) {
-      _setState(() {
-        _pageIndex = page;
-        _textOffset = _chapterLayout!.pages[page].start;
-      });
-    } else {
-      _setState(() => _pageIndex = page);
+      _textOffset = _chapterLayout!.pages[page].start;
     }
+    _syncProgressNotifiers();
     if (_progressPreviewActive || _settingsPreviewActive) return;
     _keepChapterEndAnchor = false;
     // PageView reports the new page around the animation midpoint. Do not
@@ -224,6 +316,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     // Consecutive turns coalesce; chapter changes and dispose still save directly.
     _saveTimer?.cancel();
     void save() {
+      _saveTimer = null;
       if (!mounted) return;
       if (_pagedKey.currentState?.isTurning ?? false) {
         _saveTimer = Timer(const Duration(milliseconds: 250), save);
@@ -231,7 +324,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       }
       _settleReadTime();
       unawaited(_persistProgress());
-      unawaited(_maybeAiPrefetch());
+      _maybeAiPrefetch();
     }
 
     if (einkModeNotifier.value ||
@@ -302,7 +395,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     _setState(() => _chapterTurnRequest = null);
   }
 
-  Future<void> _maybeAiPrefetch() async {
+  void _maybeAiPrefetch() {
     if (!_progressReady || _loading || _error != null) return;
     final controller = AiReadingController.instance;
     final effective = controller.settings.resolve(widget.bookId);
@@ -456,7 +549,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     _changingChapter = true;
     try {
       _settleReadTime();
-      await _persistProgress();
+      unawaited(_persistProgress());
       if (!mounted) return;
       final turn = _captureChapterTurn(-1);
       _setState(() => _index--);
@@ -479,7 +572,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     _changingChapter = true;
     try {
       _settleReadTime();
-      await _persistProgress();
+      unawaited(_persistProgress());
       if (!mounted) return;
       final turn = _captureChapterTurn(1);
       _setState(() => _index++);

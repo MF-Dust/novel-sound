@@ -33,11 +33,18 @@ class ReaderChromeLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: animation,
-    child: child,
+    child: RepaintBoundary(child: child),
     builder: (context, child) {
       final inactive =
           animation.value == 0 || animation.value < interactionThreshold;
       final progress = curve.transform(animation.value.clamp(0.0, 1.0));
+      Widget content = child!;
+      if (scaleFrom != 1) {
+        content = Transform.scale(
+          scale: scaleFrom + (1 - scaleFrom) * progress,
+          child: content,
+        );
+      }
       final layer = IgnorePointer(
         ignoring: inactive,
         child: ExcludeSemantics(
@@ -48,10 +55,7 @@ class ReaderChromeLayer extends StatelessWidget {
               clipBehavior: clip ? Clip.hardEdge : Clip.none,
               child: FractionalTranslation(
                 translation: slide * (1 - progress),
-                child: Transform.scale(
-                  scale: scaleFrom + (1 - scaleFrom) * progress,
-                  child: child,
-                ),
+                child: content,
               ),
             ),
           ),
@@ -88,56 +92,59 @@ class ReaderEdgeBlur extends StatelessWidget {
     }
     final safe = MediaQuery.viewPaddingOf(context);
     final blur = GlassAppearance.of(context).blur;
+    Widget edge({required bool bottom}) {
+      final color = Colors.black.withValues(
+        alpha: bottom
+            ? DockLayout.edgeShadeOpacity
+            : DockLayout.topEdgeShadeOpacity,
+      );
+      return EasyScrollEdge(
+        blur: blur,
+        plateau: bottom ? safe.bottom + 12 : safe.top + _headerExtent,
+        fromBottom: bottom,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: bottom ? Alignment.bottomCenter : Alignment.topCenter,
+              end: bottom ? Alignment.topCenter : Alignment.bottomCenter,
+              colors: [color, color.withValues(alpha: 0)],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final fadeEdges = FadeTransition(
+      opacity: animation.drive(CurveTween(curve: Curves.easeInOut)),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: safe.top + _headerExtent + 48,
+            child: edge(bottom: false),
+          ),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: safe.bottom + _bottomExtent,
+            child: edge(bottom: true),
+          ),
+        ],
+      ),
+    );
+
     return AnimatedBuilder(
       animation: animation,
-      builder: (context, _) {
-        final strength = Curves.easeInOut.transform(animation.value);
-        if (strength == 0) return const SizedBox.shrink();
-        Widget edge({required bool bottom}) {
-          final color = Colors.black.withValues(
-            alpha:
-                (bottom
-                    ? DockLayout.edgeShadeOpacity
-                    : DockLayout.topEdgeShadeOpacity) *
-                strength,
-          );
-          return EasyScrollEdge(
-            blur: blur * strength,
-            plateau: bottom ? safe.bottom + 12 : safe.top + _headerExtent,
-            fromBottom: bottom,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: bottom ? Alignment.bottomCenter : Alignment.topCenter,
-                  end: bottom ? Alignment.topCenter : Alignment.bottomCenter,
-                  colors: [color, color.withValues(alpha: 0)],
-                ),
-              ),
-            ),
-          );
-        }
-
+      child: fadeEdges,
+      builder: (context, child) {
+        if (animation.value == 0) return const SizedBox.shrink();
         return IgnorePointer(
           child: easy.LiquidGlassScrollEdgeGroup(
             enabled: animation.value == 1,
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: safe.top + _headerExtent + 48,
-                  child: edge(bottom: false),
-                ),
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: safe.bottom + _bottomExtent,
-                  child: edge(bottom: true),
-                ),
-              ],
-            ),
+            child: child!,
           ),
         );
       },

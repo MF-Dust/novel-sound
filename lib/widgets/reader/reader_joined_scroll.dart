@@ -95,7 +95,59 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
   double _pendingCorrection = 0;
   bool _refreshing = false;
 
-  List<int> get _indices => _chapters.keys.toList()..sort();
+  List<int>? _sortedIndices;
+  List<double>? _chapterStarts;
+  List<({int index, ReaderContentBlock? block, double height})>? _cachedRows;
+  double? _cachedExtent;
+  ReaderLayoutSpec? _cachedSpec;
+
+  void _invalidateGeometryCache() {
+    _sortedIndices = null;
+    _chapterStarts = null;
+    _cachedRows = null;
+    _cachedExtent = null;
+    _cachedSpec = null;
+  }
+
+  void _ensureGeometryCache() {
+    final spec = widget.chapter.layout.spec;
+    if (_sortedIndices != null && _cachedSpec == spec) return;
+    final indices = _chapters.keys.toList()..sort();
+    final starts = List<double>.filled(indices.length, 0.0);
+    final rows = <({int index, ReaderContentBlock? block, double height})>[];
+    var start = 0.0;
+    var extent = _dividerHeight;
+    for (var k = 0; k < indices.length; k++) {
+      final index = indices[k];
+      starts[k] = start;
+      final chapter = _chapters[index]!;
+      final layout = chapter.layout;
+      rows.add((index: index, block: null, height: spec.verticalPadding));
+      extent += spec.verticalPadding;
+      for (final block in layout.blocks) {
+        final rowHeight = block.lines.isEmpty
+            ? 0.0
+            : block.height + spec.paragraphSpacing;
+        rows.add((index: index, block: block, height: rowHeight));
+        extent += rowHeight;
+      }
+      final endHeight = spec.verticalPadding + _endHeight(chapter);
+      rows.add((index: index, block: null, height: endHeight));
+      extent += endHeight;
+      start += _height(chapter);
+    }
+    _sortedIndices = indices;
+    _chapterStarts = starts;
+    _cachedRows = rows;
+    _cachedExtent = extent;
+    _cachedSpec = spec;
+  }
+
+  List<int> get _indices {
+    _ensureGeometryCache();
+    return _sortedIndices!;
+  }
+
   JoinedReaderChapter? chapterAt(int index) => _chapters[index];
 
   double _height(JoinedReaderChapter chapter) =>
@@ -110,33 +162,51 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       );
 
   double chapterStart(int index) {
-    var start = 0.0;
-    for (final i in _indices) {
-      if (i >= index) break;
-      start += _height(_chapters[i]!);
+    _ensureGeometryCache();
+    final indices = _sortedIndices!;
+    final starts = _chapterStarts!;
+    if (indices.isEmpty) return 0.0;
+    var lo = 0;
+    var hi = indices.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (indices[mid] < index) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
-    return start;
+    if (lo < starts.length) return starts[lo];
+    return starts.last + _height(_chapters[indices.last]!);
   }
 
   JoinedReaderPosition? get position {
     if (!widget.controller.hasClients || _chapters.isEmpty) return null;
+    _ensureGeometryCache();
+    final indices = _sortedIndices!;
+    final starts = _chapterStarts!;
+    if (indices.isEmpty) return null;
     final pixels =
         _pendingOffset ?? widget.controller.offset + _pendingCorrection;
-    var start = 0.0;
-    final indices = _indices;
-    for (final index in indices) {
-      final chapter = _chapters[index]!;
-      if (pixels < start + _height(chapter) || index == indices.last) {
-        return JoinedReaderPosition(
-          index,
-          chapter,
-          math.max(0, pixels - start),
-          start,
-        );
+    var lo = 0;
+    var hi = starts.length - 1;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= pixels) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
       }
-      start += _height(chapter);
     }
-    return null;
+    final index = indices[lo];
+    final start = starts[lo];
+    final chapter = _chapters[index]!;
+    return JoinedReaderPosition(
+      index,
+      chapter,
+      math.max(0, pixels - start),
+      start,
+    );
   }
 
   @override
@@ -174,6 +244,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       _pendingCorrection = 0;
       _chapters.clear();
       _chapters[widget.index] = widget.chapter;
+      _invalidateGeometryCache();
       if (oldWidget.chapter.layout.spec == spec &&
           before?.index == widget.index) {
         final textOffset = before!.chapter.layout.textOffsetAtScroll(
@@ -192,6 +263,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       // geometry of neighbors already on screen.
       final oldCurrent = _chapters[widget.index];
       _chapters[widget.index] = widget.chapter;
+      _invalidateGeometryCache();
       if (before != null && _chapters.containsKey(before.index)) {
         final layoutChanged =
             oldCurrent == null ||
@@ -261,6 +333,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
     final oldHeight = _height(old);
     setState(() {
       _chapters[index] = chapter;
+      _invalidateGeometryCache();
     });
     final newHeight = _height(chapter);
     if (before != null) {
@@ -376,6 +449,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       setState(() {
         _pending.remove(index);
         _chapters[index] = chapter;
+        _invalidateGeometryCache();
         // Keep two neighbours plus enough short chapters to fill the viewport.
         if (before != null) {
           final end =
@@ -392,6 +466,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
           for (final i in remove) {
             _chapters.remove(i);
           }
+          if (remove.isNotEmpty) _invalidateGeometryCache();
         }
       });
       final delta = before == null ? 0 : chapterStart(before.index) - oldStart;
@@ -459,28 +534,11 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
 
   @override
   Widget build(BuildContext context) {
-    final indices = _indices;
+    _ensureGeometryCache();
+    final indices = _sortedIndices!;
     final spec = widget.chapter.layout.spec;
-    final rows = <({int index, ReaderContentBlock? block, double height})>[];
-    // The upper boundary occupies zero scroll space unless it needs an action.
-    for (final index in indices) {
-      final layout = _chapters[index]!.layout;
-      rows.add((index: index, block: null, height: spec.verticalPadding));
-      for (final block in layout.blocks) {
-        rows.add((
-          index: index,
-          block: block,
-          height: block.lines.isEmpty
-              ? 0
-              : block.height + spec.paragraphSpacing,
-        ));
-      }
-      rows.add((
-        index: index,
-        block: null,
-        height: spec.verticalPadding + _endHeight(_chapters[index]!),
-      ));
-    }
+    final rows = _cachedRows!;
+    final extent = _cachedExtent!;
     return NotificationListener<ScrollStartNotification>(
       onNotification: (notification) {
         if (notification.depth == 0 && notification.dragDetails != null) {
@@ -496,6 +554,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
             slivers: [
               ReaderScrollAnchor(
                 takeCorrection: _takeCorrection,
+                hasCorrection: _pendingCorrection != 0,
                 sliver: SliverPadding(
                   padding: EdgeInsets.symmetric(
                     horizontal: spec.horizontalPadding,
@@ -511,10 +570,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
                         return _buildRow(rows[i], spec);
                       },
                       childCount: rows.length + 1,
-                      extent: rows.fold<double>(
-                        _dividerHeight,
-                        (sum, row) => sum + row.height,
-                      ),
+                      extent: extent,
                     ),
                   ),
                 ),

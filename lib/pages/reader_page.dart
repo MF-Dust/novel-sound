@@ -32,6 +32,7 @@ import '../services/ai_reading/ai_controller.dart';
 import '../services/ai_reading/ai_coordinator.dart';
 import '../services/ai_reading/ai_models.dart';
 import '../services/chapter_text_formatter.dart';
+import '../services/rust_reader_bridge.dart';
 import '../services/text_replacement_engine.dart';
 import '../services/text_replacement_store.dart';
 import '../services/imported_book_store.dart';
@@ -103,6 +104,46 @@ part 'reader/reader_page_menu_players.dart';
 
 typedef ChapterTextLoader = Future<String> Function(Chapter chapter);
 typedef _LoadedChapter = ({String text, bool fetched});
+
+class _PreparedChapterEntry {
+  const _PreparedChapterEntry({
+    required this.chapterId,
+    required this.text,
+    required this.content,
+    required this.replacement,
+    required this.aiView,
+    required this.layout,
+    required this.ideas,
+    required this.underlines,
+    required this.spec,
+    required this.bubblesVisible,
+    required this.displayRevision,
+    required this.aiControllerRevision,
+    required this.customSnapshotRevision,
+    required this.temporaryOriginal,
+    required this.previewSourceStart,
+    required this.previewSourceEnd,
+    required this.dialogueRanges,
+  });
+
+  final String chapterId;
+  final String text;
+  final ChapterContent content;
+  final TextReplacementResult? replacement;
+  final AiChapterView? aiView;
+  final ReaderChapterLayout? layout;
+  final ChapterIdeas ideas;
+  final Set<int> underlines;
+  final ReaderLayoutSpec? spec;
+  final bool bubblesVisible;
+  final int displayRevision;
+  final int aiControllerRevision;
+  final int customSnapshotRevision;
+  final bool temporaryOriginal;
+  final int? previewSourceStart;
+  final int? previewSourceEnd;
+  final Map<int, List<(int, int)>>? dialogueRanges;
+}
 
 class ReaderPage extends StatefulWidget {
   final String bookId;
@@ -209,6 +250,8 @@ class _ReaderPageState extends State<ReaderPage>
         loadGeneration != _loadGeneration) {
       return;
     }
+    _preparedLayoutCache.clear();
+    _chapterDialogueRanges = null;
     setState(() {
       _content = text;
       _chapterContent = content;
@@ -442,6 +485,9 @@ class _ReaderPageState extends State<ReaderPage>
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
     _controlsVisibility.dispose();
+    _statusBarNotifier.dispose();
+    _controlsFractionNotifier.dispose();
+    _preparedLayoutCache.clear();
     _readerTonesRequest?.cancel();
     _followPoll.dispose();
     _chapterRequestHandles.cancelAll();

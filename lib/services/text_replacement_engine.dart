@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 
 import '../models/text_replacement_rule.dart';
 import 'chapter_text_formatter.dart';
+import 'rust_reader_bridge.dart';
+
+final _replacementLineBreak = RegExp(r'[\r\n\u0085\u2028\u2029]');
 
 enum TextBoundaryBias { start, end }
 
@@ -75,6 +77,23 @@ class TextOffsetMap {
     );
   }
 
+  /// Builds a multi-stage offset map directly from precomputed replacement stages.
+  factory TextOffsetMap.fromRawStages(
+    int sourceLength,
+    int displayLength,
+    List<List<({int start, int end, int outputStart, int outputEnd})>> stages,
+  ) {
+    final mapStages = <_MapStage>[
+      for (final stage in stages)
+        if (stage.isNotEmpty)
+          _MapStage([
+            for (final edit in stage)
+              _Edit(edit.start, edit.end, edit.outputStart, edit.outputEnd),
+          ]),
+    ];
+    return TextOffsetMap(sourceLength, displayLength, mapStages);
+  }
+
   /// Composes this map with [next], where [next] maps this map's display
   /// coordinates into its own display coordinates.
   TextOffsetMap followedBy(TextOffsetMap next) {
@@ -138,11 +157,57 @@ class TextReplacementResult {
   }
 }
 
+class _ReplacementCacheKey {
+  _ReplacementCacheKey(this.source, this.chapterTitle, this.snapshot);
+
+  final ChapterContent source;
+  final String chapterTitle;
+  final TextReplacementSnapshot snapshot;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! _ReplacementCacheKey) return false;
+    return identical(source, other.source) &&
+        chapterTitle == other.chapterTitle &&
+        snapshot.revision == other.snapshot.revision &&
+        snapshot.enabled == other.snapshot.enabled &&
+        _sameRules(snapshot.rules, other.snapshot.rules);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    identityHashCode(source),
+    source.blocks.length,
+    source.legacyText.length,
+    chapterTitle,
+    snapshot.revision,
+    snapshot.enabled,
+  );
+}
+
+bool _sameRules(List<TextReplacementRule> a, List<TextReplacementRule> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final left = a[i];
+    final right = b[i];
+    if (left.id != right.id ||
+        left.pattern != right.pattern ||
+        left.replacement != right.replacement ||
+        left.isRegex != right.isRegex ||
+        left.enabled != right.enabled) {
+      return false;
+    }
+  }
+  return true;
+}
+
 class TextReplacementEngine {
   TextReplacementEngine._();
   static final instance = TextReplacementEngine._();
   static const Duration timeout = Duration(seconds: 1);
-  final _cache = <String, TextReplacementResult>{};
+  final _cache = <_ReplacementCacheKey, TextReplacementResult>{};
 
   Future<void> validateRule(TextReplacementRule rule) => validateRules([rule]);
 
@@ -154,6 +219,15 @@ class TextReplacementEngine {
       if (!ids.add(rule.id)) throw const FormatException('规则标识重复');
     }
     if (!rules.any((rule) => rule.isRegex)) return;
+    if (RustReaderBridge.isReady) {
+      final outcome = await RustReaderBridge.validateReplacementRules(rules);
+      if (outcome != null) {
+        if (outcome.ok) return;
+        if (!outcome.fallbackToDart) {
+          throw FormatException(outcome.error ?? '替换规则无效');
+        }
+      }
+    }
     await _run(null, '', rules, null);
   }
 
@@ -170,12 +244,7 @@ class TextReplacementEngine {
       error: error,
     );
     if (!snapshot.active || cancellation?.cancelled == true) return original();
-    final key = jsonEncode([
-      source.toCacheText(),
-      chapterTitle,
-      snapshot.revision,
-      snapshot.rules.map((r) => r.toJson()).toList(),
-    ]);
+    final key = _ReplacementCacheKey(source, chapterTitle, snapshot);
     final cached = _cache.remove(key);
     if (cached != null) {
       _cache[key] = cached;
@@ -183,36 +252,49 @@ class TextReplacementEngine {
     }
     TextReplacementResult result;
     try {
-      final changes =
-          await _run(source, chapterTitle, snapshot.rules, cancellation)
-              as Map<int, (String, TextOffsetMap)>;
-      if (cancellation?.cancelled == true) return original();
-      result = TextReplacementResult(
-        source: source,
-        snapshotRevision: snapshot.revision,
-        paragraphMaps: Map.unmodifiable(
-          changes.map((i, v) => MapEntry(i, v.$2)),
-        ),
-        content: ChapterContent(
-          blocks: [
-            for (var i = 0; i < source.blocks.length; i++)
-              if (changes[i] case final change?)
-                ChapterParagraph(
-                  change.$1,
-                  paraIndex: (source.blocks[i] as ChapterParagraph).paraIndex,
-                  startMs: (source.blocks[i] as ChapterParagraph).startMs,
-                  isImageCaption:
-                      (source.blocks[i] as ChapterParagraph).isImageCaption,
-                )
-              else
-                source.blocks[i],
-          ],
-          legacyText: source.legacyText,
-          illustrationsChecked: source.illustrationsChecked,
-          paragraphIdsChecked: source.paragraphIdsChecked,
-          timelineChecked: source.timelineChecked,
-        ),
-      );
+      TextReplacementResult? rustResult;
+      if (RustReaderBridge.isReady) {
+        rustResult = await RustReaderBridge.replaceChapterContent(
+          source: source,
+          chapterTitle: chapterTitle,
+          snapshot: snapshot,
+        );
+        if (cancellation?.cancelled == true) return original();
+      }
+      if (rustResult != null) {
+        result = rustResult;
+      } else {
+        final changes =
+            await _run(source, chapterTitle, snapshot.rules, cancellation)
+                as Map<int, (String, TextOffsetMap)>;
+        if (cancellation?.cancelled == true) return original();
+        result = TextReplacementResult(
+          source: source,
+          snapshotRevision: snapshot.revision,
+          paragraphMaps: Map.unmodifiable(
+            changes.map((i, v) => MapEntry(i, v.$2)),
+          ),
+          content: ChapterContent(
+            blocks: [
+              for (var i = 0; i < source.blocks.length; i++)
+                if (changes[i] case final change?)
+                  ChapterParagraph(
+                    change.$1,
+                    paraIndex: (source.blocks[i] as ChapterParagraph).paraIndex,
+                    startMs: (source.blocks[i] as ChapterParagraph).startMs,
+                    isImageCaption:
+                        (source.blocks[i] as ChapterParagraph).isImageCaption,
+                  )
+                else
+                  source.blocks[i],
+            ],
+            legacyText: source.legacyText,
+            illustrationsChecked: source.illustrationsChecked,
+            paragraphIdsChecked: source.paragraphIdsChecked,
+            timelineChecked: source.timelineChecked,
+          ),
+        );
+      }
     } catch (error) {
       if (cancellation?.cancelled == true) return original();
       result = original(error is FormatException ? error.message : '$error');
@@ -381,7 +463,7 @@ void _replacementWorker(
                           text.length -
                           match.end),
                 );
-          if (RegExp(r'[\r\n\u0085\u2028\u2029]').hasMatch(replacement)) {
+          if (_replacementLineBreak.hasMatch(replacement)) {
             throw const FormatException('替换结果不能包含换行');
           }
           final projected =

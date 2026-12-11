@@ -10,6 +10,7 @@ import 'frb_generated.dart';
 import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'reader.dart';
 
 /// Main entrypoint of the Rust API
 class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
@@ -64,7 +65,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -284957787;
+  int get rustContentHash => -439133110;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -90,6 +91,24 @@ abstract class RustLibApi extends BaseApi {
     required String mockUpstreamOrigin,
   });
 
+  Future<ParsedChapter> crateApiParseChapterCacheNative({
+    required String cacheText,
+  });
+
+  Future<ParsedChapter> crateApiParseChapterHtmlNative({
+    required String source,
+    String? baseUrl,
+  });
+
+  Future<PreparedChapterResult> crateApiPrepareChapterNative({
+    required String cacheText,
+    required String chapterTitle,
+    required bool replacementEnabled,
+    required List<ReplacementRuleInput> replacementRules,
+    required bool computeAiSnapshot,
+    required bool computeDialogueRanges,
+  });
+
   Future<BridgeResponse> crateApiRequest({
     required String requestId,
     required String method,
@@ -106,6 +125,10 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiShutdown();
 
   Future<String> crateApiStatus();
+
+  Future<RuleValidationOutcome> crateApiValidateReplacementRulesNative({
+    required List<ReplacementRuleInput> rules,
+  });
 
   Future<String> crateApiVersion();
 }
@@ -234,6 +257,131 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<ParsedChapter> crateApiParseChapterCacheNative({
+    required String cacheText,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cacheText, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_parsed_chapter,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiParseChapterCacheNativeConstMeta,
+        argValues: [cacheText],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiParseChapterCacheNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "parse_chapter_cache_native",
+        argNames: ["cacheText"],
+      );
+
+  @override
+  Future<ParsedChapter> crateApiParseChapterHtmlNative({
+    required String source,
+    String? baseUrl,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(source, serializer);
+          sse_encode_opt_String(baseUrl, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_parsed_chapter,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiParseChapterHtmlNativeConstMeta,
+        argValues: [source, baseUrl],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiParseChapterHtmlNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "parse_chapter_html_native",
+        argNames: ["source", "baseUrl"],
+      );
+
+  @override
+  Future<PreparedChapterResult> crateApiPrepareChapterNative({
+    required String cacheText,
+    required String chapterTitle,
+    required bool replacementEnabled,
+    required List<ReplacementRuleInput> replacementRules,
+    required bool computeAiSnapshot,
+    required bool computeDialogueRanges,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cacheText, serializer);
+          sse_encode_String(chapterTitle, serializer);
+          sse_encode_bool(replacementEnabled, serializer);
+          sse_encode_list_replacement_rule_input(replacementRules, serializer);
+          sse_encode_bool(computeAiSnapshot, serializer);
+          sse_encode_bool(computeDialogueRanges, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_prepared_chapter_result,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiPrepareChapterNativeConstMeta,
+        argValues: [
+          cacheText,
+          chapterTitle,
+          replacementEnabled,
+          replacementRules,
+          computeAiSnapshot,
+          computeDialogueRanges,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPrepareChapterNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "prepare_chapter_native",
+        argNames: [
+          "cacheText",
+          "chapterTitle",
+          "replacementEnabled",
+          "replacementRules",
+          "computeAiSnapshot",
+          "computeDialogueRanges",
+        ],
+      );
+
+  @override
   Future<BridgeResponse> crateApiRequest({
     required String requestId,
     required String method,
@@ -255,7 +403,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 7,
             port: port_,
           );
         },
@@ -284,7 +432,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 8,
             port: port_,
           );
         },
@@ -312,7 +460,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 9,
             port: port_,
           );
         },
@@ -339,7 +487,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 10,
             port: port_,
           );
         },
@@ -366,7 +514,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 11,
             port: port_,
           );
         },
@@ -385,6 +533,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "status", argNames: []);
 
   @override
+  Future<RuleValidationOutcome> crateApiValidateReplacementRulesNative({
+    required List<ReplacementRuleInput> rules,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_replacement_rule_input(rules, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_rule_validation_outcome,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiValidateReplacementRulesNativeConstMeta,
+        argValues: [rules],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiValidateReplacementRulesNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "validate_replacement_rules_native",
+        argNames: ["rules"],
+      );
+
+  @override
   Future<String> crateApiVersion() {
     return handler.executeNormal(
       NormalTask(
@@ -393,7 +574,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 13,
             port: port_,
           );
         },
@@ -418,9 +599,70 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AiSnapshotDto dco_decode_ai_snapshot_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return AiSnapshotDto(
+      paragraphBlockIndices: dco_decode_list_prim_u_32_strict(arr[0]),
+      paragraphStarts: dco_decode_list_prim_u_32_strict(arr[1]),
+      requestText: dco_decode_String(arr[2]),
+      canonicalHash: dco_decode_String(arr[3]),
+      sourceUtf16Length: dco_decode_u_32(arr[4]),
+      paragraphBoundaryFingerprint: dco_decode_String(arr[5]),
+    );
+  }
+
+  @protected
+  BlockDialogueRangesDto dco_decode_block_dialogue_ranges_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BlockDialogueRangesDto(
+      blockIndex: dco_decode_u_32(arr[0]),
+      ranges: dco_decode_list_dialogue_range_dto(arr[1]),
+    );
+  }
+
+  @protected
+  BlockReplacementDto dco_decode_block_replacement_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BlockReplacementDto(
+      blockIndex: dco_decode_u_32(arr[0]),
+      text: dco_decode_String(arr[1]),
+      sourceUtf16Len: dco_decode_u_32(arr[2]),
+      displayUtf16Len: dco_decode_u_32(arr[3]),
+      stages: dco_decode_list_text_offset_stage_dto(arr[4]),
+    );
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
+  }
+
+  @protected
+  AiSnapshotDto dco_decode_box_autoadd_ai_snapshot_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_ai_snapshot_dto(raw);
+  }
+
+  @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -437,9 +679,75 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DialogueRangeDto dco_decode_dialogue_range_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return DialogueRangeDto(
+      start: dco_decode_u_32(arr[0]),
+      end: dco_decode_u_32(arr[1]),
+    );
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  int dco_decode_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
+  }
+
+  @protected
+  List<BlockDialogueRangesDto> dco_decode_list_block_dialogue_ranges_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_block_dialogue_ranges_dto)
+        .toList();
+  }
+
+  @protected
+  List<BlockReplacementDto> dco_decode_list_block_replacement_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_block_replacement_dto)
+        .toList();
+  }
+
+  @protected
+  List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_dialogue_range_dto).toList();
+  }
+
+  @protected
+  List<ParsedBlkSpan> dco_decode_list_parsed_blk_span(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_parsed_blk_span).toList();
+  }
+
+  @protected
+  List<ParsedChapterBlock> dco_decode_list_parsed_chapter_block(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_parsed_chapter_block).toList();
+  }
+
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Uint32List;
   }
 
   @protected
@@ -455,7 +763,180 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ReplacementRuleInput> dco_decode_list_replacement_rule_input(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_replacement_rule_input)
+        .toList();
+  }
+
+  @protected
+  List<TextOffsetEditDto> dco_decode_list_text_offset_edit_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_text_offset_edit_dto).toList();
+  }
+
+  @protected
+  List<TextOffsetStageDto> dco_decode_list_text_offset_stage_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_text_offset_stage_dto)
+        .toList();
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  AiSnapshotDto? dco_decode_opt_box_autoadd_ai_snapshot_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_ai_snapshot_dto(raw);
+  }
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_64(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_i_32(raw);
+  }
+
+  @protected
+  ParsedBlkSpan dco_decode_parsed_blk_span(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ParsedBlkSpan(
+      elementIndex: dco_decode_i_32(arr[0]),
+      start: dco_decode_u_32(arr[1]),
+      length: dco_decode_u_32(arr[2]),
+      startOffsetInPara: dco_decode_opt_box_autoadd_i_32(arr[3]),
+    );
+  }
+
+  @protected
+  ParsedChapter dco_decode_parsed_chapter(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ParsedChapter(
+      blocks: dco_decode_list_parsed_chapter_block(arr[0]),
+      legacyText: dco_decode_String(arr[1]),
+      illustrationsChecked: dco_decode_bool(arr[2]),
+      paragraphIdsChecked: dco_decode_bool(arr[3]),
+      timelineChecked: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
+  ParsedChapterBlock dco_decode_parsed_chapter_block(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return ParsedChapterBlock(
+      isImage: dco_decode_bool(arr[0]),
+      text: dco_decode_String(arr[1]),
+      paraIndex: dco_decode_opt_box_autoadd_i_32(arr[2]),
+      startMs: dco_decode_opt_box_autoadd_i_32(arr[3]),
+      isImageCaption: dco_decode_bool(arr[4]),
+      blkSpans: dco_decode_list_parsed_blk_span(arr[5]),
+      url: dco_decode_String(arr[6]),
+      alt: dco_decode_String(arr[7]),
+      width: dco_decode_opt_box_autoadd_f_64(arr[8]),
+      height: dco_decode_opt_box_autoadd_f_64(arr[9]),
+    );
+  }
+
+  @protected
+  PreparedChapterResult dco_decode_prepared_chapter_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return PreparedChapterResult(
+      chapter: dco_decode_parsed_chapter(arr[0]),
+      replacements: dco_decode_list_block_replacement_dto(arr[1]),
+      replacementFallbackToDart: dco_decode_bool(arr[2]),
+      replacementError: dco_decode_opt_String(arr[3]),
+      aiSnapshot: dco_decode_opt_box_autoadd_ai_snapshot_dto(arr[4]),
+      aiSnapshotError: dco_decode_opt_String(arr[5]),
+      dialogueRanges: dco_decode_list_block_dialogue_ranges_dto(arr[6]),
+    );
+  }
+
+  @protected
+  ReplacementRuleInput dco_decode_replacement_rule_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return ReplacementRuleInput(
+      id: dco_decode_String(arr[0]),
+      pattern: dco_decode_String(arr[1]),
+      replacement: dco_decode_String(arr[2]),
+      isRegex: dco_decode_bool(arr[3]),
+      enabled: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
+  RuleValidationOutcome dco_decode_rule_validation_outcome(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return RuleValidationOutcome(
+      ok: dco_decode_bool(arr[0]),
+      fallbackToDart: dco_decode_bool(arr[1]),
+      error: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  TextOffsetEditDto dco_decode_text_offset_edit_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return TextOffsetEditDto(
+      start: dco_decode_u_32(arr[0]),
+      end: dco_decode_u_32(arr[1]),
+      outputStart: dco_decode_u_32(arr[2]),
+      outputEnd: dco_decode_u_32(arr[3]),
+    );
+  }
+
+  @protected
+  TextOffsetStageDto dco_decode_text_offset_stage_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return TextOffsetStageDto(
+      edits: dco_decode_list_text_offset_edit_dto(arr[0]),
+    );
+  }
+
+  @protected
   int dco_decode_u_16(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
   }
@@ -480,9 +961,82 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AiSnapshotDto sse_decode_ai_snapshot_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_paragraphBlockIndices = sse_decode_list_prim_u_32_strict(
+      deserializer,
+    );
+    var var_paragraphStarts = sse_decode_list_prim_u_32_strict(deserializer);
+    var var_requestText = sse_decode_String(deserializer);
+    var var_canonicalHash = sse_decode_String(deserializer);
+    var var_sourceUtf16Length = sse_decode_u_32(deserializer);
+    var var_paragraphBoundaryFingerprint = sse_decode_String(deserializer);
+    return AiSnapshotDto(
+      paragraphBlockIndices: var_paragraphBlockIndices,
+      paragraphStarts: var_paragraphStarts,
+      requestText: var_requestText,
+      canonicalHash: var_canonicalHash,
+      sourceUtf16Length: var_sourceUtf16Length,
+      paragraphBoundaryFingerprint: var_paragraphBoundaryFingerprint,
+    );
+  }
+
+  @protected
+  BlockDialogueRangesDto sse_decode_block_dialogue_ranges_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_blockIndex = sse_decode_u_32(deserializer);
+    var var_ranges = sse_decode_list_dialogue_range_dto(deserializer);
+    return BlockDialogueRangesDto(
+      blockIndex: var_blockIndex,
+      ranges: var_ranges,
+    );
+  }
+
+  @protected
+  BlockReplacementDto sse_decode_block_replacement_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_blockIndex = sse_decode_u_32(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_sourceUtf16Len = sse_decode_u_32(deserializer);
+    var var_displayUtf16Len = sse_decode_u_32(deserializer);
+    var var_stages = sse_decode_list_text_offset_stage_dto(deserializer);
+    return BlockReplacementDto(
+      blockIndex: var_blockIndex,
+      text: var_text,
+      sourceUtf16Len: var_sourceUtf16Len,
+      displayUtf16Len: var_displayUtf16Len,
+      stages: var_stages,
+    );
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  AiSnapshotDto sse_decode_box_autoadd_ai_snapshot_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_ai_snapshot_dto(deserializer));
+  }
+
+  @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_f_64(deserializer));
+  }
+
+  @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_i_32(deserializer));
   }
 
   @protected
@@ -499,9 +1053,106 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DialogueRangeDto sse_decode_dialogue_range_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_start = sse_decode_u_32(deserializer);
+    var var_end = sse_decode_u_32(deserializer);
+    return DialogueRangeDto(start: var_start, end: var_end);
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt32();
+  }
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  List<BlockDialogueRangesDto> sse_decode_list_block_dialogue_ranges_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BlockDialogueRangesDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_block_dialogue_ranges_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<BlockReplacementDto> sse_decode_list_block_replacement_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BlockReplacementDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_block_replacement_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DialogueRangeDto> sse_decode_list_dialogue_range_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DialogueRangeDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_dialogue_range_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ParsedBlkSpan> sse_decode_list_parsed_blk_span(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ParsedBlkSpan>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_parsed_blk_span(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ParsedChapterBlock> sse_decode_list_parsed_chapter_block(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ParsedChapterBlock>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_parsed_chapter_block(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint32List(len_);
   }
 
   @protected
@@ -519,9 +1170,251 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<ReplacementRuleInput> sse_decode_list_replacement_rule_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ReplacementRuleInput>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_replacement_rule_input(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TextOffsetEditDto> sse_decode_list_text_offset_edit_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TextOffsetEditDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_text_offset_edit_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TextOffsetStageDto> sse_decode_list_text_offset_stage_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TextOffsetStageDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_text_offset_stage_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  AiSnapshotDto? sse_decode_opt_box_autoadd_ai_snapshot_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_ai_snapshot_dto(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_f_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_i_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ParsedBlkSpan sse_decode_parsed_blk_span(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_elementIndex = sse_decode_i_32(deserializer);
+    var var_start = sse_decode_u_32(deserializer);
+    var var_length = sse_decode_u_32(deserializer);
+    var var_startOffsetInPara = sse_decode_opt_box_autoadd_i_32(deserializer);
+    return ParsedBlkSpan(
+      elementIndex: var_elementIndex,
+      start: var_start,
+      length: var_length,
+      startOffsetInPara: var_startOffsetInPara,
+    );
+  }
+
+  @protected
+  ParsedChapter sse_decode_parsed_chapter(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_blocks = sse_decode_list_parsed_chapter_block(deserializer);
+    var var_legacyText = sse_decode_String(deserializer);
+    var var_illustrationsChecked = sse_decode_bool(deserializer);
+    var var_paragraphIdsChecked = sse_decode_bool(deserializer);
+    var var_timelineChecked = sse_decode_bool(deserializer);
+    return ParsedChapter(
+      blocks: var_blocks,
+      legacyText: var_legacyText,
+      illustrationsChecked: var_illustrationsChecked,
+      paragraphIdsChecked: var_paragraphIdsChecked,
+      timelineChecked: var_timelineChecked,
+    );
+  }
+
+  @protected
+  ParsedChapterBlock sse_decode_parsed_chapter_block(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_isImage = sse_decode_bool(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_paraIndex = sse_decode_opt_box_autoadd_i_32(deserializer);
+    var var_startMs = sse_decode_opt_box_autoadd_i_32(deserializer);
+    var var_isImageCaption = sse_decode_bool(deserializer);
+    var var_blkSpans = sse_decode_list_parsed_blk_span(deserializer);
+    var var_url = sse_decode_String(deserializer);
+    var var_alt = sse_decode_String(deserializer);
+    var var_width = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_height = sse_decode_opt_box_autoadd_f_64(deserializer);
+    return ParsedChapterBlock(
+      isImage: var_isImage,
+      text: var_text,
+      paraIndex: var_paraIndex,
+      startMs: var_startMs,
+      isImageCaption: var_isImageCaption,
+      blkSpans: var_blkSpans,
+      url: var_url,
+      alt: var_alt,
+      width: var_width,
+      height: var_height,
+    );
+  }
+
+  @protected
+  PreparedChapterResult sse_decode_prepared_chapter_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chapter = sse_decode_parsed_chapter(deserializer);
+    var var_replacements = sse_decode_list_block_replacement_dto(deserializer);
+    var var_replacementFallbackToDart = sse_decode_bool(deserializer);
+    var var_replacementError = sse_decode_opt_String(deserializer);
+    var var_aiSnapshot = sse_decode_opt_box_autoadd_ai_snapshot_dto(
+      deserializer,
+    );
+    var var_aiSnapshotError = sse_decode_opt_String(deserializer);
+    var var_dialogueRanges = sse_decode_list_block_dialogue_ranges_dto(
+      deserializer,
+    );
+    return PreparedChapterResult(
+      chapter: var_chapter,
+      replacements: var_replacements,
+      replacementFallbackToDart: var_replacementFallbackToDart,
+      replacementError: var_replacementError,
+      aiSnapshot: var_aiSnapshot,
+      aiSnapshotError: var_aiSnapshotError,
+      dialogueRanges: var_dialogueRanges,
+    );
+  }
+
+  @protected
+  ReplacementRuleInput sse_decode_replacement_rule_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_pattern = sse_decode_String(deserializer);
+    var var_replacement = sse_decode_String(deserializer);
+    var var_isRegex = sse_decode_bool(deserializer);
+    var var_enabled = sse_decode_bool(deserializer);
+    return ReplacementRuleInput(
+      id: var_id,
+      pattern: var_pattern,
+      replacement: var_replacement,
+      isRegex: var_isRegex,
+      enabled: var_enabled,
+    );
+  }
+
+  @protected
+  RuleValidationOutcome sse_decode_rule_validation_outcome(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ok = sse_decode_bool(deserializer);
+    var var_fallbackToDart = sse_decode_bool(deserializer);
+    var var_error = sse_decode_opt_String(deserializer);
+    return RuleValidationOutcome(
+      ok: var_ok,
+      fallbackToDart: var_fallbackToDart,
+      error: var_error,
+    );
+  }
+
+  @protected
+  TextOffsetEditDto sse_decode_text_offset_edit_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_start = sse_decode_u_32(deserializer);
+    var var_end = sse_decode_u_32(deserializer);
+    var var_outputStart = sse_decode_u_32(deserializer);
+    var var_outputEnd = sse_decode_u_32(deserializer);
+    return TextOffsetEditDto(
+      start: var_start,
+      end: var_end,
+      outputStart: var_outputStart,
+      outputEnd: var_outputEnd,
+    );
+  }
+
+  @protected
+  TextOffsetStageDto sse_decode_text_offset_stage_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_edits = sse_decode_list_text_offset_edit_dto(deserializer);
+    return TextOffsetStageDto(edits: var_edits);
+  }
+
+  @protected
   int sse_decode_u_16(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint16();
+  }
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint32();
   }
 
   @protected
@@ -536,21 +1429,73 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
-  }
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
   }
 
   @protected
+  void sse_encode_ai_snapshot_dto(
+    AiSnapshotDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_32_strict(self.paragraphBlockIndices, serializer);
+    sse_encode_list_prim_u_32_strict(self.paragraphStarts, serializer);
+    sse_encode_String(self.requestText, serializer);
+    sse_encode_String(self.canonicalHash, serializer);
+    sse_encode_u_32(self.sourceUtf16Length, serializer);
+    sse_encode_String(self.paragraphBoundaryFingerprint, serializer);
+  }
+
+  @protected
+  void sse_encode_block_dialogue_ranges_dto(
+    BlockDialogueRangesDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.blockIndex, serializer);
+    sse_encode_list_dialogue_range_dto(self.ranges, serializer);
+  }
+
+  @protected
+  void sse_encode_block_replacement_dto(
+    BlockReplacementDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.blockIndex, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_u_32(self.sourceUtf16Len, serializer);
+    sse_encode_u_32(self.displayUtf16Len, serializer);
+    sse_encode_list_text_offset_stage_dto(self.stages, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_ai_snapshot_dto(
+    AiSnapshotDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_ai_snapshot_dto(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self, serializer);
   }
 
   @protected
@@ -565,9 +1510,101 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_dialogue_range_dto(
+    DialogueRangeDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.start, serializer);
+    sse_encode_u_32(self.end, serializer);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
+  }
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_list_block_dialogue_ranges_dto(
+    List<BlockDialogueRangesDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_block_dialogue_ranges_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_block_replacement_dto(
+    List<BlockReplacementDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_block_replacement_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_dialogue_range_dto(
+    List<DialogueRangeDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_dialogue_range_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_parsed_blk_span(
+    List<ParsedBlkSpan> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_parsed_blk_span(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_parsed_chapter_block(
+    List<ParsedChapterBlock> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_parsed_chapter_block(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putUint32List(self);
   }
 
   @protected
@@ -593,9 +1630,194 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_replacement_rule_input(
+    List<ReplacementRuleInput> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_replacement_rule_input(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_text_offset_edit_dto(
+    List<TextOffsetEditDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_text_offset_edit_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_text_offset_stage_dto(
+    List<TextOffsetStageDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_text_offset_stage_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_ai_snapshot_dto(
+    AiSnapshotDto? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_ai_snapshot_dto(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_i_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_parsed_blk_span(
+    ParsedBlkSpan self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.elementIndex, serializer);
+    sse_encode_u_32(self.start, serializer);
+    sse_encode_u_32(self.length, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.startOffsetInPara, serializer);
+  }
+
+  @protected
+  void sse_encode_parsed_chapter(ParsedChapter self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_parsed_chapter_block(self.blocks, serializer);
+    sse_encode_String(self.legacyText, serializer);
+    sse_encode_bool(self.illustrationsChecked, serializer);
+    sse_encode_bool(self.paragraphIdsChecked, serializer);
+    sse_encode_bool(self.timelineChecked, serializer);
+  }
+
+  @protected
+  void sse_encode_parsed_chapter_block(
+    ParsedChapterBlock self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.isImage, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.paraIndex, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.startMs, serializer);
+    sse_encode_bool(self.isImageCaption, serializer);
+    sse_encode_list_parsed_blk_span(self.blkSpans, serializer);
+    sse_encode_String(self.url, serializer);
+    sse_encode_String(self.alt, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.width, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.height, serializer);
+  }
+
+  @protected
+  void sse_encode_prepared_chapter_result(
+    PreparedChapterResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_parsed_chapter(self.chapter, serializer);
+    sse_encode_list_block_replacement_dto(self.replacements, serializer);
+    sse_encode_bool(self.replacementFallbackToDart, serializer);
+    sse_encode_opt_String(self.replacementError, serializer);
+    sse_encode_opt_box_autoadd_ai_snapshot_dto(self.aiSnapshot, serializer);
+    sse_encode_opt_String(self.aiSnapshotError, serializer);
+    sse_encode_list_block_dialogue_ranges_dto(self.dialogueRanges, serializer);
+  }
+
+  @protected
+  void sse_encode_replacement_rule_input(
+    ReplacementRuleInput self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.pattern, serializer);
+    sse_encode_String(self.replacement, serializer);
+    sse_encode_bool(self.isRegex, serializer);
+    sse_encode_bool(self.enabled, serializer);
+  }
+
+  @protected
+  void sse_encode_rule_validation_outcome(
+    RuleValidationOutcome self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.ok, serializer);
+    sse_encode_bool(self.fallbackToDart, serializer);
+    sse_encode_opt_String(self.error, serializer);
+  }
+
+  @protected
+  void sse_encode_text_offset_edit_dto(
+    TextOffsetEditDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.start, serializer);
+    sse_encode_u_32(self.end, serializer);
+    sse_encode_u_32(self.outputStart, serializer);
+    sse_encode_u_32(self.outputEnd, serializer);
+  }
+
+  @protected
+  void sse_encode_text_offset_stage_dto(
+    TextOffsetStageDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_text_offset_edit_dto(self.edits, serializer);
+  }
+
+  @protected
   void sse_encode_u_16(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint16(self);
+  }
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint32(self);
   }
 
   @protected
@@ -607,11 +1829,5 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
   }
 }

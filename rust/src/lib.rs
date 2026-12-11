@@ -28,6 +28,7 @@ mod endpoints;
 mod error;
 mod filter;
 mod network;
+pub(crate) mod reader;
 mod server;
 mod sign;
 mod timeutil;

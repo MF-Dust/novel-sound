@@ -279,6 +279,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     if (!visible) {
       _finishChapterPreview();
     }
+    if (visible) _syncControlsFraction();
     _setState(() => _controlsVisibility.value = visible);
     if (_reduceReaderMotion || _effectivePreset.isEink) {
       _chrome.value = visible ? 1 : 0;

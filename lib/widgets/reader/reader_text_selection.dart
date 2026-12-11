@@ -208,30 +208,44 @@ class ReaderSelectionEntry {
 /// paragraph. Entries come and go with the mark layers;
 /// [chapterOffsetAt] picks the entry whose window holds the point.
 class ReaderSelectionGeometry {
-  final List<ReaderSelectionEntry> _entries = [];
+  final Map<(int, double), ReaderSelectionEntry> _entries = {};
 
   void register({required ReaderSelectionEntry entry}) {
-    _entries.removeWhere(
-      (existing) =>
-          !existing.box.attached ||
-          identical(existing.box, entry.box) ||
-          (existing.blockIndex == entry.blockIndex &&
-              existing.windowTop == entry.windowTop),
-    );
-    _entries.add(entry);
+    _entries[(entry.blockIndex, entry.windowTop)] = entry;
   }
 
-  void unregister(ReaderSelectionEntry entry) => _entries.remove(entry);
+  void unregister(ReaderSelectionEntry entry) {
+    final key = (entry.blockIndex, entry.windowTop);
+    if (identical(_entries[key], entry)) {
+      _entries.remove(key);
+    }
+  }
 
   ReaderSelectionEntry? entryFor(int blockIndex, {double? blockY}) {
     ReaderSelectionEntry? fallback;
-    for (final entry in _entries) {
-      if (entry.blockIndex != blockIndex || !entry.box.attached) continue;
+    List<(int, double)>? stale;
+    for (final mapEntry in _entries.entries) {
+      final entry = mapEntry.value;
+      if (!entry.box.attached) {
+        (stale ??= []).add(mapEntry.key);
+        continue;
+      }
+      if (entry.blockIndex != blockIndex) continue;
       fallback ??= entry;
       if (blockY == null ||
           (blockY >= entry.windowTop - .01 &&
               blockY <= entry.windowBottom + .01)) {
+        if (stale != null) {
+          for (final key in stale) {
+            _entries.remove(key);
+          }
+        }
         return entry;
+      }
+    }
+    if (stale != null) {
+      for (final key in stale) {
+        _entries.remove(key);
       }
     }
     return fallback;
@@ -244,8 +258,13 @@ class ReaderSelectionGeometry {
     ReaderSelectionEntry? best;
     var bestHorizontal = double.infinity;
     var bestVertical = double.infinity;
-    for (final entry in _entries) {
-      if (!entry.box.attached) continue;
+    List<(int, double)>? stale;
+    for (final mapEntry in _entries.entries) {
+      final entry = mapEntry.value;
+      if (!entry.box.attached) {
+        (stale ??= []).add(mapEntry.key);
+        continue;
+      }
       final local = entry.box.globalToLocal(global);
       final width = entry.box.hasSize ? entry.box.size.width : 0.0;
       final horizontal = local.dx < 0
@@ -258,6 +277,11 @@ class ReaderSelectionGeometry {
         bestHorizontal = horizontal;
         bestVertical = vertical;
         best = entry;
+      }
+    }
+    if (stale != null) {
+      for (final key in stale) {
+        _entries.remove(key);
       }
     }
     return best;
@@ -340,6 +364,7 @@ class ReaderBlockMarkLayer extends StatefulWidget {
   /// Block-space y window; defaults to the whole block.
   final double windowTop;
   final double windowBottom;
+  final bool underlinesPreFiltered;
 
   const ReaderBlockMarkLayer({
     super.key,
@@ -352,6 +377,7 @@ class ReaderBlockMarkLayer extends StatefulWidget {
     this.narrationRange,
     this.windowTop = 0,
     this.windowBottom = double.infinity,
+    this.underlinesPreFiltered = false,
   });
 
   @override
@@ -364,6 +390,42 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
   ReaderRangeUnderline? _pendingMark;
   Offset? _markDownPosition;
   bool _markMoved = false;
+
+  List<ReaderRangeUnderline>? _cachedSourceUnderlines;
+  List<ReaderRangeUnderline>? _cachedFilteredUnderlines;
+
+  bool _hasSelectionRects = false;
+  (int, int)? _cachedSelectionRange;
+  List<Rect>? _cachedSelectionRects;
+
+  bool _hasNarrationRects = false;
+  (int, int)? _cachedNarrationRange;
+  List<Rect>? _cachedNarrationRects;
+
+  bool _hasDialogueRects = false;
+  List<(int, int)>? _cachedDialogueRanges;
+  List<Rect>? _cachedDialogueRects;
+
+  bool _hasUnderlineRects = false;
+  List<ReaderRangeUnderline>? _cachedRectUnderlines;
+  List<List<Rect>>? _cachedUnderlineRects;
+
+  void _invalidateMarkCaches() {
+    _cachedSourceUnderlines = null;
+    _cachedFilteredUnderlines = null;
+    _hasSelectionRects = false;
+    _cachedSelectionRange = null;
+    _cachedSelectionRects = null;
+    _hasNarrationRects = false;
+    _cachedNarrationRange = null;
+    _cachedNarrationRects = null;
+    _hasDialogueRects = false;
+    _cachedDialogueRanges = null;
+    _cachedDialogueRects = null;
+    _hasUnderlineRects = false;
+    _cachedRectUnderlines = null;
+    _cachedUnderlineRects = null;
+  }
 
   @override
   void initState() {
@@ -380,6 +442,12 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     if (textChanged) {
       _painter?.dispose();
       _painter = null;
+      _invalidateMarkCaches();
+    } else if (oldWidget.underlinesPreFiltered !=
+            widget.underlinesPreFiltered ||
+        !identical(oldWidget.rangeUnderlines, widget.rangeUnderlines)) {
+      _cachedSourceUnderlines = null;
+      _cachedFilteredUnderlines = null;
     }
     if (textChanged ||
         !identical(oldWidget.scope.geometry, widget.scope.geometry) ||
@@ -428,7 +496,30 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     });
   }
 
-  List<Rect> _markRects(ReaderRangeUnderline underline) {
+  List<Rect> _computeLineRects(int from, int to) {
+    if (to <= from) return const [];
+    final leading = widget.block.isTitle ? 0 : 1;
+    final rects = <Rect>[];
+    for (final line in widget.block.lines) {
+      final lineStart = math.max(from, line.start);
+      final lineEnd = math.min(to, line.end);
+      if (lineEnd <= lineStart) continue;
+      final boxes = _lazyPainter.getBoxesForSelection(
+        TextSelection(
+          baseOffset: lineStart + leading,
+          extentOffset: lineEnd + leading,
+        ),
+        boxHeightStyle: BoxHeightStyle.tight,
+      );
+      for (final TextBox box in boxes) {
+        if (box.right <= box.left) continue;
+        rects.add(Rect.fromLTRB(box.left, line.top, box.right, line.bottom));
+      }
+    }
+    return rects;
+  }
+
+  List<Rect> _markRects(ReaderRangeUnderline underline, List<Rect>? cached) {
     if (underline.deletion) {
       if (underline.start < widget.block.start ||
           underline.start > widget.block.end) {
@@ -453,28 +544,117 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
         ),
       ];
     }
+    if (cached != null) return cached;
     final range = blockSelectionRange(
       widget.block,
       underline.start,
       underline.end,
     );
     if (range == null) return const [];
-    final leading = widget.block.isTitle ? 0 : 1;
-    final rects = <Rect>[];
-    for (final line in widget.block.lines) {
-      final from = math.max(range.$1, line.start);
-      final to = math.min(range.$2, line.end);
-      if (to <= from) continue;
-      final boxes = _lazyPainter.getBoxesForSelection(
-        TextSelection(baseOffset: from + leading, extentOffset: to + leading),
-        boxHeightStyle: BoxHeightStyle.tight,
-      );
-      for (final box in boxes) {
-        if (box.right <= box.left) continue;
-        rects.add(Rect.fromLTRB(box.left, line.top, box.right, line.bottom));
-      }
+    return _computeLineRects(range.$1, range.$2);
+  }
+
+  List<ReaderRangeUnderline> _filterUnderlines() {
+    if (widget.underlinesPreFiltered) return widget.rangeUnderlines;
+    if (identical(_cachedSourceUnderlines, widget.rangeUnderlines) &&
+        _cachedFilteredUnderlines != null) {
+      return _cachedFilteredUnderlines!;
     }
-    return rects;
+    final filtered = widget.rangeUnderlines
+        .where((underline) {
+          if (underline.deletion) {
+            return underline.start >= widget.block.start &&
+                underline.start <= widget.block.end;
+          }
+          return underline.start < widget.block.end &&
+              underline.end > widget.block.start;
+        })
+        .toList(growable: false);
+    _cachedSourceUnderlines = widget.rangeUnderlines;
+    _cachedFilteredUnderlines = filtered;
+    return filtered;
+  }
+
+  List<Rect>? _ensureSelectionRects((int, int)? range) {
+    if (range == null) {
+      _hasSelectionRects = false;
+      _cachedSelectionRange = null;
+      _cachedSelectionRects = null;
+      return null;
+    }
+    if (!_hasSelectionRects || _cachedSelectionRange != range) {
+      _cachedSelectionRects = _computeLineRects(range.$1, range.$2);
+      _cachedSelectionRange = range;
+      _hasSelectionRects = true;
+    }
+    return _cachedSelectionRects;
+  }
+
+  List<Rect>? _ensureNarrationRects((int, int)? range) {
+    if (range == null) {
+      _hasNarrationRects = false;
+      _cachedNarrationRange = null;
+      _cachedNarrationRects = null;
+      return null;
+    }
+    if (!_hasNarrationRects || _cachedNarrationRange != range) {
+      _cachedNarrationRects = _computeLineRects(range.$1, range.$2);
+      _cachedNarrationRange = range;
+      _hasNarrationRects = true;
+    }
+    return _cachedNarrationRects;
+  }
+
+  List<Rect> _ensureDialogueRects(List<(int, int)> dialogueRanges) {
+    if (dialogueRanges.isEmpty) {
+      _hasDialogueRects = false;
+      _cachedDialogueRanges = null;
+      _cachedDialogueRects = null;
+      return const [];
+    }
+    if (!_hasDialogueRects ||
+        (!identical(_cachedDialogueRanges, dialogueRanges) &&
+            !listEquals(_cachedDialogueRanges, dialogueRanges))) {
+      _cachedDialogueRects = [
+        for (final range in dialogueRanges)
+          ..._computeLineRects(range.$1, range.$2),
+      ];
+      _cachedDialogueRanges = dialogueRanges;
+      _hasDialogueRects = true;
+    }
+    return _cachedDialogueRects!;
+  }
+
+  List<List<Rect>> _ensureUnderlineRects(
+    List<ReaderRangeUnderline> underlines,
+  ) {
+    if (underlines.isEmpty) {
+      _hasUnderlineRects = false;
+      _cachedRectUnderlines = null;
+      _cachedUnderlineRects = null;
+      return const [];
+    }
+    if (!_hasUnderlineRects ||
+        (!identical(_cachedRectUnderlines, underlines) &&
+            !listEquals(_cachedRectUnderlines, underlines))) {
+      _cachedUnderlineRects = [
+        for (final underline in underlines)
+          if (underline.deletion)
+            const <Rect>[]
+          else
+            switch (blockSelectionRange(
+              widget.block,
+              underline.start,
+              underline.end,
+            )) {
+              final range? => _computeLineRects(range.$1, range.$2),
+              null => const <Rect>[],
+            },
+      ];
+      _cachedRectUnderlines = underlines;
+      _hasUnderlineRects = true;
+    }
+    return _cachedUnderlineRects!;
   }
 
   @override
@@ -487,16 +667,7 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     final narrationRange = narration == null
         ? null
         : blockSelectionRange(widget.block, narration.$1, narration.$2);
-    final underlines = widget.rangeUnderlines
-        .where((underline) {
-          if (underline.deletion) {
-            return underline.start >= widget.block.start &&
-                underline.start <= widget.block.end;
-          }
-          return underline.start < widget.block.end &&
-              underline.end > widget.block.start;
-        })
-        .toList(growable: false);
+    final underlines = _filterUnderlines();
     final dialogueRanges =
         widget.scope.dialogueRangesByBlock[widget.block.index] ?? const [];
     final hasMarks =
@@ -504,42 +675,58 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
         narrationRange != null ||
         underlines.isNotEmpty ||
         dialogueRanges.isNotEmpty;
+    if (!hasMarks) {
+      _ensureSelectionRects(null);
+      _ensureNarrationRects(null);
+      _ensureDialogueRects(const []);
+      _ensureUnderlineRects(const []);
+      return widget.child;
+    }
+    final selectionRects = _ensureSelectionRects(range);
+    final narrationRects = _ensureNarrationRects(narrationRange);
+    final dialogueRects = _ensureDialogueRects(dialogueRanges);
+    final underlineRects = _ensureUnderlineRects(underlines);
     final content = Stack(
       children: [
         // First child paints first: the marks sit behind the text.
-        if (hasMarks)
-          Positioned.fill(
-            child: CustomPaint(
-              painter: ReaderBlockMarkPainter(
-                block: widget.block,
-                painter: _lazyPainter,
-                selectionRange: range,
-                rangeUnderlines: underlines,
-                washColor: widget.scope.washColor,
-                underlineColor: widget.scope.underlineColor,
-                narrationRange: narrationRange,
-                narrationColor: widget.scope.narrationColor,
-                narrationUnderline: widget.scope.narrationUnderline,
-                dialogueRanges: dialogueRanges,
-                dialogueColor: widget.scope.dialogueColor,
-                dialogueUnderline: widget.scope.dialogueUnderline,
-              ),
+        Positioned.fill(
+          child: CustomPaint(
+            painter: ReaderBlockMarkPainter(
+              block: widget.block,
+              painter: _lazyPainter,
+              selectionRange: range,
+              rangeUnderlines: underlines,
+              washColor: widget.scope.washColor,
+              underlineColor: widget.scope.underlineColor,
+              narrationRange: narrationRange,
+              narrationColor: widget.scope.narrationColor,
+              narrationUnderline: widget.scope.narrationUnderline,
+              dialogueRanges: dialogueRanges,
+              dialogueColor: widget.scope.dialogueColor,
+              dialogueUnderline: widget.scope.dialogueUnderline,
+              dialogueRects: dialogueRects,
+              narrationRects: narrationRects,
+              selectionRects: selectionRects,
+              underlineRects: underlineRects,
             ),
           ),
+        ),
         widget.child,
       ],
     );
     final onMarkTap = widget.scope.onMarkTap;
-    if (onMarkTap == null) return content;
+    if (onMarkTap == null || underlines.isEmpty) return content;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) {
         _pendingMark = null;
         _markDownPosition = event.localPosition;
         _markMoved = false;
-        for (final underline in underlines) {
+        for (var i = 0; i < underlines.length; i++) {
+          final underline = underlines[i];
           if (underline.payload == null) continue;
-          for (final rect in _markRects(underline)) {
+          final cached = i < underlineRects.length ? underlineRects[i] : null;
+          for (final rect in _markRects(underline, cached)) {
             if (!rect.inflate(28).contains(event.localPosition)) continue;
             _pendingMark = underline;
             // Mark this before the page-level tap recognizer runs, otherwise
@@ -697,6 +884,10 @@ class ReaderBlockMarkPainter extends CustomPainter {
   final List<(int, int)> dialogueRanges;
   final Color dialogueColor;
   final bool dialogueUnderline;
+  final List<Rect>? dialogueRects;
+  final List<Rect>? narrationRects;
+  final List<Rect>? selectionRects;
+  final List<List<Rect>>? underlineRects;
 
   const ReaderBlockMarkPainter({
     required this.block,
@@ -711,6 +902,10 @@ class ReaderBlockMarkPainter extends CustomPainter {
     this.dialogueRanges = const [],
     this.dialogueColor = Colors.transparent,
     this.dialogueUnderline = false,
+    this.dialogueRects,
+    this.narrationRects,
+    this.selectionRects,
+    this.underlineRects,
   });
 
   /// Per-line glyph rects for a block-text range: the vertical span of the
@@ -742,11 +937,14 @@ class ReaderBlockMarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Dialogue sits below playback and selection marks, without changing the
     // spans that pagination, comments and selection offsets address.
-    final dialoguePaint = Paint()
-      ..color = dialogueColor
-      ..strokeWidth = 1.2;
-    for (final range in dialogueRanges) {
-      for (final rect in _lineRects(range.$1, range.$2)) {
+    final resolvedDialogueRects =
+        dialogueRects ??
+        [for (final range in dialogueRanges) ..._lineRects(range.$1, range.$2)];
+    if (resolvedDialogueRects.isNotEmpty) {
+      final dialoguePaint = Paint()
+        ..color = dialogueColor
+        ..strokeWidth = 1.2;
+      for (final rect in resolvedDialogueRects) {
         if (dialogueUnderline) {
           _strokeRow(canvas, rect, dialoguePaint);
         } else {
@@ -759,20 +957,24 @@ class ReaderBlockMarkPainter extends CustomPainter {
     }
     // A user selection must stay visible over the narrated sentence.
     final narration = narrationRange;
-    if (narration != null) {
-      final rects = _lineRects(narration.$1, narration.$2);
+    final resolvedNarrationRects =
+        narrationRects ??
+        (narration == null
+            ? const <Rect>[]
+            : _lineRects(narration.$1, narration.$2));
+    if (resolvedNarrationRects.isNotEmpty) {
       if (narrationUnderline) {
         // 墨水屏走下划线：色块会整屏拖影，线只刷几行。线要够粗才看得见
         // （2px 在高 dpi 上仍嫌细），颜色由调用方保证是深色/不透明。
         final line = Paint()
           ..color = narrationColor
           ..strokeWidth = 3;
-        for (final rect in rects) {
+        for (final rect in resolvedNarrationRects) {
           _strokeRow(canvas, rect, line);
         }
       } else {
         final paint = Paint()..color = narrationColor;
-        for (final rect in rects) {
+        for (final rect in resolvedNarrationRects) {
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(2)),
             paint,
@@ -780,35 +982,53 @@ class ReaderBlockMarkPainter extends CustomPainter {
         }
       }
     }
-    final wash = Paint()..color = washColor;
     final selection = selectionRange;
-    if (selection != null) {
-      for (final rect in _lineRects(selection.$1, selection.$2)) {
+    final resolvedSelectionRects =
+        selectionRects ??
+        (selection == null
+            ? const <Rect>[]
+            : _lineRects(selection.$1, selection.$2));
+    if (resolvedSelectionRects.isNotEmpty) {
+      final wash = Paint()..color = washColor;
+      for (final rect in resolvedSelectionRects) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(rect, const Radius.circular(2)),
           wash,
         );
       }
     }
-    final line = Paint()
-      ..color = underlineColor
-      ..strokeWidth = 1.6;
-    final dashed = Paint()
-      ..color = underlineColor
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    for (final underline in rangeUnderlines) {
-      if (underline.deletion) {
-        _paintDeletionCaret(canvas, underline);
-        continue;
-      }
-      final range = blockSelectionRange(block, underline.start, underline.end);
-      if (range == null) continue;
-      for (final rect in _lineRects(range.$1, range.$2)) {
-        if (underline.dashed) {
-          _strokeDashedRow(canvas, rect, dashed);
+    if (rangeUnderlines.isNotEmpty) {
+      final line = Paint()
+        ..color = underlineColor
+        ..strokeWidth = 1.6;
+      final dashed = Paint()
+        ..color = underlineColor
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
+      final precomputedUnderlines = underlineRects;
+      for (var i = 0; i < rangeUnderlines.length; i++) {
+        final underline = rangeUnderlines[i];
+        if (underline.deletion) {
+          _paintDeletionCaret(canvas, underline);
+          continue;
+        }
+        final List<Rect> rects;
+        if (precomputedUnderlines != null && i < precomputedUnderlines.length) {
+          rects = precomputedUnderlines[i];
         } else {
-          _strokeRow(canvas, rect, line);
+          final range = blockSelectionRange(
+            block,
+            underline.start,
+            underline.end,
+          );
+          rects = range == null ? const [] : _lineRects(range.$1, range.$2);
+        }
+        for (final rect in rects) {
+          if (underline.dashed) {
+            _strokeDashedRow(canvas, rect, dashed);
+          } else {
+            _strokeRow(canvas, rect, line);
+          }
         }
       }
     }

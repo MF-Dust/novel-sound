@@ -236,7 +236,10 @@ extension _ReaderPageContent on _ReaderPageState {
                 imageProviderFactory: widget.imageProviderFactory,
                 selectionScope: scope,
                 selection: _paintedSelection,
-                rangeUnderlines: _displayRangeUnderlines,
+                rangeUnderlines: _underlinesForBlock(
+                  layout.blocks[itemIndex].index,
+                ),
+                underlinesPreFiltered: true,
                 narrationRange: _narrationRange,
                 onParagraphLongPress: (block, position) =>
                     unawaited(_onParagraphLongPress(block, position)),
