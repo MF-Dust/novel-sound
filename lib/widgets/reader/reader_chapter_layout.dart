@@ -658,6 +658,31 @@ class ReaderChapterLayout {
   int pageForOffset(int offset) =>
       _floorIndex(pages.length, (index) => pages[index].start <= offset);
 
+  /// Repage on the saved line without changing text offsets or line layout.
+  ReaderChapterLayout withPageStartAt(int offset) {
+    if (offset <= 0 || offset >= textLength || pages.isEmpty) return this;
+    final block =
+        blocks[_floorIndex(blocks.length, (i) => blocks[i].start <= offset)];
+    if (block.lines.isEmpty) return this;
+    final line =
+        block.lines[_floorIndex(
+          block.lines.length,
+          (i) => block.start + block.lines[i].start <= offset,
+        )];
+    final start = block.start + line.start;
+    if (pages[pageForOffset(start)].start == start) return this;
+    return ReaderChapterLayout._(
+      spec,
+      blocks,
+      List.unmodifiable(_paginate(blocks, spec, pageStart: start)),
+      textLength,
+      contentHeight,
+      legacyTextLength,
+      _sourceBlocks,
+      sourceTextLength,
+    );
+  }
+
   int offsetFromLegacyText(int offset) {
     if (offset <= 0) return 0;
     final target = offset.clamp(0, legacyTextLength);
@@ -688,18 +713,23 @@ class ReaderChapterLayout {
 
   /// The first visible line is the anchor, even when its top is partly clipped.
   int textOffsetAtScroll(double scroll) {
-    final y = scroll - spec.verticalPadding;
-    if (y <= 0) return 0;
-    var index = _floorIndex(blocks.length, (index) => blocks[index].top <= y);
+    if (scroll <= spec.verticalPadding) return 0;
+    var index = _floorIndex(
+      blocks.length,
+      (index) => spec.verticalPadding + blocks[index].top <= scroll,
+    );
     var block = blocks[index];
-    if (y >= block.top + block.height) {
+    final top = spec.verticalPadding + block.top;
+    if (scroll >= top + block.height) {
       if (++index >= blocks.length) return textLength;
       block = blocks[index];
       return block.start;
     }
     final line = _floorIndex(
       block.lines.length,
-      (index) => block.lines[index].top <= y - block.top,
+      // Match scrollForTextOffset's additions; subtraction can round down
+      // across an exact line boundary.
+      (index) => top + block.lines[index].top <= scroll,
     );
     return block.start + block.lines[line].start;
   }
@@ -1124,8 +1154,9 @@ class ReaderChapterLayout {
 
   static List<ReaderTextPage> _paginate(
     List<ReaderContentBlock> blocks,
-    ReaderLayoutSpec spec,
-  ) {
+    ReaderLayoutSpec spec, {
+    int? pageStart,
+  }) {
     final pages = <ReaderTextPage>[];
     var fragments = <ReaderPageFragment>[];
     var column = 0;
@@ -1142,6 +1173,7 @@ class ReaderChapterLayout {
       if (block.lines.isEmpty) continue;
       for (var i = 0; i < block.lines.length; i++) {
         final line = block.lines[i];
+        if (block.start + line.start == pageStart) finishPage();
         if (fragments.isNotEmpty &&
             used + line.height > spec.pageHeight + .001) {
           if (column + 1 < spec.columns) {

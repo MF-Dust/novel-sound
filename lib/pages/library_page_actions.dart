@@ -222,6 +222,20 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   ///
   /// 书旗离线缓存使用独立命名空间；未命中时仍进书旗详情，不进入番茄续读。
   Future<void> _open(MediaItem item, {bool importedResume = false}) async {
+    // Hold through both the lookup and the lifetime of the pushed route.
+    if (_openingBook) return;
+    _openingBook = true;
+    try {
+      await _openEntry(item, importedResume: importedResume);
+    } finally {
+      _openingBook = false;
+    }
+  }
+
+  Future<void> _openEntry(
+    MediaItem item, {
+    required bool importedResume,
+  }) async {
     if (isShuqiItem(item)) {
       if (await _openCached(item) || !mounted) return;
       if (await openRecentBook(

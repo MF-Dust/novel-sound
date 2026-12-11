@@ -128,6 +128,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   int _tab = 0;
   bool _editing = false;
   bool _importingBook = false;
+  bool _openingBook = false;
   bool _assigningCategory = false;
   final Set<String> _selected = {};
   int _todayMinutes = 0;
@@ -146,6 +147,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   Set<String> _cachedContentKeys = const {};
   bool _cacheScanComplete = false;
   bool _cacheScanFailed = false;
+  Future<void>? _cacheScan;
 
   /// 立体书架只在首次出现时播放入场；切 tab / 隐藏后回来不重播。
   bool _carouselEntrancePlayed = false;
@@ -234,7 +236,10 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
 
   /// 一次扫描得到「已缓存」来源筛选需要的源限定键。扫描失败保持未完成，
   /// 页面显示「离线缓存暂不可用」，绝不把未扫描当成「没缓存」。
-  Future<void> _scanCache() async {
+  Future<void> _scanCache() =>
+      _cacheScan ??= _runCacheScan().whenComplete(() => _cacheScan = null);
+
+  Future<void> _runCacheScan() async {
     if (mounted && _cacheScanFailed) {
       setState(() => _cacheScanFailed = false);
     }
