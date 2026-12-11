@@ -1090,15 +1090,22 @@ class ApiClient {
 
   /// Replies to one review. All three ids are required by the backend.
   ///
-  /// [commentSource] 是上游的评论命名空间：书评 `501`、段评 `503`（官方 7.0.9.32
-  /// 抓包）。传错空间不会报错，只会拿到空的 `reply_list` 和 `total=0`，看起来就像
-  /// 这条评论没有回复。
+  /// 上游按 `(comment_source, comment_type, group_type[, server_channel])` 四元组
+  /// 切分评论数据空间：书评回复 `(501, 2, 1, 7)`、段评回复 `(503, 1, 1, 38)`。
+  /// 可选参数仅在非空时拼进 query，保持已有书评调用方请求不变。
   Future<CommentReplyPage> commentReplies(
     String bookId,
     String commentId, {
     required String groupId,
     int commentSource = 501,
     int count = 20,
+    int? commentType,
+    int? groupType,
+    int? serverChannel,
+    String? itemId,
+    int? paraIndex,
+    String? itemVersion,
+    String? cursor,
   }) async {
     final response = await _get(
       _url('/api/v1/comments/${Uri.encodeComponent(commentId)}/replies', {
@@ -1107,6 +1114,14 @@ class ApiClient {
         'book_id': bookId,
         'comment_source': '$commentSource',
         'count': '$count',
+        if (commentType != null) 'comment_type': '$commentType',
+        if (groupType != null) 'group_type': '$groupType',
+        if (serverChannel != null) 'server_channel': '$serverChannel',
+        if (itemId != null && itemId.isNotEmpty) 'item_id': itemId,
+        if (paraIndex != null) 'para_index': '$paraIndex',
+        if (itemVersion != null && itemVersion.isNotEmpty)
+          'item_version': itemVersion,
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
       }),
       method: 'POST',
     );

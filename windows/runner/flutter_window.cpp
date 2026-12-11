@@ -58,6 +58,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   RegisterBossKeyChannel();
+  RegisterHeicImageChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -74,6 +75,10 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   destroying_controller_ = true;
+  if (heic_image_channel_) {
+    heic_image_channel_->Shutdown();
+    heic_image_channel_.reset();
+  }
   UnregisterBossKey();
   if (boss_key_channel_) {
     boss_key_channel_->SetMethodCallHandler(nullptr);
@@ -182,6 +187,11 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (heic_image_channel_ &&
+      heic_image_channel_->HandleMessage(message, wparam, lparam)) {
+    return 0;
+  }
+
   if (message == WM_HOTKEY && boss_key_registered_ &&
       wparam == static_cast<WPARAM>(boss_key_id_)) {
     if (boss_key_channel_ && !destroying_controller_) {
@@ -209,4 +219,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+void FlutterWindow::RegisterHeicImageChannel() {
+  heic_image_channel_ = std::make_unique<heic_image::Channel>(
+      GetHandle(), flutter_controller_->engine()->messenger());
 }

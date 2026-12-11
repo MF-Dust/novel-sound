@@ -6,7 +6,9 @@ absolute binary, forwarding arguments. No installation hooks, sudo launcher,
 profile rewrites, keyring changes or data deletion are included.
 
 - ELF: GTK3/GLib, Pango/Cairo/gdk-pixbuf/ATK, HarfBuzz, zlib, fontconfig,
-  libsecret, WebKitGTK 4.1 (`webkit2gtk-4.1`), epoxy/GL/EGL/X11 and
+  libsecret, WebKitGTK 4.1 (`webkit2gtk-4.1`), FFmpeg (`ffmpeg`:
+  libavformat/libavcodec/libswscale/libavutil for HEVC HEIC avatars and
+  illustrations), epoxy/GL/EGL/X11 and
   glibc/libgcc/libstdc++. The native speech bridge directly links
   libspeechd.so.2 (`libspeechd`). `elf-report.txt` checks
   every ELF's architecture and loader paths. The runner's system glibc loader

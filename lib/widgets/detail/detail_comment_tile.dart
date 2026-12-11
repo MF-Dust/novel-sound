@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/book_comment.dart';
 import '../../models/comment_reply.dart';
-import '../../services/poster_cache.dart';
+import '../comment_emoji.dart';
 import '../comment_images.dart';
 import '../copyable_text.dart';
+import '../heif_image_provider.dart';
 import '../home/home_design.dart';
 import 'detail_sections.dart';
 
@@ -136,14 +136,17 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
           ],
           const SizedBox(height: 6),
           if (comment.text.isNotEmpty)
-            // #477：书评正文可长按选中复制。
+            // #477：书评正文可长按选中复制；表情句仍交给 CommentEmojiText 渲染。
             CopyableText(
               comment.text,
-              textKey: ValueKey('detail_review_text_${comment.id}'),
-              style: TextStyle(
-                color: palette.ink,
-                fontSize: 13.5,
-                height: 1.65,
+              child: CommentEmojiText(
+                key: ValueKey('detail_review_text_${comment.id}'),
+                text: comment.text,
+                style: TextStyle(
+                  color: palette.ink,
+                  fontSize: 13.5,
+                  height: 1.65,
+                ),
               ),
             ),
           if (comment.imageUrls.isNotEmpty) ...[
@@ -187,29 +190,14 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
   }
 
   /// 26dp reviewer avatar; falls back to a neutral person glyph.
-  Widget _avatar(HomePalette palette) {
-    final fallback = ColoredBox(
-      color: palette.soft,
-      child: Icon(LucideIcons.user, size: 14, color: palette.muted),
-    );
-    final avatar = widget.comment.userAvatar;
-    return ClipOval(
-      child: SizedBox.square(
-        dimension: 26,
-        child: avatar.isEmpty
-            ? fallback
-            : CachedNetworkImage(
-                cacheManager: PosterCache.instance,
-                imageUrl: avatar,
-                fit: BoxFit.cover,
-                // Decode at 2×; CachedNetworkImage also adds the disk cache a
-                // bare Image.network lacks.
-                memCacheWidth: 56,
-                errorWidget: (context, _, _) => fallback,
-              ),
-      ),
-    );
-  }
+  Widget _avatar(HomePalette palette) => _CommentAvatar(
+    url: widget.comment.userAvatar,
+    dimension: 26,
+    decodeSize: 56,
+    backgroundColor: palette.soft,
+    iconColor: palette.muted,
+    iconSize: 14,
+  );
 
   /// `回复 N` doubles as the expand/collapse control, so the count the official
   /// page shows becomes the way to read them.
@@ -303,48 +291,80 @@ class _ReplyList extends StatelessWidget {
   }
 }
 
+class _CommentAvatar extends StatelessWidget {
+  final String url;
+  final double dimension;
+  final int decodeSize;
+  final Color backgroundColor;
+  final Color iconColor;
+  final double iconSize;
+
+  const _CommentAvatar({
+    required this.url,
+    required this.dimension,
+    required this.decodeSize,
+    required this.backgroundColor,
+    required this.iconColor,
+    required this.iconSize,
+  });
+
+  Widget _fallback() => ColoredBox(
+    color: backgroundColor,
+    child: Icon(LucideIcons.user, size: iconSize, color: iconColor),
+  );
+
+  @override
+  Widget build(BuildContext context) => ClipOval(
+    child: SizedBox.square(
+      dimension: dimension,
+      child: url.isEmpty
+          ? _fallback()
+          : Image(
+              image: cachedNetworkImageProvider(
+                url,
+                maxWidth: decodeSize,
+                maxHeight: decodeSize,
+              ),
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              frameBuilder: (context, child, frame, _) =>
+                  frame == null ? _fallback() : child,
+              errorBuilder: (context, _, _) => _fallback(),
+            ),
+    ),
+  );
+}
+
 class _ReplyTile extends StatelessWidget {
   final CommentReply reply;
+  final bool nested;
 
-  const _ReplyTile({required this.reply});
+  const _ReplyTile({required this.reply, this.nested = false});
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final time = reply.relativeTime();
+    final avatarDim = nested ? 18.0 : 22.0;
+    final bodyText = reply.replyToUserName.isNotEmpty
+        ? '回复 @${reply.replyToUserName}：${reply.text}'
+        : reply.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.only(
+        top: nested ? 5 : 6,
+        bottom: nested ? 2 : 6,
+        left: nested ? 10 : 0,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipOval(
-            child: SizedBox.square(
-              dimension: 22,
-              child: reply.userAvatar.isEmpty
-                  ? ColoredBox(
-                      color: palette.surface,
-                      child: Icon(
-                        LucideIcons.user,
-                        size: 11,
-                        color: palette.muted,
-                      ),
-                    )
-                  : CachedNetworkImage(
-                      cacheManager: PosterCache.instance,
-                      imageUrl: reply.userAvatar,
-                      fit: BoxFit.cover,
-                      // 22dp avatar; decode at 2×.
-                      memCacheWidth: 48,
-                      errorWidget: (context, _, _) => ColoredBox(
-                        color: palette.surface,
-                        child: Icon(
-                          LucideIcons.user,
-                          size: 11,
-                          color: palette.muted,
-                        ),
-                      ),
-                    ),
-            ),
+          _CommentAvatar(
+            url: reply.userAvatar,
+            dimension: avatarDim,
+            decodeSize: 48,
+            backgroundColor: palette.surface,
+            iconColor: palette.muted,
+            iconSize: nested ? 10 : 11,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -355,12 +375,12 @@ class _ReplyTile extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        reply.userName,
+                        reply.userName.isEmpty ? '读者' : reply.userName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: palette.muted,
-                          fontSize: 11.5,
+                          fontSize: nested ? 11 : 11.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -375,20 +395,26 @@ class _ReplyTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                if (reply.text.isNotEmpty)
+                if (bodyText.isNotEmpty)
                   CopyableText(
-                    reply.text,
-                    textKey: ValueKey('detail_reply_text_${reply.id}'),
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontSize: 12.5,
-                      height: 1.55,
+                    bodyText,
+                    child: CommentEmojiText(
+                      key: ValueKey('detail_reply_text_${reply.id}'),
+                      text: bodyText,
+                      style: TextStyle(
+                        color: palette.ink,
+                        fontSize: nested ? 12 : 12.5,
+                        height: 1.55,
+                      ),
                     ),
                   ),
                 if (reply.imageUrls.isNotEmpty) ...[
-                  if (reply.text.isNotEmpty) const SizedBox(height: 8),
+                  if (bodyText.isNotEmpty) const SizedBox(height: 8),
                   CommentImages(imageUrls: reply.imageUrls),
                 ],
+                if (reply.subReplies.isNotEmpty)
+                  for (final sub in reply.subReplies)
+                    _ReplyTile(reply: sub, nested: true),
               ],
             ),
           ),

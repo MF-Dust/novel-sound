@@ -1,5 +1,6 @@
 #include "common.h"
 #include "fanqie_login.h"
+#include "heic_decoder.h"
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -22,12 +23,13 @@ static GdkFilterReturn boss_key_x11_filter(GdkXEvent *gdk_xevent, GdkEvent *,
 struct FqappLinuxBridge {
   GtkWindow *window;
   FlMethodChannel *tts_channel, *session_channel, *player_channel,
-      *boss_key_channel, *fanqie_channel;
+      *boss_key_channel, *fanqie_channel, *heic_channel;
   FlEventChannel *tts_events, *session_events;
   FanqieLogin *fanqie = nullptr;
 
   std::shared_ptr<bool> alive = std::make_shared<bool>(true);
   std::unique_ptr<Tts> tts;
+  std::unique_ptr<HeicDecoder> heic;
   guint inhibit = 0;
   GDBusConnection *bus = nullptr;
   GDBusConnection *system_bus = nullptr;
@@ -804,6 +806,12 @@ FqappLinuxBridge *fqapp_linux_bridge_new(FlBinaryMessenger *m, GtkWindow *w) {
                 fanqie_login_call(
                     static_cast<FqappLinuxBridge *>(d)->fanqie, c);
               });
+  b->heic = make_heic_decoder();
+  b->heic_channel =
+      channel(m, "fqapp/heic_images", b,
+              [](FlMethodChannel *, FlMethodCall *c, gpointer d) {
+                static_cast<FqappLinuxBridge *>(d)->heic->call(c);
+              });
   b->info = g_dbus_node_info_new_for_xml(xml, nullptr);
   connect_buses(b);
   b->reconnect_timer = g_timeout_add_seconds(
@@ -821,7 +829,7 @@ void fqapp_linux_bridge_free(FqappLinuxBridge *b) {
     return;
   *b->alive = false;
   for (auto *c : {b->tts_channel, b->session_channel, b->player_channel,
-                  b->boss_key_channel, b->fanqie_channel})
+                  b->boss_key_channel, b->fanqie_channel, b->heic_channel})
     fl_method_channel_set_method_call_handler(c, nullptr, nullptr, nullptr);
   fanqie_login_free(b->fanqie);
   b->fanqie = nullptr;
@@ -830,6 +838,7 @@ void fqapp_linux_bridge_free(FqappLinuxBridge *b) {
     g_source_remove(b->reconnect_timer);
   if (b->logind_watch)
     g_bus_unwatch_name(b->logind_watch);
+  b->heic.reset();
   b->tts.reset();
   b->release();
   auto *app = gtk_window_get_application(b->window);
@@ -850,7 +859,7 @@ void fqapp_linux_bridge_free(FqappLinuxBridge *b) {
   g_clear_object(&b->system_bus);
   g_dbus_node_info_unref(b->info);
   for (auto *c : {b->tts_channel, b->session_channel, b->player_channel,
-                  b->boss_key_channel, b->fanqie_channel})
+                  b->boss_key_channel, b->fanqie_channel, b->heic_channel})
     g_object_unref(c);
   g_object_unref(b->tts_events);
   g_object_unref(b->session_events);

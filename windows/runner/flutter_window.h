@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "heic_image_channel.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -26,6 +27,7 @@ class FlutterWindow : public Win32Window {
 
  private:
   void RegisterBossKeyChannel();
+  void RegisterHeicImageChannel();
   void UnregisterBossKey();
 
   // The project to run.
@@ -35,6 +37,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       boss_key_channel_;
+  std::unique_ptr<heic_image::Channel> heic_image_channel_;
   bool boss_key_registered_ = false;
   int boss_key_id_ = 0x4651;
   UINT boss_key_modifiers_ = 0;

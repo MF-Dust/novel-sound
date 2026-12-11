@@ -251,24 +251,48 @@ fn handle_comment_replies<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a,
             ));
         }
 
-        // 官方 7.0.9.32 抓包（`POST /novel/commentapi/reply/list/{comment_id}/v1`）：
-        // 书评回复 `comment_source=501`、段评回复 `503`，`comment_type` 固定 2、
-        // `group_type` 固定 1、`count=20`，`business_param` 只有 `book_id` 与
-        // `need_count`。`comment_source` 是评论命名空间：用错空间时上游照样回 200，
-        // 但 `reply_list` 为空、`total=0`，界面就会把「回复 48」显示成「回复 0」。
+        // 官方 7.0.9.32 抓包（`POST /novel/commentapi/reply/list/{comment_id}/v1`）
+        // 记的是书评回复：`comment_source=501`、`comment_type=2`、`group_type=1`、
+        // `count=20`，`business_param` 只有 `book_id` 与 `need_count`。
+        //
+        // 上游按 `(comment_source, comment_type, group_type[, server_channel])`
+        // 四元组切分评论数据空间，错任何一个都不会报错：照样 HTTP 200 + `code=0`，
+        // 只是 `reply_list` 为空、`comment_list_info.total=0`，界面就把「回复 3」
+        // 显示成空白。段评回复需要 `comment_source=503`、`comment_type=1`、
+        // `group_type=1`、`server_channel=38`（以及可选的段落上下文）。
         let source = int_default(&params.get_str("comment_source"), 501);
-        let body = json!({
+        let comment_type = int_default(&params.get_str("comment_type"), 2);
+        let group_type = int_default(&params.get_str("group_type"), 1);
+        let mut body = json!({
             "business_param": {
                 "book_id": book_id,
                 "need_count": true,
             },
             "comment_id": comment_id,
             "comment_source": source,
-            "comment_type": 2,
+            "comment_type": comment_type,
             "count": int_default(&params.get_str("count"), 20).clamp(1, 50),
             "group_id": group_id,
-            "group_type": 1,
+            "group_type": group_type,
         });
+        if let Ok(channel) = params.get_str("server_channel").trim().parse::<i64>() {
+            body["server_channel"] = json!(channel);
+        }
+        let item_id = params.get_str("item_id");
+        if !item_id.is_empty() {
+            body["business_param"]["item_id"] = json!(item_id);
+        }
+        let item_version = params.get_str("item_version");
+        if !item_version.is_empty() {
+            body["business_param"]["item_version"] = json!(item_version);
+        }
+        if let Ok(para_index) = params.get_str("para_index").trim().parse::<i64>() {
+            body["business_param"]["para_index"] = json!(para_index);
+        }
+        let cursor = params.get_str("cursor");
+        if !cursor.is_empty() {
+            body["cursor"] = json!(cursor);
+        }
         let body = serde_json::to_vec(&body).map_err(|e| ApiError::Internal(e.to_string()))?;
 
         Upstream::new(ctx.up.clone())

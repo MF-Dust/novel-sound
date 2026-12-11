@@ -1,5 +1,9 @@
 part of '../reader_page.dart';
 
+/// 每本书上次成功拿到段评回复的命名空间组合下标，后续点击展开直接命中，
+/// 避免每次都发试探请求。
+final Map<String, int> _replyComboByBook = {};
+
 /// Paragraph ideas (段评) loading and the ideas sheet.
 extension _ReaderPageIdeas on _ReaderPageState {
   /// Loads the chapter's paragraph ideas. Decoration only: a failure leaves the
@@ -118,7 +122,11 @@ extension _ReaderPageIdeas on _ReaderPageState {
             ),
             // 回复按需展开（issue #95）。与段评正文同一套「注入即离线」
             // 约定：调用方自己提供数据时不接网络，也就不给可点的回复入口。
-            replyLoader: _ideasReplyLoader(),
+            replyLoader: _ideasReplyLoader(
+              chapter,
+              paraIndex: focusParaIndex,
+              ideaVersion: ideaSnapshot.itemVersion,
+            ),
           ),
         ),
       );
@@ -167,21 +175,79 @@ extension _ReaderPageIdeas on _ReaderPageState {
 
   /// Loads one comment's replies for the paragraph sheet.
   ///
-  /// Null when the caller injected its own comment data or when a chapter
-  /// cache was injected (both mark an offline caller), which keeps the reply
-  /// counter a plain read-only number for them.
-  Future<CommentReplyPage> Function(String commentId)? _ideasReplyLoader() {
+  /// Null when the caller injected a chapter cache (offline caller), which
+  /// keeps the reply counter a plain read-only number for them.
+  Future<CommentReplyPage> Function(String commentId)? _ideasReplyLoader(
+    Chapter chapter, {
+    int? paraIndex,
+    String ideaVersion = '',
+  }) {
     if (widget.chapterCache != null) {
       return null;
     }
     if (widget.bookId.isEmpty) return null;
-    return (commentId) => ApiClient.instance.commentReplies(
-      widget.bookId,
-      commentId,
-      groupId: widget.bookId,
-      // 段评在 503 命名空间，书评是 501；用错会拿到空列表。
-      commentSource: 503,
-    );
+    final book = widget.bookId;
+    final itemId = chapter.itemId;
+    final version = chapter.version.isNotEmpty ? chapter.version : ideaVersion;
+    return (commentId) async {
+      // 上游按 `(comment_source, comment_type, group_type[, server_channel])`
+      // 四元组切分评论数据空间：段评列表 (2, 1, 15, 38)、书评列表 (1, 2, 1, 7)，
+      // 回复接口沿用同一套标识。段评回复是 (503, 1, 1, 38) + itemId 组；
+      // 个别书籍落在书评命名空间 (501, 2, 1) + bookId 组，作为回退。
+      final attempts = <Future<CommentReplyPage> Function()>[
+        if (itemId.isNotEmpty)
+          () => ApiClient.instance.commentReplies(
+            book,
+            commentId,
+            groupId: itemId,
+            commentSource: 503,
+            commentType: 1,
+            groupType: 1,
+            serverChannel: 38,
+            itemId: itemId,
+            paraIndex: paraIndex,
+            itemVersion: version,
+          ),
+        () => ApiClient.instance.commentReplies(
+          book,
+          commentId,
+          groupId: book,
+          commentSource: 501,
+          commentType: 2,
+          groupType: 1,
+        ),
+      ];
+      final preferred = _replyComboByBook[book];
+      final order = <int>[
+        if (preferred != null && preferred < attempts.length) preferred,
+        for (var i = 0; i < attempts.length; i++)
+          if (i != preferred) i,
+      ];
+      CommentReplyPage? best;
+      Object? lastError;
+      StackTrace? lastStack;
+      var anySucceeded = false;
+      for (final i in order) {
+        try {
+          final page = await attempts[i]();
+          anySucceeded = true;
+          if (page.replies.isNotEmpty) {
+            _replyComboByBook[book] = i;
+            return page;
+          }
+          if (best == null || page.replies.length > best.replies.length) {
+            best = page;
+          }
+        } catch (error, stack) {
+          lastError = error;
+          lastStack = stack;
+        }
+      }
+      if (!anySucceeded && lastError != null) {
+        Error.throwWithStackTrace(lastError, lastStack!);
+      }
+      return best ?? CommentReplyPage.empty;
+    };
   }
 }
 

@@ -54,8 +54,7 @@ import '../widgets/audio/audio_subtitle_scroller.dart';
 import '../widgets/audio/voice_settings_sheet.dart';
 import '../widgets/reader/reader_listen_capsule.dart';
 import '../widgets/chapter_cache_sheet.dart';
-import '../widgets/comment_emoji.dart';
-import '../widgets/comment_images.dart';
+import '../widgets/detail/detail_comment_tile.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_sheet.dart';
 import 'detail_page.dart';
@@ -1323,12 +1322,18 @@ class _AudioPageState extends State<AudioPage> {
   /// Named for what it shows rather than the official page's 章评 label: the
   /// backend has no chapter-comment endpoint (see the 书评 action above).
   Future<void> _showBookReviews() async {
+    final offline = widget.sourceLoader != null || widget.playerFactory != null;
     await _showHomeStyleSheet<void>(
       (context) => _AudioCommentsSheet(
         bookId: c._bookId,
-        loader: widget.sourceLoader != null || widget.playerFactory != null
+        loader: offline ? null : ApiClient.instance.bookComments,
+        replyLoader: offline || c._bookId.isEmpty
             ? null
-            : ApiClient.instance.bookComments,
+            : (commentId) => ApiClient.instance.commentReplies(
+                c._bookId,
+                commentId,
+                groupId: c._bookId,
+              ),
       ),
     );
   }
@@ -1734,8 +1739,13 @@ class _AudioPageState extends State<AudioPage> {
 class _AudioCommentsSheet extends StatefulWidget {
   final String bookId;
   final Future<BookCommentPage> Function(String bookId, {int offset})? loader;
+  final ReviewReplyLoader? replyLoader;
 
-  const _AudioCommentsSheet({required this.bookId, this.loader});
+  const _AudioCommentsSheet({
+    required this.bookId,
+    this.loader,
+    this.replyLoader,
+  });
 
   @override
   State<_AudioCommentsSheet> createState() => _AudioCommentsSheetState();
@@ -1843,11 +1853,16 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
     return _commentList(palette, hasMore);
   }
 
-  Widget _commentList(HomePalette palette, bool hasMore) => ListView.builder(
+  Widget _commentList(HomePalette palette, bool hasMore) => ListView.separated(
     itemCount: _comments.length + (hasMore ? 1 : 0),
+    separatorBuilder: (context, index) => Divider(height: 1, color: palette.line),
     itemBuilder: (context, index) => index >= _comments.length
         ? _moreRow(palette)
-        : _commentTile(palette, _comments[index]),
+        : DetailCommentTile(
+            key: ValueKey('audio_review_${_comments[index].id}'),
+            comment: _comments[index],
+            replyLoader: widget.replyLoader,
+          ),
   );
 
   Widget _moreRow(HomePalette palette) => Padding(
@@ -1869,45 +1884,6 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
                 style: TextStyle(color: palette.accentText, fontSize: 13),
               ),
             ),
-    ),
-  );
-
-  Widget _commentTile(HomePalette palette, BookComment comment) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                comment.userName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: palette.ink,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            Text(
-              comment.relativeTime(),
-              style: TextStyle(color: palette.muted, fontSize: 11),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        if (comment.text.isNotEmpty)
-          CommentEmojiText(
-            text: comment.text,
-            style: TextStyle(color: palette.ink, fontSize: 13, height: 1.65),
-          ),
-        if (comment.imageUrls.isNotEmpty) ...[
-          if (comment.text.isNotEmpty) const SizedBox(height: 8),
-          CommentImages(imageUrls: comment.imageUrls),
-        ],
-      ],
     ),
   );
 }

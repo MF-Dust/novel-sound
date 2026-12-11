@@ -91,21 +91,32 @@ class BookComment {
   static BookComment? fromRaw(dynamic raw) {
     if (raw is! Map) return null;
     final text = _string(raw['text']);
-    final imageUrls = parseCommentImageUrls(raw['image_url']);
+    final imageUrls = parseCommentImageUrls(
+      raw['image_url'] ?? raw['image_data_list'] ?? raw['image_list'],
+    );
     if (text.isEmpty && imageUrls.isEmpty) return null;
     final user = raw['user_info'];
     final userMap = user is Map ? user : const {};
+    final avatar = _firstNonEmpty([
+      userMap['user_avatar'],
+      userMap['expand_user_avatar'],
+    ]);
+    final replyCount = _firstPositiveInt([
+      raw['reply_count'],
+      raw['reply_cnt'],
+      raw['sub_comment_count'],
+    ]);
     return BookComment(
       id: _string(raw['comment_id']),
       text: text,
       imageUrls: imageUrls,
       score: _int(raw['score']),
       diggCount: _int(raw['digg_count']),
-      replyCount: _int(raw['reply_count']),
+      replyCount: replyCount,
       readSeconds: _int(raw['read_duration']),
       createdAt: _timestamp(raw['create_timestamp']),
       userName: _string(userMap['user_name']),
-      userAvatar: _string(userMap['user_avatar']),
+      userAvatar: avatar,
       isAuthor: userMap['is_author'] == true,
     );
   }
@@ -249,13 +260,45 @@ BookComment? _paragraphComment(dynamic comment, dynamic stat) {
     text: text,
     imageUrls: imageUrls,
     diggCount: _int(statMap['digg_count']),
-    replyCount: _int(statMap['reply_count']),
+    replyCount: _replyCountOf(statMap, comment, commonMap),
     readSeconds: _int(statMap['read_duration']),
     createdAt: _timestamp(commonMap['create_timestamp']),
     userName: _string(baseMap['user_name']),
-    userAvatar: _string(baseMap['user_avatar']),
+    userAvatar: _firstNonEmpty([
+      baseMap['user_avatar'],
+      baseMap['expand_user_avatar'],
+      userMap['user_avatar'],
+    ]),
     isAuthor: tagMap['is_author'] == true,
   );
+}
+
+/// 回复数在几个地方出现过：段评放在 `comment.stat.reply_count`，书评列表放在
+/// 扁平字段，短剧用 `sub_comment_count`。取第一个非零值——同一个键优先，
+/// 避免上游把回复数搬到别的层级后整块评论都不显示回复入口。
+int _replyCountOf(Map statMap, Map commentMap, Map commonMap) =>
+    _firstPositiveInt([
+      statMap['reply_count'],
+      commentMap['reply_count'],
+      commonMap['reply_count'],
+      commentMap['reply_cnt'],
+      statMap['sub_comment_count'],
+    ]);
+
+int _firstPositiveInt(Iterable<dynamic> candidates) {
+  for (final value in candidates) {
+    final parsed = _int(value);
+    if (parsed > 0) return parsed;
+  }
+  return 0;
+}
+
+String _firstNonEmpty(Iterable<dynamic> candidates) {
+  for (final value in candidates) {
+    final text = _string(value);
+    if (text.isNotEmpty) return text;
+  }
+  return '';
 }
 
 /// The upstream cursor is a JSON string such as `{"offset":20}`; keep the

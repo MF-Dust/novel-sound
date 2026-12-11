@@ -1,11 +1,11 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/book_comment.dart';
 import '../../models/book_detail.dart';
-import '../../services/poster_cache.dart';
 import '../comment_emoji.dart';
+import '../comment_images.dart';
 import '../copyable_text.dart';
+import '../heif_image_provider.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
 
@@ -188,6 +188,10 @@ class _PreviewReview extends StatelessWidget {
                 ),
               ),
             ),
+          if (comment.imageUrls.isNotEmpty) ...[
+            if (comment.text.isNotEmpty) const SizedBox(height: 8),
+            CommentImages(imageUrls: comment.imageUrls),
+          ],
         ],
       ),
     );
@@ -213,12 +217,17 @@ class _PreviewReview extends StatelessWidget {
         dimension: 22,
         child: avatar.isEmpty
             ? fallback
-            : CachedNetworkImage(
-                cacheManager: PosterCache.instance,
-                imageUrl: avatar,
+            : Image(
+                image: cachedNetworkImageProvider(
+                  avatar,
+                  maxWidth: 44,
+                  maxHeight: 44,
+                ),
                 fit: BoxFit.cover,
-                memCacheWidth: 44,
-                errorWidget: (context, _, _) => fallback,
+                gaplessPlayback: true,
+                frameBuilder: (context, child, frame, _) =>
+                    frame == null ? fallback : child,
+                errorBuilder: (context, _, _) => fallback,
               ),
       ),
     );

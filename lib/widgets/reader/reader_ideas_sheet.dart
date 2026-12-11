@@ -9,6 +9,7 @@ import '../../models/comment_reply.dart';
 import '../../services/reader_preferences.dart';
 import '../comment_emoji.dart';
 import '../comment_images.dart';
+import '../heif_image_provider.dart';
 import '../home/home_design.dart';
 import 'reader_theme.dart';
 
@@ -302,6 +303,7 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
             return _moreFooter();
           }
           return _CommentRow(
+            key: ValueKey('reader_idea_${comments[index].id}'),
             comment: comments[index],
             textColor: _textColor,
             mutedColor: _mutedColor,
@@ -357,6 +359,7 @@ class _CommentRow extends StatefulWidget {
   final Future<CommentReplyPage> Function(String commentId)? replyLoader;
 
   const _CommentRow({
+    super.key,
     required this.comment,
     required this.textColor,
     required this.mutedColor,
@@ -371,6 +374,7 @@ class _CommentRowState extends State<_CommentRow> {
   CommentReplyPage? _replies;
   bool _loading = false;
   bool _failed = false;
+  bool _empty = false;
 
   BookComment get comment => widget.comment;
   Color get textColor => widget.textColor;
@@ -378,10 +382,22 @@ class _CommentRowState extends State<_CommentRow> {
 
   /// Zero-reply comments get no collapsible footer (issue #173); the official
   /// list only appends one when replies remain.
-  bool get _hasReplies => (_replies?.totalCount ?? comment.replyCount) > 0;
+  bool get _hasReplies =>
+      _replies != null || (!_empty && comment.replyCount > 0);
+
+  @override
+  void didUpdateWidget(_CommentRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.comment.id != widget.comment.id) {
+      _replies = null;
+      _loading = false;
+      _failed = false;
+      _empty = false;
+    }
+  }
 
   Future<void> _toggleReplies() async {
-    if (_loading) return;
+    if (_loading || _empty) return;
     // A second tap collapses; the page is kept so reopening is instant.
     if (_replies != null) {
       setState(() => _replies = null);
@@ -397,7 +413,13 @@ class _CommentRowState extends State<_CommentRow> {
       final page = await loader(comment.id);
       if (!mounted) return;
       setState(() {
-        _replies = page;
+        if (page.isEmpty) {
+          _replies = null;
+          _empty = true;
+        } else {
+          _replies = page;
+          _empty = false;
+        }
         _loading = false;
       });
     } catch (_) {
@@ -525,12 +547,23 @@ class _CommentRowState extends State<_CommentRow> {
                     mutedColor: mutedColor,
                   ),
                 ],
-                if (_failed) ...[
+                if (_empty) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '回复加载失败',
-                    key: ValueKey('reader_reply_error_${comment.id}'),
+                    '暂无回复',
                     style: TextStyle(color: mutedColor, fontSize: 12.5),
+                  ),
+                ],
+                if (_failed) ...[
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    key: ValueKey('reader_reply_error_${comment.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => unawaited(_toggleReplies()),
+                    child: Text(
+                      '回复加载失败，点击重试',
+                      style: TextStyle(color: mutedColor, fontSize: 12.5),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -632,25 +665,34 @@ class _ReplyTile extends StatelessWidget {
   final CommentReply reply;
   final Color textColor;
   final Color mutedColor;
+  final bool nested;
 
   const _ReplyTile({
     required this.reply,
     required this.textColor,
     required this.mutedColor,
+    this.nested = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final time = reply.relativeTime();
+    final bodyText = reply.replyToUserName.isNotEmpty
+        ? '回复 @${reply.replyToUserName}：${reply.text}'
+        : reply.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.only(
+        top: nested ? 3 : 4,
+        bottom: nested ? 2 : 4,
+        left: nested ? 12 : 0,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _IdeaAvatar(
             key: ValueKey('reader_reply_avatar_${reply.id}'),
             url: reply.userAvatar,
-            size: 22,
+            size: nested ? 18 : 22,
             mutedColor: mutedColor,
           ),
           const SizedBox(width: 8),
@@ -662,7 +704,7 @@ class _ReplyTile extends StatelessWidget {
                   text: TextSpan(
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 13.5,
+                      fontSize: nested ? 12.5 : 13.5,
                       height: 1.4,
                     ),
                     children: [
@@ -679,8 +721,11 @@ class _ReplyTile extends StatelessWidget {
                           style: TextStyle(color: mutedColor, fontSize: 11.5),
                         ),
                       // Image-only replies would otherwise leave a blank line.
-                      if (reply.text.isNotEmpty)
-                        ...commentEmojiSpans('\n${reply.text}', fontSize: 13.5),
+                      if (bodyText.isNotEmpty)
+                        ...commentEmojiSpans(
+                          '\n$bodyText',
+                          fontSize: nested ? 12.5 : 13.5,
+                        ),
                     ],
                   ),
                 ),
@@ -688,6 +733,14 @@ class _ReplyTile extends StatelessWidget {
                   const SizedBox(height: 6),
                   CommentImages(imageUrls: reply.imageUrls),
                 ],
+                if (reply.subReplies.isNotEmpty)
+                  for (final sub in reply.subReplies)
+                    _ReplyTile(
+                      reply: sub,
+                      textColor: textColor,
+                      mutedColor: mutedColor,
+                      nested: true,
+                    ),
               ],
             ),
           ),
@@ -716,25 +769,27 @@ class _IdeaAvatar extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => ClipOval(
-    child: SizedBox.square(
-      dimension: size,
-      child: url.isEmpty
-          ? _fallback()
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              // The upstream serves 144px avatars for small slots; decode once
-              // at the display size instead of keeping full-size surfaces
-              // alive for every row.
-              cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                  .round(),
-              gaplessPlayback: true,
-              filterQuality: FilterQuality.low,
-              frameBuilder: (context, child, frame, _) =>
-                  frame == null ? _fallback() : child,
-              errorBuilder: (context, _, _) => _fallback(),
-            ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final decodeSize = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: size,
+        child: url.isEmpty
+            ? _fallback()
+            : Image(
+                image: cachedNetworkImageProvider(
+                  url,
+                  maxWidth: decodeSize,
+                  maxHeight: decodeSize,
+                ),
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.low,
+                frameBuilder: (context, child, frame, _) =>
+                    frame == null ? _fallback() : child,
+                errorBuilder: (context, _, _) => _fallback(),
+              ),
+      ),
+    );
+  }
 }
