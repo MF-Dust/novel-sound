@@ -84,30 +84,14 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       );
     }
 
-    ChapterContent content;
-    AiChapterSnapshot? precomputedSnapshot;
-    TextReplacementResult? precomputedReplacement;
-    Map<int, List<(int, int)>>? precomputedDialogueRanges;
-
-    if (RustReaderBridge.isReady) {
-      final bundle = await RustReaderBridge.prepareChapter(
-        cacheText: text,
-        chapterTitle: chapter.title,
-        customSnapshot: snapshot,
-        computeAiSnapshot: aiEnabled,
-        computeDialogueRanges: wantDialogue,
-      );
-      if (bundle != null) {
-        content = bundle.source;
-        precomputedSnapshot = bundle.aiSnapshot;
-        precomputedReplacement = bundle.replacement;
-        precomputedDialogueRanges = bundle.dialogueRanges;
-      } else {
-        content = ChapterContent.fromCacheText(text);
-      }
-    } else {
-      content = ChapterContent.fromCacheText(text);
-    }
+    final bundle = await RustReaderBridge.prepareChapter(
+      cacheText: text,
+      chapterTitle: chapter.title,
+      customSnapshot: snapshot,
+      computeAiSnapshot: aiEnabled,
+      computeDialogueRanges: wantDialogue,
+    );
+    final content = bundle?.source ?? ChapterContent.fromCacheText(text);
 
     if (content.withoutLeadingTitle(chapter.title).isEmpty) {
       throw const ApiException('本章暂无可显示正文，可切换下一章或从目录选择其他章节');
@@ -123,11 +107,11 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       previewSourceStart: previewStart,
       previewSourceEnd: previewEnd,
       replacementEngine: widget.replacementEngine,
-      precomputedSnapshot: precomputedSnapshot,
-      precomputedCustomReplacement: precomputedReplacement,
+      precomputedSnapshot: bundle?.aiSnapshot,
+      precomputedCustomReplacement: bundle?.replacement,
     );
     final dialogueRanges = !view.composition.hasAiLayer
-        ? precomputedDialogueRanges
+        ? bundle?.dialogueRanges
         : null;
     return (
       content: content,
@@ -743,7 +727,10 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     return null;
   }
 
-  Future<String> _fetchChapter(Chapter chapter) async {
+  Future<String> _fetchChapter(Chapter chapter) async =>
+      (await _fetchChapterContent(chapter)).toCacheText();
+
+  Future<ChapterContent> _fetchChapterContent(Chapter chapter) async {
     final loader = widget.chapterLoader;
     final ChapterContent content;
     if (loader == null) {
@@ -769,7 +756,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     if (content.withoutLeadingTitle(chapter.title).isEmpty) {
       throw const ApiException('本章暂无可显示正文，可切换下一章或从目录选择其他章节');
     }
-    return content.toCacheText();
+    return content;
   }
 
   Future<void> _refreshCachedChapter(Chapter chapter) async {
@@ -792,12 +779,11 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   Future<void> _upgradeChapter(Chapter chapter) async {
     final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
     try {
-      final text = await _fetchChapter(chapter);
+      final content = await _fetchChapterContent(chapter);
       if (!mounted ||
           revision != (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
         return;
       }
-      final content = ChapterContent.fromCacheText(text);
       // This request only refreshes an existing cache, even if its memory
       // entry was evicted while fetching. Partial content cannot improve it.
       if (!content.illustrationsChecked) return;
@@ -811,7 +797,8 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
           revision != (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
         return;
       }
-      final update = _onChapterContentAvailable(chapter, text);
+      final text = content.toCacheText();
+      final update = _onChapterContentAvailable(chapter, text, content);
       // The callback publishes its raw cache revision synchronously before
       // awaiting conversion. A newer batch may supersede it during that await.
       final publishedRevision = _chapterCacheRevisions[chapter.itemId] ?? 0;
@@ -849,21 +836,19 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
   // Note: 批量补图与预取共享缓存版本，迟到旧结果不能覆盖新图文；见
   // .agents/notes/implemented/bug-fix/2026-09-10-reader-illustrations.md
-  Future<void> _onChapterContentAvailable(Chapter chapter, String text) async {
+  Future<void> _onChapterContentAvailable(
+    Chapter chapter,
+    String text,
+    ChapterContent content,
+  ) async {
     // A cache hit must not invalidate an in-flight signature refresh.
     if (!mounted || _chapterCache[chapter.itemId] == text) return;
-    _preparedLayoutCache.remove(chapter.itemId);
-    final fetched = RustReaderBridge.isReady
-        ? (await RustReaderBridge.parseChapterCache(text) ??
-              ChapterContent.fromCacheText(text))
-        : ChapterContent.fromCacheText(text);
-    if (!mounted || _chapterCache[chapter.itemId] == text) return;
     final cached = _chapterCache[chapter.itemId];
-    final previous = cached == null
-        ? null
-        : ChapterContent.fromCacheText(cached);
-    final content = fetched.preferCompleteCache(previous);
-    if (!identical(content, fetched)) return;
+    if (!content.illustrationsChecked && cached != null) {
+      final previous = ChapterContent.fromCacheText(cached);
+      if (!identical(content, content.preferCompleteCache(previous))) return;
+    }
+    _preparedLayoutCache.remove(chapter.itemId);
     _chapterCacheRevisions.update(
       chapter.itemId,
       (value) => value + 1,

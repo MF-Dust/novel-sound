@@ -94,11 +94,10 @@ fn validate_rule_structure(rule: &ReplacementRuleInput) -> Result<(), String> {
 /// Detects lookaround or backreference syntax unsupported by Rust `regex` so
 /// those patterns fall back cleanly to Dart `RegExp`.
 fn needs_dart_regex_fallback(pattern: &str) -> bool {
-    let mut chars = pattern.char_indices().peekable();
     let mut escaped = false;
     let mut in_char_class = false;
 
-    while let Some((idx, ch)) = chars.next() {
+    for (idx, ch) in pattern.char_indices() {
         if escaped {
             if !in_char_class && matches!(ch, '1'..='9') {
                 return true;
