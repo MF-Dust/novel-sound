@@ -200,15 +200,18 @@ class ChapterContent {
   factory ChapterContent.fromPlainText(
     String text, {
     bool illustrationsChecked = false,
-  }) => ChapterContent(
-    blocks: [for (final p in splitChapterParagraphs(text)) ChapterParagraph(p)],
-    legacyText: splitChapterParagraphs(text).join('\n'),
-    illustrationsChecked: illustrationsChecked,
-    paragraphIdsChecked: false,
-    // Plain text carries no markup, so nothing here has been examined for a
-    // timeline yet; a later illustrated fetch may still supply one.
-    timelineChecked: false,
-  );
+  }) {
+    final paragraphs = splitChapterParagraphs(text);
+    return ChapterContent(
+      blocks: [for (final paragraph in paragraphs) ChapterParagraph(paragraph)],
+      legacyText: paragraphs.join('\n'),
+      illustrationsChecked: illustrationsChecked,
+      paragraphIdsChecked: false,
+      // Plain text carries no markup, so nothing here has been examined for a
+      // timeline yet; a later illustrated fetch may still supply one.
+      timelineChecked: false,
+    );
+  }
 
   bool get isEmpty => blocks.isEmpty;
   bool get hasImages => blocks.any((block) => block is ChapterImage);

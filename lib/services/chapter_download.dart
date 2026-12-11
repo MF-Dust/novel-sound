@@ -6,7 +6,11 @@ import '../models/media_item.dart';
 import 'chapter_cache_store.dart';
 import 'chapter_text_formatter.dart';
 
-typedef _ChapterPrefetch = ({ChapterContent? content, Object? error});
+typedef _ChapterPrefetch = ({
+  ChapterContent? fetched,
+  ({String text, ChapterContent content})? cached,
+  Object? error,
+});
 
 /// Progress of one chapter batch, in the shape both surfaces render: the
 /// reader's cache panel and the detail page's download action.
@@ -60,7 +64,8 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
   final ChapterCache cache;
   final CachedBook book;
   final Future<String> Function(Chapter chapter) loader;
-  final void Function(Chapter chapter, String text)? onContentAvailable;
+  final void Function(Chapter chapter, String text, ChapterContent content)?
+  onContentAvailable;
 
   static const _maxPrefetchedChapters = 3;
 
@@ -116,12 +121,15 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
           chapterId: chapter.itemId,
         );
         if (!_alive(job)) return;
-        var previous = _readCachedChapter(cached, chapter.title);
+        final prefetchedCache = ahead.cached;
+        var previous = prefetchedCache != null && cached == prefetchedCache.text
+            ? prefetchedCache.content
+            : _readCachedChapter(cached, chapter.title);
 
         final ChapterContent content;
         final bool shouldWrite;
-        if (ahead.content != null) {
-          content = ahead.content!.preferCompleteCache(previous);
+        if (ahead.fetched case final fetched?) {
+          content = fetched.preferCompleteCache(previous);
           shouldWrite = !identical(content, previous);
         } else if (previous == null || previous.needsImageRefresh()) {
           // A prefetched cache hit no longer covers this chapter. Fetch again
@@ -141,19 +149,21 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
           content = previous;
           shouldWrite = false;
         }
-        final cachedText = content.toCacheText();
-        // Publish before queuing the disk write so older reader requests can
-        // no longer queue a stale write behind it.
-        onContentAvailable?.call(chapter, cachedText);
-        if (!_alive(job)) return;
-        if (shouldWrite || pin) {
-          await cache.write(
-            bookId: book.id,
-            chapterId: chapter.itemId,
-            title: chapter.title,
-            text: cachedText,
-            pinned: pin,
-          );
+        if (onContentAvailable != null || shouldWrite || pin) {
+          final cachedText = content.toCacheText();
+          // Publish before queuing the disk write so older reader requests can
+          // no longer queue a stale write behind it.
+          onContentAvailable?.call(chapter, cachedText, content);
+          if (!_alive(job)) return;
+          if (shouldWrite || pin) {
+            await cache.write(
+              bookId: book.id,
+              chapterId: chapter.itemId,
+              title: chapter.title,
+              text: cachedText,
+              pinned: pin,
+            );
+          }
         }
         if (!_alive(job)) return;
         completed++;
@@ -209,22 +219,24 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
 
   Future<_ChapterPrefetch> _prefetch(int job, Chapter chapter) async {
     try {
-      if (!_alive(job)) return (content: null, error: null);
+      if (!_alive(job)) return (fetched: null, cached: null, error: null);
       final cached = await cache.read(
         bookId: book.id,
         chapterId: chapter.itemId,
       );
-      if (!_alive(job)) return (content: null, error: null);
+      if (!_alive(job)) return (fetched: null, cached: null, error: null);
       final content = _readCachedChapter(cached, chapter.title);
+      final snapshot = cached == null || content == null
+          ? null
+          : (text: cached, content: content);
       if (content != null && !content.needsImageRefresh()) {
-        return (content: null, error: null);
+        return (fetched: null, cached: snapshot, error: null);
       }
       final fetched = await _fetch(chapter);
-      if (!_alive(job)) return (content: null, error: null);
-      return (content: fetched, error: null);
+      if (!_alive(job)) return (fetched: null, cached: null, error: null);
+      return (fetched: fetched, cached: snapshot, error: null);
     } catch (error) {
-      if (!_alive(job)) return (content: null, error: null);
-      return (content: null, error: error);
+      return (fetched: null, cached: null, error: _alive(job) ? error : null);
     }
   }
 

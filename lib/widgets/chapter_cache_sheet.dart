@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../models/media_item.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_download.dart';
+import '../services/chapter_text_formatter.dart';
 import '../services/reader_preferences.dart';
 import 'home/home_sheet.dart';
 import 'reader/settings/reader_settings_widgets.dart';
@@ -22,7 +23,8 @@ class ChapterCacheSheet extends StatefulWidget {
   final bool includeCurrentChapter;
   final ChapterCache cache;
   final Future<String> Function(Chapter) loader;
-  final void Function(Chapter chapter, String text)? onContentAvailable;
+  final void Function(Chapter chapter, String text, ChapterContent content)?
+  onContentAvailable;
 
   /// 听书页传入的「离线音频」区块。
   ///

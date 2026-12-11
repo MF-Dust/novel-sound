@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
+import 'package:fqapp/services/chapter_download.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
@@ -359,6 +360,40 @@ void main() {
   );
 
   test(
+    'ChapterDownload pins the cache read at commit after an update',
+    () async {
+      final cache = _CacheChangingAtCommit();
+      final download = ChapterDownload(
+        cache: cache,
+        book: CachedBook(
+          id: 'book',
+          title: 'Book',
+          chapters: [
+            Chapter(itemId: 'chapter', title: 'Chapter', volumeName: ''),
+          ],
+        ),
+        loader: (_) async =>
+            throw StateError('A complete cache should be reused'),
+        onContentAvailable: (_, text, content) {
+          expect(content.legacyText, 'Updated body');
+          expect(text, content.toCacheText());
+          expect(cache.pinnedText, isNull);
+        },
+      );
+      addTearDown(download.dispose);
+
+      await download.start(startIndex: 0, count: 1, pin: true);
+
+      expect(download.value.completed, 1);
+      expect(cache.reads, 2);
+      expect(
+        ChapterContent.fromCacheText(cache.pinnedText!).legacyText,
+        'Updated body',
+      );
+    },
+  );
+
+  test(
     'ChapterCacheStore enforces maxEntries/maxBytes and evicts LRU entries cleanly',
     () async {
       final dir = Directory.systemTemp.createTempSync('fqapp-cache-perf-');
@@ -425,6 +460,37 @@ void main() {
       expect(await store.read(bookId: 'book-1', chapterId: 'ch-5'), isNotNull);
     },
   );
+}
+
+class _CacheChangingAtCommit extends ChapterCacheStore {
+  int reads = 0;
+  String? pinnedText;
+
+  @override
+  Future<void> saveBook(CachedBook book) async {}
+
+  @override
+  Future<String?> read({
+    required String bookId,
+    required String chapterId,
+  }) async {
+    final body = reads++ == 0 ? 'Prefetched body' : 'Updated body';
+    return ChapterContent.fromPlainText(
+      body,
+      illustrationsChecked: true,
+    ).toCacheText();
+  }
+
+  @override
+  Future<void> write({
+    required String bookId,
+    required String chapterId,
+    required String title,
+    required String text,
+    bool pinned = false,
+  }) async {
+    if (pinned) pinnedText = text;
+  }
 }
 
 class _FakeSecureKeyProvider extends SecureKeyProvider {

@@ -604,6 +604,49 @@ class ReaderChapterLayout {
     );
   }
 
+  static double _measureBlocks(
+    List<_PreparedBlockInput> inputs,
+    List<ReaderContentBlock> blocks,
+    double top,
+    ReaderLayoutSpec spec, {
+    Stopwatch? stopwatch,
+    Duration frameBudget = Duration.zero,
+  }) {
+    while (blocks.length < inputs.length) {
+      final block = _measureInput(inputs[blocks.length], top, spec);
+      blocks.add(block);
+      if (block.lines.isNotEmpty) {
+        top += block.height + spec.paragraphSpacing;
+      }
+      if (stopwatch != null &&
+          blocks.length < inputs.length &&
+          stopwatch.elapsed >= frameBudget) {
+        break;
+      }
+    }
+    return top;
+  }
+
+  static ReaderChapterLayout _finishLayout(
+    _PreparedLayoutInputs prepared,
+    List<ReaderContentBlock> blocks,
+    double height,
+    ReaderLayoutSpec spec,
+    String title,
+    Map<int, List<(int, int)>>? precomputedDialogueRanges,
+  ) => ReaderChapterLayout._(
+    spec,
+    List.unmodifiable(blocks),
+    List.unmodifiable(_paginate(blocks, spec)),
+    prepared.textLength,
+    height,
+    List.unmodifiable(prepared.sourceBlocks),
+    prepared.sourceTextLength,
+    title,
+    prepared.bodyLegacyText,
+    precomputedDialogueRanges,
+  );
+
   factory ReaderChapterLayout({
     required String title,
     required ChapterContent content,
@@ -626,25 +669,13 @@ class ReaderChapterLayout {
       bubbleBuilder: bubbleBuilder,
     );
     final blocks = <ReaderContentBlock>[];
-    var top = 0.0;
-    for (final input in prepared.inputs) {
-      final block = _measureInput(input, top, spec);
-      blocks.add(block);
-      if (block.lines.isNotEmpty) {
-        top += block.height + spec.paragraphSpacing;
-      }
-    }
-    final pages = _paginate(blocks, spec);
-    return ReaderChapterLayout._(
+    final height = _measureBlocks(prepared.inputs, blocks, 0, spec);
+    return _finishLayout(
+      prepared,
+      blocks,
+      height,
       spec,
-      List.unmodifiable(blocks),
-      List.unmodifiable(pages),
-      prepared.textLength,
-      top,
-      List.unmodifiable(prepared.sourceBlocks),
-      prepared.sourceTextLength,
       title,
-      prepared.bodyLegacyText,
       precomputedDialogueRanges,
     );
   }
@@ -676,39 +707,33 @@ class ReaderChapterLayout {
       bubbleBuilder: bubbleBuilder,
     );
     final blocks = <ReaderContentBlock>[];
-    var top = 0.0;
+    var height = 0.0;
     final stopwatch = Stopwatch()..start();
-    final inputs = prepared.inputs;
-    for (var i = 0; i < inputs.length; i++) {
-      final block = _measureInput(inputs[i], top, spec);
-      blocks.add(block);
-      if (block.lines.isNotEmpty) {
-        top += block.height + spec.paragraphSpacing;
+    while (blocks.length < prepared.inputs.length) {
+      height = _measureBlocks(
+        prepared.inputs,
+        blocks,
+        height,
+        spec,
+        stopwatch: stopwatch,
+        frameBudget: frameBudget,
+      );
+      if (blocks.length == prepared.inputs.length) break;
+      await _yieldFrame();
+      if (isCancelled?.call() == true) {
+        throw const ReaderLayoutCancelledException();
       }
-      if (i + 1 < inputs.length && stopwatch.elapsed >= frameBudget) {
-        await _yieldFrame();
-        if (isCancelled?.call() == true) {
-          throw const ReaderLayoutCancelledException();
-        }
-        stopwatch
-          ..reset()
-          ..start();
-      }
+      stopwatch.reset();
     }
-    final pages = _paginate(blocks, spec);
     if (isCancelled?.call() == true) {
       throw const ReaderLayoutCancelledException();
     }
-    return ReaderChapterLayout._(
+    return _finishLayout(
+      prepared,
+      blocks,
+      height,
       spec,
-      List.unmodifiable(blocks),
-      List.unmodifiable(pages),
-      prepared.textLength,
-      top,
-      List.unmodifiable(prepared.sourceBlocks),
-      prepared.sourceTextLength,
       title,
-      prepared.bodyLegacyText,
       precomputedDialogueRanges,
     );
   }
