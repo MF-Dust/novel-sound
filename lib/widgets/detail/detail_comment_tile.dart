@@ -9,7 +9,6 @@ import '../comment_emoji.dart';
 import '../comment_reply_thread.dart';
 import '../comment_images.dart';
 import '../copyable_text.dart';
-import '../heif_image_provider.dart';
 import '../home/home_design.dart';
 import 'detail_sections.dart';
 
@@ -333,11 +332,11 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
   }
 
   /// 26dp reviewer avatar; falls back to a neutral person glyph.
-  Widget _avatar(HomePalette palette) => _CommentAvatar(
+  Widget _avatar(HomePalette palette) => CommentAvatar(
     url: widget.comment.userAvatar,
-    dimension: 26,
+    size: 26,
     decodeSize: 56,
-    backgroundColor: palette.soft,
+    background: palette.soft,
     iconColor: palette.muted,
     iconSize: 14,
   );
@@ -387,48 +386,4 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
       ),
     );
   }
-}
-
-class _CommentAvatar extends StatelessWidget {
-  final String url;
-  final double dimension;
-  final int decodeSize;
-  final Color backgroundColor;
-  final Color iconColor;
-  final double iconSize;
-
-  const _CommentAvatar({
-    required this.url,
-    required this.dimension,
-    required this.decodeSize,
-    required this.backgroundColor,
-    required this.iconColor,
-    required this.iconSize,
-  });
-
-  Widget _fallback() => ColoredBox(
-    color: backgroundColor,
-    child: Icon(LucideIcons.user, size: iconSize, color: iconColor),
-  );
-
-  @override
-  Widget build(BuildContext context) => ClipOval(
-    child: SizedBox.square(
-      dimension: dimension,
-      child: url.isEmpty
-          ? _fallback()
-          : Image(
-              image: cachedNetworkImageProvider(
-                url,
-                maxWidth: decodeSize,
-                maxHeight: decodeSize,
-              ),
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              frameBuilder: (context, child, frame, _) =>
-                  frame == null ? _fallback() : child,
-              errorBuilder: (context, _, _) => _fallback(),
-            ),
-    ),
-  );
 }

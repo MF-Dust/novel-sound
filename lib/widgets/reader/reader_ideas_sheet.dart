@@ -10,7 +10,6 @@ import '../../services/reader_preferences.dart';
 import '../comment_emoji.dart';
 import '../comment_reply_thread.dart';
 import '../comment_images.dart';
-import '../heif_image_provider.dart';
 import '../home/home_design.dart';
 import 'reader_theme.dart';
 
@@ -623,10 +622,13 @@ class _CommentRowState extends State<_CommentRow> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _IdeaAvatar(
+          CommentAvatar(
             url: comment.userAvatar,
             size: 32,
-            mutedColor: mutedColor,
+            background: mutedColor.withValues(alpha: 0.12),
+            iconColor: mutedColor,
+            iconSize: 32 * 0.56,
+            lowFilter: true,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -777,49 +779,6 @@ class _CommentRowState extends State<_CommentRow> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Round avatar shared by paragraph comments and their replies.
-class _IdeaAvatar extends StatelessWidget {
-  final String url;
-  final double size;
-  final Color mutedColor;
-
-  const _IdeaAvatar({
-    required this.url,
-    required this.size,
-    required this.mutedColor,
-  });
-
-  Widget _fallback() => ColoredBox(
-    color: mutedColor.withValues(alpha: 0.12),
-    child: Icon(LucideIcons.user, size: size * 0.56, color: mutedColor),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final decodeSize = (size * MediaQuery.devicePixelRatioOf(context)).round();
-    return ClipOval(
-      child: SizedBox.square(
-        dimension: size,
-        child: url.isEmpty
-            ? _fallback()
-            : Image(
-                image: cachedNetworkImageProvider(
-                  url,
-                  maxWidth: decodeSize,
-                  maxHeight: decodeSize,
-                ),
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.low,
-                frameBuilder: (context, child, frame, _) =>
-                    frame == null ? _fallback() : child,
-                errorBuilder: (context, _, _) => _fallback(),
-              ),
       ),
     );
   }

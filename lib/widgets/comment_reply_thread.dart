@@ -110,7 +110,7 @@ class _ReplyTile extends StatelessWidget {
     final size = nested ? 18.0 : 22.0;
 
     final avatar = detail
-        ? _Avatar(
+        ? CommentAvatar(
             url: reply.userAvatar,
             size: size,
             decodeSize: 48,
@@ -118,7 +118,7 @@ class _ReplyTile extends StatelessWidget {
             iconColor: muted,
             iconSize: nested ? 10 : 11,
           )
-        : _Avatar(
+        : CommentAvatar(
             key: ValueKey('reader_reply_avatar_${reply.id}'),
             url: reply.userAvatar,
             size: size,
@@ -229,7 +229,8 @@ class _ReplyTile extends StatelessWidget {
   }
 }
 
-class _Avatar extends StatelessWidget {
+/// Round network avatar with a person-glyph fallback.
+class CommentAvatar extends StatelessWidget {
   final String url;
   final double size;
 
@@ -240,7 +241,7 @@ class _Avatar extends StatelessWidget {
   final double iconSize;
   final bool lowFilter;
 
-  const _Avatar({
+  const CommentAvatar({
     super.key,
     required this.url,
     required this.size,
