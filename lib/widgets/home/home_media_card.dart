@@ -133,14 +133,17 @@ class _CoverArtwork extends CustomPainter {
     final top = size.height * 0.09;
     final limit = top + size.height * 0.74;
     var y = top;
-    for (final char in item.title.characters.take(8)) {
-      if (y + titleSize * 1.2 > limit) break;
-      final glyph = TextPainter(
-        text: TextSpan(text: char, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      glyph.paint(canvas, Offset(left, y));
-      y += titleSize * 1.2;
+    final glyph = TextPainter(textDirection: TextDirection.ltr);
+    try {
+      for (final char in item.title.characters.take(8)) {
+        if (y + titleSize * 1.2 > limit) break;
+        glyph.text = TextSpan(text: char, style: style);
+        glyph.layout();
+        glyph.paint(canvas, Offset(left, y));
+        y += titleSize * 1.2;
+      }
+    } finally {
+      glyph.dispose();
     }
 
     final scrim = Rect.fromLTWH(

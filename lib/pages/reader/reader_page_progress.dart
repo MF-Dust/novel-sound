@@ -3,7 +3,7 @@ part of '../reader_page.dart';
 /// Paging layout, scroll/progress persistence, chapter turns and e-ink refresh
 /// bookkeeping.
 extension _ReaderPageProgress on _ReaderPageState {
-  ReaderChapterLayout _prepareLayout(BoxConstraints constraints) {
+  ReaderChapterLayout? _prepareLayout(BoxConstraints constraints) {
     final spec = ReaderLayoutSpec(
       viewport: constraints.biggest,
       textScaler: MediaQuery.textScalerOf(context),
@@ -19,6 +19,9 @@ extension _ReaderPageProgress on _ReaderPageState {
         _layoutUnderlineRevision == _underlineRevision &&
         _layoutBubblesVisible == _preferences.showParagraphBubbles &&
         _layoutDisplayRevision == _aiRevision) {
+      _foregroundLayoutTimer?.cancel();
+      _foregroundLayoutKey = null;
+      _foregroundLayout = null;
       return _chapterLayout!;
     }
     // Reuse the measured text layout only when nothing that feeds it changed.
@@ -57,36 +60,35 @@ extension _ReaderPageProgress on _ReaderPageState {
         prebuiltLayout = cachedEntry.layout;
       }
     }
-    var layout = reusable
-        ? _chapterLayout!
-        : prebuiltLayout ??
-              ReaderChapterLayout(
-                title: _chapter.title,
-                content: _chapterContent,
-                replacement: _replacement,
-                spec: spec,
-                paragraphBubbles: bubblesVisible
-                    ? _ideas.bubbleCounts
-                    : const {},
-                paragraphBubbleVariants: bubblesVisible
-                    ? _ideas.bubbleVariants
-                    : const {},
-                underlinedParagraphs: _underlines,
-                bubbleBuilder: bubblesVisible
-                    ? (paraIndex, count, variant) => _buildParagraphBubble(
-                        paraIndex,
-                        count,
-                        variant,
-                        sourceChapter: layoutChapter,
-                        sourceIdeas: layoutIdeas,
-                      )
-                    : null,
-                precomputedDialogueRanges:
-                    _currentAiView?.composition.hasAiLayer == true
-                    ? null
-                    : _chapterDialogueRanges,
-              );
-    if (!reusable && prebuiltLayout == null && _content.isNotEmpty) {
+    final key = (
+      _loadGeneration,
+      layoutChapter.itemId,
+      _chapterContent,
+      _replacement,
+      spec,
+      _ideasRevision,
+      _underlineRevision,
+      bubblesVisible,
+      _aiRevision,
+      _chapterDialogueRanges,
+    );
+    final measured = _foregroundLayout;
+    final readyLayout = measured?.key == key ? measured?.layout : null;
+    if (!reusable && prebuiltLayout == null && readyLayout == null) {
+      _requestForegroundLayout(
+        key: key,
+        chapter: layoutChapter,
+        spec: spec,
+        ideas: layoutIdeas,
+        bubblesVisible: bubblesVisible,
+      );
+      return _chapterLayout;
+    }
+    _foregroundLayoutTimer?.cancel();
+    _foregroundLayoutKey = null;
+    _foregroundLayout = null;
+    var layout = reusable ? _chapterLayout! : prebuiltLayout ?? readyLayout!;
+    if (readyLayout != null && prebuiltLayout == null && _content.isNotEmpty) {
       _rememberPreparedLayout(
         layoutChapter.itemId,
         _PreparedChapterEntry(
@@ -188,6 +190,70 @@ extension _ReaderPageProgress on _ReaderPageState {
       unawaited(_persistProgress());
     });
     return layout;
+  }
+
+  void _requestForegroundLayout({
+    required Object key,
+    required Chapter chapter,
+    required ReaderLayoutSpec spec,
+    required ChapterIdeas ideas,
+    required bool bubblesVisible,
+  }) {
+    if (_foregroundLayoutKey == key) return;
+    _foregroundLayoutTimer?.cancel();
+    _foregroundLayoutKey = key;
+    _foregroundLayout = null;
+    final generation = _loadGeneration;
+    final content = _chapterContent;
+    final replacement = _replacement;
+    final underlines = _underlines;
+    final dialogueRanges = _currentAiView?.composition.hasAiLayer == true
+        ? null
+        : _chapterDialogueRanges;
+    bool cancelled() =>
+        !mounted ||
+        _foregroundLayoutKey != key ||
+        generation != _loadGeneration ||
+        !identical(content, _chapterContent) ||
+        !identical(replacement, _replacement);
+    final resizing = _chapterLayout != null && _chapterLayout!.spec != spec;
+    _foregroundLayoutTimer = Timer(
+      resizing ? const Duration(milliseconds: 75) : Duration.zero,
+      () async {
+        if (cancelled()) return;
+        try {
+          final layout = await ReaderChapterLayout.buildAsync(
+            title: chapter.title,
+            content: content,
+            replacement: replacement,
+            spec: spec,
+            paragraphBubbles: bubblesVisible ? ideas.bubbleCounts : const {},
+            paragraphBubbleVariants: bubblesVisible
+                ? ideas.bubbleVariants
+                : const {},
+            underlinedParagraphs: underlines,
+            bubbleBuilder: bubblesVisible
+                ? (paraIndex, count, variant) => _buildParagraphBubble(
+                    paraIndex,
+                    count,
+                    variant,
+                    sourceChapter: chapter,
+                    sourceIdeas: ideas,
+                  )
+                : null,
+            precomputedDialogueRanges: dialogueRanges,
+            isCancelled: cancelled,
+          );
+          if (cancelled()) return;
+          _setState(() => _foregroundLayout = (key: key, layout: layout));
+        } on ReaderLayoutCancelledException {
+          return;
+        } catch (error) {
+          if (cancelled()) return;
+          _setState(() => _error = '$error');
+        }
+      },
+    );
   }
 
   void _syncControlsFraction() {

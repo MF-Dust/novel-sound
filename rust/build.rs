@@ -22,6 +22,9 @@ fn main() {
         .define("CBC", "0")
         .define("CTR", "0")
         .define("ECB", "1");
+    if std::env::var("PROFILE").as_deref() == Ok("release") {
+        build.opt_level(3);
+    }
     for source in sources {
         let path = format!("../native/{source}");
         println!("cargo:rerun-if-changed={path}");

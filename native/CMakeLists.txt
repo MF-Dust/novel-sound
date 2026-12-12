@@ -19,7 +19,8 @@ set_target_properties(sp_crypto_core PROPERTIES
     C_VISIBILITY_PRESET hidden
 )
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(sp_crypto_core PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(sp_crypto_core PRIVATE -Wall -Wextra -Wpedantic
+        $<$<CONFIG:Release>:-O3>)
 endif()
 
 # WSOLA 时伸缩（FFmpeg af_atempo.c 的移植，LGPL-2.1-or-later）。
@@ -40,7 +41,8 @@ set_target_properties(sp_audio_tempo PROPERTIES
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     # 本仓库自己的移植代码按全告警级别把控；kissfft 是原样 vendored 的第三方
     # 源码，只放宽它自带的一处有符号比较告警。
-    target_compile_options(sp_audio_tempo PRIVATE -Wall -Wextra -Wpedantic -Wno-sign-compare)
+    target_compile_options(sp_audio_tempo PRIVATE -Wall -Wextra -Wpedantic -Wno-sign-compare
+        $<$<CONFIG:Release>:-O3>)
 endif()
 
 if(ANDROID)

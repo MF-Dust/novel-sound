@@ -2,12 +2,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/models/audio_extra.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_download.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
+import 'package:fqapp/services/encrypted_hive.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
+import 'package:fqapp/widgets/audio/audio_subtitle_scroller.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:fqapp/widgets/reader/reader_controls.dart';
 import 'package:fqapp/widgets/reader/reader_joined_scroll.dart';
@@ -17,6 +20,44 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('subtitle ticks reuse rows until a cue changes', (tester) async {
+    const track = SubtitleTrack([
+      SubtitleCue(startMs: 0, text: '第一句'),
+      SubtitleCue(startMs: 1000, text: '第二句'),
+      SubtitleCue(startMs: 2000, text: '第三句'),
+    ]);
+    const current = Key('audio-subtitle-current');
+    Widget player(int positionMs) => MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: 280,
+          height: 110,
+          child: AudioSubtitleScroller(
+            track: track,
+            position: Duration(milliseconds: positionMs),
+            viewportHeight: 110,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(player(0));
+    final firstRow = tester.widget<Text>(find.byKey(current));
+    expect(firstRow.data, '第一句');
+    await tester.pumpWidget(player(200));
+    expect(tester.widget<Text>(find.byKey(current)), same(firstRow));
+
+    await tester.pumpWidget(player(1000));
+    final secondRow = tester.widget<Text>(find.byKey(current));
+    expect(secondRow.data, '第二句');
+    final before = tester.getTopLeft(find.byKey(current));
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(tester.widget<Text>(find.byKey(current)), same(secondRow));
+    expect(tester.getTopLeft(find.byKey(current)).dy, lessThan(before.dy));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'ReaderControls fractionListenable updates progress without rebuilding dock actions',
@@ -458,6 +499,74 @@ void main() {
         pinned: true,
       );
       expect(await store.read(bookId: 'book-1', chapterId: 'ch-5'), isNotNull);
+    },
+  );
+
+  test(
+    'legacy chapters migrate to a lazy cache and recover an interrupted write',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'fqapp-cache-migration-',
+      );
+      Hive.init(dir.path);
+      addTearDown(() async {
+        await Hive.close();
+        await dir.delete(recursive: true);
+      });
+      final keys = _FakeSecureKeyProvider();
+      const bodyName = 'chapter_cache_v1';
+      const catalogName = 'chapter_cache_catalog_v1';
+      const chapterKey = 'chapter:["novel","c1"]';
+      const original = '旧正文';
+      final legacy = await EncryptedHive.openBox<dynamic>(
+        Hive,
+        bodyName,
+        keys: keys,
+      );
+      await legacy.put(chapterKey, {
+        'bookId': 'novel',
+        'chapterId': 'c1',
+        'title': '第一章',
+        'text': original,
+        'pinned': true,
+      });
+      await legacy.close();
+
+      var store = ChapterCacheStore(keys: keys, maxEntries: 1);
+      expect((await store.stats()).byteCount, 9);
+      expect((await store.cachedBook('novel'))?.chapters.single.title, '第一章');
+      final encryptedBody = EncryptedHive.encryptedBoxName(bodyName);
+      expect(Hive.lazyBox<dynamic>(encryptedBody).lazy, isTrue);
+      await Hive.close();
+
+      store = ChapterCacheStore(keys: keys, maxEntries: 1);
+      expect(await store.cachedChapterIds('novel'), {'c1'});
+      expect(Hive.isBoxOpen(encryptedBody), isFalse);
+      expect(await store.read(bookId: 'novel', chapterId: 'c1'), original);
+      final catalog = Hive.box<dynamic>(
+        EncryptedHive.encryptedBoxName(catalogName),
+      );
+      final body = Hive.lazyBox<dynamic>(encryptedBody);
+      await catalog.put('_pending_chapter_keys', [chapterKey]);
+      await body.put(chapterKey, {
+        'bookId': 'novel',
+        'chapterId': 'c1',
+        'title': '第一章',
+        'text': '更新后的正文',
+        'pinned': true,
+      });
+      await Hive.close();
+
+      store = ChapterCacheStore(keys: keys, maxEntries: 1);
+      expect((await store.stats()).byteCount, 18);
+      for (final id in ['c2', 'c3']) {
+        await store.write(bookId: 'other', chapterId: id, title: id, text: id);
+      }
+      expect(await store.cachedChapterIds('novel'), {'c1'});
+      expect(await store.cachedChapterIds('other'), {'c3'});
+      await store.clear(bookId: 'novel');
+      expect(await store.read(bookId: 'novel', chapterId: 'c1'), isNull);
+      expect((await store.stats()).bookCount, 1);
     },
   );
 }
