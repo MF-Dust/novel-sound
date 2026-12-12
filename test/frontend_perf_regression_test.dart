@@ -57,6 +57,19 @@ void main() {
     ];
     final index = ChapterDirectoryIndex.of(chapters)..ensureVolumeMeta();
     expect(index.grouped, isTrue);
+    List<int> exact(String query) => index.filter(
+      query: query,
+      matchExactOrdinalOnly: true,
+      reversed: true,
+    );
+    expect(exact('012'), [11]);
+    expect(exact('60'), [59]);
+    expect(exact('0'), isEmpty);
+    expect(exact('61'), isEmpty);
+    final unknown = ChapterDirectoryIndex.of([
+      Chapter(itemId: 'a', title: '1', volumeName: '', hasKnownIndex: false),
+    ]);
+    expect(unknown.filter(query: '1', matchExactOrdinalOnly: true), isEmpty);
     expect(index.volumeCounts['第一卷'], 30);
     expect(index.volumeCounts['第二卷'], 30);
 

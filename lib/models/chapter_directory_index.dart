@@ -110,8 +110,12 @@ class ChapterDirectoryIndex {
     final exactOrdinal = matchExactOrdinalOnly
         ? int.tryParse(normalized)
         : null;
-    final checkOrdinalSub =
-        matchOrdinalSubstring && isAsciiDigits(normalized);
+    if (exactOrdinal != null) {
+      if (exactOrdinal < 1 || exactOrdinal > n) return [];
+      final i = exactOrdinal - 1;
+      return chapters[i].hasKnownIndex ? [i] : [];
+    }
+    final checkOrdinalSub = matchOrdinalSubstring && isAsciiDigits(normalized);
     final titles = caseInsensitive ? titlesLower : null;
     final volumes = includeVolume && caseInsensitive ? volumesLower : null;
 
@@ -120,12 +124,6 @@ class ChapterDirectoryIndex {
     final step = reversed ? -1 : 1;
     for (var i = start; i >= 0 && i < n; i += step) {
       final chapter = chapters[i];
-      if (exactOrdinal != null) {
-        if (chapter.hasKnownIndex && i + 1 == exactOrdinal) {
-          out.add(i);
-        }
-        continue;
-      }
       final titleMatch = titles != null
           ? titles[i].contains(normalized)
           : chapter.title.contains(normalized);
