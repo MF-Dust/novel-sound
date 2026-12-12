@@ -126,6 +126,7 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
     required this.directoryLoader,
     required this.chapterLoader,
     required this.sink,
+    this.cachedChapters = const [],
     this.timeout = const Duration(seconds: 30),
   }) : super(const BookTxtExportState());
 
@@ -135,6 +136,7 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
 
   final Future<String> Function(Chapter chapter) chapterLoader;
   final TxtSink sink;
+  final List<Chapter> cachedChapters;
   final Duration timeout;
 
   int _job = 0;
@@ -147,14 +149,16 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
     final job = ++_job;
     value = const BookTxtExportState(running: true);
 
-    final List<Chapter> chapters;
+    List<Chapter> chapters;
     try {
       chapters = await directoryLoader(bookId).timeout(timeout);
     } catch (_) {
-      if (_alive(job)) {
+      if (!_alive(job)) return;
+      if (cachedChapters.isEmpty) {
         value = const BookTxtExportState(message: '导出失败：目录获取失败，请检查网络后重试');
+        return;
       }
-      return;
+      chapters = cachedChapters;
     }
     if (!_alive(job)) return;
     if (chapters.isEmpty) {

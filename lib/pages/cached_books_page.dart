@@ -153,6 +153,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     }
     late final BookTxtExport export;
     export = BookTxtExport(
+      cachedChapters: book.chapters,
       directoryLoader: shuqiId == null
           ? _loadExportDirectory
           : (_) => loadShuqiDirectory(shuqiId),
