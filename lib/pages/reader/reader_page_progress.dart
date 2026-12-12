@@ -12,7 +12,6 @@ extension _ReaderPageProgress on _ReaderPageState {
           ? 'Home Serif'
           : _fontFamily ?? Theme.of(context).textTheme.bodyLarge?.fontFamily,
     );
-    _lastLayoutSpec = spec;
     if (_chapterLayout?.spec == spec &&
         _layoutMode == _preferences.pageMode &&
         _layoutIdeasRevision == _ideasRevision &&
@@ -174,10 +173,10 @@ extension _ReaderPageProgress on _ReaderPageState {
     final generation = _loadGeneration;
     // Layout and restoration must both finish before a new snapshot may save.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          generation != _loadGeneration ||
-          revision != _layoutRevision ||
-          !identical(layout, _chapterLayout)) {
+      if (!mounted || generation != _loadGeneration) return;
+      // Joined scrolling already loads both neighbors from its viewport.
+      if (initialRestore && !_joined) unawaited(_prefetchAround(_index));
+      if (revision != _layoutRevision || !identical(layout, _chapterLayout)) {
         return;
       }
       if (!_paged && !joinedAnchor) {

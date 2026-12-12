@@ -670,7 +670,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       if (replacement.error != null) {
         _showMessage('本章替换失败，已显示原文：${replacement.error}');
       }
-      unawaited(_prefetchAround(_index));
       unawaited(_loadIdeas(chapter, generation));
       unawaited(_loadUnderlines());
       if (!loaded.fetched && content.needsRefresh()) {
@@ -1019,7 +1018,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
   Future<void> _prefetchAround(int index) async {
     final generation = _loadGeneration;
-    final spec = _lastLayoutSpec ?? _chapterLayout?.spec;
     final nearby = <Chapter>[
       if (index > 0) widget.chapters[index - 1],
       if (index + 1 < widget.chapters.length) widget.chapters[index + 1],
@@ -1029,7 +1027,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         try {
           final loaded = await _chapterText(chapter);
           if (!mounted || generation != _loadGeneration) return;
-          final currentSpec = spec ?? _lastLayoutSpec ?? _chapterLayout?.spec;
+          final currentSpec = _chapterLayout?.spec;
           if (currentSpec == null) return;
           final bubblesVisible = _preferences.showParagraphBubbles;
           final (ideas, marks) = _cachedDecorations(chapter);
@@ -1041,7 +1039,10 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
             underlines: marks?.ids ?? const {},
             bubblesVisible: bubblesVisible,
             isCurrentChapter: false,
-            isCancelled: () => !mounted || generation != _loadGeneration,
+            isCancelled: () =>
+                !mounted ||
+                generation != _loadGeneration ||
+                currentSpec != _chapterLayout?.spec,
           );
         } catch (_) {
           // Prefetch is opportunistic; the foreground load still reports a
