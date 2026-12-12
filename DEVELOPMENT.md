@@ -33,6 +33,8 @@
 
 Android WebView 由用户本人完成官方手机号登录和人机验证。Cookie 保存在本应用私有 WebView 存储中，关闭窗口时 flush，只有显式“退出网页登录”才清除 Cookie 与网页存储；上游仍可使会话过期。交给 Rust 的会话副本只在内存和 `ApiClient._get` 的 POST 请求体中使用，不写进采集或备份。原生登录界面跟随应用主题，仅点击发送/获取验证码或重新发送按钮后尝试一次缩放适配；输入框获得焦点时取消尚未执行的自动适配，验证容器和键盘布局变化不触发缩放，提供手动“适应全页”和双指缩放；只读取按钮文字与布局尺寸，不读取输入框、验证答案或跨域 iframe 内容。
 
+番茄账号页另有**站内短信登录**：`POST /passport/mobile/send_code/v1/` 与 `/passport/mobile/sms_login/`（4 位验证码，`mobile`/`code` 走官方 `encryptWithXor` = 逐字节异或 `0x05` 转小写 hex，`mix_mode=1`，发码另带 `type`/`unbind_exist`/`auto_read`）。会话从响应 `Set-Cookie` 的 `sessionid` 系列取，写进平台安全存储（`fqapp_fanqie_login_cookie_v1`，不进备份、日志与采集），重启后自动恢复，退出登录一并清除；网页登录成功会接管身份并清掉这份。上游 host 未取证（官方 `th1.d.a` 只拼路径），后端按 fqnovel 账号域→`security.snssdk.com`→`api.snssdk.com` 顺序试，命中哪个在响应里回报。验证码内容与手机号不写日志。
+
 固定白名单覆盖历史、书架、进度、文件夹、置顶与标签，仍只调用已确认的读取接口。采集保留响应 JSON 原始字段并移除凭证，结果分卷存入 Android 私有目录 `files/fanqie-library-captures/`。清单 `fqapp.fanqie-library-capture` v2 的 `sources` 为索引，`parts` 为原始分卷；支持读取最近一次、续取公开详情和系统选择器导出 ZIP，兼容 v1 单文件。采集本身不写入书架，解析预览后才合并。
 
 小说按章节 ID 对照目录恢复续读位置，保留较新的本机进度；未确认的段内偏移不转换为本地文字偏移。采集数量不等于书籍数量或全部云端数据；失败、取消、分页未完成和目录暂不可用均分别保留。协议证据与私人采集放在本地 `.agents/research/fanqie-history-20261018/`，不随源码分发。
@@ -820,6 +822,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 | GET | `/api/v1/fonts/{font_size}` | 官方按当前字号回的 `FontData`（`data.fontSize`） |
 | POST | `/api/v1/account/fanqie/profile` | 账号资料与会员状态。body `{cookie, resource: info\|vip\|user, device_id?}`，cookie 只进请求体；`info` 回 `{balance, ticket}`，`vip` 回 `{isVip, updateTime, vipPriceInfo}`，`user` 回 `{user_name, user_avatar, expand_user_avatar}`；响应一律 `no-store` |
 | POST | `/api/v1/account/fanqie/comment` | 登录态评论互动。body `{cookie, action: like_comment\|like_reply\|add_comment\|add_reply\|del_comment, device_id?, ...}`，cookie 只进请求体，响应 `no-store`。数据空间按 `(comment_source, comment_type, group_type)` 四元组切分：发表书评 `(1, 2, 1)`、发表段评 `(2, 1, 15)`（`group_type=15` 必须同时带 `book_id`/`item_id`/`item_version`/`para_index`，缺一上游空回）、回复书评 `(501, 2, 1)`、回复段评 `(503, 1, 1)`。错元组不报错，只回空列表 |
+| POST | `/api/v1/account/fanqie/login` | 站内手机号登录。body `{action: send_code\|sms_login, mobile, code?, captcha?, code_type?, check_register?, register?, device_id?}`；手机号与验证码按官方 `encryptWithXor` 编码（UTF-8 每字节 `^0x05` → 小写 hex），成功由 `Set-Cookie` 里的 `sessionid`/`sessionid_ss`/`sid_tt` 判定，返回体带 `cookie` 与上游原文；凭据只进 POST 体，响应 `no-store` |
 | GET | `/api/v1/booklists?genre=&page_index=&page_count=` | 官方书单（`data.bookList[]`、`data.totalCount`）；`page_count` 上限 50 |
 | GET | `/api/v1/books/{id}/fan-rank?rank_type=&offset=&count=` | 某本书的粉丝榜／人气榜列表（`data.userList[]`）；`book_id` 必填，`count` 上限 50。**上游当前恒回 `101003`**（同书的 `/fan-rank/tabs` 正常），响应原样透传，不伪装成空榜单 |
 | GET | `/api/v1/books/{id}/fan-rank/tabs?rank_type=&is_previous=` | 同一本书的榜单页签（`data.tabInfo[]`） |

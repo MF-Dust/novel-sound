@@ -139,6 +139,45 @@ pub(crate) enum RequestFailure {
     Upstream,
 }
 
+/// 常量：会话 cookie 的键名（网页登录与站内登录都认这几个）。
+pub(crate) const SESSION_COOKIE_KEYS: [&str; 3] = ["sessionid", "sessionid_ss", "sid_tt"];
+
+/// 从 `Set-Cookie` 响应头拼出一条可直接回传的 Cookie 头。
+///
+/// 只保留 `name=value`，丢掉 Path/HttpOnly 等属性；同名键以后出现的值为准
+/// （passport 会在续期时重发 `sessionid`）。
+pub(crate) fn collect_cookies(headers: &[(String, String)]) -> String {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for (name, value) in headers {
+        if !name.eq_ignore_ascii_case("set-cookie") {
+            continue;
+        }
+        let Some((key, rest)) = value.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        let Some(value) = rest.split(';').next().map(str::trim) else {
+            continue;
+        };
+        if key.is_empty()
+            || value.is_empty()
+            || key.len() > 64
+            || !key.bytes().all(|b| b.is_ascii_graphic() && b != b'=')
+        {
+            continue;
+        }
+        match pairs.iter_mut().find(|(existing, _)| existing == key) {
+            Some(slot) => slot.1 = value.to_string(),
+            None => pairs.push((key.to_string(), value.to_string())),
+        }
+    }
+    pairs
+        .into_iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<String>>()
+        .join("; ")
+}
+
 /// Issues one signed, cookie-bearing account request.
 ///
 /// Separate no-redirect transport (shared process-wide: never forward an
@@ -167,7 +206,11 @@ pub(crate) async fn signed_request(
         cookie.len(),
         cookie_keys.join(",")
     );
-    headers.push(("Cookie".into(), cookie.to_owned()));
+    // 登录请求不带 cookie（还没有登录态）：空串表示不附加 Cookie 头，
+    // 传输、上限与错误处理仍与其它账号请求完全一致。
+    if !cookie.is_empty() {
+        headers.push(("Cookie".into(), cookie.to_owned()));
+    }
     headers.push((
         "User-Agent".into(),
         fqapi_upstream::upstream::client::DEFAULT_USER_AGENT.into(),

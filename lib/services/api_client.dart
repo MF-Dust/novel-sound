@@ -166,6 +166,41 @@ class ApiClient {
     return _decodeAsync(response);
   }
 
+  /// 站内手机号登录（发码 / 验证码登录）。
+  ///
+  /// 和后端其它账号接口一样走 POST：手机号与验证码只进请求体，不进 URL 与
+  /// 日志。返回体原样透传，`success` 与 `cookie` 由 Rust 侧判定。
+  Future<Map<String, dynamic>> fanqieLogin({
+    required String action,
+    required String mobile,
+    String code = '',
+    String captcha = '',
+    int? codeType,
+    int? checkRegister,
+    bool? register,
+    String? deviceId,
+  }) async {
+    final response = await _get(
+      '$_base/api/v1/account/fanqie/login',
+      method: 'POST',
+      body: Uint8List.fromList(
+        utf8.encode(
+          jsonEncode({
+            'action': action,
+            'mobile': mobile,
+            if (code.isNotEmpty) 'code': code,
+            if (captcha.isNotEmpty) 'captcha': captcha,
+            'code_type': ?codeType,
+            'check_register': ?checkRegister,
+            'register': ?register,
+            if (deviceId != null && deviceId.isNotEmpty) 'device_id': deviceId,
+          }),
+        ),
+      ),
+    );
+    return _decodeAsync(response);
+  }
+
   /// 登录态评论互动（点赞/发表书评段评/回复/删除）。
   ///
   /// 和书架一样走 POST：登录 cookie 只进请求体，不进 URL。返回上游原样

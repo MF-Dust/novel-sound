@@ -56,6 +56,7 @@ const ACCOUNT_HISTORY_PATH: &str = "/api/v1/account/fanqie/history";
 const ACCOUNT_LIBRARY_PATH: &str = "/api/v1/account/fanqie/library";
 const ACCOUNT_PROFILE_PATH: &str = "/api/v1/account/fanqie/profile";
 const ACCOUNT_COMMENT_PATH: &str = "/api/v1/account/fanqie/comment";
+const ACCOUNT_LOGIN_PATH: &str = "/api/v1/account/fanqie/login";
 
 /// Largest body the account routes accept. Both handlers reject anything
 /// above this, so the loopback adapter refuses it before buffering.
@@ -67,7 +68,7 @@ pub const ACCOUNT_REQUEST_BODY_LIMIT: usize = 16 * 1024;
 pub fn request_body_limit(path: &str) -> Option<usize> {
     match path {
         ACCOUNT_HISTORY_PATH | ACCOUNT_LIBRARY_PATH | ACCOUNT_PROFILE_PATH
-        | ACCOUNT_COMMENT_PATH => Some(ACCOUNT_REQUEST_BODY_LIMIT),
+        | ACCOUNT_COMMENT_PATH | ACCOUNT_LOGIN_PATH => Some(ACCOUNT_REQUEST_BODY_LIMIT),
         _ => None,
     }
 }
@@ -89,6 +90,9 @@ pub async fn dispatch(server: &Server, req: &Request) -> Response {
     }
     if path == ACCOUNT_COMMENT_PATH {
         return crate::endpoints::account_comment::handle(ctx, req).await;
+    }
+    if path == ACCOUNT_LOGIN_PATH {
+        return crate::endpoints::account_login::handle(ctx, req).await;
     }
 
     if path == "/health" {

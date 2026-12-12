@@ -9,6 +9,7 @@ import '../models/shelf_identity.dart';
 import '../services/fanqie_account_service.dart';
 import '../services/shelf_store.dart';
 import '../widgets/home/home_design.dart';
+import '../widgets/mine/fanqie_sms_login_form.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_archive_rows.dart';
@@ -17,10 +18,10 @@ import '../widgets/wenku/wenku_ui.dart';
 
 /// Official-account login and pull-only shelf sync.
 ///
-/// The login page is the same official WebView the import flow uses. A sync
-/// reuses the fixed read-only capture and merge pipeline: it adds and refreshes
-/// local shelf/history entries, keeps the newer local reading position, and
-/// never writes to the account.
+/// 登录有两条路：官方 WebView（导入流程用的同一个页面）与站内短信登录（手机号 +
+/// 4 位验证码，走 `/passport/mobile/*`，会话存平台安全存储）。两条路拿到的
+/// cookie 走同一套书架/历史/进度读取。同步复用固定的只读采集与合并流程：只
+/// 新增与刷新本机书架/历史，保留较新的本机进度，不向账号写入。
 class FanqieAccountPage extends StatefulWidget {
   const FanqieAccountPage({super.key});
 
@@ -99,6 +100,13 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// 站内短信登录成功后与网页登录同一条路径：报一句状态然后开始同步。
+  Future<void> _loggedInBySms() async {
+    if (!mounted) return;
+    _notice('已登录番茄账号，正在同步书架与阅读进度…');
+    await _sync();
   }
 
   Future<void> _sync() async {
@@ -201,12 +209,20 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
         const SizedBox(height: 14),
         SettingsCard(
           children: [
-            if (!loggedIn)
+            if (!loggedIn) ...[
               SettingsActionRow(
-                title: '登录番茄账号',
+                title: '用官方网页登录',
                 enabled: !working && !_checking,
                 onPressed: _login,
               ),
+              FanqieSmsLoginForm(
+                enabled: !working && !_checking,
+                onSendCode: _service.sendLoginCode,
+                onLogin: (mobile, code) =>
+                    _service.loginWithSmsCode(mobile: mobile, code: code),
+                onLoggedIn: _loggedInBySms,
+              ),
+            ],
             if (loggedIn) ...[
               SettingsActionRow(
                 title: '立即同步书架与进度',

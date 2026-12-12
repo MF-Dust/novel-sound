@@ -11,6 +11,7 @@ import 'api_client.dart';
 import 'backend_service.dart';
 import 'backend_transport.dart';
 import 'fanqie_library_capture_service.dart';
+import 'fanqie_login_session.dart';
 import 'fanqie_library_import_service.dart';
 
 /// Thrown when a sync needs an official session but the persisted WebView
@@ -20,6 +21,17 @@ class FanqieNotLoggedInException implements Exception {
 
   @override
   String toString() => '尚未登录番茄账号';
+}
+
+/// 站内登录（发码/验证码登录）的结果：成功或一句给用户看的原因。
+@immutable
+class FanqieLoginResult {
+  const FanqieLoginResult.success() : error = null;
+  const FanqieLoginResult.failure(this.error);
+
+  final String? error;
+
+  bool get ok => error == null;
 }
 
 /// 当前登录用户在番茄的公开身份：昵称与头像。
@@ -208,6 +220,10 @@ class FanqieAccountService extends ChangeNotifier {
   final Future<void> Function() _backendStarter;
 
   String? _cookie;
+
+  /// 站内手机号登录拿到的会话（与网页登录的 WebView 会话分开存：一份退出不
+  /// 影响另一份，重启后由安全存储恢复）。
+  String? _directCookie;
   bool _busy = false;
   bool _autoSync = false;
   DateTime? _lastSync;
@@ -238,7 +254,9 @@ class FanqieAccountService extends ChangeNotifier {
   bool get available => availableOverride ?? !kIsWeb;
 
   bool get busy => _busy;
-  bool get loggedIn => _cookie != null;
+
+  /// 网页登录或站内手机号登录任一有效即算已登录。
+  bool get loggedIn => _cookie != null || _directCookie != null;
   bool get autoSync => _autoSync;
   DateTime? get lastSync => _lastSync;
   FanqieSyncSummary? get lastSummary => _lastSummary;
@@ -273,7 +291,8 @@ class FanqieAccountService extends ChangeNotifier {
       remoteBookIds(ids);
 
   Future<String?> _sessionCookie() async {
-    final cookie = _cookie ?? await _collector.session();
+    // 顺序：本会话刚登录的 > 站内登录持久化的 > WebView 网页登录的。
+    final cookie = _cookie ?? _directCookie ?? await _collector.session();
     if (cookie == null) return null;
     _setSession(cookie);
     return cookie;
@@ -289,6 +308,7 @@ class FanqieAccountService extends ChangeNotifier {
       _lastSync = DateTime.tryParse(preferences.getString(_lastSyncKey) ?? '');
       final summary = preferences.getString(_lastSummaryKey);
       if (summary != null) _lastSummary = FanqieSyncSummary.decode(summary);
+      _directCookie = await FanqieLoginSession.instance.read();
     } catch (error, stack) {
       AppLog.w(
         'fanqie_account',
@@ -314,9 +334,87 @@ class FanqieAccountService extends ChangeNotifier {
     if (!available) return false;
     final cookie = await _collector.login(dark: dark, eink: eink);
     if (cookie == null) return false;
+    // 网页登录成功即接管身份：丢掉站内短信登录留下的那份，避免两份会话打架。
+    await _forgetDirectSession();
     _setSession(cookie);
     notifyListeners();
     return true;
+  }
+
+  /// 请求短信验证码。成功返回 true；失败带一句给用户看的原因。
+  Future<FanqieLoginResult> sendLoginCode(String mobile) async {
+    if (!available) {
+      return const FanqieLoginResult.failure('当前平台不支持番茄登录');
+    }
+    try {
+      final payload = await ApiClient.instance.fanqieLogin(
+        action: 'send_code',
+        mobile: mobile,
+        deviceId: _deviceId,
+      );
+      if (payload['success'] == true) return const FanqieLoginResult.success();
+      final message = '${payload['error'] ?? ''}'.trim();
+      return FanqieLoginResult.failure(
+        message.isEmpty ? '验证码发送失败，请稍后重试' : message,
+      );
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '发送登录验证码失败', error: error, stack: stack);
+      return FanqieLoginResult.failure(_loginError(error));
+    }
+  }
+
+  /// 用手机号 + 短信验证码登录。成功后会话写进安全存储并立即生效。
+  Future<FanqieLoginResult> loginWithSmsCode({
+    required String mobile,
+    required String code,
+  }) async {
+    if (!available) {
+      return const FanqieLoginResult.failure('当前平台不支持番茄登录');
+    }
+    try {
+      final payload = await ApiClient.instance.fanqieLogin(
+        action: 'sms_login',
+        mobile: mobile,
+        code: code,
+        deviceId: _deviceId,
+      );
+      final cookie = '${payload['cookie'] ?? ''}'.trim();
+      if (payload['success'] != true || cookie.isEmpty) {
+        final message = '${payload['error'] ?? ''}'.trim();
+        return FanqieLoginResult.failure(
+          message.isEmpty ? '登录失败，请确认验证码是否正确' : message,
+        );
+      }
+      await FanqieLoginSession.instance.write(cookie);
+      _directCookie = cookie;
+      _setSession(cookie);
+      notifyListeners();
+      return const FanqieLoginResult.success();
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '短信登录失败', error: error, stack: stack);
+      return FanqieLoginResult.failure(_loginError(error));
+    }
+  }
+
+  /// 站内登录只存在安全存储里，退出时一并清掉；网页会话由 [_collector] 管。
+  Future<void> _forgetDirectSession() async {
+    _directCookie = null;
+    await FanqieLoginSession.instance.clear();
+  }
+
+  /// 登录失败的用户可见原因：后端的 401/400 已经带上了上游原话，直接用。
+  static String _loginError(Object error) {
+    if (error is ApiException) {
+      final message = error.message.trim();
+      if (message.isNotEmpty && !message.startsWith('HTTP ')) return message;
+      if (error.statusCode == 401) return '验证码不正确或已过期';
+      if (error.statusCode == 400) return '手机号或验证码格式不正确';
+    }
+    final text = '$error';
+    if (text.contains('超时') || text.contains('timeout')) {
+      return '网络超时，请稍后重试';
+    }
+    return '无法连接番茄登录接口，请检查网络后重试';
   }
 
   /// Clear the official WebView session and forget local sync bookkeeping.
@@ -326,6 +424,7 @@ class FanqieAccountService extends ChangeNotifier {
     } catch (error, stack) {
       AppLog.w('fanqie_account', '退出番茄登录失败', error: error, stack: stack);
     }
+    await _forgetDirectSession();
     _setSession(null);
     await _persist();
     notifyListeners();
@@ -339,7 +438,7 @@ class FanqieAccountService extends ChangeNotifier {
     if (!available) return false;
     if (_identity != null && !force) return true;
     if (_identityLoading) return false;
-    final cookie = _cookie;
+    final cookie = await _sessionCookie();
     if (cookie == null) {
       _identity = null;
       return false;
