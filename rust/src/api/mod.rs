@@ -1005,22 +1005,8 @@ pub async fn ai_chat_complete_native(
     let cancel_rx = watch.cancel_rx.clone();
     let result = client
         .complete_with_callback(&completion_req, Some(cancel_rx), move |event| match event {
-            fqapi_ai::AiStreamEvent::Delta {
-                content_delta,
-                reasoning_delta,
-            } => {
-                let _ = progress_sink.add(AiStreamChunkDto {
-                    kind: "delta".to_string(),
-                    content_delta: Some(content_delta),
-                    reasoning_delta: Some(reasoning_delta),
-                    reasoning_chars: 0,
-                    content_chars: 0,
-                    estimated_tokens: 0,
-                    attempt: 0,
-                    exact: false,
-                    response_json: None,
-                });
-            }
+            // Dart consumes progress and the final response, not per-token strings.
+            fqapi_ai::AiStreamEvent::Delta { .. } => {}
             fqapi_ai::AiStreamEvent::Progress(p) => {
                 let _ = progress_sink.add(AiStreamChunkDto {
                     kind: "progress".to_string(),

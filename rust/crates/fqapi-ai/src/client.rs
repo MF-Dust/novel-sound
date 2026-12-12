@@ -650,28 +650,29 @@ impl AiChatCompletionsClient {
             .and_then(parse_retry_after_ms);
 
         if status != 200 {
-            let err_bytes =
-                race_timeout_and_cancel_res(Duration::from_secs(30), &mut cancel, response.bytes())
-                    .await
-                    .map_err(|kind| match kind {
-                        RaceFailure::Timeout => {
-                            timeout_error("读取错误响应超时。请求可能已经到达服务商，未自动重发")
-                        }
-                        RaceFailure::Cancelled => aborted_error(None, None),
-                        RaceFailure::Inner(err) => AiNetworkError {
-                            code: "NETWORK_ERROR".to_string(),
-                            message: redact_key(
-                                &format!("网络请求失败：{err}"),
-                                &req.api_key,
-                                trimmed_key,
-                            ),
-                            status_code: None,
-                            retryable: true,
-                            retry_after_ms: None,
-                            usage: None,
-                            raw_content: None,
-                        },
-                    })?;
+            let err_bytes = race_timeout_and_cancel_res(
+                req.timeout
+                    .saturating_sub(started.elapsed())
+                    .min(Duration::from_secs(30)),
+                &mut cancel,
+                response.bytes(),
+            )
+            .await
+            .map_err(|kind| match kind {
+                RaceFailure::Timeout => {
+                    timeout_error("读取错误响应超时。请求可能已经到达服务商，未自动重发")
+                }
+                RaceFailure::Cancelled => aborted_error(None, None),
+                RaceFailure::Inner(err) => AiNetworkError {
+                    code: "NETWORK_ERROR".to_string(),
+                    message: redact_key(&format!("网络请求失败：{err}"), &req.api_key, trimmed_key),
+                    status_code: None,
+                    retryable: true,
+                    retry_after_ms: None,
+                    usage: None,
+                    raw_content: None,
+                },
+            })?;
             let text = String::from_utf8_lossy(&err_bytes);
             return Err(AiNetworkError {
                 code: status_code_name(status).to_string(),
@@ -697,23 +698,25 @@ impl AiChatCompletionsClient {
                 .await;
         }
 
-        let body_bytes = race_timeout_and_cancel_res(req.timeout, &mut cancel, response.bytes())
-            .await
-            .map_err(|kind| match kind {
-                RaceFailure::Timeout => {
-                    timeout_error("请求超时。请求可能已经到达服务商，未自动重发")
-                }
-                RaceFailure::Cancelled => aborted_error(None, None),
-                RaceFailure::Inner(err) => AiNetworkError {
-                    code: "NETWORK_ERROR".to_string(),
-                    message: redact_key(&format!("网络请求失败：{err}"), &req.api_key, trimmed_key),
-                    status_code: None,
-                    retryable: true,
-                    retry_after_ms: None,
-                    usage: None,
-                    raw_content: None,
-                },
-            })?;
+        let body_bytes = race_timeout_and_cancel_res(
+            req.timeout.saturating_sub(started.elapsed()),
+            &mut cancel,
+            response.bytes(),
+        )
+        .await
+        .map_err(|kind| match kind {
+            RaceFailure::Timeout => timeout_error("请求超时。请求可能已经到达服务商，未自动重发"),
+            RaceFailure::Cancelled => aborted_error(None, None),
+            RaceFailure::Inner(err) => AiNetworkError {
+                code: "NETWORK_ERROR".to_string(),
+                message: redact_key(&format!("网络请求失败：{err}"), &req.api_key, trimmed_key),
+                status_code: None,
+                retryable: true,
+                retry_after_ms: None,
+                usage: None,
+                raw_content: None,
+            },
+        })?;
 
         let raw_response_bytes = body_bytes.len();
         let text = String::from_utf8_lossy(&body_bytes);
@@ -798,10 +801,22 @@ impl AiChatCompletionsClient {
         let mut stream = response.bytes_stream();
 
         loop {
-            let next_chunk =
-                race_timeout_and_cancel(req.stream_idle_timeout, cancel, stream.next()).await;
+            let remaining = req.timeout.saturating_sub(started.elapsed());
+            let next_chunk = race_timeout_and_cancel(
+                remaining.min(req.stream_idle_timeout),
+                cancel,
+                stream.next(),
+            )
+            .await;
             let maybe_chunk = match next_chunk {
                 Ok(c) => c,
+                Err(RaceAbort::Timeout) if remaining <= req.stream_idle_timeout => {
+                    return Err(AiNetworkError {
+                        usage: Some(acc.usage),
+                        raw_content: Some(acc.content),
+                        ..timeout_error("请求总耗时超过限制，未自动重发")
+                    });
+                }
                 Err(RaceAbort::Timeout) => {
                     return Err(AiNetworkError {
                         code: "STREAM_TIMEOUT".to_string(),
@@ -1163,6 +1178,7 @@ where
         biased;
         _ = wait_for_cancel(cancel) => Err(RaceAbort::Cancelled),
         _ = tokio::time::sleep(timeout) => Err(RaceAbort::Timeout),
+        _ = std::future::ready(()), if timeout.is_zero() => Err(RaceAbort::Timeout),
         res = fut => Ok(res),
     }
 }
@@ -1336,6 +1352,32 @@ mod tests {
         assert_eq!(err.code, "API_ERROR");
         assert!(!err.message.contains("sk-secret-key"));
         assert!(err.message.contains("[REDACTED]"));
+    }
+
+    #[tokio::test]
+    async fn stream_deadline_keeps_partial_output_even_when_idle_timeout_is_longer() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (finish, wait) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.read(&mut [0; 4096]).unwrap();
+            socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n").unwrap();
+            let _ = wait.recv_timeout(Duration::from_secs(3));
+        });
+        let client = AiChatCompletionsClient::new().unwrap();
+        let mut req = AiCompletionRequest::new(test_profile("test", &url), "test", "test", vec![]);
+        req.allow_localhost = true;
+        req.stream = true;
+        req.timeout = Duration::from_millis(500);
+        req.stream_idle_timeout = Duration::from_secs(2);
+        let err = client.complete(&req, None, None).await.unwrap_err();
+        drop(finish);
+        server.join().unwrap();
+        assert_eq!(err.code, "TIMEOUT");
+        assert_eq!(err.raw_content.as_deref(), Some("partial"));
+        assert!(!err.retryable);
     }
 
     #[tokio::test]
