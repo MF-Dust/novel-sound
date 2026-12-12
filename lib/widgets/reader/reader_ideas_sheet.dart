@@ -8,6 +8,7 @@ import '../../models/chapter_ideas.dart';
 import '../../models/comment_reply.dart';
 import '../../services/reader_preferences.dart';
 import '../comment_emoji.dart';
+import '../comment_reply_thread.dart';
 import '../comment_images.dart';
 import '../heif_image_provider.dart';
 import '../home/home_design.dart';
@@ -37,8 +38,10 @@ class ReaderIdeasSheet extends StatefulWidget {
   final Future<CommentReplyPage> Function(String commentId)? replyLoader;
 
   /// 点赞/发表段评/回复段评的登录态写入回调；null 时保持只读（离线注入）。
-  final Future<bool> Function(String objectId, {required bool liked})? likeHandler;
-  final Future<bool> Function(String text, String commentId)? paragraphReplyHandler;
+  final Future<bool> Function(String objectId, {required bool liked})?
+  likeHandler;
+  final Future<bool> Function(String text, String commentId)?
+  paragraphReplyHandler;
   final Future<bool> Function(String text)? publishHandler;
 
   const ReaderIdeasSheet({
@@ -424,7 +427,8 @@ class _CommentRow extends StatefulWidget {
   final Color textColor;
   final Color mutedColor;
   final Future<CommentReplyPage> Function(String commentId)? replyLoader;
-  final Future<bool> Function(String objectId, {required bool liked})? likeHandler;
+  final Future<bool> Function(String objectId, {required bool liked})?
+  likeHandler;
   final Future<bool> Function(String text, String commentId)? replyHandler;
 
   const _CommentRow({
@@ -671,8 +675,9 @@ class _CommentRowState extends State<_CommentRow> {
                 ],
                 if (_replies case final CommentReplyPage loaded) ...[
                   const SizedBox(height: 8),
-                  _ReplyList(
+                  CommentReplyThread(
                     page: loaded,
+                    variant: CommentReplyVariant.reader,
                     textColor: textColor,
                     mutedColor: mutedColor,
                   ),
@@ -717,7 +722,11 @@ class _CommentRowState extends State<_CommentRow> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.reply, size: 18, color: mutedColor),
+                            Icon(
+                              LucideIcons.reply,
+                              size: 18,
+                              color: mutedColor,
+                            ),
                             const SizedBox(width: 4),
                             Text('回复', style: metaStyle),
                           ],
@@ -740,9 +749,7 @@ class _CommentRowState extends State<_CommentRow> {
                             Icon(
                               LucideIcons.heart,
                               size: 20,
-                              color: _liked
-                                  ? HomePalette.accent
-                                  : mutedColor,
+                              color: _liked ? HomePalette.accent : mutedColor,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -775,139 +782,6 @@ class _CommentRowState extends State<_CommentRow> {
   }
 }
 
-/// Read-only reply list under an expanded paragraph comment.
-class _ReplyList extends StatelessWidget {
-  final CommentReplyPage page;
-  final Color textColor;
-  final Color mutedColor;
-
-  const _ReplyList({
-    required this.page,
-    required this.textColor,
-    required this.mutedColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (page.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-      decoration: BoxDecoration(
-        color: mutedColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final reply in page.replies)
-            _ReplyTile(
-              reply: reply,
-              textColor: textColor,
-              mutedColor: mutedColor,
-            ),
-          if (page.hasMore)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '仅显示部分回复',
-                style: TextStyle(color: mutedColor, fontSize: 11.5),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReplyTile extends StatelessWidget {
-  final CommentReply reply;
-  final Color textColor;
-  final Color mutedColor;
-  final bool nested;
-
-  const _ReplyTile({
-    required this.reply,
-    required this.textColor,
-    required this.mutedColor,
-    this.nested = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final time = reply.relativeTime();
-    final bodyText = reply.replyToUserName.isNotEmpty
-        ? '回复 @${reply.replyToUserName}：${reply.text}'
-        : reply.text;
-    return Padding(
-      padding: EdgeInsets.only(
-        top: nested ? 3 : 4,
-        bottom: nested ? 2 : 4,
-        left: nested ? 12 : 0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _IdeaAvatar(
-            key: ValueKey('reader_reply_avatar_${reply.id}'),
-            url: reply.userAvatar,
-            size: nested ? 18 : 22,
-            mutedColor: mutedColor,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RichText(
-                  text: TextSpan(
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: nested ? 12.5 : 13.5,
-                      height: 1.4,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: reply.userName.isEmpty ? '读者' : reply.userName,
-                        style: TextStyle(
-                          color: mutedColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (time.isNotEmpty)
-                        TextSpan(
-                          text: '  $time',
-                          style: TextStyle(color: mutedColor, fontSize: 11.5),
-                        ),
-                      // Image-only replies would otherwise leave a blank line.
-                      if (bodyText.isNotEmpty)
-                        ...commentEmojiSpans(
-                          '\n$bodyText',
-                          fontSize: nested ? 12.5 : 13.5,
-                        ),
-                    ],
-                  ),
-                ),
-                if (reply.imageUrls.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  CommentImages(imageUrls: reply.imageUrls),
-                ],
-                if (reply.subReplies.isNotEmpty)
-                  for (final sub in reply.subReplies)
-                    _ReplyTile(
-                      reply: sub,
-                      textColor: textColor,
-                      mutedColor: mutedColor,
-                      nested: true,
-                    ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Round avatar shared by paragraph comments and their replies.
 class _IdeaAvatar extends StatelessWidget {
   final String url;
@@ -915,7 +789,6 @@ class _IdeaAvatar extends StatelessWidget {
   final Color mutedColor;
 
   const _IdeaAvatar({
-    super.key,
     required this.url,
     required this.size,
     required this.mutedColor,

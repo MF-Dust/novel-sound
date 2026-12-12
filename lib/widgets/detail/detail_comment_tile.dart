@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../models/book_comment.dart';
 import '../../models/comment_reply.dart';
 import '../comment_emoji.dart';
+import '../comment_reply_thread.dart';
 import '../comment_images.dart';
 import '../copyable_text.dart';
 import '../heif_image_provider.dart';
@@ -278,9 +279,16 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
             ),
           ],
           if (_replies case final CommentReplyPage loaded)
-            _ReplyList(
+            CommentReplyThread(
               key: ValueKey('detail_replies_${comment.id}'),
               page: loaded,
+              variant: CommentReplyVariant.detail,
+              textColor: palette.ink,
+              mutedColor: palette.muted,
+              surfaceColor: palette.surface,
+              softColor: palette.soft,
+              lineColor: palette.line,
+              eink: palette.eink,
             ),
         ],
       ),
@@ -294,11 +302,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          LucideIcons.thumbs_up,
-          size: 13,
-          color: color,
-        ),
+        Icon(LucideIcons.thumbs_up, size: 13, color: color),
         const SizedBox(width: 4),
         Text(
           count > 0 ? '$count' : '点赞',
@@ -385,51 +389,6 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
   }
 }
 
-/// Replies to one review, indented under it.
-class _ReplyList extends StatelessWidget {
-  final CommentReplyPage page;
-
-  const _ReplyList({super.key, required this.page});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    if (page.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          '暂无回复',
-          style: TextStyle(color: palette.muted, fontSize: 11.5),
-        ),
-      );
-    }
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-      decoration: BoxDecoration(
-        color: palette.soft,
-        borderRadius: BorderRadius.circular(10),
-        border: palette.eink ? Border.all(color: palette.line) : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 6),
-          for (final reply in page.replies) _ReplyTile(reply: reply),
-          if (page.hasMore)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '仅显示部分回复',
-                style: TextStyle(color: palette.muted, fontSize: 11),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CommentAvatar extends StatelessWidget {
   final String url;
   final double dimension;
@@ -472,93 +431,4 @@ class _CommentAvatar extends StatelessWidget {
             ),
     ),
   );
-}
-
-class _ReplyTile extends StatelessWidget {
-  final CommentReply reply;
-  final bool nested;
-
-  const _ReplyTile({required this.reply, this.nested = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final time = reply.relativeTime();
-    final avatarDim = nested ? 18.0 : 22.0;
-    final bodyText = reply.replyToUserName.isNotEmpty
-        ? '回复 @${reply.replyToUserName}：${reply.text}'
-        : reply.text;
-    return Padding(
-      padding: EdgeInsets.only(
-        top: nested ? 5 : 6,
-        bottom: nested ? 2 : 6,
-        left: nested ? 10 : 0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _CommentAvatar(
-            url: reply.userAvatar,
-            dimension: avatarDim,
-            decodeSize: 48,
-            backgroundColor: palette.surface,
-            iconColor: palette.muted,
-            iconSize: nested ? 10 : 11,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        reply.userName.isEmpty ? '读者' : reply.userName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: palette.muted,
-                          fontSize: nested ? 11 : 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (time.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        time,
-                        style: TextStyle(color: palette.muted, fontSize: 10.5),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                if (bodyText.isNotEmpty)
-                  CopyableText(
-                    bodyText,
-                    child: CommentEmojiText(
-                      key: ValueKey('detail_reply_text_${reply.id}'),
-                      text: bodyText,
-                      style: TextStyle(
-                        color: palette.ink,
-                        fontSize: nested ? 12 : 12.5,
-                        height: 1.55,
-                      ),
-                    ),
-                  ),
-                if (reply.imageUrls.isNotEmpty) ...[
-                  if (bodyText.isNotEmpty) const SizedBox(height: 8),
-                  CommentImages(imageUrls: reply.imageUrls),
-                ],
-                if (reply.subReplies.isNotEmpty)
-                  for (final sub in reply.subReplies)
-                    _ReplyTile(reply: sub, nested: true),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
