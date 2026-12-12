@@ -403,6 +403,7 @@ class _ReaderPageState extends State<ReaderPage>
     _index = widget.chapters.isEmpty
         ? 0
         : widget.startIndex.clamp(0, widget.chapters.length - 1);
+    _refreshCatalogIndex();
     _lastEinkRefreshChapterId = widget.chapters.isEmpty
         ? null
         : widget.chapters[_index].itemId;
@@ -426,6 +427,7 @@ class _ReaderPageState extends State<ReaderPage>
         oldWidget.chapters.isEmpty) {
       return;
     }
+    _refreshCatalogIndex();
     final chapterId = oldWidget.chapters[_index].itemId;
     final next = widget.chapters.indexWhere((c) => c.itemId == chapterId);
     _index = next < 0 ? _index.clamp(0, widget.chapters.length - 1) : next;

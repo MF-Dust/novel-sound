@@ -28,6 +28,16 @@ mixin _ReaderPageFields on State<ReaderPage> {
   Map<int, List<ReaderRangeUnderline>> _cachedUnderlinesByBlock = const {};
 
   final _joinedKey = GlobalKey<ReaderJoinedScrollState>();
+
+  /// Bumped when the catalog is replaced (refresh, insert, remove, reorder).
+  /// Joined scrolling caches chapters by index, so it needs to know that old
+  /// indices no longer name the same chapters.
+  int _catalogRevision = 0;
+
+  /// Chapter id → catalog position for [_catalogRevision]. Rebuilt only when
+  /// the catalog changes, so the joined window can keep measured chapters by
+  /// identity instead of remeasuring every visible neighbor.
+  Map<String, int> _catalogIndexById = const {};
   late int _index;
   final ScrollController _scrollController = ScrollController();
   Timer? _saveTimer;

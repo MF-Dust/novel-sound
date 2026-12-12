@@ -4,6 +4,19 @@ extension _ReaderJoinedContent on _ReaderPageState {
   bool get _joined =>
       !_paged &&
       _preferences.scrollChapterMode == ReaderScrollChapterMode.joined;
+
+  /// Rebuilds the id → index map the joined window uses to remap cached
+  /// chapters across a catalog replacement. Bumping the revision is what makes
+  /// the window discard in-flight loader/decorate callbacks from the old one.
+  void _refreshCatalogIndex() {
+    final indexById = <String, int>{};
+    for (var i = 0; i < widget.chapters.length; i++) {
+      indexById.putIfAbsent(widget.chapters[i].itemId, () => i);
+    }
+    _catalogIndexById = indexById;
+    ++_catalogRevision;
+  }
+
   double _joinedScrollRemainder(ReaderLayoutSpec spec) {
     final previous = _chapterLayout;
     final position = _joinedKey.currentState?.position;
@@ -41,7 +54,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
     final loaded = await _chapterText(chapter);
     final (ideas, marks) = _cachedDecorations(chapter);
     return _joinedLayout(
-      index,
+      chapter,
       spec,
       loaded.text,
       ideas,
@@ -54,16 +67,36 @@ extension _ReaderJoinedContent on _ReaderPageState {
     int index,
     JoinedReaderChapter base,
   ) async {
-    final chapter = widget.chapters[index];
+    // The window may have been remapped by a catalog refresh while the load or
+    // these decorations were in flight. Resolve the identity, not the index.
     final state = _joinedKey.currentState;
-    bool valid() =>
-        mounted &&
-        _joined &&
-        state != null &&
-        state.mounted &&
-        index < widget.chapters.length &&
-        identical(widget.chapters[index], chapter) &&
-        identical(state.chapterAt(index)?.layout, base.layout);
+    int? liveIndex() {
+      if (index >= 0 &&
+          index < widget.chapters.length &&
+          widget.chapters[index].itemId == base.chapterId) {
+        return index;
+      }
+      final found = widget.chapters.indexWhere(
+        (c) => c.itemId == base.chapterId,
+      );
+      return found < 0 ? null : found;
+    }
+
+    final chapterIndex = liveIndex();
+    if (chapterIndex == null) return null;
+    final chapter = widget.chapters[chapterIndex];
+
+    bool valid() {
+      final i = liveIndex();
+      return mounted &&
+          _joined &&
+          state != null &&
+          state.mounted &&
+          i != null &&
+          identical(widget.chapters[i], chapter) &&
+          identical(state.chapterAt(i)?.layout, base.layout);
+    }
+
     final (loadedIdeas, loadedMarks) = await (
       _joinedIdeas(chapter),
       _joinedMarks(chapter),
@@ -78,10 +111,10 @@ extension _ReaderJoinedContent on _ReaderPageState {
       return null;
     }
 
-    final fresh = index == _index
+    final fresh = chapter.itemId == _chapter.itemId
         ? null
         : await _joinedLayout(
-            index,
+            chapter,
             base.layout.spec,
             base.text,
             ideas,
@@ -90,7 +123,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
           );
     if (!valid()) return null;
     // A neighbor can become the host's current chapter during either await.
-    if (index == _index) {
+    if (chapter.itemId == _chapter.itemId) {
       if (!identical(_chapterLayout, base.layout) ||
           !identical(_underlines, base.underlines) ||
           !identical(_rangeUnderlines, base.rangeUnderlines)) {
@@ -109,7 +142,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
   }
 
   Future<JoinedReaderChapter> _joinedLayout(
-    int index,
+    Chapter chapter,
     ReaderLayoutSpec spec,
     String text,
     ChapterIdeas ideas,
@@ -117,7 +150,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
     List<ReaderRangeUnderline> ranges,
   ) async {
     if (!mounted) throw StateError('Reader disposed');
-    final chapter = widget.chapters[index];
     final _PreparedChapterEntry entry;
     try {
       entry = await _prepareChapterWithLayout(
@@ -127,13 +159,14 @@ extension _ReaderJoinedContent on _ReaderPageState {
         ideas: ideas,
         underlines: ids,
         bubblesVisible: _preferences.showParagraphBubbles,
-        isCurrentChapter: index == _index,
+        isCurrentChapter: chapter.itemId == _chapter.itemId,
         isCancelled: () => !mounted,
       );
     } on ReaderLayoutCancelledException {
       throw StateError('Reader disposed');
     }
     return JoinedReaderChapter(
+      chapter.itemId,
       text,
       entry.content,
       entry.replacement,
@@ -227,6 +260,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
       controller: _scrollController,
       index: _index,
       chapter: JoinedReaderChapter(
+        _chapter.itemId,
         _content,
         _chapterContent,
         _replacement,
@@ -238,6 +272,8 @@ extension _ReaderJoinedContent on _ReaderPageState {
         aiView: _currentAiView,
       ),
       chapterCount: widget.chapters.length,
+      catalogRevision: _catalogRevision,
+      chapterIndexById: _catalogIndexById,
       showParagraphBubbles: _preferences.showParagraphBubbles,
       loader: _loadJoinedChapter,
       decorate: _decorateJoined,

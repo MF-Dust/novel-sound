@@ -355,7 +355,13 @@ void main() {
           content: content,
           spec: spec,
         );
-        return JoinedReaderChapter('raw-$idx', content, null, layout);
+        return JoinedReaderChapter(
+          'chapter-$idx',
+          'raw-$idx',
+          content,
+          null,
+          layout,
+        );
       }
 
       final chapters = List.generate(5, buildChapter);
@@ -376,11 +382,17 @@ void main() {
                 index: 2,
                 chapter: chapters[2],
                 chapterCount: chapters.length,
+                catalogRevision: 0,
+                chapterIndexById: {
+                  for (var i = 0; i < chapters.length; i++)
+                    chapters[i].chapterId: i,
+                },
                 loader: (index, _) async => chapters[index],
                 decorate: (index, base) async {
                   if (index != 1) return null;
                   await comments.future;
                   return JoinedReaderChapter(
+                    base.chapterId,
                     base.text,
                     base.content,
                     base.replacement,

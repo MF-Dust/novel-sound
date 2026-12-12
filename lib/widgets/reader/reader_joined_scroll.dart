@@ -14,6 +14,7 @@ import 'reader_joined_chapter_end.dart';
 
 class JoinedReaderChapter {
   const JoinedReaderChapter(
+    this.chapterId,
     this.text,
     this.content,
     this.replacement,
@@ -24,6 +25,11 @@ class JoinedReaderChapter {
     this.displayRevision = -1,
     this.aiView,
   });
+
+  /// Catalog identity. A catalog refresh can insert, remove or reorder
+  /// chapters, so index alone cannot tell whether a cached window entry still
+  /// belongs where it is.
+  final String chapterId;
   final String text;
   final ChapterContent content;
   final TextReplacementResult? replacement;
@@ -58,6 +64,8 @@ class ReaderJoinedScroll extends StatefulWidget {
     required this.index,
     required this.chapter,
     required this.chapterCount,
+    required this.catalogRevision,
+    required this.chapterIndexById,
     required this.loader,
     required this.onPosition,
     required this.onDragStart,
@@ -71,6 +79,14 @@ class ReaderJoinedScroll extends StatefulWidget {
   final int index;
   final JoinedReaderChapter chapter;
   final int chapterCount;
+
+  /// Bumped by the host whenever the catalog list is replaced. A changed
+  /// catalog invalidates the index-keyed window and any in-flight loads.
+  final int catalogRevision;
+
+  /// Chapter id → position in the current catalog. Used to carry measured
+  /// chapters across insertions/removals/reorders by identity, not old index.
+  final Map<String, int> chapterIndexById;
   final Future<JoinedReaderChapter> Function(int, ReaderLayoutSpec) loader;
   final Future<JoinedReaderChapter?> Function(int, JoinedReaderChapter)?
   decorate;
@@ -232,23 +248,41 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
     super.didUpdateWidget(oldWidget);
     final spec = widget.chapter.layout.spec;
     final before = position;
+    // A directory refresh usually rebuilds the list without moving anything.
+    // Only a changed id → index map makes the cached indices stale; a new list
+    // identity with the same mapping must not reset the window on every resume.
+    final catalogChanged =
+        oldWidget.catalogRevision != widget.catalogRevision &&
+        !_sameCatalogIndex(oldWidget.chapterIndexById, widget.chapterIndexById);
     final textChanged =
         oldWidget.index == widget.index &&
         oldWidget.chapter.text != widget.chapter.text;
-    if (oldWidget.chapter.layout.spec != spec ||
+    if (catalogChanged ||
+        oldWidget.chapter.layout.spec != spec ||
         oldWidget.showParagraphBubbles != widget.showParagraphBubbles ||
         textChanged) {
-      // A font/width/text change invalidates adjacent measurements. An AI
-      // replacement on the current chapter does NOT: keep the measured
+      // A font/width/text/catalog change invalidates adjacent measurements. An
+      // AI replacement on the current chapter does NOT: keep the measured
       // neighbors and only swap the current chapter's layout.
       ++_generation;
       _pending.clear();
       _errors.clear();
       _pendingCorrection = 0;
-      _chapters.clear();
+      if (catalogChanged &&
+          oldWidget.chapter.layout.spec == spec &&
+          !textChanged) {
+        _remapCatalogChapters();
+      } else {
+        _chapters.clear();
+      }
       _chapters[widget.index] = widget.chapter;
       _invalidateGeometryCache();
-      if (oldWidget.chapter.layout.spec == spec &&
+      if (catalogChanged && before != null) {
+        // The catalog moved chapters under our feet. Follow the chapter that
+        // was under the eye to its new position, keeping the same text offset;
+        // stale entries and callbacks were dropped above.
+        _restoreCatalogAnchor(before);
+      } else if (oldWidget.chapter.layout.spec == spec &&
           before?.index == widget.index) {
         final textOffset = before!.chapter.layout.textOffsetAtScroll(
           before.scroll,
@@ -294,6 +328,38 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
     _schedulePosition();
   }
 
+  static bool _sameCatalogIndex(Map<String, int> a, Map<String, int> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  /// Carries already-measured chapters to their new catalog positions. Entries
+  /// whose chapter id disappeared are dropped with the rest of the window.
+  void _remapCatalogChapters() {
+    final retained = <int, JoinedReaderChapter>{};
+    for (final chapter in _chapters.values) {
+      final index = widget.chapterIndexById[chapter.chapterId];
+      if (index != null) retained[index] = chapter;
+    }
+    _chapters
+      ..clear()
+      ..addAll(retained);
+  }
+
+  void _restoreCatalogAnchor(JoinedReaderPosition before) {
+    final index = widget.chapterIndexById[before.chapter.chapterId];
+    if (index == null) return;
+    final chapter = _chapters[index];
+    if (chapter == null) return;
+    final textOffset = before.chapter.layout.textOffsetAtScroll(before.scroll);
+    _restoreAfterLayout(
+      chapterStart(index) + chapter.layout.scrollForTextOffset(textOffset),
+    );
+  }
+
   /// Loads already-cached neighboring chapters again and swaps only those
   /// whose AI display revision changed. The visible chapter is owned by the
   /// host through `didUpdateWidget`; this method never replaces it.
@@ -336,10 +402,12 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
     if (decorate == null) return;
     try {
       final fresh = await decorate(index, base);
-      if (!mounted || fresh == null || !identical(_chapters[index], base)) {
-        return;
-      }
-      _replaceChapter(index, fresh);
+      if (!mounted || fresh == null) return;
+      // A catalog refresh may have moved the chapter since the load started.
+      // Follow its identity instead of trusting the old index.
+      final current = widget.chapterIndexById[base.chapterId];
+      if (current == null || !identical(_chapters[current], base)) return;
+      _replaceChapter(current, fresh);
     } catch (_) {
       // Missing annotations must never turn readable text into a load error.
     }
