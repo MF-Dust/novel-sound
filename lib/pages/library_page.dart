@@ -144,6 +144,9 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   late final ValueListenable<int> _shelfChanges;
   late final Listenable _viewChanges;
   late final ValueListenable<int> _groupChanges;
+  late final ValueListenable<int> _chapterCacheChanges;
+  int _cacheScanGeneration = 0;
+  bool _cacheScanDirty = false;
 
   /// 立体书架宽屏信息栏的按钮文案取决于「书架点书直达阅读器」偏好。
   /// 页面必须在冷启动时加载它并跟随变化，否则用户关掉开关后仍显示
@@ -163,6 +166,8 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     _viewChanges = ShelfViewStore.instance..addListener(_storeChanged);
     _groupChanges = ShelfGroupStore.instance.listenable
       ..addListener(_storeChanged);
+    _chapterCacheChanges = ChapterCacheStore.instance.changes
+      ..addListener(_onCacheChanged);
     _shelfDirectReader = BookOpenPreferences.instance.shelfDirectReader
       ..addListener(_storeChanged);
     unawaited(BookOpenPreferences.instance.load());
@@ -209,6 +214,15 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     }
   }
 
+  /// Later cache writes/clears invalidate the initial snapshot while visible.
+  void _onCacheChanged() {
+    if (!_visible) return;
+    _cacheScanComplete = false;
+    _cacheScanDirty = true;
+    _cacheScanGeneration++;
+    unawaited(_scanCache());
+  }
+
   /// Retained pages stay off the rebuild path while hidden: a write only marks
   /// them dirty and the snapshot is reloaded on the next visit.
   void _storeChanged() {
@@ -236,22 +250,43 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       _cacheScan ??= _runCacheScan().whenComplete(() => _cacheScan = null);
 
   Future<void> _runCacheScan() async {
-    if (mounted && _cacheScanFailed) {
-      setState(() => _cacheScanFailed = false);
-    }
-    try {
-      final books = await ChapterCacheStore.instance.books();
-      if (!mounted) return;
-      _cachedContentKeys = {
-        for (final summary in books)
-          ShelfIdentity.contentKeyFor('book', summary.book.id),
-      };
-      _cacheScanComplete = true;
-      // Rebuild the rows: `cached` is folded into each entry at load time.
-      _load();
-    } catch (error, stack) {
-      AppLog.w('shelf', '离线缓存扫描失败', error: error, stack: stack);
-      if (mounted) setState(() => _cacheScanFailed = true);
+    while (true) {
+      final generation = ++_cacheScanGeneration;
+      if (mounted && _cacheScanFailed) {
+        setState(() => _cacheScanFailed = false);
+      }
+      try {
+        final books = await ChapterCacheStore.instance.books();
+        if (!mounted) return;
+        if (generation != _cacheScanGeneration) {
+          if (_cacheScanDirty) {
+            _cacheScanDirty = false;
+            continue;
+          }
+          return;
+        }
+        _cachedContentKeys = {
+          for (final summary in books)
+            ShelfIdentity.contentKeyFor('book', summary.book.id),
+        };
+        _cacheScanComplete = true;
+        // Rebuild the rows: `cached` is folded into each entry at load time.
+        _load();
+      } catch (error, stack) {
+        if (!mounted) return;
+        if (generation != _cacheScanGeneration) {
+          if (_cacheScanDirty) {
+            _cacheScanDirty = false;
+            continue;
+          }
+          return;
+        }
+        AppLog.w('shelf', '离线缓存扫描失败', error: error, stack: stack);
+        setState(() => _cacheScanFailed = true);
+        return;
+      }
+      if (!_cacheScanDirty) return;
+      _cacheScanDirty = false;
     }
   }
 
@@ -398,6 +433,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     _shelfChanges.removeListener(_storeChanged);
     _viewChanges.removeListener(_storeChanged);
     _groupChanges.removeListener(_storeChanged);
+    _chapterCacheChanges.removeListener(_onCacheChanged);
     _shelfDirectReader.removeListener(_storeChanged);
     super.dispose();
   }

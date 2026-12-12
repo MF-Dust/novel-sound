@@ -585,6 +585,7 @@ class _SearchPageState extends State<SearchPage> {
       // 书旗 id 是另一套命名空间，按 id 直查不适用。
       _idQuery = (_shuqiSource || asKeyword) ? null : mediaIdFromSearch(query);
       _feeds = [for (final _ in _categories) _SearchFeed()];
+      _resultKeys.clear();
     });
     if (_shuqiSource) {
       _activeRequest?.cancel();
@@ -607,6 +608,7 @@ class _SearchPageState extends State<SearchPage> {
       _suggestions = const [];
       ++_suggestGeneration;
       _feeds = [for (final _ in _categories) _SearchFeed()];
+      _resultKeys.clear();
     });
     // 未提交的联想词请求属于番茄，切来源后不该再回来。
     _suggestDebounce?.cancel();
@@ -722,6 +724,7 @@ class _SearchPageState extends State<SearchPage> {
       _draft = '';
       _suggestions = const [];
       _feeds = [for (final _ in _categories) _SearchFeed()];
+      _resultKeys.clear();
     });
   }
 
@@ -880,6 +883,7 @@ class _SearchPageState extends State<SearchPage> {
     ++_suggestGeneration;
     _activeRequest?.cancel();
     _suggestDebounce?.cancel();
+    _resultKeys.clear();
     _scrollController.dispose();
     _searchFocus.dispose();
     _ctrl.dispose();
