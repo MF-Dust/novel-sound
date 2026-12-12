@@ -7,6 +7,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/fanqie_library_capture.dart';
 import '../services/backend_transport.dart';
+import '../services/fanqie_account_service.dart';
 import '../services/fanqie_history_import_service.dart';
 import '../services/fanqie_library_capture_service.dart';
 import '../services/fanqie_library_import_service.dart';
@@ -277,7 +278,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
   }
 
   Future<void> _logout() => _run(() async {
-    await _service.clearSession();
+    await FanqieAccountService.instance.logout();
     if (mounted) setState(() => _message = '已退出本应用中的番茄网页登录，已采集的数据仍保留');
   });
 

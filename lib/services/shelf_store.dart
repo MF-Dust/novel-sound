@@ -45,7 +45,8 @@ class ShelfStore {
   /// 也会在测试里拉进整个网络栈。
   ///
   /// `added` 与 `removed` 是本次变动的番茄来源书 id（本地导入书不在内）。
-  static void Function(List<String> added, List<String> removed)? onRemoteChange;
+  static void Function(List<String> added, List<String> removed)?
+  onRemoteChange;
 
   bool get isReady => _openBox != null;
 
@@ -206,7 +207,8 @@ class ShelfStore {
     List<String> ids(List<MediaItem> items) => [
       for (final item in items)
         if ((item.source.isEmpty || item.source == ShelfIdentity.fanqie) &&
-            item.id.isNotEmpty)
+            !item.id.startsWith('local_') &&
+            RegExp(r'^[0-9]+$').hasMatch(item.id))
           item.id,
     ];
     final addIds = ids(added);
@@ -223,12 +225,16 @@ class ShelfStore {
   Future<void> restoreAll(Iterable<ShelfRecord> records) async {
     final box = _openBox;
     if (box == null) return;
+    final restored = records.toList(growable: false);
     var wrote = false;
-    for (final record in records) {
+    for (final record in restored) {
       await box.put(keyOf(record.item), _recordOf(record.item, record.addedAt));
       wrote = true;
     }
-    if (wrote) _revision.value++;
+    if (wrote) {
+      _revision.value++;
+      _notifyRemote([for (final record in restored) record.item], const []);
+    }
   }
 
   Future<void> clear() async {
