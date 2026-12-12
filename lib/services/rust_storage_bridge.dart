@@ -8,6 +8,17 @@ import '../src/rust/frb_generated.dart';
 import '../src/rust/storage_audio_dto.dart';
 import 'secure_key_provider.dart';
 
+/// "Was [storeName] migrated already?" probe behind [RustStorageBridge].
+typedef StorageIsMigrated = Future<bool> Function({required String storeName});
+
+/// Atomic migration commit behind [RustStorageBridge].
+typedef StorageCommitMigration =
+    Future<int> Function({
+      required String storeName,
+      required String table,
+      required List<StoreKvEntryDto> entries,
+    });
+
 /// Lifecycle & migration coordinator for the Rust `fqapi-storage` (`redb` +
 /// AES-256-GCM) store.
 ///
@@ -16,14 +27,40 @@ import 'secure_key_provider.dart';
 class RustStorageBridge {
   RustStorageBridge._();
 
+  /// `TableId::Meta`'s on-disk name. Rust `commit_migration_batch` refuses it
+  /// as a migration target, so a marker-only commit has to name a business
+  /// table instead.
+  static const String _metaTable = 'meta';
+
   static bool _ready = false;
   static Future<bool>? _pending;
   static final Set<String> _migratedStores = <String>{};
   static final Map<String, Future<void>> _pendingMigrations =
       <String, Future<void>>{};
 
+  /// Test seam: when set, [isReady] and [isRuntimeLoaded] report this instead
+  /// of probing the FRB runtime, so migration bookkeeping is testable without
+  /// loading the native library.
+  @visibleForTesting
+  static bool? debugReadyOverride;
+
+  /// Test seam for `rust.storeIsMigratedNative`.
+  @visibleForTesting
+  static StorageIsMigrated isMigratedNative = rust.storeIsMigratedNative;
+
+  /// Test seam for `rust.storeCommitMigrationNative`.
+  @visibleForTesting
+  static StorageCommitMigration commitMigrationNative =
+      rust.storeCommitMigrationNative;
+
+  /// Whether the FRB runtime is loaded. Unlike [isReady] the encrypted store
+  /// itself may not be open yet.
+  static bool get isRuntimeLoaded =>
+      debugReadyOverride ?? RustLib.instance.initialized;
+
   /// Whether the Rust encrypted store has been opened and can serve requests.
-  static bool get isReady => _ready && RustLib.instance.initialized;
+  static bool get isReady =>
+      debugReadyOverride ?? (_ready && RustLib.instance.initialized);
 
   /// Opens `<appSupportDir>/fqapp_store_v1.redb` using a dedicated 256-bit key
   /// from [SecureKeyProvider]. Safe to call multiple times concurrently.
@@ -72,12 +109,16 @@ class RustStorageBridge {
     if (inflight != null) return inflight;
     final future =
         () async {
-          if (await rust.storeIsMigratedNative(storeName: storeName)) {
+          if (await isMigratedNative(storeName: storeName)) {
             _migratedStores.add(storeName);
             return;
           }
+          // Throws when the legacy box exists but cannot be read: without this
+          // the empty batch would record the store as migrated and drop its
+          // records for good. Leaving `_migratedStores` untouched keeps the
+          // next call retryable.
           final entries = await collectEntries();
-          await rust.storeCommitMigrationNative(
+          await commitMigrationNative(
             storeName: storeName,
             table: table,
             entries: entries,
@@ -91,23 +132,31 @@ class RustStorageBridge {
   }
 
   /// Marks a multi-table store migrated once its custom migration steps finish.
+  ///
+  /// [table] names the business table the marker is committed with: Rust
+  /// `commit_migration_batch` rejects `meta` as a migration target, so the
+  /// marker cannot ride along in an empty `meta` batch.
   static Future<void> runCustomMigration(
     String storeName,
-    Future<void> Function() migrate,
-  ) async {
+    Future<void> Function() migrate, {
+    required String table,
+  }) async {
+    if (table == _metaTable) {
+      throw ArgumentError.value(table, 'table', 'Rust 拒绝把迁移标记写入 meta 表，请改传业务表');
+    }
     if (!isReady || _migratedStores.contains(storeName)) return;
     final inflight = _pendingMigrations[storeName];
     if (inflight != null) return inflight;
     final future =
         () async {
-          if (await rust.storeIsMigratedNative(storeName: storeName)) {
+          if (await isMigratedNative(storeName: storeName)) {
             _migratedStores.add(storeName);
             return;
           }
           await migrate();
-          await rust.storeCommitMigrationNative(
+          await commitMigrationNative(
             storeName: storeName,
-            table: 'meta',
+            table: table,
             entries: const <StoreKvEntryDto>[],
           );
           _migratedStores.add(storeName);
@@ -116,5 +165,16 @@ class RustStorageBridge {
         });
     _pendingMigrations[storeName] = future;
     return future;
+  }
+
+  /// Clears the migration bookkeeping and restores the native calls.
+  @visibleForTesting
+  static void resetForTest() {
+    _ready = false;
+    _migratedStores.clear();
+    _pendingMigrations.clear();
+    debugReadyOverride = null;
+    isMigratedNative = rust.storeIsMigratedNative;
+    commitMigrationNative = rust.storeCommitMigrationNative;
   }
 }

@@ -232,7 +232,13 @@ class ReaderUnderlineStore {
       return const <StoreKvEntryDto>[];
     }
     final box = await _box();
-    if (box == null) return const <StoreKvEntryDto>[];
+    if (box == null) {
+      // The legacy box is on disk but unreadable right now (no usable key, or
+      // an I/O failure). Returning an empty batch would record the store as
+      // migrated and lose these 划线 for good, so abort instead: nothing is
+      // committed and the next call retries the migration.
+      throw StateError('划线旧存储存在但无法打开，迁移未完成，稍后重试');
+    }
     final entries = <StoreKvEntryDto>[];
     for (final raw in box.values) {
       final p = ReaderUnderline.fromMap(raw);

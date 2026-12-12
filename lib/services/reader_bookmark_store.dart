@@ -111,6 +111,9 @@ class ReaderBookmarkStore {
     if (!await _hive.boxExists(encName) && !await _hive.boxExists(_boxName)) {
       return const <StoreKvEntryDto>[];
     }
+    // An unopenable legacy box throws out of [_box] and aborts the migration:
+    // committing an empty batch would record the store as migrated and drop the
+    // bookmarks for good.
     final box = await _box();
     final entries = <StoreKvEntryDto>[];
     for (final raw in box.values) {

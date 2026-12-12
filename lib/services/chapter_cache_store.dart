@@ -6,7 +6,6 @@ import 'package:hive_ce/hive.dart';
 
 import '../models/media_item.dart';
 import '../src/rust/api.dart' as rust;
-import '../src/rust/frb_generated.dart';
 import 'chapter_cache_bytes.dart';
 import 'encrypted_hive.dart';
 import 'rust_storage_bridge.dart';
@@ -204,12 +203,18 @@ class ChapterCacheStore implements ChapterCache {
   Future<bool> _ensureNative() async {
     if (!identical(_hive, Hive) ||
         _keys != null ||
-        !RustLib.instance.initialized) {
+        !RustStorageBridge.isRuntimeLoaded) {
       return false;
     }
     final ok = await RustStorageBridge.ensureInitialized();
     if (!ok) return false;
-    await RustStorageBridge.runCustomMigration(_boxName, _migrateLegacyToRust);
+    // Rust refuses `meta` as a migration target, so the marker is committed
+    // with an empty batch onto the cache's own business table.
+    await RustStorageBridge.runCustomMigration(
+      _boxName,
+      _migrateLegacyToRust,
+      table: 'chapter_cache_meta',
+    );
     return true;
   }
 
