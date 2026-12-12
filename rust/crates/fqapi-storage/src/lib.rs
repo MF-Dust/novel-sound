@@ -557,6 +557,29 @@ mod tests {
     // -- 6. chapter cache ----------------------------------------------
 
     #[test]
+    fn chapter_cache_hit_survives_failed_access_refresh() {
+        let dir = TempDir::new("chapter-cache-touch-error");
+        let store = open_store(&dir.db(), &TEST_KEY, false);
+        store
+            .chapter_cache_write("book", "ch", "第一章", "正文", false, 1)
+            .unwrap();
+        std::thread::scope(|scope| {
+            let writer = scope.spawn(|| {
+                let _guard = store.cache_write_gate.lock().unwrap();
+                panic!("simulate failed writer");
+            });
+            assert!(writer.join().is_err());
+        });
+        assert_eq!(
+            store
+                .chapter_cache_read("book", "ch", 1 + CHAPTER_CACHE_ACCESS_REFRESH_US)
+                .unwrap()
+                .as_deref(),
+            Some("正文")
+        );
+    }
+
+    #[test]
     fn chapter_cache_write_read_and_access_refresh() {
         let dir = TempDir::new("chapter-cache-read");
         let path = dir.db();

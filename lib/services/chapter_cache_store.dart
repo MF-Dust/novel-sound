@@ -382,7 +382,9 @@ class ChapterCacheStore implements ChapterCache {
             final accessedAt = chapter.accessedAt;
             await catalog.put(key, chapter.toMap());
             chapter.savedAccessedAt = accessedAt;
-          }).catchError((Object _) {}),
+          }).catchError((Object error) {
+            debugPrint('刷新章节缓存访问时间失败：$error');
+          }),
         );
       }
     }

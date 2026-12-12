@@ -521,7 +521,11 @@ impl EncryptedStore {
                         && now_us.saturating_sub(meta.accessed_at_us)
                             >= CHAPTER_CACHE_ACCESS_REFRESH_US
                     {
-                        self.chapter_cache_touch(&storage_key, &meta_blob, &meta, now_us)?;
+                        if let Err(error) =
+                            self.chapter_cache_touch(&storage_key, &meta_blob, &meta, now_us)
+                        {
+                            eprintln!("刷新章节缓存访问时间失败：{error}");
+                        }
                     }
                 }
             }
