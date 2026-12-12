@@ -307,8 +307,7 @@ class DesktopPlatform with WindowListener {
       await _tts.stop();
       await _smtc?.disableSmtc();
       _readerTimer?.cancel();
-      _readerAwake = _playerAwake = false;
-      _updateAwake();
+      await _setAwake(reader: false, player: false);
     } finally {
       await windowManager.destroy();
     }
@@ -665,16 +664,11 @@ class DesktopPlatform with WindowListener {
       );
       return;
     }
-    if (isIOSPlatform) {
-      // iOS 只有一个进程级亮屏开关,reader/player 两份投票已经在 _setAwake
-      // 里合成为一个值:某一方撤回自己的票,不能让另一方的常亮跟着一起没。
-      if (_readerAwake || _playerAwake) {
-        await WakelockPlus.enable();
-      } else {
-        await WakelockPlus.disable();
-      }
+    if (isIOSPlatform || isMacOSDesktop) {
+      await WakelockPlus.toggle(enable: _readerAwake || _playerAwake);
       return;
     }
+    if (!isWindowsDesktop) return;
     final call = DynamicLibrary.open('kernel32.dll')
         .lookupFunction<Uint32 Function(Uint32), int Function(int)>(
           'SetThreadExecutionState',
