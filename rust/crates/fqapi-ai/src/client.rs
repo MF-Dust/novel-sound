@@ -1362,7 +1362,8 @@ mod tests {
         let (finish, wait) = std::sync::mpsc::channel::<()>();
         let server = std::thread::spawn(move || {
             let (mut socket, _) = listener.accept().unwrap();
-            socket.read(&mut [0; 4096]).unwrap();
+            // Drain the request; the byte count is irrelevant for this stub server.
+            let _drained = socket.read(&mut [0; 4096]).unwrap();
             socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n").unwrap();
             let _ = wait.recv_timeout(Duration::from_secs(3));
         });
