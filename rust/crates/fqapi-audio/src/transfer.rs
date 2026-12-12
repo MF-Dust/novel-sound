@@ -467,9 +467,12 @@ pub async fn transfer_audio_file(
     let verified = stored
         .as_ref()
         .is_some_and(|old| old.is_compatible(&source, old_len));
-    // A `.part` without a journal entry is still resumable: the server confirms the
-    // offset through `Content-Range`, which is the only authority that matters.
-    let mut can_resume = old_len > 0 && (verified || stored.is_none());
+    // Only a trusted identity may resume. An orphan `.part` (no journal entry, or one
+    // from another stream) has unknown provenance: a `206` answer to our own `Range`
+    // would splice those stale bytes onto the new body, and `Content-Range` alone cannot
+    // prove the prefix belongs to the current source. Such a part is overwritten from
+    // byte 0 by the full `200` response instead.
+    let mut can_resume = old_len > 0 && verified;
     let client = build_audio_client_with(params.connect_timeout)?;
     let mut range_rejected = false;
     let mut reset_done = false;

@@ -5,7 +5,8 @@
 //! Ordering: the queue is a min-heap over `(index, seq)`, so the chapter nearest to the
 //! reading position always wins and ties fall back to enqueue order. Pausing cancels the
 //! active transfer through a `watch` channel and deliberately keeps the `.part` so the
-//! next attempt resumes from the saved offset.
+//! next attempt resumes from the saved offset once the request carries the stored
+//! identity of that part; without one the transfer starts over from byte 0.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, HashSet};

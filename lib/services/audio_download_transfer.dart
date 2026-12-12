@@ -227,10 +227,12 @@ Future<int> transferDownload({
       old.height == source.height &&
       old.qualityHeight == source.qualityHeight &&
       oldLength <= old.total;
-  // A part file can survive a process restart before its journal entry was
-  // written. In that case there is no identity to verify, but a Range request
-  // is still safe as long as the server confirms the returned start offset.
-  final canResume = oldLength > 0 && (verified || run.entry == null);
+  // Only a trusted identity may resume. A part file without a journal entry (or one
+  // written for another stream) has unknown provenance: a 206 answer to our own Range
+  // request would splice those stale bytes onto the new body, and Content-Range alone
+  // cannot prove the prefix belongs to the current source. Such a part is overwritten
+  // from byte 0 by the full 200 response instead.
+  final canResume = oldLength > 0 && verified;
 
   if (RustLib.instance.initialized &&
       identical(clientFactory, HttpClient.new)) {
@@ -267,7 +269,7 @@ Future<int> transferDownload({
       request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (useRange) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$oldLength-');
-        final ifRange = old?.strongETag;
+        final ifRange = old.strongETag;
         if (ifRange != null) {
           request.headers.set(HttpHeaders.ifRangeHeader, ifRange);
         }
@@ -300,11 +302,9 @@ Future<int> transferDownload({
           response.statusCode == 206 &&
           range != null &&
           range.start == oldLength &&
-          (old == null ||
-              (range.total == old.total &&
-                  old.effectiveDigest ==
-                      DownloadIdentity.uriDigest(effective) &&
-                  (tagHeader == null || tag == old.strongETag))) &&
+          range.total == old.total &&
+          old.effectiveDigest == DownloadIdentity.uriDigest(effective) &&
+          (tagHeader == null || tag == old.strongETag) &&
           (response.contentLength < 0 ||
               response.contentLength == range.end - range.start + 1) &&
           (encoding == null || encoding.toLowerCase() == 'identity');
@@ -350,7 +350,7 @@ Future<int> transferDownload({
       final identity = source.identity(
         total,
         effective,
-        validRange ? (tag ?? old?.strongETag) : tag,
+        validRange ? (tag ?? old.strongETag) : tag,
       );
       final nextEntry = DownloadResumeEntry(
         run.key,

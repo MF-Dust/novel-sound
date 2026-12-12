@@ -401,6 +401,183 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn orphan_part_without_identity_is_overwritten_instead_of_spliced() {
+        let dir = TempDir::new("orphan");
+        let payload = Arc::new(make_payload(4096, 91));
+        let stale_prefix_len = 1000usize;
+        let server_payload = Arc::clone(&payload);
+
+        // A changed source answers our resume with the new tail (`DEF`); trusting that
+        // 206 simply because it starts at our offset concatenates it onto the stale
+        // orphan prefix (`XYZ`).
+        let server = MockServer::start(Arc::new(move |req, mut stream| {
+            let body = Arc::clone(&server_payload);
+            Box::pin(async move {
+                if let Some(range_hdr) = req.headers.get("range") {
+                    assert_eq!(range_hdr, &format!("bytes={stale_prefix_len}-"));
+                    let total = body.len();
+                    write_http_response(
+                        &mut stream,
+                        "206 Partial Content",
+                        &[
+                            (
+                                "Content-Range",
+                                format!("bytes {stale_prefix_len}-{}/{total}", total - 1),
+                            ),
+                            ("ETag", "\"orphan-v2\"".to_string()),
+                        ],
+                        &body[stale_prefix_len..],
+                        0,
+                    )
+                    .await;
+                } else {
+                    write_http_response(
+                        &mut stream,
+                        "200 OK",
+                        &[("ETag", "\"orphan-v2\"".to_string())],
+                        &body,
+                        0,
+                    )
+                    .await;
+                }
+            })
+        }))
+        .await;
+
+        let key = DownloadKey::audio("ch_orphan", "tone1").expect("key");
+        let paths = AudioPaths::resolve(dir.path(), &key)
+            .await
+            .expect("resolve");
+        std::fs::write(paths.part(), vec![0xaa; stale_prefix_len]).expect("seed orphan .part");
+
+        let params = AudioTransferParams::new(
+            key.clone(),
+            AudioSource::new(server.url("/orphan.m4a"), "c_orphan", "k_orphan"),
+            dir.path(),
+        );
+        let (_cancel_tx, cancel_rx) = watch::channel(false);
+        let result = transfer_audio_file(params, cancel_rx, |_| {})
+            .await
+            .expect("orphan part is replaced by a full download");
+
+        assert_eq!(result.bytes, payload.len() as u64);
+        assert!(!paths.part().exists());
+        assert_eq!(std::fs::read(paths.final_path()).unwrap(), *payload);
+
+        let recorded = server.recorded();
+        assert_eq!(recorded.len(), 1, "an orphan part must not be resumed");
+        assert!(
+            !recorded[0].headers.contains_key("range"),
+            "no Range may be sent without a trusted identity"
+        );
+    }
+
+    #[tokio::test]
+    async fn stale_identity_from_another_source_is_overwritten() {
+        let dir = TempDir::new("stale-source");
+        let payload = Arc::new(make_payload(4096, 17));
+        let server_payload = Arc::clone(&payload);
+
+        let server = MockServer::start(Arc::new(move |req, mut stream| {
+            let body = Arc::clone(&server_payload);
+            Box::pin(async move {
+                assert!(
+                    !req.headers.contains_key("range"),
+                    "a part from another source must not be resumed"
+                );
+                write_http_response(
+                    &mut stream,
+                    "200 OK",
+                    &[("ETag", "\"stale-v2\"".to_string())],
+                    &body,
+                    0,
+                )
+                .await;
+            })
+        }))
+        .await;
+
+        let key = DownloadKey::audio("ch_stale", "tone1").expect("key");
+        let paths = AudioPaths::resolve(dir.path(), &key)
+            .await
+            .expect("resolve");
+        std::fs::write(paths.part(), &payload[..1000]).expect("seed stale .part");
+
+        let url = server.url("/stale.m4a");
+        let source = AudioSource::new(url.clone(), "c_stale", "k_stale");
+        // The journal identity belongs to a different container: `part_len <= total` and
+        // the key match, but the stream is not the one on disk.
+        let other = AudioSource::new(url, "c_other", "k_stale").identity(
+            payload.len() as u64,
+            &server.url("/stale.m4a"),
+            strong_tag(Some("\"stale-v2\"")),
+        );
+        let params = AudioTransferParams::new(key.clone(), source, dir.path())
+            .with_stored_identity(Some(other));
+        let (_cancel_tx, cancel_rx) = watch::channel(false);
+        let result = transfer_audio_file(params, cancel_rx, |_| {})
+            .await
+            .expect("stale part is overwritten");
+
+        assert_eq!(result.bytes, payload.len() as u64);
+        assert_eq!(std::fs::read(paths.final_path()).unwrap(), *payload);
+    }
+
+    #[tokio::test]
+    async fn verified_part_survives_a_200_that_ignores_range() {
+        let dir = TempDir::new("prefix-verify");
+        let payload = Arc::new(make_payload(4096, 37));
+        let prefix_len = 1500usize;
+        let server_payload = Arc::clone(&payload);
+
+        // The server drops the Range header and replays the whole stream; the client must
+        // verify the stored prefix against those bytes before appending the remainder.
+        let server = MockServer::start(Arc::new(move |req, mut stream| {
+            let body = Arc::clone(&server_payload);
+            Box::pin(async move {
+                let expected = format!("bytes={prefix_len}-");
+                assert_eq!(
+                    req.headers.get("range").map(String::as_str),
+                    Some(expected.as_str())
+                );
+                write_http_response(
+                    &mut stream,
+                    "200 OK",
+                    &[("ETag", "\"prefix-v1\"".to_string())],
+                    &body,
+                    0,
+                )
+                .await;
+            })
+        }))
+        .await;
+
+        let key = DownloadKey::audio("ch_prefix", "tone1").expect("key");
+        let paths = AudioPaths::resolve(dir.path(), &key)
+            .await
+            .expect("resolve");
+        std::fs::write(paths.part(), &payload[..prefix_len]).expect("seed verified .part");
+
+        let url = server.url("/prefix.m4a");
+        let source = AudioSource::new(url.clone(), "c_prefix", "k_prefix");
+        let stored = source.identity(
+            payload.len() as u64,
+            &url,
+            strong_tag(Some("\"prefix-v1\"")),
+        );
+        let params = AudioTransferParams::new(key.clone(), source, dir.path())
+            .with_stored_identity(Some(stored));
+        let (_cancel_tx, cancel_rx) = watch::channel(false);
+        let result = transfer_audio_file(params, cancel_rx, |_| {})
+            .await
+            .expect("verified prefix resumes through prefix verification");
+
+        assert_eq!(result.bytes, payload.len() as u64);
+        assert!(!paths.part().exists());
+        assert_eq!(std::fs::read(paths.final_path()).unwrap(), *payload);
+    }
+
+    #[tokio::test]
     async fn http_403_stale_url_and_retryable_classification() {
         let dir = TempDir::new("stale403");
         let server = MockServer::start(Arc::new(|req, mut stream| {
@@ -722,8 +899,15 @@ mod tests {
             )
         };
 
-        // Fill both concurrency slots with A and B.
-        manager.enqueue(make_req(&key_a, "/a.m4a", 10));
+        // Fill both concurrency slots with A and B. A carries the stored identity a
+        // publisher records for its part, so its paused `.part` may resume.
+        let a_url = server.url("/a.m4a");
+        let identity_a = AudioSource::new(a_url.clone(), "c_10", "k").identity(
+            payload_a.len() as u64,
+            &a_url,
+            None,
+        );
+        manager.enqueue(make_req(&key_a, "/a.m4a", 10).with_stored_identity(Some(identity_a)));
         manager.enqueue(make_req(&key_b, "/b.m4a", 20));
 
         // Wait until both A and B are active on the server and A wrote >= 270_000 bytes.
@@ -809,11 +993,24 @@ mod tests {
         .await
         .expect("E starts after C");
 
-        // Resume A -> resumes its .part via HTTP 206 and completes.
+        // Resume A -> its stored identity lets the transfer resume the `.part` via 206.
         assert!(manager.resume(&key_a));
         tokio::time::timeout(Duration::from_secs(5), manager.wait_idle())
             .await
             .expect("manager becomes idle");
+
+        let a_requests: Vec<RecordedRequest> = server
+            .recorded()
+            .into_iter()
+            .filter(|request| request.path == "/a.m4a")
+            .collect();
+        assert_eq!(a_requests.len(), 2);
+        assert!(!a_requests[0].headers.contains_key("range"));
+        let resumed_range = format!("bytes={a_prefix_len}-");
+        assert_eq!(
+            a_requests[1].headers.get("range").map(String::as_str),
+            Some(resumed_range.as_str())
+        );
 
         assert_eq!(tracker.max_active.load(Ordering::SeqCst), 2);
         let started = tracker.started_paths.lock().unwrap().clone();
