@@ -14,6 +14,9 @@ mixin _ReaderPageFields on State<ReaderPage> {
   final LinkedHashMap<String, _PreparedChapterEntry> _preparedLayoutCache =
       LinkedHashMap();
   ReaderLayoutSpec? _lastLayoutSpec;
+  Timer? _foregroundLayoutTimer;
+  Object? _foregroundLayoutKey;
+  ({Object key, ReaderChapterLayout layout})? _foregroundLayout;
   Map<int, List<(int, int)>>? _chapterDialogueRanges;
 
   ReaderChapterLayout? _cachedUnderlinesLayout;

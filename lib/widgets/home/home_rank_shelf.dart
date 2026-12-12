@@ -1369,10 +1369,13 @@ class _ShelfPainter extends CustomPainter {
       ..setEntry(1, 3, y);
     canvas.transform(matrix.storage);
     // 整块侧封统一乘透明度：编号、作者和封面图「一起被抽出来」。
-    canvas.saveLayer(
-      Rect.fromLTWH(0, 0, g.cover, g.bodyHeight),
-      Paint()..color = Colors.white.withValues(alpha: alpha),
-    );
+    final translucent = alpha < 0.999;
+    if (translucent) {
+      canvas.saveLayer(
+        Rect.fromLTWH(0, 0, g.cover, g.bodyHeight),
+        Paint()..color = Colors.white.withValues(alpha: alpha),
+      );
+    }
     const margin = 9.0;
     final art = Rect.fromLTWH(
       margin,
@@ -1429,7 +1432,7 @@ class _ShelfPainter extends CustomPainter {
     canvas.restore();
     volume.sideRank.paint(canvas, Offset(margin, 7));
     volume.sideRk.paint(canvas, Offset(margin, g.bodyHeight - 18));
-    canvas.restore();
+    if (translucent) canvas.restore();
     canvas.restore();
   }
 

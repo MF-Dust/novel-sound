@@ -477,6 +477,7 @@ class _ReaderPageState extends State<ReaderPage>
 
   @override
   void dispose() {
+    _foregroundLayoutTimer?.cancel();
     if (isWindowsDesktop) {
       DesktopShellState.clearReaderChrome(_desktopShellOwner);
     }

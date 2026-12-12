@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -120,14 +121,7 @@ class CachedBookSummary {
   const CachedBookSummary(this.book, this.stats);
 }
 
-/// Stores chapter text and a small per-book catalogue.
-///
-/// The catalogue lives in its own small box so the bookshelf and offline-cache
-/// page never open the chapter-body box. Opening that body box used to read
-/// and decrypt the whole cache (a heavy download can be hundreds of megabytes)
-/// and freeze the UI isolate for about a minute. The chapter body box is only
-/// opened when the reader actually needs a chapter text; list queries are
-/// proportional to the number of books, not the number of chapters.
+/// Stores encrypted chapter bodies lazily and indexes only small metadata.
 class ChapterCacheStore implements ChapterCache {
   ChapterCacheStore({
     HiveInterface? hive,
@@ -140,22 +134,24 @@ class ChapterCacheStore implements ChapterCache {
   static final ChapterCacheStore instance = ChapterCacheStore();
   static const _boxName = 'chapter_cache_v1';
   static const _catalogBoxName = 'chapter_cache_catalog_v1';
+  static const _indexVersion = '_chapter_index_v2';
+  static const _pendingKey = '_pending_chapter_keys';
 
   final HiveInterface _hive;
-
-  /// Encryption-key source. Production uses the shared secure-storage
-  /// provider; tests inject an in-memory one. Chapter text must never fall
-  /// back to a plaintext box, so [_box] opens with `requireEncryption`.
   final SecureKeyProvider? _keys;
-
-  /// Chapters the automatic cache keeps before evicting the least recently read
-  /// ones. What the user downloads is pinned and lives outside this budget, so
-  /// a whole-book download is never truncated by it.
   final int maxEntries;
-
-  /// The byte budget that goes with [maxEntries]; pinned downloads are outside
-  /// it as well.
   final int maxBytes;
+  final Duration catalogTtl;
+  final ValueNotifier<int> changes = ValueNotifier(0);
+
+  Future<LazyBox<dynamic>>? _opening;
+  Future<Box<dynamic>>? _catalogOpening;
+  Future<void> _writes = Future<void>.value();
+  final _books = <String, _BookCacheIndex>{};
+  final _savedBookKeys = <String>{};
+  final _unpinned = <String, _CachedChapter>{};
+  int _unpinnedBytes = 0;
+  int _lastAccessTime = 0;
 
   @override
   int get chapterCapacity => maxEntries;
@@ -166,188 +162,143 @@ class ChapterCacheStore implements ChapterCache {
     try {
       await _catalogBox();
     } catch (_) {
-      _catalogOpening = null;
+      // Opening is retried when a caller needs the cache.
     }
   }
 
-  /// Detached (catalogue-only) records untouched for this long are dropped.
-  final Duration catalogTtl;
-  final ValueNotifier<int> changes = ValueNotifier(0);
+  static bool _compact(int entries, int deleted) =>
+      deleted >= 50 && deleted > entries ~/ 2;
 
-  Future<Box<dynamic>>? _opening;
-  Future<Box<dynamic>>? _catalogOpening;
-  bool _catalogMigrated = false;
-  Future<void>? _writes;
-  final Map<String, int> _accessTimes = {};
-  final _byteCounter = ChapterCacheByteCounter();
-  int _lastAccessTime = 0;
-  bool _unpinnedIndexLoaded = false;
-  final Map<String, ({String bookId, int bytes, int accessedAt})>
-  _unpinnedIndex = {};
-  int _unpinnedTotalBytes = 0;
-
-  void _resetUnpinnedIndex() {
-    _unpinnedIndexLoaded = false;
-    _unpinnedIndex.clear();
-    _unpinnedTotalBytes = 0;
-  }
-
-  Future<Box<dynamic>> _box() async {
-    // Make sure the catalogue has been migrated before the chapter box is
-    // opened. Migration only reads book records from the old box lazily, so it
-    // never loads the 200 MB chapter payload into the UI isolate.
-    await _catalogBox();
-    final box = await (_opening ??= EncryptedHive.openBox<dynamic>(
-      _hive,
-      _boxName,
-      keys: _keys,
-      requireEncryption: true,
-      compactionStrategy: (entries, deleted) =>
-          deleted >= 50 && deleted > entries ~/ 2,
-    ));
-    if (box.isOpen) return box;
+  Future<LazyBox<dynamic>> _bodyBox() async {
+    try {
+      final box = await (_opening ??= EncryptedHive.openLazyBox<dynamic>(
+        _hive,
+        _boxName,
+        keys: _keys,
+        requireEncryption: true,
+        compactionStrategy: _compact,
+      ));
+      if (box.isOpen) return box;
+    } catch (_) {
+      _opening = null;
+      rethrow;
+    }
     _opening = null;
-    _resetUnpinnedIndex();
-    return _box();
+    return _bodyBox();
   }
 
   Future<Box<dynamic>> _catalogBox() async {
-    final box = await (_catalogOpening ??= EncryptedHive.openBox<dynamic>(
+    try {
+      final box = await (_catalogOpening ??= _openCatalogue());
+      if (box.isOpen) return box;
+    } catch (_) {
+      _catalogOpening = null;
+      rethrow;
+    }
+    _catalogOpening = null;
+    return _catalogBox();
+  }
+
+  Future<Box<dynamic>> _openCatalogue() async {
+    final box = await EncryptedHive.openBox<dynamic>(
       _hive,
       _catalogBoxName,
       keys: _keys,
       requireEncryption: true,
-      compactionStrategy: (entries, deleted) =>
-          deleted >= 50 && deleted > entries ~/ 2,
-    ));
-    if (!box.isOpen) {
-      _catalogOpening = null;
-      return _catalogBox();
+      compactionStrategy: _compact,
+    );
+    if (box.get(_indexVersion) != true) await _migrateCatalogue(box);
+    final pending = box.get(_pendingKey);
+    if (pending is List && pending.isNotEmpty) {
+      final body = await _bodyBox();
+      for (final key in pending.whereType<String>()) {
+        final chapter = _CachedChapter.fromBody(await body.get(key));
+        if (chapter == null) {
+          await box.delete(key);
+        } else {
+          await box.put(key, chapter.toMap());
+        }
+      }
+      await box.delete(_pendingKey);
     }
-    if (!_catalogMigrated) {
-      _catalogMigrated = true;
-      try {
-        await _migrateLegacyCatalogue(box);
-      } catch (_) {
-        _catalogMigrated = false;
-        rethrow;
+    _books.clear();
+    _savedBookKeys.clear();
+    _unpinned.clear();
+    _unpinnedBytes = 0;
+    for (final key in box.keys.whereType<String>()) {
+      if (key.startsWith('book:')) _savedBookKeys.add(key);
+      if (!key.startsWith('chapter:')) continue;
+      final chapter = _CachedChapter.fromMap(box.get(key));
+      if (chapter == null) continue;
+      (_books[chapter.bookId] ??= _BookCacheIndex()).put(chapter);
+    }
+    for (final book in _books.values) {
+      if (book.pinnedCount > 0) continue;
+      for (final chapter in book.chapters.values) {
+        _unpinned[chapter.key] = chapter;
+        _unpinnedBytes += chapter.bytes;
       }
     }
     return box;
   }
 
-  Future<T> _enqueue<T>(Future<T> Function() action) {
-    final prev = _writes;
-    final operation = (prev ?? Future<void>.value()).then((_) => action());
-    late final Future<void> tail;
-    tail = operation.then<void>(
-      (_) {
-        if (identical(_writes, tail)) _writes = null;
-      },
-      onError: (Object _) {
-        _opening = null;
-        _resetUnpinnedIndex();
-        if (identical(_writes, tail)) _writes = null;
-      },
+  Future<T> _enqueue<T>(Future<T> Function(Box<dynamic>) action) {
+    final operation = _writes.then((_) async => action(await _catalogBox()));
+    _writes = operation.then<void>(
+      (_) {},
+      onError: (Object _) => _catalogOpening = null,
     );
-    _writes = tail;
     return operation;
   }
 
-  Future<T> _serialize<T>(Future<T> Function(Box<dynamic>) action) =>
-      _enqueue(() async => action(await _box()));
-
-  Future<T> _serializeCatalog<T>(Future<T> Function(Box<dynamic>) action) =>
-      _enqueue(() async => action(await _catalogBox()));
-
-  String _key(String bookId, String chapterId) =>
+  static String _key(String bookId, String chapterId) =>
       'chapter:${jsonEncode([bookId, chapterId])}';
 
-  List<String>? _chapterKeyParts(dynamic key) {
-    if (key is! String || !key.startsWith('chapter:')) return null;
-    try {
-      final parts = jsonDecode(key.substring('chapter:'.length));
-      if (parts is! List || parts.length < 2) return null;
-      final bookId = parts[0];
-      final chapterId = parts[1];
-      if (bookId is! String || chapterId is! String) return null;
-      return [bookId, chapterId];
-    } catch (_) {
-      return null;
-    }
-  }
-
-  bool _isChapter(dynamic value) =>
-      value is Map &&
-      value['bookId'] is String &&
-      (value['bookId'] as String).isNotEmpty &&
-      value['chapterId'] is String &&
-      (value['chapterId'] as String).isNotEmpty &&
-      value['text'] is String &&
-      (value['text'] as String).trim().isNotEmpty;
-
-  int _bytes(Map entry) => _byteCounter.bytesOf(entry);
-
-  int _accessedAt(Map entry) {
-    final value = entry['accessedAt'];
-    return value is num && value.isFinite && value >= 0 ? value.toInt() : 0;
-  }
-
-  int _touch(String key) {
+  int _nextAccessTime() {
     final now = DateTime.now().microsecondsSinceEpoch;
-    // Several accesses can share a clock tick, especially on Windows.
-    _lastAccessTime = now > _lastAccessTime ? now : _lastAccessTime + 1;
-    return _accessTimes[key] = _lastAccessTime;
+    return _lastAccessTime = now > _lastAccessTime ? now : _lastAccessTime + 1;
   }
-
-  Map<String, dynamic> _map(dynamic raw) => <String, dynamic>{
-    for (final item in (raw as Map).entries)
-      if (item.key is String) item.key as String: item.value,
-  };
-
-  List<String> _cachedIds(Map record) => [
-    for (final id in (record['cachedChapterIds'] as List? ?? const []))
-      if (id is String && id.isNotEmpty) id,
-  ];
-
-  ChapterCacheStats _statsOf(Map record) => ChapterCacheStats(
-    chapterCount: (record['cachedChapterCount'] as num?)?.toInt() ?? 0,
-    byteCount: (record['cachedByteCount'] as num?)?.toInt() ?? 0,
-  );
 
   @override
-  Future<String?> read({required String bookId, required String chapterId}) =>
-      _serialize((box) async {
-        final key = _key(bookId, chapterId);
-        final raw = await box.get(key);
-        if (!_isChapter(raw) ||
-            raw['bookId'] != bookId ||
-            raw['chapterId'] != chapterId) {
-          return null;
-        }
-        final entry = _map(raw);
-        final now = _touch(key);
-        if (_unpinnedIndexLoaded) {
-          final existing = _unpinnedIndex[key];
-          if (existing != null) {
-            _unpinnedIndex[key] = (
-              bookId: existing.bookId,
-              bytes: existing.bytes,
-              accessedAt: now,
-            );
-          }
-        }
-        final lastSaved = _accessedAt(entry);
-        if (now - lastSaved >= const Duration(hours: 1).inMicroseconds) {
-          entry['accessedAt'] = now;
-          try {
-            await box.put(key, entry);
-          } catch (_) {
-            // Cached text is still readable if an access-time write fails.
-          }
-        }
-        return entry['text'] as String;
-      });
+  Future<String?> read({
+    required String bookId,
+    required String chapterId,
+  }) async {
+    await _catalogBox();
+    final key = _key(bookId, chapterId);
+    final box = await _bodyBox();
+    final raw = await box.get(key);
+    if (raw is! Map ||
+        raw['bookId'] != bookId ||
+        raw['chapterId'] != chapterId ||
+        raw['text'] is! String) {
+      return null;
+    }
+    final text = raw['text'] as String;
+    if (text.trim().isEmpty) return null;
+    final chapter = _unpinned[key];
+    if (chapter != null) {
+      final now = _nextAccessTime();
+      chapter.accessedAt = now;
+      if (now - chapter.savedAccessedAt >=
+          const Duration(hours: 1).inMicroseconds) {
+        // Update only small metadata. A newer write or eviction may supersede it.
+        unawaited(
+          _enqueue((catalog) async {
+            if (!identical(_unpinned[key], chapter)) return;
+            if (chapter.accessedAt - chapter.savedAccessedAt <
+                const Duration(hours: 1).inMicroseconds) {
+              return;
+            }
+            final accessedAt = chapter.accessedAt;
+            await catalog.put(key, chapter.toMap());
+            chapter.savedAccessedAt = accessedAt;
+          }).catchError((Object _) {}),
+        );
+      }
+    }
+    return text;
+  }
 
   @override
   Future<void> write({
@@ -356,561 +307,348 @@ class ChapterCacheStore implements ChapterCache {
     required String title,
     required String text,
     bool pinned = false,
-  }) => _serialize((box) async {
+  }) => _enqueue((catalog) async {
     if (bookId.isEmpty || chapterId.isEmpty || text.trim().isEmpty) return;
     final bytes = utf8.encode(text).length;
     if (bytes > maxBytes) throw StateError('该章节超过缓存容量上限');
-    final key = _key(bookId, chapterId);
-    final previous = await box.get(key);
-    final previousValid = _isChapter(previous);
-    final previousBytes = previousValid ? _bytes(previous as Map) : 0;
-    final keepPinned = pinned || (previous is Map && _isPinned(previous));
-    final accessedAt = _touch(key);
-    await box.put(key, {
-      'bookId': bookId,
-      'chapterId': chapterId,
-      'title': title,
-      'text': text,
-      'bytes': bytes,
-      'accessedAt': accessedAt,
-      if (keepPinned) 'pinned': true,
-    });
-    final bookPinned = await _updateCatalogueAfterWrite(
+    final previous = _books[bookId]?.chapters[chapterId];
+    final chapter = _CachedChapter(
       bookId: bookId,
       chapterId: chapterId,
       title: title,
       bytes: bytes,
-      previousBytes: previousValid ? previousBytes : null,
-      pinned: keepPinned,
+      accessedAt: _nextAccessTime(),
+      pinned: pinned || previous?.pinned == true,
     );
-    if (_unpinnedIndexLoaded) {
-      final previousIndexed = _unpinnedIndex.remove(key);
-      if (previousIndexed != null) {
-        _unpinnedTotalBytes -= previousIndexed.bytes;
+    final key = chapter.key;
+    final body = await _bodyBox();
+    // Recover an interrupted body/metadata update by reading this key only.
+    await catalog.put(_pendingKey, [key]);
+    await body.put(key, {...chapter.toMap(), 'text': text});
+    await catalog.putAll({key: chapter.toMap(), _pendingKey: null});
+    final book = _books[bookId] ??= _BookCacheIndex();
+    final wasPinned = book.pinnedCount > 0;
+    book.put(chapter);
+    if (!wasPinned && chapter.pinned) {
+      for (final item in book.chapters.values) {
+        _removeFromBudget(item.key);
       }
-      if (keepPinned) {
-        _unpinnedIndex.removeWhere((_, entry) {
-          if (entry.bookId == bookId) {
-            _unpinnedTotalBytes -= entry.bytes;
-            return true;
-          }
-          return false;
-        });
-      } else if (!bookPinned) {
-        _unpinnedIndex[key] = (
-          bookId: bookId,
-          bytes: bytes,
-          accessedAt: accessedAt,
-        );
-        _unpinnedTotalBytes += bytes;
-      }
-      if (_unpinnedTotalBytes < 0) _unpinnedTotalBytes = 0;
-    } else if (!keepPinned) {
-      await _ensureUnpinnedIndex(box);
+    } else if (book.pinnedCount == 0) {
+      _removeFromBudget(key);
+      _unpinned[key] = chapter;
+      _unpinnedBytes += bytes;
+      await _trim(body, catalog, keepBook: bookId);
     }
-    // A pinned write does not consume the automatic budget, so it cannot make
-    // an unpinned chapter overflow. Skipping trim here avoids scanning a
-    // whole-book cache once per downloaded chapter.
-    if (!keepPinned) await _trim(box, keepBook: bookId);
     changes.value++;
   });
 
-  @override
-  Future<void> saveBook(CachedBook book) => _serializeCatalog((box) async {
-    if (book.id.isEmpty || book.chapters.isEmpty) return;
-    final record = book.toMap();
-    final previous = box.get('book:${book.id}');
-    if (previous is Map) {
-      for (final field in const [
-        'cachedChapterIds',
-        'cachedChapterCount',
-        'cachedByteCount',
-        'pinned',
-        'lastAccessedAt',
-      ]) {
-        if (previous.containsKey(field)) record[field] = previous[field];
-      }
-    }
-    record['cachedAt'] = DateTime.now().millisecondsSinceEpoch;
-    record.putIfAbsent('cachedChapterIds', () => <String>[]);
-    record.putIfAbsent('cachedChapterCount', () => 0);
-    record.putIfAbsent('cachedByteCount', () => 0);
-    await box.put('book:${book.id}', record);
-    await _sweepCatalogues(box, keepBook: book.id);
-  });
+  void _removeFromBudget(String key) {
+    _unpinnedBytes -= _unpinned.remove(key)?.bytes ?? 0;
+  }
 
-  Future<bool> _updateCatalogueAfterWrite({
-    required String bookId,
-    required String chapterId,
-    required String title,
-    required int bytes,
-    required int? previousBytes,
-    required bool pinned,
+  Future<void> _trim(
+    LazyBox<dynamic> body,
+    Box<dynamic> catalog, {
+    required String keepBook,
   }) async {
-    final box = await _catalogBox();
-    final raw = box.get('book:$bookId');
-    final record = raw is Map
-        ? _map(raw)
-        : <String, dynamic>{
-            'id': bookId,
-            'title': bookId,
-            'cover': '',
-            'chapters': <dynamic>[],
-          };
-    final ids = _cachedIds(record).toSet()..add(chapterId);
-    record['cachedChapterIds'] = ids.toList();
-    record['cachedChapterCount'] = ids.length;
-    final oldBytes = (record['cachedByteCount'] as num?)?.toInt() ?? 0;
-    record['cachedByteCount'] = oldBytes + bytes - (previousBytes ?? 0);
-    final isPinned = record['pinned'] == true || pinned;
-    record['pinned'] = isPinned;
-    record['lastAccessedAt'] = DateTime.now().millisecondsSinceEpoch;
-    final chapters = record['chapters'];
-    if (chapters is! List || chapters.isEmpty) {
-      record['chapters'] = [
-        {'itemId': chapterId, 'title': title, 'volumeName': '', 'version': ''},
-      ];
+    if (_unpinned.length <= maxEntries && _unpinnedBytes <= maxBytes) return;
+    final oldest = _unpinned.values.toList()
+      ..sort((a, b) => a.accessedAt.compareTo(b.accessedAt));
+    final removed = <_CachedChapter>[];
+    var count = _unpinned.length;
+    var bytes = _unpinnedBytes;
+    for (final chapter in oldest) {
+      if (count <= maxEntries && bytes <= maxBytes) break;
+      removed.add(chapter);
+      count--;
+      bytes -= chapter.bytes;
     }
-    await box.put('book:$bookId', record);
-    return isPinned;
+    await _deleteChapters(body, catalog, removed, [
+      for (final item in removed) item.key,
+    ]);
+    await _sweepCatalogues(catalog, keepBook: keepBook);
+  }
+
+  Future<void> _deleteChapters(
+    LazyBox<dynamic> body,
+    Box<dynamic> catalog,
+    Iterable<_CachedChapter> chapters,
+    List<String> keys,
+  ) async {
+    if (keys.isEmpty) return;
+    await catalog.put(_pendingKey, keys);
+    await body.deleteAll(keys);
+    await catalog.deleteAll(keys);
+    await catalog.delete(_pendingKey);
+    for (final chapter in chapters) {
+      final book = _books[chapter.bookId]!;
+      book.remove(chapter);
+      if (book.chapters.isEmpty) _books.remove(chapter.bookId);
+      _removeFromBudget(chapter.key);
+    }
   }
 
   @override
-  Future<Set<String>> cachedChapterIds(String bookId) =>
-      _serializeCatalog((box) async {
-        await _ensureCatalogueCoverage(box);
-        final record = box.get('book:$bookId');
-        return record is Map ? _cachedIds(record).toSet() : <String>{};
-      });
+  Future<void> saveBook(CachedBook book) => _enqueue((box) async {
+    if (book.id.isEmpty || book.chapters.isEmpty) return;
+    await box.put('book:${book.id}', {
+      ...book.toMap(),
+      'cachedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+    _savedBookKeys.add('book:${book.id}');
+    await _sweepCatalogues(box, keepBook: book.id);
+  });
 
-  Future<ChapterCacheStats> stats({String? bookId}) => _serializeCatalog((
-    box,
-  ) async {
-    await _ensureCatalogueCoverage(box);
-    var books = 0;
+  @override
+  Future<Set<String>> cachedChapterIds(String bookId) => _enqueue(
+    (_) async => _books[bookId]?.chapters.keys.toSet() ?? <String>{},
+  );
+
+  Future<ChapterCacheStats> stats({String? bookId}) => _enqueue((_) async {
+    if (bookId != null) {
+      return _books[bookId]?.stats ??
+          const ChapterCacheStats(chapterCount: 0, byteCount: 0);
+    }
     var chapters = 0;
     var bytes = 0;
-    for (final key in box.keys) {
-      if (key is! String || !key.startsWith('book:')) continue;
-      if (bookId != null && key.substring('book:'.length) != bookId) {
-        continue;
-      }
-      final raw = box.get(key);
-      if (raw is! Map) continue;
-      final chapterCount = (raw['cachedChapterCount'] as num?)?.toInt() ?? 0;
-      if (chapterCount > 0) books++;
-      chapters += chapterCount;
-      bytes += (raw['cachedByteCount'] as num?)?.toInt() ?? 0;
+    for (final book in _books.values) {
+      chapters += book.chapters.length;
+      bytes += book.bytes;
     }
     return ChapterCacheStats(
       chapterCount: chapters,
       byteCount: bytes,
-      bookCount: books,
+      bookCount: _books.length,
     );
   });
 
-  Future<List<CachedBookSummary>> books() => _serializeCatalog((box) async {
-    await _ensureCatalogueCoverage(box);
-    final books = <CachedBookSummary>[];
-    for (final key in box.keys) {
-      if (key is! String || !key.startsWith('book:')) continue;
-      final raw = box.get(key);
-      if (raw is! Map) continue;
-      final stats = _statsOf(raw);
-      if (stats.chapterCount <= 0) continue;
-      final book = CachedBook.fromMap(raw);
-      if (book == null) continue;
-      books.add(CachedBookSummary(book, stats));
-    }
-    books.sort(
-      (a, b) => _bookSortKey(
-        box,
-        'book:${b.book.id}',
-      ).compareTo(_bookSortKey(box, 'book:${a.book.id}')),
+  CachedBook? _catalogue(Box<dynamic> box, String id) {
+    final saved = CachedBook.fromMap(box.get('book:$id'));
+    if (saved != null) return saved;
+    final cached = _books[id];
+    if (cached == null) return null;
+    return CachedBook(
+      id: id,
+      title: id,
+      chapters: [
+        for (final chapter in cached.chapters.values)
+          Chapter(
+            itemId: chapter.chapterId,
+            title: chapter.title,
+            volumeName: '',
+          ),
+      ],
     );
-    return books;
-  });
-
-  int _bookSortKey(Box<dynamic> box, String key) {
-    final raw = box.get(key);
-    if (raw is! Map) return 0;
-    final value = raw['lastAccessedAt'] ?? raw['cachedAt'];
-    return value is num && value.isFinite ? value.toInt() : 0;
   }
 
+  Future<List<CachedBookSummary>> books() => _enqueue((box) async {
+    final ids = _books.keys.toList()
+      ..sort((a, b) => _books[b]!.lastWrite.compareTo(_books[a]!.lastWrite));
+    return [
+      for (final id in ids)
+        CachedBookSummary(_catalogue(box, id)!, _books[id]!.stats),
+    ];
+  });
+
   @override
-  Future<CachedBook?> cachedBook(String bookId) =>
-      _serializeCatalog((box) async {
-        if (bookId.isEmpty) return null;
-        await _ensureCatalogueCoverage(box);
-        final raw = box.get('book:$bookId');
-        if (raw is! Map || _statsOf(raw).chapterCount <= 0) return null;
-        return CachedBook.fromMap(raw);
-      });
+  Future<CachedBook?> cachedBook(String bookId) => _enqueue(
+    (box) async => _books.containsKey(bookId) ? _catalogue(box, bookId) : null,
+  );
 
   @override
   Future<CachedBook?> savedCatalogue(String bookId) =>
-      _serializeCatalog((box) async {
-        if (bookId.isEmpty) return null;
-        return CachedBook.fromMap(box.get('book:$bookId'));
-      });
+      _enqueue((box) async => _catalogue(box, bookId));
 
-  Future<void> clear({String? bookId}) => _serialize((box) async {
-    final catalog = await _catalogBox();
+  Future<void> clear({String? bookId}) => _enqueue((catalog) async {
+    final body = await _bodyBox();
+    final chapters = bookId == null
+        ? _books.values.expand((book) => book.chapters.values).toList()
+        : _books[bookId]?.chapters.values.toList() ?? const <_CachedChapter>[];
+    final legacyKeys = body.keys
+        .whereType<String>()
+        .where(
+          (key) =>
+              key.startsWith('book:') &&
+              (bookId == null || key == 'book:$bookId'),
+        )
+        .toList();
+    await _deleteChapters(body, catalog, chapters, [
+      ...legacyKeys,
+      for (final chapter in chapters) chapter.key,
+    ]);
     if (bookId == null) {
-      await box.clear();
-      await catalog.clear();
-      _accessTimes.clear();
-      _unpinnedIndex.clear();
-      _unpinnedTotalBytes = 0;
-      _unpinnedIndexLoaded = true;
+      await body.clear();
+      await catalog.deleteAll(
+        catalog.keys.where((key) => key != _indexVersion).toList(),
+      );
+      _savedBookKeys.clear();
     } else {
-      await box.deleteAll([
-        'book:$bookId',
-        for (final key in box.keys)
-          if ((_chapterKeyParts(key)?.first ?? '') == bookId) key,
-      ]);
       await catalog.delete('book:$bookId');
-      _accessTimes.removeWhere((key, _) {
-        final parts = _chapterKeyParts(key);
-        return key == 'book:$bookId' || (parts != null && parts[0] == bookId);
-      });
-      if (_unpinnedIndexLoaded) {
-        _unpinnedIndex.removeWhere((_, entry) {
-          if (entry.bookId == bookId) {
-            _unpinnedTotalBytes -= entry.bytes;
-            return true;
-          }
-          return false;
-        });
-        if (_unpinnedTotalBytes < 0) _unpinnedTotalBytes = 0;
-      }
+      _savedBookKeys.remove('book:$bookId');
     }
-    await box.compact();
+    await body.compact();
     await catalog.compact();
     changes.value++;
   });
 
-  /// A chapter the user asked to download, as opposed to one the reader cached
-  /// on the way past: it is the user's own copy and the LRU pass leaves it be.
-  bool _isPinned(Map entry) => entry['pinned'] == true;
-
-  Future<void> _ensureUnpinnedIndex(Box<dynamic> box) async {
-    if (_unpinnedIndexLoaded) return;
-    final catalog = await _catalogBox();
-    final pinnedBooks = <String>{};
-    for (final key in catalog.keys) {
-      if (key is! String || !key.startsWith('book:')) continue;
-      final raw = catalog.get(key);
-      if (raw is Map && raw['pinned'] == true) {
-        pinnedBooks.add(key.substring('book:'.length));
-      }
-    }
-    _unpinnedIndex.clear();
-    _unpinnedTotalBytes = 0;
-    for (final key in box.keys) {
-      if (key is! String) continue;
-      final parts = _chapterKeyParts(key);
-      if (parts == null || pinnedBooks.contains(parts[0])) continue;
-      final raw = await box.get(key);
-      if (!_isChapter(raw)) continue;
-      if (_isPinned(raw as Map)) continue;
-      final bytes = _bytes(raw);
-      _unpinnedTotalBytes += bytes;
-      _unpinnedIndex[key] = (
-        bookId: parts[0],
-        bytes: bytes,
-        accessedAt: _accessTimes[key] ?? _accessedAt(raw),
-      );
-    }
-    _unpinnedIndexLoaded = true;
-  }
-
-  Future<void> _trim(Box<dynamic> box, {required String keepBook}) async {
-    await _ensureUnpinnedIndex(box);
-    if (_unpinnedIndex.length <= maxEntries &&
-        _unpinnedTotalBytes <= maxBytes) {
-      return;
-    }
-
-    final entries = _unpinnedIndex.entries.toList(growable: false)
-      ..sort((a, b) => a.value.accessedAt.compareTo(b.value.accessedAt));
-    final removed =
-        <({dynamic key, String bookId, int bytes, num accessedAt})>[];
-    var remaining = entries.length;
-    for (final entry in entries) {
-      if (remaining <= maxEntries && _unpinnedTotalBytes <= maxBytes) break;
-      final value = entry.value;
-      removed.add((
-        key: entry.key,
-        bookId: value.bookId,
-        bytes: value.bytes,
-        accessedAt: value.accessedAt,
-      ));
-      remaining--;
-      _unpinnedTotalBytes -= value.bytes;
-      _unpinnedIndex.remove(entry.key);
-    }
-    if (_unpinnedTotalBytes < 0) _unpinnedTotalBytes = 0;
-    if (removed.isNotEmpty) {
-      await box.deleteAll([for (final entry in removed) entry.key]);
-      for (final entry in removed) {
-        _accessTimes.remove(entry.key);
-      }
-      await _removeFromCatalogue(removed);
-      await _sweepCatalogues(await _catalogBox(), keepBook: keepBook);
-    }
-  }
-
-  Future<void> _removeFromCatalogue(
-    List<({dynamic key, String bookId, int bytes, num accessedAt})> removed,
-  ) async {
-    final box = await _catalogBox();
-    final byBook = <String, List<({String chapterId, int bytes})>>{};
-    for (final entry in removed) {
-      final parts = _chapterKeyParts(entry.key);
-      if (parts == null) continue;
-      (byBook[parts[0]] ??= []).add((chapterId: parts[1], bytes: entry.bytes));
-    }
-    for (final item in byBook.entries) {
-      final raw = box.get('book:${item.key}');
-      if (raw is! Map) continue;
-      final record = _map(raw);
-      final ids = _cachedIds(record).toSet();
-      var removedBytes = 0;
-      for (final chapter in item.value) {
-        ids.remove(chapter.chapterId);
-        removedBytes += chapter.bytes;
-      }
-      record['cachedChapterIds'] = ids.toList();
-      record['cachedChapterCount'] = ids.length;
-      record['cachedByteCount'] =
-          ((record['cachedByteCount'] as num?)?.toInt() ?? 0) - removedBytes;
-      await box.put('book:${item.key}', record);
-    }
-  }
-
-  /// Drops catalogue records whose book has no cached chapters. A detached
-  /// catalogue younger than [catalogTtl] may belong to a download still in
-  /// progress, so it is kept; the rest age out, and the survivors are capped at
-  /// [maxEntries] so browsing books online cannot grow Hive without bound.
-  Future<void> _sweepCatalogues(Box<dynamic> box, {String? keepBook}) async {
+  Future<void> _sweepCatalogues(
+    Box<dynamic> box, {
+    required String keepBook,
+  }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final ttl = catalogTtl.inMilliseconds;
-    final detached = <({dynamic key, int cachedAt})>[];
-    for (final key in box.keys) {
-      if (key is! String || !key.startsWith('book:')) continue;
-      final raw = box.get(key);
-      if (raw is Map &&
-          ((raw['cachedChapterCount'] as num?)?.toInt() ?? 0) > 0) {
-        continue;
-      }
-      detached.add((
-        key: key,
-        cachedAt:
-            raw is Map &&
-                raw['cachedAt'] is num &&
-                (raw['cachedAt'] as num).isFinite
-            ? (raw['cachedAt'] as num).toInt()
-            : 0,
-      ));
+    final detached = <({String key, int cachedAt})>[];
+    for (final key in _savedBookKeys) {
+      if (_books.containsKey(key.substring(5))) continue;
+      final record = box.get(key);
+      final timestamp = record is Map ? record['cachedAt'] : null;
+      detached.add((key: key, cachedAt: timestamp is int ? timestamp : 0));
     }
-    if (detached.isEmpty) return;
     detached.sort((a, b) => a.cachedAt.compareTo(b.cachedAt));
-    final keepKey = keepBook == null ? null : 'book:$keepBook';
-    final doomed = <dynamic>{};
+    final expired = <String>[];
     var living = detached.length;
     for (final entry in detached) {
-      if (entry.key != keepKey && now - entry.cachedAt >= ttl) {
-        doomed.add(entry.key);
+      if (entry.key != 'book:$keepBook' &&
+          (now - entry.cachedAt >= catalogTtl.inMilliseconds ||
+              living > maxEntries)) {
+        expired.add(entry.key);
         living--;
       }
     }
-    for (final entry in detached) {
-      if (living <= maxEntries) break;
-      if (entry.key == keepKey || doomed.contains(entry.key)) continue;
-      doomed.add(entry.key);
-      living--;
-    }
-    if (doomed.isEmpty) return;
-    await box.deleteAll(doomed);
+    await box.deleteAll(expired);
+    _savedBookKeys.removeAll(expired);
   }
 
-  /// Reconciles debris left by old versions or by tests that write the
-  /// chapter box directly. Production writes keep the catalogue exact; this
-  /// pass only runs when the chapter box is already open (so it can never be
-  /// the thing that opens a 200 MB box on the UI isolate).
-  Future<void> _ensureCatalogueCoverage(Box<dynamic> catalog) async {
-    final encName = EncryptedHive.encryptedBoxName(_boxName);
-    Box<dynamic>? data;
-    if (_hive.isBoxOpen(encName)) {
-      data = _hive.box<dynamic>(encName);
-    } else if (_hive.isBoxOpen(_boxName)) {
-      data = _hive.box<dynamic>(_boxName);
-    }
-    if (data == null) return;
-
-    var catalogCount = 0;
-    for (final key in catalog.keys) {
-      if (key is! String || !key.startsWith('book:')) continue;
-      final raw = catalog.get(key);
-      if (raw is Map) {
-        catalogCount += (raw['cachedChapterCount'] as num?)?.toInt() ?? 0;
-      }
-    }
-    var dataCount = 0;
-    for (final key in data.keys) {
-      if (_chapterKeyParts(key) != null) dataCount++;
-    }
-    if (catalogCount == dataCount) return;
-    await _rebuildCatalogueFromData(catalog, data);
-  }
-
-  Future<void> _rebuildCatalogueFromData(
-    Box<dynamic> catalog,
-    Box<dynamic> data,
-  ) async {
-    final records = <String, Map<String, dynamic>>{};
-    for (final key in catalog.keys) {
-      if (key is! String || !key.startsWith('book:')) continue;
-      final raw = catalog.get(key);
-      if (raw is Map) records[key] = _map(raw);
-    }
-
-    final counts = <String, int>{};
-    final bytes = <String, int>{};
-    final pinned = <String>{};
-    final chapters = <String, List<Map<String, dynamic>>>{};
-    for (final key in data.keys) {
-      final parts = _chapterKeyParts(key);
-      if (parts == null) continue;
-      final raw = data.get(key);
-      if (!_isChapter(raw)) continue;
-      final bookId = parts[0];
-      counts[bookId] = (counts[bookId] ?? 0) + 1;
-      bytes[bookId] = (bytes[bookId] ?? 0) + _bytes(raw as Map);
-      if (_isPinned(raw)) pinned.add(bookId);
-      (chapters[bookId] ??= <Map<String, dynamic>>[]).add({
-        'itemId': parts[1],
-        'title': raw['title']?.toString() ?? '',
-        'volumeName': '',
-        'version': '',
-      });
-    }
-
-    for (final item in counts.entries) {
-      final key = 'book:${item.key}';
-      final record =
-          records[key] ??
-          <String, dynamic>{
-            'id': item.key,
-            'title': item.key,
-            'cover': '',
-            'chapters': <dynamic>[],
-            'cachedAt': DateTime.now().millisecondsSinceEpoch,
-          };
-      record['cachedChapterIds'] = [
-        for (final chapter in chapters[item.key] ?? const []) chapter['itemId'],
-      ];
-      record['cachedChapterCount'] = item.value;
-      record['cachedByteCount'] = bytes[item.key] ?? 0;
-      if (pinned.contains(item.key)) record['pinned'] = true;
-      if (record['chapters'] is! List || (record['chapters'] as List).isEmpty) {
-        record['chapters'] = chapters[item.key] ?? <Map<String, dynamic>>[];
-      }
-      records[key] = record;
-    }
-    if (records.isNotEmpty) await catalog.putAll(records);
-  }
-
-  /// Copies old `book:` records from the monolithic v1 box into the new
-  /// catalogue box. The old box is opened lazily, so only the small book
-  /// records are decrypted here; chapter values are read to compute the
-  /// per-book byte totals and are never kept in memory after the pass.
-  Future<void> _migrateLegacyCatalogue(Box<dynamic> catalog) async {
-    final encName = EncryptedHive.encryptedBoxName(_boxName);
+  /// Older cache versions have only book-wide totals. Build the metadata once
+  /// from lazy body reads, then subsequent opens only read the catalogue.
+  Future<void> _migrateCatalogue(Box<dynamic> catalog) async {
     final exists =
-        await _hive.boxExists(encName) || await _hive.boxExists(_boxName);
-    if (!exists) return;
-    if (catalog.isNotEmpty) return;
-
-    final old = await EncryptedHive.openLazyBox<dynamic>(
-      _hive,
-      _boxName,
-      keys: _keys,
-      requireEncryption: true,
-    );
-    try {
-      final keys = old.keys.toList();
-      final bookKeys = <String>[];
-      final chapterKeys = <dynamic>[];
-      for (final key in keys) {
-        if (key is! String) continue;
-        if (key.startsWith('book:')) {
-          bookKeys.add(key);
-        } else if (key.startsWith('chapter:')) {
-          chapterKeys.add(key);
+        await _hive.boxExists(EncryptedHive.encryptedBoxName(_boxName)) ||
+        await _hive.boxExists(_boxName);
+    if (exists) {
+      final body = await _bodyBox();
+      final batch = <String, dynamic>{};
+      for (final key in body.keys.whereType<String>()) {
+        if (key.startsWith('chapter:')) {
+          final chapter = _CachedChapter.fromBody(await body.get(key));
+          if (chapter != null) batch[chapter.key] = chapter.toMap();
+        } else if (key.startsWith('book:') && !catalog.containsKey(key)) {
+          final book = CachedBook.fromMap(await body.get(key));
+          if (book != null) batch[key] = book.toMap();
+        }
+        if (batch.length >= 64) {
+          await catalog.putAll(batch);
+          batch.clear();
         }
       }
-
-      final counts = <String, int>{};
-      final bytes = <String, int>{};
-      final pinned = <String>{};
-      final chapters = <String, List<Map<String, dynamic>>>{};
-      for (final key in chapterKeys) {
-        final parts = _chapterKeyParts(key);
-        final raw = await old.get(key);
-        if (parts == null || !_isChapter(raw)) continue;
-        final bookId = parts[0];
-        counts[bookId] = (counts[bookId] ?? 0) + 1;
-        bytes[bookId] = (bytes[bookId] ?? 0) + _bytes(raw as Map);
-        if (_isPinned(raw)) pinned.add(bookId);
-        (chapters[bookId] ??= <Map<String, dynamic>>[]).add({
-          'itemId': parts[1],
-          'title': raw['title']?.toString() ?? '',
-          'volumeName': '',
-          'version': '',
-        });
-      }
-
-      final records = <String, dynamic>{};
-      for (final key in bookKeys) {
-        final raw = await old.get(key);
-        if (raw is! Map) continue;
-        final bookId = key.substring('book:'.length);
-        final record = _map(raw);
-        record['cachedChapterIds'] = [
-          for (final chapter in chapters[bookId] ?? const []) chapter['itemId'],
-        ];
-        record['cachedChapterCount'] = counts[bookId] ?? 0;
-        record['cachedByteCount'] = bytes[bookId] ?? 0;
-        if (pinned.contains(bookId)) record['pinned'] = true;
-        if (record['chapters'] is! List ||
-            (record['chapters'] as List).isEmpty) {
-          record['chapters'] = chapters[bookId] ?? <Map<String, dynamic>>[];
-        }
-        records[key] = record;
-      }
-      for (final item in chapters.entries) {
-        final key = 'book:${item.key}';
-        if (records.containsKey(key)) continue;
-        records[key] = {
-          'id': item.key,
-          'title': item.key,
-          'cover': '',
-          'chapters': item.value,
-          'cachedChapterIds': [
-            for (final chapter in item.value) chapter['itemId'],
-          ],
-          'cachedChapterCount': counts[item.key] ?? 0,
-          'cachedByteCount': bytes[item.key] ?? 0,
-          'cachedAt': DateTime.now().millisecondsSinceEpoch,
-        };
-      }
-      if (records.isNotEmpty) await catalog.putAll(records);
-    } finally {
-      await old.close();
+      await catalog.putAll(batch);
     }
+    final catalogues = <String, dynamic>{};
+    for (final key in catalog.keys.whereType<String>()) {
+      if (!key.startsWith('book:')) continue;
+      final record = catalog.get(key);
+      if (record is! Map || !record.containsKey('cachedChapterIds')) continue;
+      catalogues[key] = Map<dynamic, dynamic>.of(record)
+        ..remove('cachedChapterIds')
+        ..remove('cachedChapterCount')
+        ..remove('cachedByteCount')
+        ..remove('pinned')
+        ..remove('lastAccessedAt');
+    }
+    await catalog.putAll(catalogues);
+    await catalog.put(_indexVersion, true);
+  }
+}
+
+class _BookCacheIndex {
+  final chapters = <String, _CachedChapter>{};
+  int bytes = 0;
+  int pinnedCount = 0;
+  int lastWrite = 0;
+
+  ChapterCacheStats get stats =>
+      ChapterCacheStats(chapterCount: chapters.length, byteCount: bytes);
+
+  void put(_CachedChapter chapter) {
+    final previous = chapters[chapter.chapterId];
+    if (previous != null) remove(previous);
+    chapters[chapter.chapterId] = chapter;
+    bytes += chapter.bytes;
+    if (chapter.pinned) pinnedCount++;
+    if (chapter.writtenAt > lastWrite) lastWrite = chapter.writtenAt;
+  }
+
+  void remove(_CachedChapter chapter) {
+    chapters.remove(chapter.chapterId);
+    bytes -= chapter.bytes;
+    if (chapter.pinned) pinnedCount--;
+  }
+}
+
+class _CachedChapter {
+  _CachedChapter({
+    required this.bookId,
+    required this.chapterId,
+    required this.title,
+    required this.bytes,
+    required this.accessedAt,
+    required this.pinned,
+    int? writtenAt,
+  }) : writtenAt = writtenAt ?? accessedAt,
+       savedAccessedAt = accessedAt;
+
+  final String bookId;
+  final String chapterId;
+  final String title;
+  final int bytes;
+  final bool pinned;
+  final int writtenAt;
+  int accessedAt;
+  int savedAccessedAt;
+
+  late final String key = ChapterCacheStore._key(bookId, chapterId);
+
+  Map<String, dynamic> toMap() => {
+    'bookId': bookId,
+    'chapterId': chapterId,
+    'title': title,
+    'bytes': bytes,
+    'accessedAt': accessedAt,
+    'writtenAt': writtenAt,
+    if (pinned) 'pinned': true,
+  };
+
+  static _CachedChapter? fromBody(dynamic raw) {
+    if (raw is! Map ||
+        raw['text'] is! String ||
+        (raw['text'] as String).trim().isEmpty) {
+      return null;
+    }
+    return fromMap(raw, bodyBytes: _byteCounter.bytesOf(raw));
+  }
+
+  static final _byteCounter = ChapterCacheByteCounter();
+
+  static _CachedChapter? fromMap(dynamic raw, {int? bodyBytes}) {
+    if (raw is! Map ||
+        raw['bookId'] is! String ||
+        raw['chapterId'] is! String ||
+        (raw['bookId'] as String).isEmpty ||
+        (raw['chapterId'] as String).isEmpty) {
+      return null;
+    }
+    final bytes = bodyBytes ?? raw['bytes'];
+    if (bytes is! int || bytes < 0) return null;
+    final accessedAt = raw['accessedAt'];
+    final writtenAt = raw['writtenAt'];
+    return _CachedChapter(
+      bookId: raw['bookId'] as String,
+      chapterId: raw['chapterId'] as String,
+      title: raw['title']?.toString() ?? '',
+      bytes: bytes,
+      accessedAt: accessedAt is int ? accessedAt : 0,
+      writtenAt: writtenAt is int ? writtenAt : null,
+      pinned: raw['pinned'] == true,
+    );
   }
 }
 

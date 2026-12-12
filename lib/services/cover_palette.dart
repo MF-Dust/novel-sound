@@ -161,7 +161,8 @@ const _maxPaletteSwatches = 16;
 
 /// 复刻 `ColorCutQuantizer`：5 bit/通道量化 + 默认过滤器 + 中位切分。
 List<_PaletteSwatch> _paletteSwatches(Uint8List rgba, {int stride = 1}) {
-  final counts = <int, int>{};
+  final counts = Int32List(1 << 15);
+  final occupied = <int>[];
   final step = stride < 1 ? 1 : stride;
   final pixels = rgba.length ~/ 4;
   for (var i = 0; i < pixels; i += step) {
@@ -172,26 +173,28 @@ List<_PaletteSwatch> _paletteSwatches(Uint8List rgba, {int stride = 1}) {
         (((rgba[o] >> 3) << 10) |
         ((rgba[o + 1] >> 3) << 5) |
         (rgba[o + 2] >> 3));
-    // Palette 在量化阶段就丢掉近黑/近白/红橙色带，且过滤的是反量化后的颜色。
-    if (!_paletteAllows(_dequantize(key))) continue;
-    counts[key] = (counts[key] ?? 0) + 1;
+    if (counts[key]++ == 0) occupied.add(key);
   }
-  final keys = counts.keys.toList();
+  // Preserve first-seen order for tied colours and filter each occupied bin once.
+  final swatches = <_PaletteSwatch>[];
+  final keys = <int>[];
+  for (final key in occupied) {
+    final swatch = _PaletteSwatch.fromArgb(_dequantize(key), counts[key]);
+    if (!_paletteAllows(swatch._hsl)) continue;
+    keys.add(key);
+    if (swatches.length < _maxPaletteSwatches) swatches.add(swatch);
+  }
   if (keys.length <= _maxPaletteSwatches) {
-    return [
-      for (final key in keys)
-        _PaletteSwatch.fromArgb(_dequantize(key), counts[key]!),
-    ].where((swatch) => _paletteAllows(swatch.argb)).toList();
+    return swatches;
   }
   return [
     for (final box in _medianCut(keys, counts)) _averageSwatch(box, counts),
-  ].where((swatch) => _paletteAllows(swatch.argb)).toList();
+  ].where((swatch) => _paletteAllows(swatch._hsl)).toList();
 }
 
 /// AndroidX Palette 默认过滤器：去掉 lightness ≤ 0.05、≥ 0.95 以及
 /// 「色相 10°–37° 且饱和度 ≤ 0.82」的红橙色带。
-bool _paletteAllows(int argb) {
-  final hsl = HSLColor.fromColor(Color(argb));
+bool _paletteAllows(HSLColor hsl) {
   if (hsl.lightness <= 0.05 || hsl.lightness >= 0.95) return false;
   return !(hsl.hue >= 10 && hsl.hue <= 37 && hsl.saturation <= 0.82);
 }
@@ -206,7 +209,7 @@ int _dequantize(int key) =>
 int _channel(int key, int shift) => (key >> shift) & 31;
 
 /// 按 Palette 的 VBox 规则做中位切分，直到得到 [_maxPaletteSwatches] 个盒子。
-List<List<int>> _medianCut(List<int> keys, Map<int, int> counts) {
+List<List<int>> _medianCut(List<int> keys, Int32List counts) {
   final boxes = <List<int>>[keys];
   while (boxes.length < _maxPaletteSwatches) {
     var pick = -1;
@@ -225,12 +228,12 @@ List<List<int>> _medianCut(List<int> keys, Map<int, int> counts) {
     box.sort((a, b) => _channel(a, shift).compareTo(_channel(b, shift)));
     var total = 0;
     for (final key in box) {
-      total += counts[key]!;
+      total += counts[key];
     }
     var running = 0;
     var cut = box.length - 2;
     for (var i = 0; i < box.length; i++) {
-      running += counts[box[i]]!;
+      running += counts[box[i]];
       if (running >= total ~/ 2) {
         cut = math.min(i, box.length - 2);
         break;
@@ -281,13 +284,13 @@ int _widestChannel(List<int> box) {
 }
 
 /// 盒子内按人数加权的平均色，人数为该盒子的总人口。
-_PaletteSwatch _averageSwatch(List<int> box, Map<int, int> counts) {
+_PaletteSwatch _averageSwatch(List<int> box, Int32List counts) {
   var population = 0;
   var r = 0;
   var g = 0;
   var b = 0;
   for (final key in box) {
-    final n = counts[key]!;
+    final n = counts[key];
     population += n;
     r += _channel(key, 10) * 8 * n;
     g += _channel(key, 5) * 8 * n;

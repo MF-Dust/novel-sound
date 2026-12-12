@@ -123,6 +123,8 @@ class LibraryStore implements ReaderStore {
   static const _newTimeKey = '_new_media_time_v1';
   static const _kindKey = '_media_kind_v1';
   static const _touchedKey = '_last_touched_v1';
+  static const _mediaMigrationKey = 'history_typed_media_migration_v1';
+  static const _lastReadTimeSweepKey = 'read_time_sweep_day_v1';
 
   /// Most recent day buckets kept per read-time identity. Older days are
   /// dropped, so a long-lived install cannot grow without bound.
@@ -162,7 +164,9 @@ class LibraryStore implements ReaderStore {
 
   /// Hive-backed notifications for retained tabs. Visible pages update after
   /// writes; hidden pages defer their snapshots until the next visit.
-  bool get isInitialized => EncryptedHive.isBoxOpen(Hive, _histBoxName);
+  bool _initialized = false;
+  bool get isInitialized =>
+      _initialized && EncryptedHive.isBoxOpen(Hive, _histBoxName);
   ValueListenable<Box<dynamic>> get historyListenable => _histBox.listenable();
   Stream<BoxEvent> get historyChanges => _histBox.watch();
   ValueListenable<Box<dynamic>> get watchedListenable =>
@@ -171,17 +175,41 @@ class LibraryStore implements ReaderStore {
       _readTimeBox.listenable();
 
   Future<void> init() async {
+    _initialized = false;
     _writes = Future<void>.value();
     _localHistoryCount = null;
-    _histBox = await EncryptedHive.openBox(Hive, _histBoxName);
-    _readTimeBox = await EncryptedHive.openBox(Hive, _readTimeBoxName);
-    _watchedBox = await EncryptedHive.openBox(Hive, _watchedBoxName);
+    final boxes = await Future.wait([
+      EncryptedHive.openBox<dynamic>(Hive, _histBoxName),
+      EncryptedHive.openBox<dynamic>(Hive, _readTimeBoxName),
+      EncryptedHive.openBox<dynamic>(Hive, _watchedBoxName),
+    ]);
+    _histBox = boxes[0];
+    _readTimeBox = boxes[1];
+    _watchedBox = boxes[2];
     // Hive has a directory now, so optional boxes may be opened too.
     ReaderUnderlineStore.hiveReady = true;
     ReaderBookmarkStore.hiveReady = true;
-    await _migrateFromSp();
+    final sp = await SharedPreferences.getInstance();
+    // A delayed legacy preference migration may supply additional history or
+    // read-time records even after a previous typed migration completed.
+    final hadLegacyData =
+        sp.containsKey('hist') || sp.containsKey('read_time_map');
+    if (hadLegacyData) await sp.remove(_mediaMigrationKey);
+    await _migrateFromSp(sp);
+    if (hadLegacyData || sp.getBool(_mediaMigrationKey) != true) {
+      if (await _migrateTypedHistory()) {
+        await _histBox.flush();
+        await _readTimeBox.flush();
+        await sp.setBool(_mediaMigrationKey, true);
+      }
+    }
+    _initialized = true;
+  }
+
+  Future<bool> _migrateTypedHistory() async {
     // Copy typed legacy media before a novel can reuse its original key.
     // The originals remain available if a write fails or migration is retried.
+    var complete = true;
     for (final key in _histBox.keys.toList()) {
       final record = _historyRecord(_histBox.get(key), id: key.toString());
       if (record == null) continue;
@@ -189,19 +217,34 @@ class LibraryStore implements ReaderStore {
         await _preserveLegacyMedia(record);
       } catch (_) {
         // Saving that media or replacing its key retries the preservation.
+        complete = false;
       }
     }
-    // Upgrade path: bound records written before retention existed, and enforce
-    // the identity cap on an already oversized box.
-    await _sweepReadTime();
+    return complete;
   }
 
-  /// Prunes every over-limit read-time record at startup and enforces the
-  /// identity cap. Records already within the limits are left untouched.
-  Future<void> _sweepReadTime() async {
+  /// Prunes older records after startup, allowing user writes between chunks.
+  Future<void> maintainReadTime() async {
+    if (!isInitialized) return;
+    final sp = await SharedPreferences.getInstance();
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    if (sp.getString(_lastReadTimeSweepKey) == day) return;
+    final keys = _readTimeBox.keys.toList(growable: false);
+    const chunkSize = 32;
+    for (var start = 0; start < keys.length; start += chunkSize) {
+      await Future<void>.delayed(Duration.zero);
+      await _serialize(
+        () => _pruneReadTimeChunk(keys.skip(start).take(chunkSize)),
+      );
+    }
+    await _serialize(_trimReadTimeIdentities);
+    await sp.setString(_lastReadTimeSweepKey, day);
+  }
+
+  Future<void> _pruneReadTimeChunk(Iterable<dynamic> keys) async {
     final updated = <dynamic, dynamic>{};
     final empty = <dynamic>[];
-    for (final key in _readTimeBox.keys) {
+    for (final key in keys) {
       final raw = _readTimeBox.get(key);
       if (raw is! Map || !_hasReadTimeData(raw)) {
         empty.add(key);
@@ -214,7 +257,6 @@ class LibraryStore implements ReaderStore {
     }
     if (updated.isNotEmpty) await _readTimeBox.putAll(updated);
     if (empty.isNotEmpty) await _readTimeBox.deleteAll(empty);
-    await _trimReadTimeIdentities();
   }
 
   static bool _hasReadTimeData(dynamic raw) {
@@ -253,6 +295,7 @@ class LibraryStore implements ReaderStore {
   }
 
   static int _datedCount(dynamic raw) {
+    if (raw is! Map || raw.length <= readTimeRetentionDays) return 0;
     var count = 0;
     for (final entry in _readTimeRecord(raw).entries) {
       if (_parseDayKey(entry.key) != null) count++;
@@ -260,9 +303,7 @@ class LibraryStore implements ReaderStore {
     return count;
   }
 
-  Future<void> _migrateFromSp() async {
-    final sp = await SharedPreferences.getInstance();
-
+  Future<void> _migrateFromSp(SharedPreferences sp) async {
     // Retry incomplete migrations without overwriting newer Hive records.
     final history = sp.get('hist');
     if (history is String) {

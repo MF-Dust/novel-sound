@@ -440,7 +440,19 @@ class _AppBootstrapState extends State<AppBootstrap> {
     try {
       await _initializeLocalData();
       widget.onReady?.call();
-      if (mounted) setState(() => _ready = true);
+      if (mounted) {
+        setState(() => _ready = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(
+            LibraryStore.instance.maintainReadTime().catchError((
+              Object error,
+              StackTrace stack,
+            ) {
+              AppLog.w('startup', '阅读时长清理失败', error: error, stack: stack);
+            }),
+          );
+        });
+      }
     } catch (_) {
       // 这里不写日志：启动失败发生在持久化开启之前，而 AppLog 的写入会排到
       // 那条尚未完成的 I/O 之后（test/app_bootstrap_test.dart 的失败路径用例
