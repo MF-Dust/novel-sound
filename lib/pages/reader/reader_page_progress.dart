@@ -151,7 +151,10 @@ extension _ReaderPageProgress on _ReaderPageState {
     // 下一次通知，高亮（以及「高亮在屏」这条判据）会晚一拍。排版一就位就
     // 直接算一次，构建阶段不能 setState，所以只赋值。
     final narration = _narrationLayoutRange(layout);
-    _narrationRange = _preferences.narrationHighlight ? narration : null;
+    _setNarrationRange(
+      _preferences.narrationHighlight ? narration : null,
+      scheduleNotifier: true,
+    );
     _layoutMode = _preferences.pageMode;
     // Late paragraph bubbles can add pages. Keep a backward chapter entry
     // anchored to the text end, not the first layout's last-page start.

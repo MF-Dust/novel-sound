@@ -23,6 +23,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/chapter_directory_index.dart';
 import '../../models/media_item.dart';
 import '../../services/ai_reading/ai_controller.dart';
 import '../../services/ai_reading/ai_models.dart';
@@ -147,14 +148,10 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
   }
 
   void _rebuildRows() {
-    final groups = <String>{};
-    final firstChapterInVolume = <String, int>{};
-    for (var index = 0; index < widget.chapters.length; index++) {
-      final volume = widget.chapters[index].volumeName;
-      groups.add(volume.trim());
-      firstChapterInVolume.putIfAbsent(volume, () => index);
-    }
-    final grouped = groups.where((name) => name.isNotEmpty).length > 1;
+    final indexMeta = ChapterDirectoryIndex.of(widget.chapters)
+      ..ensureVolumeMeta();
+    final grouped = indexMeta.grouped;
+    final firstChapterInVolume = indexMeta.firstChapterInVolume;
     final rows = <({String volume, int? chapter})>[];
     String? previous;
     for (final index in _indexes) {
@@ -343,20 +340,14 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
 
   int _rowIndexAt(double offset) => _directoryRowAt(_rowOffsets, offset);
 
-  List<int> get _visibleIndexes {
-    Iterable<int> indexes = Iterable<int>.generate(widget.chapters.length);
-    if (_reversed) indexes = indexes.toList(growable: false).reversed;
-    final query = _query.trim().toLowerCase();
-    if (query.isNotEmpty) {
-      indexes = indexes.where((index) {
-        final chapter = widget.chapters[index];
-        return chapter.title.toLowerCase().contains(query) ||
-            chapter.volumeName.toLowerCase().contains(query) ||
-            '${index + 1}'.contains(query);
-      });
-    }
-    return indexes.toList(growable: false);
-  }
+  List<int> get _visibleIndexes =>
+      ChapterDirectoryIndex.of(widget.chapters).filter(
+        query: _query.trim(),
+        reversed: _reversed,
+        caseInsensitive: true,
+        includeVolume: true,
+        matchOrdinalSubstring: true,
+      );
 
   void _toggleOrder() {
     setState(() {
@@ -493,9 +484,9 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
 
   Widget _volumeRow(String name, ReaderThemePreset preset) {
     final expanded = _query.isNotEmpty || _expandedVolumes.contains(name);
-    final count = widget.chapters
-        .where((chapter) => chapter.volumeName == name)
-        .length;
+    final indexMeta = ChapterDirectoryIndex.of(widget.chapters)
+      ..ensureVolumeMeta();
+    final count = indexMeta.volumeCounts[name] ?? 0;
     return Semantics(
       expanded: expanded,
       child: JellyTapSurface(

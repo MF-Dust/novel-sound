@@ -132,6 +132,8 @@ class _DetailPageState extends State<DetailPage> {
   bool _opening = false;
   bool _autoOpened = false;
   ChapterDownload? _download;
+  final ValueNotifier<({int completed, int total})?> _downloadProgressNotifier =
+      ValueNotifier<({int completed, int total})?>(null);
 
   /// 目录联网失败时查到的本地整本缓存；非空即给出「从缓存阅读」入口。
   CachedBook? _cachedBook;
@@ -246,6 +248,7 @@ class _DetailPageState extends State<DetailPage> {
         WholeBookDownload.release(active);
       } else if (active.book.id == _contentId) {
         _download = active;
+        _downloadProgressNotifier.value = _downloadProgress;
         active.addListener(_onDownloadChanged);
       }
     }
@@ -274,6 +277,7 @@ class _DetailPageState extends State<DetailPage> {
   @override
   void dispose() {
     _scroll.dispose();
+    _downloadProgressNotifier.dispose();
     final download = _download;
     if (download != null) {
       download.removeListener(_onDownloadChanged);
@@ -653,23 +657,28 @@ class _DetailPageState extends State<DetailPage> {
             label: '缓存图书',
             onPressed: _showDownloadSheet,
           ),
-        if (_downloadProgress case final progress?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: SizedBox.square(
-              key: const Key('detail_download_progress'),
-              dimension: 16,
-              // Determinate: a running whole-book batch must not keep an endless
-              // animation (and pumpAndSettle) alive.
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                value: progress.total == 0
-                    ? 0
-                    : progress.completed / progress.total,
-                color: Theme.of(context).colorScheme.onSurface,
+        ValueListenableBuilder<({int completed, int total})?>(
+          valueListenable: _downloadProgressNotifier,
+          builder: (context, progress, _) {
+            if (progress == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: SizedBox.square(
+                key: const Key('detail_download_progress'),
+                dimension: 16,
+                // Determinate: a running whole-book batch must not keep an endless
+                // animation (and pumpAndSettle) alive.
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: progress.total == 0
+                      ? 0
+                      : progress.completed / progress.total,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
-            ),
-          ),
+            );
+          },
+        ),
       ],
     ),
   );
@@ -2062,6 +2071,7 @@ class _DetailPageState extends State<DetailPage> {
   void _attachDownload(ChapterDownload download) {
     _download?.removeListener(_onDownloadChanged);
     _download = download;
+    _downloadProgressNotifier.value = _downloadProgress;
     download.addListener(_onDownloadChanged);
     if (mounted) setState(() {});
   }
@@ -2074,11 +2084,19 @@ class _DetailPageState extends State<DetailPage> {
     if (!state.running) {
       download.removeListener(_onDownloadChanged);
       _download = null;
+      _downloadProgressNotifier.value = null;
       WholeBookDownload.release(download);
       final message = state.message;
       if (message != null) _snack(message);
+      if (mounted) setState(() {});
+      return;
     }
-    if (mounted) setState(() {});
+    final hadProgress = _downloadProgressNotifier.value != null;
+    _downloadProgressNotifier.value = (
+      completed: state.completed,
+      total: state.total,
+    );
+    if (!hadProgress && mounted) setState(() {});
   }
 
   void _snack(String message) {

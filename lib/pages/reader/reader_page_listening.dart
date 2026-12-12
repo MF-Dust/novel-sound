@@ -159,7 +159,7 @@ extension _ReaderPageListening on _ReaderPageState {
     // only painting depends on the preference.
     final next = _preferences.narrationHighlight ? held : null;
     if (next != _narrationRange) {
-      _setState(() => _narrationRange = next);
+      _setNarrationRange(next);
     }
   }
 

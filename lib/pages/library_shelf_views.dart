@@ -10,8 +10,9 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
     final entries = _visibleEntries;
     final mode = _effectiveMode;
     final view = ShelfViewStore.instance.state;
-    final media = MediaQuery.of(context);
-    final gutter = responsiveArchiveGutter(media.size.width);
+    final width = MediaQuery.sizeOf(context).width;
+    final padding = MediaQuery.paddingOf(context);
+    final gutter = responsiveArchiveGutter(width);
     final usesSideNav =
         MainShellLayoutScope.usesSideNavigationOf(context) || isWindowsDesktop;
     // 首屏条目沿用上游的入场序列：数据/筛选批次变化时播一次，滚动重建与
@@ -30,11 +31,11 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
         itemBuilder: (context, index) => _tile(entries[index], mode, index),
         emptyBuilder: (context) => _emptyState(context),
         padding: EdgeInsets.fromLTRB(
-          media.padding.left + gutter,
+          padding.left + gutter,
           usesSideNav ? 12 : 0,
-          media.padding.right + gutter,
+          padding.right + gutter,
           usesSideNav
-              ? media.padding.bottom + 24.0
+              ? padding.bottom + 24.0
               : DockLayout.scrollPaddingOf(context),
         ),
         maxContentWidth: mode == BookCollectionMode.list

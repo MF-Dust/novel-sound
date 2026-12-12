@@ -103,13 +103,28 @@ class _CoverArtwork extends CustomPainter {
 
   final MediaItem item;
 
+  static final Paint _bgPaint = Paint();
+  static final Paint _spinePaint = Paint()
+    ..color = const Color(0x1CFFFFFF)
+    ..strokeWidth = 1;
+  static final Paint _rulePaint = Paint()
+    ..color = const Color(0x5CFFFFFF)
+    ..strokeWidth = 1;
+  static final Paint _scrimPaint = Paint();
+  static final Paint _authorRulePaint = Paint()
+    ..color = const Color(0x40FFFFFF)
+    ..strokeWidth = 0.8;
+
+  static Size? _lastScrimSize;
+  static Shader? _lastScrimShader;
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final colors = homeFallbackCoverGradient(item.kind);
     canvas.drawRect(
       rect,
-      Paint()
+      _bgPaint
         ..shader = LinearGradient(
           begin: const Alignment(-0.4, -1.0),
           end: const Alignment(0.4, 1.0),
@@ -121,9 +136,7 @@ class _CoverArtwork extends CustomPainter {
     canvas.drawLine(
       Offset(size.width * 0.055, 0),
       Offset(size.width * 0.055, size.height),
-      Paint()
-        ..color = const Color(0x1CFFFFFF)
-        ..strokeWidth = 1,
+      _spinePaint,
     );
 
     final padX = size.width * 0.14;
@@ -134,9 +147,7 @@ class _CoverArtwork extends CustomPainter {
     canvas.drawLine(
       Offset(padX, topRuleY),
       Offset(padX + contentWidth * 0.34, topRuleY),
-      Paint()
-        ..color = const Color(0x5CFFFFFF)
-        ..strokeWidth = 1,
+      _rulePaint,
     );
 
     // Top-aligned serif title.
@@ -166,15 +177,15 @@ class _CoverArtwork extends CustomPainter {
       size.width,
       size.height * 0.28,
     );
-    canvas.drawRect(
-      scrim,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00000000), Color(0x28000000)],
-        ).createShader(scrim),
-    );
+    if (_lastScrimSize != size || _lastScrimShader == null) {
+      _lastScrimSize = size;
+      _lastScrimShader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x00000000), Color(0x28000000)],
+      ).createShader(scrim);
+    }
+    canvas.drawRect(scrim, _scrimPaint..shader = _lastScrimShader);
 
     // Subtle author mark at bottom.
     final author = item.author.trim();
@@ -199,9 +210,7 @@ class _CoverArtwork extends CustomPainter {
         canvas.drawLine(
           Offset(padX, authorY - 6),
           Offset(padX + contentWidth * 0.22, authorY - 6),
-          Paint()
-            ..color = const Color(0x40FFFFFF)
-            ..strokeWidth = 0.8,
+          _authorRulePaint,
         );
         authorPainter.paint(canvas, Offset(padX, authorY));
       } finally {

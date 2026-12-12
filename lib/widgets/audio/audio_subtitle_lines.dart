@@ -4,6 +4,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../models/audio_extra.dart';
 
+final _containsChineseRe = RegExp(r'[\u4e00-\u9fff]');
+final _boundaryPunctuationRe = RegExp(
+  r'^[\uFF0C\u3002\u201C\u201D\uFF1A,:".]+|[\uFF0C\u3002\u201C\u201D\uFF1A,:".]+$',
+);
+
 /// Presentation-only timeline for the inline TTS strip. Keep the source track
 /// intact: the reader and manuscript still address its original cues.
 ///
@@ -44,16 +49,10 @@ SubtitleTrack layoutInlineSubtitleLines({
       (capacityWidth / measure('\u5b57')).floor(),
     );
     final latinCapacity = math.max(1, (capacityWidth / measure('a')).floor());
-    final containsChinese = RegExp(r'[\u4e00-\u9fff]');
-    // b2.x/w remove punctuation stranded at display-line boundaries. Keep
-    // timing offsets in the original text so this cleanup cannot accumulate drift.
-    final boundaryPunctuation = RegExp(
-      r'^[\uFF0C\u3002\u201C\u201D\uFF1A,:".]+|[\uFF0C\u3002\u201C\u201D\uFF1A,:".]+$',
-    );
     final result = <SubtitleCue>[];
     for (var cueIndex = 0; cueIndex < track.cues.length; cueIndex++) {
       final cue = track.cues[cueIndex];
-      final chinese = containsChinese.hasMatch(cue.text);
+      final chinese = _containsChineseRe.hasMatch(cue.text);
       final capacity = chinese ? chineseCapacity : latinCapacity;
       final characters = cue.text.characters.toList();
       final lines = <({String text, int offset})>[];
@@ -62,7 +61,8 @@ SubtitleTrack layoutInlineSubtitleLines({
       while (start < characters.length) {
         var limit = math.min(characters.length, start + capacity);
         for (var i = start; i < limit; i++) {
-          if (characters[i].contains('\n') || characters[i].contains('\r')) {
+          final ch = characters[i];
+          if (ch == '\n' || ch == '\r' || ch == '\r\n') {
             limit = i;
             break;
           }
@@ -105,7 +105,7 @@ SubtitleTrack layoutInlineSubtitleLines({
           : track.endMsAt(cueIndex);
       final span = math.max(0, endMs - cue.startMs);
       for (final line in lines) {
-        final text = line.text.replaceAll(boundaryPunctuation, '');
+        final text = line.text.replaceAll(_boundaryPunctuationRe, '');
         if (text.trim().isEmpty) continue;
         result.add(
           SubtitleCue(

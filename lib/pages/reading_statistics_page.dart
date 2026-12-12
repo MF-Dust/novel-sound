@@ -121,8 +121,9 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final today = DateUtils.dateOnly(DateTime.now());
-    final media = MediaQuery.of(context);
-    final gutter = responsiveArchiveGutter(media.size.width);
+    final width = MediaQuery.sizeOf(context).width;
+    final padding = MediaQuery.paddingOf(context);
+    final gutter = responsiveArchiveGutter(width);
     return Scaffold(
       backgroundColor: palette.groupedCanvas,
       appBar: AppBar(
@@ -166,10 +167,10 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
           : ListView(
               key: const ValueKey('reading-statistics-list'),
               padding: EdgeInsets.fromLTRB(
-                media.padding.left + gutter,
+                padding.left + gutter,
                 20,
-                media.padding.right + gutter,
-                media.padding.bottom + 32,
+                padding.right + gutter,
+                padding.bottom + 32,
               ),
               children: [
                 Center(

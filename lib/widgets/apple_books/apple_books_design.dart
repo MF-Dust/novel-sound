@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
@@ -549,4 +550,331 @@ Future<T?> showAppleBooksSheet<T>({
       },
     ),
   );
+}
+
+/// Paint-only 3D Cover Flow transform and opacity layer driven directly by a
+/// [PageController], avoiding per-frame widget rebuilds and layout passes.
+class CoverFlowTransformLayer extends SingleChildRenderObjectWidget {
+  const CoverFlowTransformLayer({
+    super.key,
+    required this.controller,
+    required this.pageIndex,
+    required this.initialPage,
+    required this.scaleDrop,
+    required this.rotationRadians,
+    required this.perspective,
+    required this.fadeDrop,
+    required this.minOpacity,
+    this.maxFadeDistance = 1.0,
+    this.opacityThreshold = 0.999,
+    this.clampMinScale = 0.0,
+    required super.child,
+  });
+
+  final PageController controller;
+  final int pageIndex;
+  final double initialPage;
+  final double scaleDrop;
+  final double rotationRadians;
+  final double perspective;
+  final double fadeDrop;
+  final double minOpacity;
+  final double maxFadeDistance;
+  final double opacityThreshold;
+  final double clampMinScale;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderCoverFlowLayer(
+    controller: controller,
+    pageIndex: pageIndex,
+    initialPage: initialPage,
+    scaleDrop: scaleDrop,
+    rotationRadians: rotationRadians,
+    perspective: perspective,
+    fadeDrop: fadeDrop,
+    minOpacity: minOpacity,
+    maxFadeDistance: maxFadeDistance,
+    opacityThreshold: opacityThreshold,
+    clampMinScale: clampMinScale,
+  );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    (renderObject as _RenderCoverFlowLayer).updateConfig(
+      controller: controller,
+      pageIndex: pageIndex,
+      initialPage: initialPage,
+      scaleDrop: scaleDrop,
+      rotationRadians: rotationRadians,
+      perspective: perspective,
+      fadeDrop: fadeDrop,
+      minOpacity: minOpacity,
+      maxFadeDistance: maxFadeDistance,
+      opacityThreshold: opacityThreshold,
+      clampMinScale: clampMinScale,
+    );
+  }
+}
+
+class _RenderCoverFlowLayer extends RenderProxyBox {
+  _RenderCoverFlowLayer({
+    required PageController controller,
+    required int pageIndex,
+    required double initialPage,
+    required double scaleDrop,
+    required double rotationRadians,
+    required double perspective,
+    required double fadeDrop,
+    required double minOpacity,
+    required double maxFadeDistance,
+    required double opacityThreshold,
+    required double clampMinScale,
+  }) : this._raw(
+         controller,
+         pageIndex,
+         initialPage,
+         scaleDrop,
+         rotationRadians,
+         perspective,
+         fadeDrop,
+         minOpacity,
+         maxFadeDistance,
+         opacityThreshold,
+         clampMinScale,
+       );
+
+  _RenderCoverFlowLayer._raw(
+    this._controller,
+    this._pageIndex,
+    this._initialPage,
+    this._scaleDrop,
+    this._rotationRadians,
+    this._perspective,
+    this._fadeDrop,
+    this._minOpacity,
+    this._maxFadeDistance,
+    this._opacityThreshold,
+    this._clampMinScale,
+  ) {
+    _lastPage = _currentPage();
+  }
+
+  PageController _controller;
+  int _pageIndex;
+  double _initialPage;
+  double _scaleDrop;
+  double _rotationRadians;
+  double _perspective;
+  double _fadeDrop;
+  double _minOpacity;
+  double _maxFadeDistance;
+  double _opacityThreshold;
+  double _clampMinScale;
+
+  double _lastPage = 0.0;
+  final Matrix4 _effectiveMatrix = Matrix4.identity();
+  final Matrix4 _localMatrix = Matrix4.identity();
+  final LayerHandle<TransformLayer> _transformLayer =
+      LayerHandle<TransformLayer>();
+  final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
+
+  void updateConfig({
+    required PageController controller,
+    required int pageIndex,
+    required double initialPage,
+    required double scaleDrop,
+    required double rotationRadians,
+    required double perspective,
+    required double fadeDrop,
+    required double minOpacity,
+    required double maxFadeDistance,
+    required double opacityThreshold,
+    required double clampMinScale,
+  }) {
+    final controllerChanged = !identical(_controller, controller);
+    if (controllerChanged && attached) {
+      _controller.removeListener(_onScroll);
+    }
+    _controller = controller;
+    if (controllerChanged && attached) {
+      _controller.addListener(_onScroll);
+    }
+    final changed =
+        controllerChanged ||
+        _pageIndex != pageIndex ||
+        _initialPage != initialPage ||
+        _scaleDrop != scaleDrop ||
+        _rotationRadians != rotationRadians ||
+        _perspective != perspective ||
+        _fadeDrop != fadeDrop ||
+        _minOpacity != minOpacity ||
+        _maxFadeDistance != maxFadeDistance ||
+        _opacityThreshold != opacityThreshold ||
+        _clampMinScale != clampMinScale;
+    _pageIndex = pageIndex;
+    _initialPage = initialPage;
+    _scaleDrop = scaleDrop;
+    _rotationRadians = rotationRadians;
+    _perspective = perspective;
+    _fadeDrop = fadeDrop;
+    _minOpacity = minOpacity;
+    _maxFadeDistance = maxFadeDistance;
+    _opacityThreshold = opacityThreshold;
+    _clampMinScale = clampMinScale;
+    if (changed) {
+      _lastPage = _currentPage();
+      markNeedsPaint();
+    }
+  }
+
+  double _currentPage() {
+    if (_controller.hasClients && _controller.position.hasContentDimensions) {
+      return _controller.page ?? _initialPage;
+    }
+    return _initialPage;
+  }
+
+  void _onScroll() {
+    final next = _currentPage();
+    if ((next - _lastPage).abs() < 1e-4) return;
+    _lastPage = next;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _controller.addListener(_onScroll);
+    final next = _currentPage();
+    if (next != _lastPage) {
+      _lastPage = next;
+      markNeedsPaint();
+    }
+  }
+
+  @override
+  void detach() {
+    _controller.removeListener(_onScroll);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _transformLayer.layer = null;
+    _opacityLayer.layer = null;
+    super.dispose();
+  }
+
+  ({double scale, double angle, int alpha}) _metrics() {
+    final page = _currentPage();
+    final distance = (_pageIndex - page).clamp(-1.6, 1.6);
+    final absDist = distance.abs();
+    final tScale = absDist.clamp(0.0, 1.0);
+    final scale = (1.0 - _scaleDrop * tScale).clamp(_clampMinScale, 1.0);
+    final angle = _rotationRadians == 0.0
+        ? 0.0
+        : distance.clamp(-1.0, 1.0) * _rotationRadians;
+    final opacity = _fadeDrop <= 0.0
+        ? 1.0
+        : (1.0 - _fadeDrop * absDist.clamp(0.0, _maxFadeDistance)).clamp(
+            _minOpacity,
+            1.0,
+          );
+    final alpha = opacity < _opacityThreshold
+        ? (opacity * 255).round().clamp(0, 255)
+        : 255;
+    return (scale: scale, angle: angle, alpha: alpha);
+  }
+
+  Matrix4? _computeMatrix(double scale, double angle) {
+    if (scale == 1.0 && angle == 0.0) return null;
+    final cx = size.width * 0.5;
+    final cy = size.height * 0.5;
+    _localMatrix.setIdentity();
+    if (_perspective != 0.0 && angle != 0.0) {
+      _localMatrix.setEntry(3, 2, _perspective);
+    }
+    if (angle != 0.0) {
+      _localMatrix.rotateY(angle);
+    }
+    if (scale != 1.0) {
+      _localMatrix.scaleByDouble(scale, scale, 1.0, 1.0);
+    }
+    _effectiveMatrix.setIdentity();
+    _effectiveMatrix.translateByDouble(cx, cy, 0.0, 1.0);
+    _effectiveMatrix.multiply(_localMatrix);
+    _effectiveMatrix.translateByDouble(-cx, -cy, 0.0, 1.0);
+    return _effectiveMatrix;
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (child == null) return false;
+    final m = _metrics();
+    final matrix = _computeMatrix(m.scale, m.angle);
+    if (matrix == null) {
+      return super.hitTestChildren(result, position: position);
+    }
+    return result.addWithPaintTransform(
+      transform: matrix,
+      position: position,
+      hitTest: (result, transformed) =>
+          super.hitTestChildren(result, position: transformed),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final m = _metrics();
+    final matrix = _computeMatrix(m.scale, m.angle);
+    if (matrix != null) {
+      transform.multiply(matrix);
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) {
+      _transformLayer.layer = null;
+      _opacityLayer.layer = null;
+      return;
+    }
+    final m = _metrics();
+    _lastPage = _currentPage();
+    final matrix = _computeMatrix(m.scale, m.angle);
+
+    void paintChildOrTransform(PaintingContext ctx, Offset off) {
+      if (matrix == null) {
+        _transformLayer.layer = null;
+        ctx.paintChild(child, off);
+        return;
+      }
+      _transformLayer.layer = ctx.pushTransform(
+        needsCompositing,
+        off,
+        matrix,
+        (ctx, off) => ctx.paintChild(child, off),
+        oldLayer: _transformLayer.layer,
+      );
+    }
+
+    if (m.alpha >= 255) {
+      _opacityLayer.layer = null;
+      paintChildOrTransform(context, offset);
+      return;
+    }
+    _opacityLayer.layer = context.pushOpacity(
+      offset,
+      m.alpha,
+      paintChildOrTransform,
+      oldLayer: _opacityLayer.layer,
+    );
+  }
 }

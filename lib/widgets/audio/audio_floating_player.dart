@@ -107,9 +107,9 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final media = MediaQuery.of(context);
     _systemReducedMotion =
-        media.disableAnimations || media.accessibleNavigation;
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
   }
 
   @override
@@ -359,22 +359,26 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
                 alignment: Alignment.center,
                 children: [
                   if (widget.loading)
-                    LoadingRing(color: ink, animate: !_reducedMotion)
+                    RepaintBoundary(
+                      child: LoadingRing(color: ink, animate: !_reducedMotion),
+                    )
                   else
-                    ListenableBuilder(
-                      listenable: widget.progress,
-                      builder: (context, _) {
-                        final value = widget.readProgress();
-                        return CustomPaint(
-                          size: const Size.square(32),
-                          painter: RingPainter(
-                            progress: value.isFinite
-                                ? value.clamp(0.0, 1.0)
-                                : 0,
-                            color: ink,
-                          ),
-                        );
-                      },
+                    RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: widget.progress,
+                        builder: (context, _) {
+                          final value = widget.readProgress();
+                          return CustomPaint(
+                            size: const Size.square(32),
+                            painter: RingPainter(
+                              progress: value.isFinite
+                                  ? value.clamp(0.0, 1.0)
+                                  : 0,
+                              color: ink,
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   Opacity(
                     opacity: controlFade,
@@ -428,7 +432,8 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
   @override
   Widget build(BuildContext context) {
     if (widget.inReaderMenu) return _readerMenuPlayer();
-    final media = MediaQuery.of(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -439,17 +444,17 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
         );
         // Rest rect: 1dp inset on each side (still respecting safe areas),
         // 142dp from the top, bottom margin = 18 + bottom safe area / IME.
-        final left = math.max(1.0, media.viewPadding.left);
+        final left = math.max(1.0, viewPadding.left);
         final right =
-            width - math.max(1.0, media.viewPadding.right) - capsuleWidth;
+            width - math.max(1.0, viewPadding.right) - capsuleWidth;
         const top = 142.0;
         final bottom =
             height -
             _height -
             18 -
             math.max(
-              media.viewPadding.bottom + widget.bottomInset,
-              media.viewInsets.bottom,
+              viewPadding.bottom + widget.bottomInset,
+              viewInsetsBottom,
             );
         if (right < left || bottom < top) return const SizedBox.shrink();
         final rest = Offset(

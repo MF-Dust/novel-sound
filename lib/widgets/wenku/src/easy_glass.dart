@@ -48,7 +48,8 @@ class EasyGlassSurface extends StatelessWidget {
       );
     }
     final morph = this.morph;
-    Widget lens(BuildContext context, Widget? unused) {
+    final batchedChild = physicalOptics ? null : LiquidGlassBatch(child: child);
+    Widget lens(BuildContext context, Widget? preservedChild) {
       final resolvedRadius = morph?.resolve(morph.radius, radius) ?? radius;
       final resolvedThickness =
           morph?.resolve(morph.thickness, thickness) ?? thickness;
@@ -79,13 +80,17 @@ class EasyGlassSurface extends StatelessWidget {
         // fresh batch keeps them off the parent's pre-glass input without
         // making every button in a scrolling sheet take a separate backdrop
         // copy.
-        child: physicalOptics ? null : LiquidGlassBatch(child: child),
+        child: preservedChild,
       );
     }
 
     final material = morph == null
-        ? lens(context, null)
-        : AnimatedBuilder(animation: morph.animation, builder: lens);
+        ? lens(context, batchedChild)
+        : AnimatedBuilder(
+            animation: morph.animation,
+            builder: lens,
+            child: batchedChild,
+          );
     final surface = physicalOptics
         ? Stack(
             fit: StackFit.passthrough,

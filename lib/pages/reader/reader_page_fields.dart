@@ -127,6 +127,22 @@ mixin _ReaderPageFields on State<ReaderPage> {
   /// 朗读句高亮：与跟随翻页独立同步，跟随关闭时高亮仍可显示；切章、关闭
   /// 或未在读本章时清空。暂停保留（官方暂停时朗读标记仍在正文上）。
   (int, int)? _narrationRange;
+  final ValueNotifier<(int, int)?> _narrationRangeNotifier =
+      ValueNotifier<(int, int)?>(null);
+
+  void _setNarrationRange((int, int)? next, {bool scheduleNotifier = false}) {
+    if (_narrationRange == next) return;
+    _narrationRange = next;
+    if (scheduleNotifier) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _narrationRange == next) {
+          _narrationRangeNotifier.value = next;
+        }
+      });
+    } else {
+      _narrationRangeNotifier.value = next;
+    }
+  }
 
   /// 双击跳读是否可用：正在听这本书就行，本章或别的章都可以（跨章跳）。
   ///

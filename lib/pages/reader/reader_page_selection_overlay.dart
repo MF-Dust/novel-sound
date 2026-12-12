@@ -49,6 +49,7 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
       dialogueRangesByBlock: dialogueRanges,
       dialogueColor: dialogueColor,
       dialogueUnderline: dialogueUnderline,
+      narrationListenable: active ? _narrationRangeNotifier : null,
       onMarkTap: active ? _onAiMarkTap : null,
     );
     if (active) {

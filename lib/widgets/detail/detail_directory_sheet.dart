@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../models/chapter_directory_index.dart';
 import '../../models/media_item.dart';
 import '../home/home_design.dart';
 import 'detail_chapter_row.dart';
@@ -52,7 +53,7 @@ class DetailDirectorySheet extends StatefulWidget {
 class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
   final _search = TextEditingController();
   bool _reversed = false;
-  late List<int> _visible;
+  List<int>? _visible;
 
   @override
   void initState() {
@@ -67,20 +68,27 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
   }
 
   void _filter() {
-    final query = _search.text.trim().toLowerCase();
-    final ordinal = int.tryParse(query);
-    _visible = [
-      for (var index = 0; index < widget.chapters.length; index++)
-        if (query.isEmpty ||
-            (ordinal != null
-                ? widget.chapters[index].hasKnownIndex && index + 1 == ordinal
-                : widget.chapters[index].title.toLowerCase().contains(query) ||
-                      widget.chapters[index].volumeName.toLowerCase().contains(
-                        query,
-                      )))
-          index,
-    ];
-    if (_reversed) _visible = _visible.reversed.toList(growable: false);
+    final query = _search.text.trim();
+    if (query.isEmpty) {
+      // Avoid allocating a 3,000+ index list when showing the full directory.
+      _visible = null;
+      return;
+    }
+    _visible = ChapterDirectoryIndex.of(widget.chapters).filter(
+      query: query,
+      reversed: _reversed,
+      caseInsensitive: true,
+      includeVolume: true,
+      matchExactOrdinalOnly: true,
+    );
+  }
+
+  int get _visibleCount => _visible?.length ?? widget.chapters.length;
+
+  int _visibleIndexAt(int position) {
+    final visible = _visible;
+    if (visible != null) return visible[position];
+    return _reversed ? widget.chapters.length - 1 - position : position;
   }
 
   void _clearSearch() {
@@ -207,7 +215,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                           child: Text(
                             _search.text.trim().isEmpty
                                 ? '全部章节'
-                                : '找到 ${_visible.length} ${widget.chapterUnit}',
+                                : '找到 $_visibleCount ${widget.chapterUnit}',
                             style: TextStyle(
                               color: palette.muted,
                               fontSize: 12,
@@ -241,7 +249,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                 ),
               ),
             ),
-            if (_visible.isEmpty)
+            if (_visibleCount == 0)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -278,16 +286,16 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverList.builder(
-                  itemCount: _visible.length,
+                  itemCount: _visibleCount,
                   itemBuilder: (context, position) {
-                    final index = _visible[position];
+                    final index = _visibleIndexAt(position);
                     final chapter = widget.chapters[index];
                     final showVolume =
                         chapter.volumeName.isNotEmpty &&
                         (position == 0 ||
                             chapter.volumeName !=
                                 widget
-                                    .chapters[_visible[position - 1]]
+                                    .chapters[_visibleIndexAt(position - 1)]
                                     .volumeName);
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

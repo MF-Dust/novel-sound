@@ -49,7 +49,8 @@ class ShellDock extends StatelessWidget {
   }
 
   Widget _buildDock(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final padding = MediaQuery.paddingOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     final basePalette = AppleBooksPalette.of(context);
     final isEink = basePalette.eink;
     final isDark = !isEink && (overVideo || basePalette.dark);
@@ -62,7 +63,7 @@ class ShellDock extends StatelessWidget {
         !staticMaterial &&
         !palette.eink &&
         !palette.oled &&
-        !media.highContrast;
+        !highContrast;
 
     final Color fillColor;
     final BorderSide borderSide;
@@ -199,13 +200,13 @@ class ShellDock extends StatelessWidget {
       );
     }
 
-    final bottomMargin = math.max(12.0, media.padding.bottom + 4);
+    final bottomMargin = math.max(12.0, padding.bottom + 4);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16 + media.padding.left,
+        16 + padding.left,
         0,
-        16 + media.padding.right,
+        16 + padding.right,
         bottomMargin,
       ),
       child: Align(

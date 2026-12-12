@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show BoxHeightStyle, TextBox;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_underline_store.dart';
@@ -320,6 +320,7 @@ class ReaderSelectionScope {
   final Map<int, List<(int, int)>> dialogueRangesByBlock;
   final Color dialogueColor;
   final bool dialogueUnderline;
+  final ValueListenable<(int, int)?>? narrationListenable;
 
   final void Function(ReaderRangeUnderline underline)? onMarkTap;
   bool consumeMarkTap = false;
@@ -334,6 +335,7 @@ class ReaderSelectionScope {
     this.dialogueRangesByBlock = const {},
     this.dialogueColor = Colors.transparent,
     this.dialogueUnderline = false,
+    this.narrationListenable,
     this.onMarkTap,
   });
 }
@@ -409,6 +411,31 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
   bool _hasUnderlineRects = false;
   List<ReaderRangeUnderline>? _cachedRectUnderlines;
   List<List<Rect>>? _cachedUnderlineRects;
+  (int, int)? _localNarrationRange;
+  ValueListenable<(int, int)?>? _attachedNarration;
+
+  (int, int)? get _currentGlobalNarration =>
+      widget.scope.narrationListenable?.value ?? widget.narrationRange;
+
+  (int, int)? _resolveLocalNarration((int, int)? global) => global == null
+      ? null
+      : blockSelectionRange(widget.block, global.$1, global.$2);
+
+  void _syncNarrationListener() {
+    final next = widget.scope.narrationListenable;
+    if (identical(_attachedNarration, next)) return;
+    _attachedNarration?.removeListener(_onNarrationChanged);
+    _attachedNarration = next;
+    _attachedNarration?.addListener(_onNarrationChanged);
+  }
+
+  void _onNarrationChanged() {
+    if (!mounted) return;
+    final nextLocal = _resolveLocalNarration(_attachedNarration?.value);
+    if (nextLocal != _localNarrationRange) {
+      setState(() => _localNarrationRange = nextLocal);
+    }
+  }
 
   void _invalidateMarkCaches() {
     _cachedSourceUnderlines = null;
@@ -430,12 +457,15 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
   @override
   void initState() {
     super.initState();
+    _localNarrationRange = _resolveLocalNarration(_currentGlobalNarration);
+    _syncNarrationListener();
     _scheduleRegistration();
   }
 
   @override
   void didUpdateWidget(ReaderBlockMarkLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncNarrationListener();
     final textChanged =
         !identical(oldWidget.block, widget.block) ||
         oldWidget.spec != widget.spec;
@@ -449,6 +479,7 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
       _cachedSourceUnderlines = null;
       _cachedFilteredUnderlines = null;
     }
+    _localNarrationRange = _resolveLocalNarration(_currentGlobalNarration);
     if (textChanged ||
         !identical(oldWidget.scope.geometry, widget.scope.geometry) ||
         oldWidget.windowTop != widget.windowTop ||
@@ -459,6 +490,8 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
 
   @override
   void dispose() {
+    _attachedNarration?.removeListener(_onNarrationChanged);
+    _attachedNarration = null;
     _unregister();
     _painter?.dispose();
     super.dispose();
@@ -663,10 +696,7 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     final range = selection == null || !selection.isValid
         ? null
         : blockSelectionRange(widget.block, selection.start, selection.end);
-    final narration = widget.narrationRange;
-    final narrationRange = narration == null
-        ? null
-        : blockSelectionRange(widget.block, narration.$1, narration.$2);
+    final narrationRange = _localNarrationRange;
     final underlines = _filterUnderlines();
     final dialogueRanges =
         widget.scope.dialogueRangesByBlock[widget.block.index] ?? const [];
@@ -933,6 +963,15 @@ class ReaderBlockMarkPainter extends CustomPainter {
     return rects;
   }
 
+  static final Paint _dialoguePaint = Paint()..strokeWidth = 1.2;
+  static final Paint _narrationLinePaint = Paint()..strokeWidth = 3;
+  static final Paint _fillPaint = Paint();
+  static final Paint _solidUnderlinePaint = Paint()..strokeWidth = 1.6;
+  static final Paint _dashedUnderlinePaint = Paint()
+    ..strokeWidth = 1.4
+    ..strokeCap = StrokeCap.round;
+  static final Paint _deletionPaint = Paint()..strokeCap = StrokeCap.round;
+
   @override
   void paint(Canvas canvas, Size size) {
     // Dialogue sits below playback and selection marks, without changing the
@@ -941,9 +980,7 @@ class ReaderBlockMarkPainter extends CustomPainter {
         dialogueRects ??
         [for (final range in dialogueRanges) ..._lineRects(range.$1, range.$2)];
     if (resolvedDialogueRects.isNotEmpty) {
-      final dialoguePaint = Paint()
-        ..color = dialogueColor
-        ..strokeWidth = 1.2;
+      final dialoguePaint = _dialoguePaint..color = dialogueColor;
       for (final rect in resolvedDialogueRects) {
         if (dialogueUnderline) {
           _strokeRow(canvas, rect, dialoguePaint);
@@ -966,14 +1003,12 @@ class ReaderBlockMarkPainter extends CustomPainter {
       if (narrationUnderline) {
         // 墨水屏走下划线：色块会整屏拖影，线只刷几行。线要够粗才看得见
         // （2px 在高 dpi 上仍嫌细），颜色由调用方保证是深色/不透明。
-        final line = Paint()
-          ..color = narrationColor
-          ..strokeWidth = 3;
+        final line = _narrationLinePaint..color = narrationColor;
         for (final rect in resolvedNarrationRects) {
           _strokeRow(canvas, rect, line);
         }
       } else {
-        final paint = Paint()..color = narrationColor;
+        final paint = _fillPaint..color = narrationColor;
         for (final rect in resolvedNarrationRects) {
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(2)),
@@ -989,7 +1024,7 @@ class ReaderBlockMarkPainter extends CustomPainter {
             ? const <Rect>[]
             : _lineRects(selection.$1, selection.$2));
     if (resolvedSelectionRects.isNotEmpty) {
-      final wash = Paint()..color = washColor;
+      final wash = _fillPaint..color = washColor;
       for (final rect in resolvedSelectionRects) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(rect, const Radius.circular(2)),
@@ -998,13 +1033,8 @@ class ReaderBlockMarkPainter extends CustomPainter {
       }
     }
     if (rangeUnderlines.isNotEmpty) {
-      final line = Paint()
-        ..color = underlineColor
-        ..strokeWidth = 1.6;
-      final dashed = Paint()
-        ..color = underlineColor
-        ..strokeWidth = 1.4
-        ..strokeCap = StrokeCap.round;
+      final line = _solidUnderlinePaint..color = underlineColor;
+      final dashed = _dashedUnderlinePaint..color = underlineColor;
       final precomputedUnderlines = underlineRects;
       for (var i = 0; i < rangeUnderlines.length; i++) {
         final underline = rangeUnderlines[i];
@@ -1042,10 +1072,9 @@ class ReaderBlockMarkPainter extends CustomPainter {
       TextPosition(offset: local + leading),
       Rect.zero,
     );
-    final paint = Paint()
+    final paint = _deletionPaint
       ..color = underlineColor
-      ..strokeWidth = underline.dashed ? 1.4 : 1.8
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = underline.dashed ? 1.4 : 1.8;
     canvas.drawLine(
       Offset(caret.dx, line.top + 2),
       Offset(caret.dx, line.bottom - 2),

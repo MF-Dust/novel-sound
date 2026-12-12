@@ -91,13 +91,14 @@ class _AuthorPageState extends State<AuthorPage> {
       _profile.name.isEmpty ? widget.fallbackName : _profile.name;
 
   EdgeInsets _contentPadding(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final gutter = responsiveArchiveGutter(media.size.width);
+    final width = MediaQuery.sizeOf(context).width;
+    final padding = MediaQuery.paddingOf(context);
+    final gutter = responsiveArchiveGutter(width);
     return EdgeInsets.fromLTRB(
-      media.padding.left + gutter,
+      padding.left + gutter,
       16,
-      media.padding.right + gutter,
-      media.padding.bottom + 32,
+      padding.right + gutter,
+      padding.bottom + 32,
     );
   }
 

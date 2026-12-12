@@ -343,40 +343,24 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                   );
                 }
 
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    final current = _currentFractionalPage();
-                    final delta = current - pageIndex;
-                    final absDelta = delta.abs();
-                    final scale = (1.0 - 0.20 * absDelta.clamp(0.0, 1.0)).clamp(
-                      0.80,
-                      1.0,
-                    );
-                    final opacity = (1.0 - 0.34 * absDelta.clamp(0.0, 1.2))
-                        .clamp(0.45, 1.0);
-                    final angle = -delta.clamp(-1.0, 1.0) * 0.56;
-                    final matrix = Matrix4.identity()
-                      ..setEntry(3, 2, 0.0018)
-                      ..rotateY(angle)
-                      ..scaleByDouble(scale, scale, 1.0, 1.0);
-
-                    Widget transformed = Transform(
-                      alignment: Alignment.center,
-                      transform: matrix,
-                      child: child,
-                    );
-                    if (opacity < 0.995) {
-                      transformed = Opacity(
-                        opacity: opacity,
-                        child: transformed,
-                      );
-                    }
-                    return Center(
-                      child: FittedBox(fit: BoxFit.contain, child: transformed),
-                    );
-                  },
-                  child: coverCard,
+                return Center(
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: CoverFlowTransformLayer(
+                      controller: _controller,
+                      pageIndex: pageIndex,
+                      initialPage: _rawPage.toDouble(),
+                      scaleDrop: 0.20,
+                      clampMinScale: 0.80,
+                      rotationRadians: 0.56,
+                      perspective: 0.0018,
+                      fadeDrop: 0.34,
+                      minOpacity: 0.45,
+                      maxFadeDistance: 1.2,
+                      opacityThreshold: 0.995,
+                      child: RepaintBoundary(child: coverCard),
+                    ),
+                  ),
                 );
               },
             ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ import '../services/media_history_store.dart';
 import '../services/reader_bookmark_store.dart';
 import '../services/reader_underline_store.dart';
 import '../services/reading_goal_preferences.dart';
+import '../services/shell_visibility.dart';
 import '../services/shelf_store.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_shell_scope.dart';
@@ -30,7 +32,10 @@ import 'fanqie_account_page.dart';
 import 'reading_statistics_page.dart';
 
 class MinePage extends StatefulWidget {
-  const MinePage({super.key});
+  const MinePage({super.key, this.shellIndex = 2});
+
+  /// 本页在壳层里的下标，用来判断 [shellVisibleTab] 是否指向自己。
+  final int shellIndex;
 
   @override
   State<MinePage> createState() => _MinePageState();
@@ -55,6 +60,7 @@ class _MinePageState extends State<MinePage> {
   @override
   void initState() {
     super.initState();
+    shellVisibleTab.addListener(_onShellVisibility);
     unawaited(ReadingGoalPreferences.instance.load());
     unawaited(_initAccountSession());
     ReaderBookmarkStore.instance.changes.addListener(_scheduleReload);
@@ -93,12 +99,32 @@ class _MinePageState extends State<MinePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _bindStore();
-    final visible = TickerMode.valuesOf(context).enabled;
-    final becameVisible = visible && !_visible;
+    // 可见性由壳层的 [shellVisibleTab] 通知，不再读 `TickerMode`：后者会让
+    // 整页在每次底部切页时 `didChangeDependencies` → 重建。
+    final shown = shellVisibleTab.value;
+    _applyVisibility(shown == null || shown == widget.shellIndex);
+  }
+
+  void _onShellVisibility() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final shown = shellVisibleTab.value;
+        _applyVisibility(shown == null || shown == widget.shellIndex);
+      });
+      return;
+    }
+    final shown = shellVisibleTab.value;
+    _applyVisibility(shown == null || shown == widget.shellIndex);
+  }
+
+  void _applyVisibility(bool visible) {
+    if (_visible == visible) return;
     _visible = visible;
     if (!visible) {
       _reloadTimer?.cancel();
-    } else if (becameVisible || _storeDirty) {
+    } else if (_storeDirty) {
       _reload();
     }
   }
@@ -151,36 +177,59 @@ class _MinePageState extends State<MinePage> {
 
     final bookmarkStore = ReaderBookmarkStore.instance;
     final underlineStore = ReaderUnderlineStore.instance;
-    if (bookmarkStore.isReady || underlineStore.isReady) {
-      try {
-        final bookmarks = bookmarkStore.isReady
-            ? await bookmarkStore.loadAll(failWhenUnavailable: false)
-            : const [];
-        final underlines = underlineStore.isReady
-            ? await underlineStore.loadAll(failWhenUnavailable: false)
-            : (paragraphs: const [], ranges: const []);
-        noteCount =
-            bookmarks.length +
-            underlines.paragraphs.length +
-            underlines.ranges.length;
-      } catch (_) {}
-    }
+    final notesFuture = (bookmarkStore.isReady || underlineStore.isReady)
+        ? Future.wait<int?>([
+            bookmarkStore.isReady
+                ? bookmarkStore
+                      .loadAll(failWhenUnavailable: false)
+                      .then<int?>(
+                        (v) => v.length,
+                        onError: (_, _) => null,
+                      )
+                : Future<int?>.value(0),
+            underlineStore.isReady
+                ? underlineStore
+                      .loadAll(failWhenUnavailable: false)
+                      .then<int?>(
+                        (v) => v.paragraphs.length + v.ranges.length,
+                        onError: (_, _) => null,
+                      )
+                : Future<int?>.value(0),
+          ])
+        : Future<List<int?>>.value(const []);
 
-    if (ChapterCacheStore.instance.isCatalogReady) {
-      try {
-        final stats = await ChapterCacheStore.instance.stats();
-        var bytes = stats.byteCount;
-        if (HiveAudioDownloadStore.instance.isReady) {
-          bytes += await HiveAudioDownloadStore.instance.totalBytes();
-        }
-        cachedBookCount = stats.bookCount;
-        cachedBytes = bytes;
-      } catch (_) {}
-    } else if (HiveAudioDownloadStore.instance.isReady) {
-      try {
-        cachedBookCount = 0;
-        cachedBytes = await HiveAudioDownloadStore.instance.totalBytes();
-      } catch (_) {}
+    final catalogReady = ChapterCacheStore.instance.isCatalogReady;
+    final audioReady = HiveAudioDownloadStore.instance.isReady;
+    final cacheFuture = catalogReady
+        ? ChapterCacheStore.instance.stats().then<dynamic>(
+            (v) => v,
+            onError: (_, _) => null,
+          )
+        : Future<dynamic>.value(null);
+    final audioFuture = audioReady
+        ? HiveAudioDownloadStore.instance.totalBytes().then<int?>(
+            (v) => v,
+            onError: (_, _) => null,
+          )
+        : Future<int?>.value(null);
+
+    final results = await Future.wait<Object?>([
+      notesFuture,
+      cacheFuture,
+      audioFuture,
+    ]);
+    final notes = results[0] as List<int?>;
+    if (notes.length == 2 && notes[0] != null && notes[1] != null) {
+      noteCount = notes[0]! + notes[1]!;
+    }
+    final stats = results[1] as dynamic;
+    final audioBytes = results[2] as int?;
+    if (stats != null) {
+      cachedBookCount = stats.bookCount as int;
+      cachedBytes = (stats.byteCount as int) + (audioBytes ?? 0);
+    } else if (audioBytes != null) {
+      cachedBookCount = 0;
+      cachedBytes = audioBytes;
     }
 
     if (!mounted || generation != _asyncGeneration) return;
@@ -193,6 +242,7 @@ class _MinePageState extends State<MinePage> {
 
   @override
   void dispose() {
+    shellVisibleTab.removeListener(_onShellVisibility);
     _reloadTimer?.cancel();
     _historyChanges?.removeListener(_scheduleReload);
     _readTimeChanges?.removeListener(_scheduleReload);
@@ -254,16 +304,17 @@ class _MinePageState extends State<MinePage> {
     );
 
     Widget buildBody() {
-      final media = MediaQuery.of(context);
-      final gutter = responsiveArchiveGutter(media.size.width);
+      final size = MediaQuery.sizeOf(context);
+      final padding = MediaQuery.paddingOf(context);
+      final gutter = responsiveArchiveGutter(size.width);
       final topPad = inDesktopFrame ? 16.0 : featurePadding(context).top;
       final bottomPad = usesSideNav
-          ? media.padding.bottom + 24.0
+          ? padding.bottom + 24.0
           : DockLayout.scrollPaddingOf(context);
       final bodyPadding = EdgeInsets.fromLTRB(
-        media.padding.left + gutter,
+        padding.left + gutter,
         topPad,
-        media.padding.right + gutter,
+        padding.right + gutter,
         bottomPad,
       );
       return LayoutBuilder(
@@ -839,22 +890,24 @@ class _GoalRingPainter extends CustomPainter {
   final Color ringColor;
   final Color trackColor;
 
+  static final Paint _trackPaint = Paint()..style = PaintingStyle.stroke;
+  static final Paint _progressPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
   @override
   void paint(Canvas canvas, Size size) {
     const strokeWidth = 4.5;
     final rect = (Offset.zero & size).deflate(strokeWidth / 2 + 1);
-    final trackPaint = Paint()
+    final trackPaint = _trackPaint
       ..color = trackColor
-      ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
     canvas.drawArc(rect, -math.pi / 2, math.pi * 2, false, trackPaint);
 
     if (ratio <= 0) return;
-    final progressPaint = Paint()
+    final progressPaint = _progressPaint
       ..color = ringColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = strokeWidth;
     canvas.drawArc(
       rect,
       -math.pi / 2,

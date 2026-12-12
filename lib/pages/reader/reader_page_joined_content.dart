@@ -130,7 +130,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
         _rangeUnderlines = chapter.rangeUnderlines;
         _layoutIdeasRevision = ++_ideasRevision;
         _layoutUnderlineRevision = ++_underlineRevision;
-        _narrationRange = null;
+        _setNarrationRange(null);
       });
       _saveTimer?.cancel();
     }

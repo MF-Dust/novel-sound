@@ -5,10 +5,11 @@ part of 'library_page.dart';
 mixin _LibraryShelfChrome on _LibraryPageActions {
   /// 移动 / 平板端统一 Apple Books 顶栏：大标题 + 圆形动作按钮 + 紧凑分段器。
   Widget _mobileArchiveHeader(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final padding = MediaQuery.paddingOf(context);
     final palette = AppleBooksPalette.of(context);
-    final gutter = responsiveArchiveGutter(media.size.width);
-    final wideHeader = media.size.width >= kCompactWidthBreakpoint;
+    final gutter = responsiveArchiveGutter(width);
+    final wideHeader = width >= kCompactWidthBreakpoint;
 
     final actionButtons = [
       _headerCircleAction(
@@ -41,9 +42,9 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        media.padding.left + gutter,
+        padding.left + gutter,
         8,
-        media.padding.right + gutter,
+        padding.right + gutter,
         8,
       ),
       decoration: BoxDecoration(

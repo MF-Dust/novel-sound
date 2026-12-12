@@ -1166,10 +1166,9 @@ class DetailArchiveDockUnderlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
     final plain =
         WenkuTheme.isEinkOf(context) ||
-        media.highContrast ||
+        MediaQuery.highContrastOf(context) ||
         !PerformanceScope.of(context).edgeBlur;
     final plateau = DockLayout.bottomPaddingOf(context, viewPadding: true);
     return SizedBox(

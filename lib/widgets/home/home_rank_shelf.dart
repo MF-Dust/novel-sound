@@ -43,7 +43,7 @@ class HomeRankShelf extends StatefulWidget {
 
 class _HomeRankShelfState extends State<HomeRankShelf> {
   late PageController _pageController;
-  int _focus = 0;
+  final ValueNotifier<int> _focus = ValueNotifier<int>(0);
   int? _targetIndex;
   bool? _wasWide;
 
@@ -52,7 +52,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     super.initState();
     _pageController = PageController(
       viewportFraction: _coverFlowViewportFraction,
-      initialPage: _focus,
+      initialPage: _focus.value,
     );
   }
 
@@ -60,20 +60,21 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
   void didUpdateWidget(covariant HomeRankShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_sameBooks(oldWidget.books, widget.books)) {
-      _focus = 0;
+      _focus.value = 0;
       _targetIndex = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _pageController.hasClients) {
           _pageController.jumpToPage(0);
         }
       });
-    } else if (widget.books.isNotEmpty && _focus >= widget.books.length) {
-      _focus = widget.books.length - 1;
+    } else if (widget.books.isNotEmpty && _focus.value >= widget.books.length) {
+      _focus.value = widget.books.length - 1;
     }
   }
 
   @override
   void dispose() {
+    _focus.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -92,7 +93,6 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     final palette = AppleBooksPalette.of(context);
     final books = widget.books;
     if (books.isEmpty) return const SizedBox.shrink();
-    final index = _focus.clamp(0, books.length - 1);
     final flat = widget.stepped || palette.eink;
 
     return Center(
@@ -106,7 +106,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted && _pageController.hasClients) {
                   _pageController.jumpToPage(
-                    _focus.clamp(0, widget.books.length - 1),
+                    _focus.value.clamp(0, widget.books.length - 1),
                   );
                 }
               });
@@ -118,7 +118,6 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                 context,
                 palette: palette,
                 books: books,
-                index: index,
                 flat: flat,
               );
             }
@@ -126,7 +125,6 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
               context,
               palette: palette,
               books: books,
-              index: index,
               flat: flat,
             );
           },
@@ -139,72 +137,86 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     BuildContext context, {
     required AppleBooksPalette palette,
     required List<MediaItem> books,
-    required int index,
     required bool flat,
   }) {
-    final book = books[index];
-    final meta = _narrowMetaText(book);
+    final coverFlow = _buildCoverFlow(
+      context,
+      books: books,
+      palette: palette,
+      height: _narrowCarouselHeight,
+      flat: flat,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildCoverFlow(
-          context,
-          books: books,
-          palette: palette,
-          height: _narrowCarouselHeight,
-          flat: flat,
-        ),
+        coverFlow,
         const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: HomePressable(
-            onTap: () => _open(index),
-            semanticLabel: '打开 ${book.title}',
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    book.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      height: 1.25,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.35,
-                      color: palette.ink,
-                    ),
-                  ),
-                  if (meta.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.35,
-                        color: palette.secondaryInk,
+        ValueListenableBuilder<int>(
+          valueListenable: _focus,
+          builder: (context, rawIndex, _) {
+            final index = rawIndex.clamp(0, books.length - 1);
+            final book = books[index];
+            final meta = _narrowMetaText(book);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: HomePressable(
+                    onTap: () => _open(index),
+                    semanticLabel: '打开 ${book.title}',
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            book.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 18,
+                              height: 1.25,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: palette.ink,
+                            ),
+                          ),
+                          if (meta.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.35,
+                                color: palette.secondaryInk,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        _NarrowPager(
-          index: index,
-          count: books.length,
-          onPrevious: () => _step(-1),
-          onNext: () => _step(1),
-          palette: palette,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _NarrowPager(
+                  index: index,
+                  count: books.length,
+                  onPrevious: () => _step(-1),
+                  onNext: () => _step(1),
+                  palette: palette,
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -214,15 +226,18 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     BuildContext context, {
     required AppleBooksPalette palette,
     required List<MediaItem> books,
-    required int index,
     required bool flat,
   }) {
-    final book = books[index];
-    final meta = _wideMetaText(book);
-    final intro = book.intro.replaceAll(RegExp(r'\s+'), ' ').trim();
     final borderSide = palette.eink
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide(color: palette.separator, width: 0.5);
+    final coverFlow = _buildCoverFlow(
+      context,
+      books: books,
+      palette: palette,
+      height: _wideCarouselHeight,
+      flat: flat,
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -243,33 +258,39 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      _buildCoverFlow(
-                        context,
-                        books: books,
-                        palette: palette,
-                        height: _wideCarouselHeight,
-                        flat: flat,
-                      ),
+                      coverFlow,
                       Positioned(
                         left: 4,
-                        child: _FloatingCircleButton(
-                          key: const Key('home_rank_previous'),
-                          icon: LucideIcons.chevron_left,
-                          label: '上一本',
-                          onTap: index > 0 ? () => _step(-1) : null,
-                          palette: palette,
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: _focus,
+                          builder: (context, rawIndex, _) {
+                            final index = rawIndex.clamp(0, books.length - 1);
+                            return _FloatingCircleButton(
+                              key: const Key('home_rank_previous'),
+                              icon: LucideIcons.chevron_left,
+                              label: '上一本',
+                              onTap: index > 0 ? () => _step(-1) : null,
+                              palette: palette,
+                            );
+                          },
                         ),
                       ),
                       Positioned(
                         right: 4,
-                        child: _FloatingCircleButton(
-                          key: const Key('home_rank_next'),
-                          icon: LucideIcons.chevron_right,
-                          label: '下一本',
-                          onTap: index < books.length - 1
-                              ? () => _step(1)
-                              : null,
-                          palette: palette,
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: _focus,
+                          builder: (context, rawIndex, _) {
+                            final index = rawIndex.clamp(0, books.length - 1);
+                            return _FloatingCircleButton(
+                              key: const Key('home_rank_next'),
+                              icon: LucideIcons.chevron_right,
+                              label: '下一本',
+                              onTap: index < books.length - 1
+                                  ? () => _step(1)
+                                  : null,
+                              palette: palette,
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -278,99 +299,110 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                 const SizedBox(width: 24),
                 Expanded(
                   flex: 10,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _focus,
+                    builder: (context, rawIndex, _) {
+                      final index = rawIndex.clamp(0, books.length - 1);
+                      final book = books[index];
+                      final meta = _wideMetaText(book);
+                      final intro = book.intro
+                          .replaceAll(RegExp(r'\s+'), ' ')
+                          .trim();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          _RankPill(
-                            index: index,
-                            label: '#${index + 1} 排行榜',
-                            palette: palette,
+                          Row(
+                            children: [
+                              _RankPill(
+                                index: index,
+                                label: '#${index + 1} 排行榜',
+                                palette: palette,
+                              ),
+                              const Spacer(),
+                              Semantics(
+                                label: '第 ${index + 1} 本，共 ${books.length} 本',
+                                excludeSemantics: true,
+                                child: Text(
+                                  '${_pad(index + 1)} / ${_pad(books.length)}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.secondaryInk,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const Spacer(),
-                          Semantics(
-                            label: '第 ${index + 1} 本，共 ${books.length} 本',
-                            excludeSemantics: true,
-                            child: Text(
-                              '${_pad(index + 1)} / ${_pad(books.length)}',
+                          const SizedBox(height: 12),
+                          Text(
+                            book.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 22,
+                              height: 1.25,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.4,
+                              color: palette.ink,
+                            ),
+                          ),
+                          if (meta.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                height: 1.4,
                                 color: palette.secondaryInk,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                              ),
+                            ),
+                          ],
+                          if (intro.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              intro,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.5,
+                                color: palette.secondaryInk,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: () => _open(index),
+                            style: FilledButton.styleFrom(
+                              foregroundColor: palette.ctaOnFill,
+                              backgroundColor: palette.ctaFill,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 10,
+                              ),
+                              minimumSize: const Size(0, 38),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: AppleBooksShape.superellipse(
+                                AppleBooksShape.pillRadius,
+                              ),
+                            ),
+                            child: const Text(
+                              '查看详情',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        book.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 22,
-                          height: 1.25,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
-                          color: palette.ink,
-                        ),
-                      ),
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          meta,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: palette.secondaryInk,
-                          ),
-                        ),
-                      ],
-                      if (intro.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          intro,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            height: 1.5,
-                            color: palette.secondaryInk,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () => _open(index),
-                        style: FilledButton.styleFrom(
-                          foregroundColor: palette.ctaOnFill,
-                          backgroundColor: palette.ctaFill,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 10,
-                          ),
-                          minimumSize: const Size(0, 38),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: AppleBooksShape.superellipse(
-                            AppleBooksShape.pillRadius,
-                          ),
-                        ),
-                        child: const Text(
-                          '查看详情',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -401,17 +433,18 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
             ? const PageScrollPhysics(parent: ClampingScrollPhysics())
             : const BouncingScrollPhysics(parent: PageScrollPhysics()),
         onPageChanged: (page) {
-          if (_focus != page) setState(() => _focus = page);
+          if (_focus.value != page) _focus.value = page;
         },
         itemBuilder: (context, index) {
           final book = books[index];
           final card = _CoverFlowCard(
+            key: ValueKey('rank-cover-${book.kind}-${book.id}'),
             book: book,
             index: index,
             cacheWidth: coverCacheWidth,
             palette: palette,
             onTap: () {
-              if (_focus == index) {
+              if (_focus.value == index) {
                 _open(index);
               } else {
                 unawaited(_animateTo(index));
@@ -419,44 +452,18 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
             },
           );
 
-          return AnimatedBuilder(
-            animation: _pageController,
-            child: card,
-            builder: (context, child) {
-              double page = _focus.toDouble();
-              if (_pageController.hasClients &&
-                  _pageController.position.hasContentDimensions) {
-                page =
-                    _pageController.page ??
-                    _pageController.initialPage.toDouble();
-              }
-              final distance = (index - page).clamp(-1.6, 1.6);
-              final absDist = distance.abs();
-              final t = absDist.clamp(0.0, 1.0);
-
-              if (flat) {
-                final scale = 1.0 - 0.12 * t;
-                return Transform.scale(scale: scale, child: child);
-              }
-
-              final scale = 1.0 - 0.18 * t;
-              final angle = -distance.clamp(-1.0, 1.0) * 0.38;
-              final opacity = (1.0 - 0.28 * t).clamp(0.62, 1.0);
-              final matrix = Matrix4.identity()
-                ..setEntry(3, 2, 0.0016)
-                ..rotateY(angle)
-                ..scaleByDouble(scale, scale, 1.0, 1.0);
-
-              Widget transformed = Transform(
-                alignment: Alignment.center,
-                transform: matrix,
-                child: child,
-              );
-              if (opacity < 0.999) {
-                transformed = Opacity(opacity: opacity, child: transformed);
-              }
-              return transformed;
-            },
+          return CoverFlowTransformLayer(
+            controller: _pageController,
+            pageIndex: index,
+            initialPage: _focus.value.toDouble(),
+            scaleDrop: flat ? 0.12 : 0.18,
+            rotationRadians: flat ? 0.0 : -0.38,
+            perspective: flat ? 0.0 : 0.0016,
+            fadeDrop: flat ? 0.0 : 0.28,
+            minOpacity: flat ? 1.0 : 0.62,
+            maxFadeDistance: 1.0,
+            opacityThreshold: 0.999,
+            child: RepaintBoundary(child: card),
           );
         },
       ),
@@ -465,7 +472,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
 
   void _step(int delta) {
     if (widget.books.isEmpty) return;
-    final current = _targetIndex ?? _focus;
+    final current = _targetIndex ?? _focus.value;
     final next = (current + delta).clamp(0, widget.books.length - 1);
     if (next == current && !_pageController.hasClients) return;
     unawaited(_animateTo(next));
@@ -482,14 +489,14 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     final next = index.clamp(0, widget.books.length - 1);
     _targetIndex = next;
     if (!_pageController.hasClients) {
-      if (_focus != next) setState(() => _focus = next);
+      if (_focus.value != next) _focus.value = next;
       _targetIndex = null;
       return;
     }
     final stepped = widget.stepped || einkModeNotifier.value;
     if (stepped) {
       _pageController.jumpToPage(next);
-      if (_focus != next) setState(() => _focus = next);
+      if (_focus.value != next) _focus.value = next;
       _targetIndex = null;
       return;
     }
@@ -506,6 +513,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
 
 class _CoverFlowCard extends StatelessWidget {
   const _CoverFlowCard({
+    super.key,
     required this.book,
     required this.index,
     required this.cacheWidth,

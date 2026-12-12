@@ -80,9 +80,11 @@ class _SkeletonPainter extends CustomPainter {
   final Color ink;
   final bool dark;
 
+  static final Paint _fillPaint = Paint();
+
   @override
   void paint(Canvas canvas, Size size) {
-    final fill = Paint()..color = ink.withValues(alpha: dark ? .0825 : .0625);
+    final fill = _fillPaint..color = ink.withValues(alpha: dark ? .0825 : .0625);
     void block(double x, double y, double w, double h, [double radius = 2]) {
       if (w <= 0 || h <= 0) return;
       canvas.drawRRect(

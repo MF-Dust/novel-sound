@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../models/chapter_directory_index.dart';
 import '../../models/media_item.dart';
 import '../home/home_design.dart';
 import 'detail_chapter_row.dart';
@@ -65,38 +66,79 @@ class DesktopDetailDirectory extends StatefulWidget {
 
 class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
   String _query = '';
-
-  /// Catalogue indexes that pass the search, kept in the supplied order.
-  List<int> get _matchingIndexes {
-    final total = widget.chapters.length;
-    final query = _query;
-    final indexes = <int>[];
-    for (var step = 0; step < total; step++) {
-      final index = widget.reversed ? total - 1 - step : step;
-      if (query.isNotEmpty && !widget.chapters[index].title.contains(query)) {
-        continue;
-      }
-      indexes.add(index);
-    }
-    return indexes;
-  }
+  List<Chapter>? _cachedChapters;
+  int _cachedLength = -1;
+  bool _cachedReversed = false;
+  int? _cachedCurrentIndex;
+  String _cachedQuery = '';
+  List<int>? _cachedVisible;
 
   /// Up to [DesktopDetailDirectory.previewCount] matches, in supplied order.
   ///
-  /// A visible current chapter anchors the window so its highlight is not lost
-  /// in a long book; when the current chapter is filtered out, the window
-  /// falls back to the first matches.
+  /// Computes empty-query windows in O(1) without materializing all chapters,
+  /// and caches query windows across parent rebuilds.
   List<int> get _visibleIndexes {
-    final matches = _matchingIndexes;
-    const count = DesktopDetailDirectory.previewCount;
-    if (matches.length <= count) return matches;
+    final chapters = widget.chapters;
+    final total = chapters.length;
+    final reversed = widget.reversed;
     final currentIndex = widget.currentIndex;
-    final position = currentIndex == null ? -1 : matches.indexOf(currentIndex);
-    if (position < count) return matches.sublist(0, count);
-    final start = (position - count ~/ 2)
-        .clamp(0, matches.length - count)
-        .toInt();
-    return matches.sublist(start, start + count);
+    final query = _query;
+    if (_cachedVisible != null &&
+        identical(_cachedChapters, chapters) &&
+        _cachedLength == total &&
+        _cachedReversed == reversed &&
+        _cachedCurrentIndex == currentIndex &&
+        _cachedQuery == query) {
+      return _cachedVisible!;
+    }
+    const count = DesktopDetailDirectory.previewCount;
+    final List<int> result;
+    if (query.isEmpty) {
+      if (total == 0) {
+        result = const <int>[];
+      } else {
+        final position = currentIndex == null
+            ? -1
+            : (reversed ? total - 1 - currentIndex : currentIndex);
+        final windowLen = total < count ? total : count;
+        final start = (total <= count || position < count)
+            ? 0
+            : (position - count ~/ 2).clamp(0, total - count);
+        result = List<int>.generate(
+          windowLen,
+          (offset) => reversed ? total - 1 - (start + offset) : start + offset,
+          growable: false,
+        );
+      }
+    } else {
+      final matches = ChapterDirectoryIndex.of(chapters).filter(
+        query: query,
+        reversed: reversed,
+        caseInsensitive: false,
+      );
+      if (matches.length <= count) {
+        result = matches;
+      } else {
+        final position = currentIndex == null
+            ? -1
+            : matches.indexOf(currentIndex);
+        if (position < count) {
+          result = matches.sublist(0, count);
+        } else {
+          final start = (position - count ~/ 2)
+              .clamp(0, matches.length - count)
+              .toInt();
+          result = matches.sublist(start, start + count);
+        }
+      }
+    }
+    _cachedChapters = chapters;
+    _cachedLength = total;
+    _cachedReversed = reversed;
+    _cachedCurrentIndex = currentIndex;
+    _cachedQuery = query;
+    _cachedVisible = result;
+    return result;
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/chapter_directory_index.dart';
 import '../models/media_item.dart';
 import 'home/home_design.dart';
 
@@ -52,6 +53,35 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
   final _scroll = ScrollController();
   final _searchCtrl = TextEditingController();
   String _query = '';
+  List<Chapter>? _cachedChapters;
+  int _cachedLength = -1;
+  String _cachedQuery = '';
+  List<int>? _cachedFiltered;
+
+  List<int>? _resolveFilteredIndices() {
+    final chapters = widget.chapters;
+    final query = _query;
+    if (query.isEmpty) {
+      _cachedChapters = chapters;
+      _cachedLength = chapters.length;
+      _cachedQuery = '';
+      _cachedFiltered = null;
+      return null;
+    }
+    if (identical(_cachedChapters, chapters) &&
+        _cachedLength == chapters.length &&
+        _cachedQuery == query &&
+        _cachedFiltered != null) {
+      return _cachedFiltered;
+    }
+    _cachedChapters = chapters;
+    _cachedLength = chapters.length;
+    _cachedQuery = query;
+    return _cachedFiltered = ChapterDirectoryIndex.of(chapters).filter(
+      query: query,
+      caseInsensitive: false,
+    );
+  }
 
   @override
   void initState() {
@@ -111,10 +141,8 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
                       bg,
                     )
                   : palette.canvas.withValues(alpha: 0.55)));
-    final indices = [
-      for (var i = 0; i < widget.chapters.length; i++)
-        if (_query.isEmpty || widget.chapters[i].title.contains(_query)) i,
-    ];
+    final filtered = _resolveFilteredIndices();
+    final itemCount = filtered?.length ?? widget.chapters.length;
     return SizedBox(
       width: widget.width,
       child: DecoratedBox(
@@ -230,7 +258,7 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
               ),
               Divider(height: 1, thickness: 1, color: border),
               Expanded(
-                child: indices.isEmpty
+                child: itemCount == 0
                     ? Center(
                         child: Text(
                           '未找到匹配章节',
@@ -244,9 +272,9 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
                           vertical: 6,
                         ),
                         itemExtent: _rowExtent,
-                        itemCount: indices.length,
+                        itemCount: itemCount,
                         itemBuilder: (context, index) {
-                          final i = indices[index];
+                          final i = filtered == null ? index : filtered[index];
                           final selected = i == widget.currentIndex;
                           return _ChapterRowTile(
                             title: widget.chapters[i].title,

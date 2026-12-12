@@ -35,8 +35,31 @@ class DetailDescription extends StatefulWidget {
 
 class _DetailDescriptionState extends State<DetailDescription> {
   bool _expanded = false;
+  Object? _expandMeasureKey;
+  bool _cachedCanExpand = false;
 
   bool get _isExpanded => widget.expanded ?? _expanded;
+
+  bool _measureCanExpand(
+    double maxWidth,
+    TextStyle effectiveStyle,
+    TextDirection direction,
+    TextScaler scaler,
+  ) {
+    final key = (widget.text, effectiveStyle, maxWidth, direction, scaler);
+    if (_expandMeasureKey == key) return _cachedCanExpand;
+    final measure = TextPainter(
+      text: TextSpan(text: widget.text, style: effectiveStyle),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 3,
+    )..layout(maxWidth: maxWidth);
+    final exceeded = measure.didExceedMaxLines;
+    measure.dispose();
+    _expandMeasureKey = key;
+    _cachedCanExpand = exceeded;
+    return exceeded;
+  }
 
   @override
   void didUpdateWidget(DetailDescription oldWidget) {
@@ -113,14 +136,12 @@ class _DetailDescriptionState extends State<DetailDescription> {
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final measure = TextPainter(
-                      text: TextSpan(text: widget.text, style: effectiveStyle),
-                      textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context),
-                      maxLines: 3,
-                    )..layout(maxWidth: constraints.maxWidth);
-                    final canExpand = measure.didExceedMaxLines;
-                    measure.dispose();
+                    final canExpand = _measureCanExpand(
+                      constraints.maxWidth,
+                      effectiveStyle,
+                      Directionality.of(context),
+                      MediaQuery.textScalerOf(context),
+                    );
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

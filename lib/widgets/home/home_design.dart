@@ -230,7 +230,7 @@ class HomeEntrance extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 380 + index.clamp(0, 5) * 45),
       curve: Curves.easeOutCubic,
-      child: child,
+      child: RepaintBoundary(child: child),
       builder: (context, value, child) => Opacity(
         opacity: 0.5 + value * 0.5,
         child: Transform.translate(

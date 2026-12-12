@@ -392,6 +392,20 @@ class _RhythmPainter extends CustomPainter {
   final int selectedIndex;
   final Color surface;
 
+  static final Paint _areaPaint = Paint();
+  static final Paint _avgPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1;
+  static final Paint _linePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.7
+    ..strokeCap = StrokeCap.round;
+  static final Paint _fillPaint = Paint();
+  static final Paint _cursorPaint = Paint()..strokeWidth = .7;
+  static final Paint _cursorStrokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
+
   @override
   void paint(Canvas canvas, Size size) {
     frame.paintGuides(canvas);
@@ -408,7 +422,7 @@ class _RhythmPainter extends CustomPainter {
     if (area > 0) {
       canvas.drawPath(
         frame.area,
-        Paint()..color = frame.ink.withValues(alpha: .045 * area),
+        _areaPaint..color = frame.ink.withValues(alpha: .045 * area),
       );
     }
     _withHorizontalReveal(
@@ -417,23 +431,14 @@ class _RhythmPainter extends CustomPainter {
       average,
       () => canvas.drawPath(
         frame.average,
-        Paint()
-          ..color = frame.muted.withValues(alpha: .58)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
+        _avgPaint..color = frame.muted.withValues(alpha: .58),
       ),
     );
     _withHorizontalReveal(canvas, bounds, primary, () {
-      canvas.drawPath(
-        frame.line,
-        Paint()
-          ..color = frame.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.7
-          ..strokeCap = StrokeCap.round,
-      );
+      canvas.drawPath(frame.line, _linePaint..color = frame.ink);
+      final dotPaint = _fillPaint..color = frame.ink;
       for (final point in frame.isolated) {
-        canvas.drawCircle(point, 2.3, Paint()..color = frame.ink);
+        canvas.drawCircle(point, 2.3, dotPaint);
       }
     });
     final cursorAlpha = _phase(time, .68, 1);
@@ -445,23 +450,18 @@ class _RhythmPainter extends CustomPainter {
     canvas.drawLine(
       Offset(selectedX, bounds.top),
       Offset(selectedX, bounds.bottom),
-      Paint()
-        ..color = frame.muted.withValues(alpha: .3 * cursorAlpha)
-        ..strokeWidth = .7,
+      _cursorPaint..color = frame.muted.withValues(alpha: .3 * cursorAlpha),
     );
     if (selectedPoint != null) {
       canvas.drawCircle(
         selectedPoint,
         3.7,
-        Paint()..color = surface.withValues(alpha: cursorAlpha),
+        _fillPaint..color = surface.withValues(alpha: cursorAlpha),
       );
       canvas.drawCircle(
         selectedPoint,
         3.7,
-        Paint()
-          ..color = frame.ink.withValues(alpha: cursorAlpha)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
+        _cursorStrokePaint..color = frame.ink.withValues(alpha: cursorAlpha),
       );
     }
   }
@@ -523,12 +523,12 @@ class _ActivityRingPainter extends CustomPainter {
   final double value;
   final Color ink, track;
 
+  static final Paint _pen = Paint()..style = PaintingStyle.stroke;
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(size.width * .10);
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .09;
+    final pen = _pen..strokeWidth = size.width * .09;
     canvas.drawArc(
       rect,
       -math.pi / 2,

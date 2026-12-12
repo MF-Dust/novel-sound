@@ -258,7 +258,7 @@ class _ReaderPageState extends State<ReaderPage>
       _chapterContent = content;
       _replacement = result;
       _savedPosition = position;
-      _narrationRange = null;
+      _setNarrationRange(null);
       _locationHighlight = null;
       _selection = null;
       _selectionBarOpen = false;
@@ -489,6 +489,7 @@ class _ReaderPageState extends State<ReaderPage>
     _controlsVisibility.dispose();
     _statusBarNotifier.dispose();
     _controlsFractionNotifier.dispose();
+    _narrationRangeNotifier.dispose();
     _preparedLayoutCache.clear();
     _readerTonesRequest?.cancel();
     _followPoll.dispose();
