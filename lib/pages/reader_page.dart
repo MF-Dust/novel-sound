@@ -94,6 +94,7 @@ part 'reader/reader_page_listening_launch.dart';
 part 'reader/reader_page_selection.dart';
 part 'reader/reader_page_selection_overlay.dart';
 part 'reader/reader_page_chapter_loading.dart';
+part 'reader/reader_page_ai_refresh.dart';
 part 'reader/reader_page_ideas.dart';
 part 'reader/reader_page_preferences.dart';
 part 'reader/reader_page_navigation.dart';
