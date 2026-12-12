@@ -1,18 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import 'home_archive.dart';
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
-/// 紧凑版空 / 错态：图标砖 + 标题 + 说明 + 可选动作。
+/// 紧凑版空 / 错态：16dp 超椭圆图标徽章 + 标题 + 说明 + 可选动作。
 ///
 /// 与 [HomeFeedEmpty] / [HomeFeedError] 的整页大态区分：这个版本放在列表
 /// 末尾、卡片内或弹层里都合适，自身不撑满高度。
 ///
 /// [scrollable] 为 true 时按 [alignment] 定位（默认居中）并可垂直滚动，
 /// 用于替页面承担滚动：内容区夹在 tab / chip 下面、高度有限时，窄屏大字号
-/// 下的动作按钮仍可达。之前榜单、缓存、日志和书评弹层各包了一层
-/// `Center(SingleChildScrollView(...))`，统一收敛到这里。
+/// 下的动作按钮仍可达。
 class HomeStateView extends StatelessWidget {
   const HomeStateView({
     super.key,
@@ -24,8 +22,6 @@ class HomeStateView extends StatelessWidget {
     this.actionIcon,
     this.padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
     this.scrollable = false,
-    // Full-page notices can lift their block above the geometric center; the
-    // page header already occupies the top, so a plain center reads low.
     this.alignment = Alignment.center,
   });
 
@@ -41,7 +37,7 @@ class HomeStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final actionLabel = this.actionLabel;
     final actionIcon = this.actionIcon;
     final content = Padding(
@@ -49,24 +45,22 @@ class HomeStateView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: palette.soft,
-              borderRadius: BorderRadius.circular(homePanelRadius),
-              border: Border.all(color: palette.line),
-            ),
-            child: Icon(icon, size: 22, color: palette.accentText),
+          _StateIconBadge(
+            icon: icon,
+            size: 48,
+            iconSize: 22,
+            iconColor: palette.accentText,
+            palette: palette,
           ),
           const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: 17,
               height: 1.3,
               fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
               color: palette.ink,
             ),
           ),
@@ -75,11 +69,15 @@ class HomeStateView extends StatelessWidget {
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.5, color: palette.muted),
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.5,
+                color: palette.secondaryInk,
+              ),
             ),
           ],
           if (actionLabel != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _action(palette, actionLabel, actionIcon),
           ],
         ],
@@ -92,7 +90,7 @@ class HomeStateView extends StatelessWidget {
     );
   }
 
-  Widget _action(HomePalette palette, String label, IconData? icon) {
+  Widget _action(AppleBooksPalette palette, String label, IconData? icon) {
     final style = TextButton.styleFrom(
       foregroundColor: palette.accentText,
       minimumSize: const Size(48, 44),
@@ -109,11 +107,6 @@ class HomeStateView extends StatelessWidget {
     );
   }
 }
-
-/// The two states a recommendation feed can be in when it has no cards to
-/// show. They were private to [HomePage] until the 短剧 destination needed the
-/// same two; the copy is a parameter because "换个分类" is advice the home
-/// page can give and a channel-locked page cannot.
 
 /// A loaded feed that ended up empty.
 class HomeFeedEmpty extends StatelessWidget {
@@ -134,47 +127,60 @@ class HomeFeedEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 28, color: palette.muted),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: palette.ink,
-            ),
+    final palette = AppleBooksPalette.of(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _StateIconBadge(
+                icon: icon,
+                size: 56,
+                iconSize: 26,
+                iconColor: palette.secondaryInk,
+                palette: palette,
+              ),
+              const SizedBox(height: 18),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.45,
+                  color: palette.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: palette.secondaryInk,
+                ),
+              ),
+              const SizedBox(height: 22),
+              _StatePrimaryButton(
+                label: actionLabel,
+                icon: LucideIcons.rotate_ccw,
+                onPressed: onRefresh,
+                palette: palette,
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: palette.muted),
-          ),
-          const SizedBox(height: 22),
-          OutlinedButton.icon(
-            onPressed: onRefresh,
-            icon: const Icon(LucideIcons.rotate_ccw, size: 16),
-            label: Text(actionLabel),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: palette.accentText,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// A failed first page. It renders inside the page's own scroll view now (the
-/// search row and category strip stay above it), so the message itself no
-/// longer needs a `SingleChildScrollView`; a long upstream message simply
-/// extends the feed and scrolls with it.
+/// A failed first page rendered in centered Apple Books style.
 class HomeFeedError extends StatelessWidget {
   final String headline;
   final String message;
@@ -191,86 +197,87 @@ class HomeFeedError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 32, 16, 48),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: palette.soft,
-              borderRadius: BorderRadius.circular(homePanelRadius),
-              border: Border.all(color: palette.line),
-            ),
-            child: const Icon(
-              LucideIcons.cloud_off,
-              size: 30,
-              color: HomePalette.accent,
-            ),
-          ),
-          const SizedBox(height: 24),
-          HomeCode('ERR / FEED', size: 9, color: palette.muted),
-          const SizedBox(height: 10),
-          Text(
-            headline,
-            style: TextStyle(
-              fontSize: 30,
-              height: 1.2,
-              fontWeight: FontWeight.w800,
-              color: palette.ink,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            style: TextStyle(color: palette.muted, fontSize: 14, height: 1.6),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: palette.soft,
-              borderRadius: BorderRadius.circular(homePanelRadius),
-              border: Border.all(color: palette.line),
-            ),
-            child: Text(
-              detail,
-              style: homeCodeStyle(
-                palette,
-                size: 11,
-                color: palette.muted,
-              ).copyWith(height: 1.6),
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(LucideIcons.rotate_ccw, size: 16),
-            label: const Text('重试'),
-            style: FilledButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: HomePalette.accentStrong,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(homePanelRadius),
+    final palette = AppleBooksPalette.of(context);
+    final trimmedDetail = detail.trim();
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 44, 24, 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _StateIconBadge(
+                icon: LucideIcons.cloud_off,
+                size: 56,
+                iconSize: 26,
+                iconColor: palette.accent,
+                palette: palette,
               ),
-            ),
+              const SizedBox(height: 18),
+              Text(
+                headline,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.45,
+                  color: palette.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.55,
+                  color: palette.secondaryInk,
+                ),
+              ),
+              if (trimmedDetail.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: ShapeDecoration(
+                    color: palette.secondarySurface,
+                    shape: AppleBooksShape.superellipse(
+                      AppleBooksShape.cardRadius,
+                      side: palette.eink
+                          ? const BorderSide(color: Colors.black, width: 1)
+                          : BorderSide(color: palette.separator, width: 0.5),
+                    ),
+                  ),
+                  child: Text(
+                    trimmedDetail,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: palette.secondaryInk,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
+              _StatePrimaryButton(
+                label: '重试',
+                icon: LucideIcons.rotate_ccw,
+                onPressed: onRetry,
+                palette: palette,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// 切分类时的占位。
-///
-/// 冷启动首载铺 `HomeSkeleton`（官方 `alx.xml` 的 `SkeletonLayout`），但横滑
-/// 切到一个还没进过的分类时，满屏脉冲骨架会被读成「整页重新加载了」——搜
-/// 索行和分类条也会跟着回来。这里对齐短剧页切频道的观感：一段安静的提示，
-/// 顶栏、分类条、滚动位置都留在原地。
+/// 切分类时的安静居中占位态。
 class HomeFeedLoading extends StatelessWidget {
   const HomeFeedLoading({super.key, this.message = '正在刷新内容'});
 
@@ -278,23 +285,104 @@ class HomeFeedLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 56),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: palette.muted,
+    final palette = AppleBooksPalette.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (palette.eink)
+              Icon(LucideIcons.book_open, size: 16, color: palette.ink)
+            else
+              SizedBox(
+                width: 15,
+                height: 15,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: palette.secondaryInk,
+                ),
+              ),
+            const SizedBox(width: 10),
+            Text(
+              message,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: palette.secondaryInk,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Text(message, style: TextStyle(fontSize: 13, color: palette.muted)),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StateIconBadge extends StatelessWidget {
+  const _StateIconBadge({
+    required this.icon,
+    required this.size,
+    required this.iconSize,
+    required this.iconColor,
+    required this.palette,
+  });
+
+  final IconData icon;
+  final double size;
+  final double iconSize;
+  final Color iconColor;
+  final AppleBooksPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: ShapeDecoration(
+        color: palette.secondarySurface,
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.cardRadius,
+          side: palette.eink
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide.none,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: iconSize, color: iconColor),
+    );
+  }
+}
+
+class _StatePrimaryButton extends StatelessWidget {
+  const _StatePrimaryButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    required this.palette,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final AppleBooksPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      style: FilledButton.styleFrom(
+        foregroundColor: palette.ctaOnFill,
+        backgroundColor: palette.ctaFill,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+        minimumSize: const Size(0, 44),
+        shape: AppleBooksShape.superellipse(14),
       ),
     );
   }

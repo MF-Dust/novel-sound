@@ -9,20 +9,18 @@ import '../models/media_item.dart';
 import '../services/api_client.dart';
 import '../services/poster_cache.dart';
 import '../services/user_facing_error.dart';
-import '../widgets/detail/detail_archive.dart';
-import '../widgets/home/home_design.dart';
+import '../widgets/apple_books/apple_books_design.dart';
+import '../widgets/detail/detail_states.dart';
+import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_media_card.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
 
 /// Loads an author profile. Injectable so the page can be tested offline.
 typedef AuthorLoader = Future<AuthorProfile> Function(String authorId);
 
-/// Author home: profile header plus the author's works.
-///
-/// Port of Wenku8_Flutter `lib/author_works_page.dart` (revision ebcd7f1):
-/// `ArchiveFeaturePage` + `sectionHeader` + the `NovelRow` list. fqapp keeps
-/// its richer profile payload (avatar, level, followers, bio) above the works.
+/// Author home: profile header plus the author's works in Apple Books style.
 ///
 /// Note: the works come from `author_book_info` on the profile response, not
 /// from `/authors/{id}/bookshelf` — see
@@ -92,41 +90,87 @@ class _AuthorPageState extends State<AuthorPage> {
   String get _displayName =>
       _profile.name.isEmpty ? widget.fallbackName : _profile.name;
 
+  EdgeInsets _contentPadding(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final gutter = responsiveArchiveGutter(media.size.width);
+    return EdgeInsets.fromLTRB(
+      media.padding.left + gutter,
+      16,
+      media.padding.right + gutter,
+      media.padding.bottom + 32,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ArchiveFeaturePage(
-      title: '作者作品',
-      code: 'AUTHOR / WORKS',
-      child: Builder(builder: _body),
+    final palette = AppleBooksPalette.of(context);
+    final hairline = palette.eink ? 1.0 : 0.5;
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      appBar: AppBar(
+        backgroundColor: palette.canvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        leadingWidth: 56,
+        automaticallyImplyLeading: false,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 10),
+          child: Center(child: HomeBackButton()),
+        ),
+        title: AppText(
+          '作者作品',
+          style: TextStyle(
+            color: palette.ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(hairline),
+          child: Divider(
+            height: hairline,
+            thickness: hairline,
+            color: palette.separator,
+          ),
+        ),
+      ),
+      body: Builder(builder: (context) => _body(context, palette)),
     );
   }
 
   /// The page body always stays inside [RefreshIndicator], like upstream's
   /// `FeedRefresh`: pulling down reloads the profile from any state, including
   /// the failure screen.
-  Widget _body(BuildContext context) {
-    final padding = featurePadding(context);
-    return RefreshIndicator(onRefresh: _load, child: _scrollBody(padding));
+  Widget _body(BuildContext context, AppleBooksPalette palette) {
+    final padding = _contentPadding(context);
+    return RefreshIndicator(
+      color: palette.accent,
+      onRefresh: _load,
+      child: _scrollBody(context, padding, palette),
+    );
   }
 
-  Widget _scrollBody(EdgeInsets padding) {
+  Widget _scrollBody(
+    BuildContext context,
+    EdgeInsets padding,
+    AppleBooksPalette palette,
+  ) {
     if (_loading) {
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: padding,
-        child: const Column(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              height: 240,
-              width: double.infinity,
-              child: LoadingSkeleton(
-                layout: SkeletonLayout.detail,
-                label: '正在加载作者',
-              ),
+            const DetailSkeleton(),
+            const SizedBox(height: 18),
+            AppText(
+              '正在加载作者信息',
+              style: TextStyle(fontSize: 13, color: palette.secondaryInk),
             ),
-            SizedBox(height: 18),
-            AppText('正在加载作者信息'),
           ],
         ),
       );
@@ -136,234 +180,363 @@ class _AuthorPageState extends State<AuthorPage> {
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: padding,
-        child: ContentNotice(
-          icon: CupertinoIcons.person_crop_circle,
-          title: '作者信息不可用',
-          message: error,
-          secondaryAction: GlassTextButton(
-            key: const Key('author_retry'),
-            onPressed: _load,
-            child: const AppText('重试'),
-          ),
+        child: AppleBooksGroupedCard(
+          radius: AppleBooksShape.cardRadius,
+          backgroundColor: _cardColor(palette),
+          showDividers: false,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    CupertinoIcons.person_crop_circle,
+                    size: 38,
+                    color: palette.secondaryInk,
+                  ),
+                  const SizedBox(height: 12),
+                  AppText(
+                    '作者信息不可用',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  AppText(
+                    error,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: palette.secondaryInk,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    key: const Key('author_retry'),
+                    onPressed: _load,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: palette.ctaFill,
+                      foregroundColor: palette.ctaOnFill,
+                      elevation: 0,
+                      minimumSize: const Size(112, 42),
+                      shape: AppleBooksShape.superellipse(
+                        AppleBooksShape.pillRadius,
+                      ),
+                    ),
+                    child: const AppText(
+                      '重试',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }
+
     final works = _profile.works;
-    return CustomScrollView(
-      key: const Key('author_scroll'),
-      controller: _scroll,
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverPadding(
-          padding: padding.copyWith(bottom: 0),
-          sliver: SliverToBoxAdapter(
-            child: _profileHeader(context),
-          ),
-        ),
-        if (works.isEmpty)
-          SliverPadding(
-            padding: padding.copyWith(top: 20),
-            sliver: SliverToBoxAdapter(
-              child: ContentNotice(
-                key: const Key('author_empty'),
-                icon: CupertinoIcons.book,
-                title: '暂无可展示的作品',
+    final cardColor = _cardColor(palette);
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 840),
+        child: CustomScrollView(
+          key: const Key('author_scroll'),
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: padding.copyWith(bottom: 0),
+              sliver: SliverToBoxAdapter(
+                child: _profileHeader(context, palette, cardColor),
               ),
             ),
-          )
-        else ...[
-          SliverPadding(
-            padding: padding.copyWith(top: 28, bottom: 10),
-            sliver: SliverToBoxAdapter(
-              child: ArchiveSection(
-                title: '全部作品',
-                code: '02 / ARCHIVE INDEX',
-                subtitle: '${works.length} 部作品',
+            if (works.isEmpty)
+              SliverPadding(
+                padding: padding.copyWith(top: 20),
+                sliver: SliverToBoxAdapter(
+                  child: AppleBooksGroupedCard(
+                    key: const Key('author_empty'),
+                    radius: AppleBooksShape.cardRadius,
+                    backgroundColor: cardColor,
+                    showDividers: false,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 28,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              CupertinoIcons.book,
+                              size: 34,
+                              color: palette.secondaryInk,
+                            ),
+                            const SizedBox(height: 10),
+                            AppText(
+                              '暂无可展示的作品',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: palette.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else ...[
+              SliverPadding(
+                padding: padding.copyWith(top: 24, bottom: 12),
+                sliver: SliverToBoxAdapter(
+                  child: AppleBooksSectionHeader(
+                    title: '全部作品',
+                    subtitle: '${works.length} 部作品',
+                    showTopDivider: true,
+                  ),
+                ),
               ),
-            ),
-          ),
-          SliverPadding(
-            padding: padding.copyWith(top: 0),
-            sliver: SliverList.builder(
-              itemCount: works.length,
-              itemBuilder: (context, index) => _workRow(context, works[index]),
-            ),
-          ),
-        ],
-        SliverToBoxAdapter(
-          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 32),
+              SliverPadding(
+                padding: padding.copyWith(top: 0),
+                sliver: SliverToBoxAdapter(
+                  child: AppleBooksGroupedCard(
+                    radius: AppleBooksShape.cardRadius,
+                    dividerIndent: 86,
+                    backgroundColor: cardColor,
+                    children: [
+                      for (final work in works)
+                        _workRow(context, work, palette),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
-      ],
+      ),
     );
   }
 
-  Widget _profileHeader(BuildContext context) {
+  Color _cardColor(AppleBooksPalette palette) => palette.eink
+      ? Colors.white
+      : (palette.dark ? palette.surface : palette.secondarySurface);
+
+  Widget _profileHeader(
+    BuildContext context,
+    AppleBooksPalette palette,
+    Color cardColor,
+  ) {
     final profile = _profile;
-    final scheme = Theme.of(context).colorScheme;
+    final hairline = palette.eink ? 1.0 : 0.5;
     final facts = [
       if (profile.followerLabel.isNotEmpty) profile.followerLabel,
       if (profile.workCountLabel.isNotEmpty) profile.workCountLabel,
       if (profile.works.isNotEmpty && profile.workCount == 0)
         '${profile.works.length} 部作品',
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppleBooksGroupedCard(
+      radius: AppleBooksShape.cardRadius,
+      backgroundColor: cardColor,
+      showDividers: false,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipOval(
-              child: SizedBox.square(
-                dimension: 58,
-                child: profile.avatar.isEmpty
-                    ? ColoredBox(
-                        color: scheme.surfaceContainerHighest,
-                        child: ArchiveIcon(
-                          CupertinoIcons.person,
-                          size: 26,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      )
-                    : CachedNetworkImage(
-                        cacheManager: PosterCache.instance,
-                        imageUrl: profile.avatar,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 128,
-                        errorWidget: (context, _, _) => ColoredBox(
-                          color: scheme.surfaceContainerHighest,
-                          child: ArchiveIcon(
-                            CupertinoIcons.person,
-                            size: 26,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: AppText(
-                          _displayName,
-                          key: const Key('author_name'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: scheme.onSurface,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.3,
-                          ),
-                        ),
-                      ),
-                      if (profile.level.isNotEmpty) ...[
-                        const SizedBox(width: 7),
-                        _LevelChip(text: profile.level),
-                      ],
-                    ],
-                  ),
-                  if (facts.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    AppText(
-                      facts.join(' · '),
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 12.5,
+                  DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: palette.separator,
+                        width: hairline,
                       ),
                     ),
-                  ],
+                    child: ClipOval(
+                      child: SizedBox.square(
+                        dimension: 58,
+                        child: profile.avatar.isEmpty
+                            ? ColoredBox(
+                                color: palette.eink
+                                    ? Colors.white
+                                    : palette.surface,
+                                child: Icon(
+                                  CupertinoIcons.person,
+                                  size: 26,
+                                  color: palette.secondaryInk,
+                                ),
+                              )
+                            : CachedNetworkImage(
+                                cacheManager: PosterCache.instance,
+                                imageUrl: profile.avatar,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 128,
+                                errorWidget: (context, _, _) => ColoredBox(
+                                  color: palette.eink
+                                      ? Colors.white
+                                      : palette.surface,
+                                  child: Icon(
+                                    CupertinoIcons.person,
+                                    size: 26,
+                                    color: palette.secondaryInk,
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: AppText(
+                                _displayName,
+                                key: const Key('author_name'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.ink,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ),
+                            if (profile.level.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              _LevelChip(text: profile.level),
+                            ],
+                          ],
+                        ),
+                        if (facts.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          AppText(
+                            facts.join(' · '),
+                            style: TextStyle(
+                              color: palette.secondaryInk,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
-        if (profile.description.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          AppText(
-            profile.description,
-            key: const Key('author_description'),
-            style: TextStyle(
-              color: scheme.onSurface,
-              fontSize: 13.5,
-              height: 1.7,
-            ),
+              if (profile.description.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Divider(
+                  height: hairline,
+                  thickness: hairline,
+                  color: palette.separator,
+                ),
+                const SizedBox(height: 14),
+                AppText(
+                  profile.description,
+                  key: const Key('author_description'),
+                  style: TextStyle(
+                    color: palette.ink,
+                    fontSize: 14,
+                    height: 1.65,
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
 
-  /// Upstream `NovelRow`: 56×76 cover, `ArchiveCode` + title + author, chevron.
-  /// The author line is omitted because this page already belongs to that
-  /// author; the meta line carries fqapp's category/status/word count.
-  Widget _workRow(BuildContext context, AuthorWork work) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _workRow(
+    BuildContext context,
+    AuthorWork work,
+    AppleBooksPalette palette,
+  ) {
     final item = _asItem(work);
     final meta = work.metaLabel;
-    return JellyTapSurface(
+    return Material(
       key: ValueKey('author_work_${work.id}'),
-      onTap: () => _openWork(work),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: Theme.of(context).dividerColor,
-              width: .7,
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
-              child: SizedBox(
-                width: 56,
-                height: 76,
-                child: work.cover.isEmpty
-                    ? ColoredBox(color: scheme.surfaceContainerHighest)
-                    : StoryCover(item: item, cacheWidth: 168),
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openWork(work),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: palette.eink
+            ? Colors.transparent
+            : palette.ink.withValues(alpha: 0.04),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              AppleBooksCoverFrame(
+                radius: AppleBooksShape.coverRadius,
+                elevated: !palette.eink,
+                child: SizedBox(
+                  width: 56,
+                  height: 76,
+                  child: work.cover.isEmpty
+                      ? ColoredBox(color: palette.secondarySurface)
+                      : StoryCover(item: item, cacheWidth: 168),
+                ),
               ),
-            ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ArchiveCode(detailArchiveFileCode(work.id)),
-                  const SizedBox(height: 4),
-                  AppText(
-                    work.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                  if (meta.isNotEmpty) ...[
-                    const SizedBox(height: 7),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     AppText(
-                      meta,
-                      maxLines: 1,
+                      work.title,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
+                        color: palette.ink,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15.5,
+                        height: 1.35,
                       ),
                     ),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      AppText(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: palette.secondaryInk,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            const ArchiveIcon(CupertinoIcons.chevron_right, size: 15),
-          ],
+              const SizedBox(width: 10),
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 15,
+                color: palette.tertiaryInk,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -397,23 +570,30 @@ class _LevelChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final color = palette.eink ? palette.ink : palette.accentText;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        // 墨水屏退化为白底 + 黑描边，浅/深色仍是品牌强调色的淡底。
-        color: palette.eink ? Colors.white : color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(4),
-        border: palette.eink ? Border.all(color: palette.line) : null,
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: palette.eink
+            ? Colors.white
+            : palette.accent.withValues(alpha: 0.12),
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.pillRadius,
+          side: palette.eink
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide.none,
+        ),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          height: 1.4,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            height: 1.35,
+          ),
         ),
       ),
     );

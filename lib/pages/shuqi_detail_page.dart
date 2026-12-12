@@ -9,18 +9,20 @@ import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import '../services/shuqi_reader_source.dart';
 import '../services/user_facing_error.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/detail/detail_archive.dart';
 import '../widgets/detail/detail_states.dart';
+import '../widgets/detail/detail_style.dart';
+import '../widgets/home/home_back_button.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'reader_page.dart';
 
 /// 书旗书籍详情 + 目录。
 ///
-/// 沿用上游 `DetailPage`（revision ebcd7f1）：磨砂头栏、档案分区、行内目录和
-/// 底部玻璃操作坞。书旗只读取上游内容，支持加入本机书架与阅读进度，不提供
-/// 手动下载入口。阅读器以 `localOnly: true` 打开，使用书旗正文加载器，并以
-/// `shuqi:` 作用域复用磁盘章节缓存；本机历史使用相同作用域，阅读时长仍不
-/// 计入统计。
+/// 书旗只读取上游内容，支持加入本机书架与阅读进度，不提供手动下载入口。
+/// 阅读器以 `localOnly: true` 打开，使用书旗正文加载器，并以 `shuqi:` 作用域
+/// 复用磁盘章节缓存；本机历史使用相同作用域，阅读时长仍不计入统计。
 ///
 /// 书旗 bookId 与番茄同为纯数字，所以在阅读器里加 `shuqi:` 前缀，避免两套 id
 /// 在同一条进度/缓存键上相撞。
@@ -187,54 +189,71 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    return WenkuPage(
-      header: ArchiveHeaderBar(
-        leading: GlassIconButton(
-          icon: CupertinoIcons.back,
-          label: '返回',
-          onPressed: () => Navigator.maybePop(context),
+    final palette = AppleBooksPalette.of(context);
+    final hairline = palette.eink ? 1.0 : 0.5;
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      appBar: AppBar(
+        backgroundColor: palette.canvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        leadingWidth: 56,
+        automaticallyImplyLeading: false,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 10),
+          child: Center(child: HomeBackButton()),
         ),
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: const AppText(
-            '书籍详情',
-            style: TextStyle(
-              fontSize: 18,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-            ),
+        title: AppText(
+          '书籍详情',
+          style: TextStyle(
+            color: palette.ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(hairline),
+          child: Divider(
+            height: hairline,
+            thickness: hairline,
+            color: palette.separator,
           ),
         ),
       ),
-      child: Builder(builder: _body),
+      body: Builder(builder: _body),
     );
   }
 
   Widget _body(BuildContext context) {
-    final safe = MediaQuery.paddingOf(context);
-    final edge = MediaQuery.sizeOf(context).width >= 700 ? 40.0 : 24.0;
+    final palette = AppleBooksPalette.of(context);
+    final media = MediaQuery.of(context);
+    final safe = media.padding;
+    final edge = media.size.width >= 700
+        ? 40.0
+        : responsiveArchiveGutter(media.size.width);
     final horizontal = edge + safe.left;
+    final rightPad = edge + safe.right;
+
     if (_loading) {
       return SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           horizontal,
-          safe.top + FrostedHeader.toolbarHeight + 24,
-          edge + safe.right,
-          140,
+          24,
+          rightPad,
+          32 + safe.bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(
-              height: 240,
-              width: double.infinity,
-              child: LoadingSkeleton(
-                layout: SkeletonLayout.detail,
-                label: '正在加载书旗书籍',
-              ),
-            ),
+            const DetailSkeleton(),
             const SizedBox(height: 18),
-            const AppText('正在加载书籍与目录'),
+            AppText(
+              '正在加载书籍与目录',
+              style: TextStyle(fontSize: 13, color: palette.secondaryInk),
+            ),
           ],
         ),
       );
@@ -244,123 +263,220 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
       return SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           horizontal,
-          safe.top + FrostedHeader.toolbarHeight + 40,
-          edge + safe.right,
-          140,
+          32,
+          rightPad,
+          32 + safe.bottom,
         ),
         child: DetailInlineError(message: error, onRetry: _load),
       );
     }
     final book = _book;
     if (book == null) {
-      return Center(child: AppText('没有取到书籍数据'));
+      return Center(
+        child: AppText(
+          '没有取到书籍数据',
+          style: TextStyle(color: palette.secondaryInk, fontSize: 14),
+        ),
+      );
     }
+
     final toc = _toc;
     final chapters = toc?.chapters ?? const <ShuqiChapter>[];
-    final geometry = glassActionDockGeometry(
-      context,
-      primary: chapters.isEmpty ? '暂无章节' : _readLabel,
-      secondary: '',
-    );
-    // 目录条目可能上万章，只有真正进入视口的行才构建（上游目录同样是
-    // SliverList.builder）；头部/简介/目录标题放在一个 adapter sliver 里。
     final showingChapters = _tocError == null && !_tocLoading;
-    return Stack(
+    final cardColor = palette.eink
+        ? Colors.white
+        : (palette.dark ? palette.surface : palette.secondarySurface);
+    final cardBorder = palette.eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : (palette.dark
+              ? BorderSide(color: palette.separator, width: 0.5)
+              : BorderSide.none);
+
+    return Column(
       children: [
-        Positioned.fill(
+        Expanded(
           child: CustomScrollView(
             key: const Key('shuqi-detail-scroll'),
             controller: _scroll,
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
+            physics: palette.eink
+                ? const ClampingScrollPhysics()
+                : const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  horizontal,
-                  safe.top + FrostedHeader.toolbarHeight + 24,
-                  edge + safe.right,
-                  0,
-                ),
+                padding: EdgeInsets.fromLTRB(horizontal, 22, rightPad, 0),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _identity(context, book),
+                      _identity(context, book, palette),
                       if (book.intro.isNotEmpty) ...[
                         const SizedBox(height: 28),
                         DetailArchiveSynopsis(text: book.intro),
                       ],
-                      const SizedBox(height: 30),
-                      _contentsHeading(context, toc, chapters),
+                      const SizedBox(height: 28),
+                      _contentsHeading(context, toc, chapters, palette),
+                      const SizedBox(height: 12),
                       if (_tocError != null)
                         DetailInlineError(
                           message: _tocError!,
                           onRetry: () => unawaited(_loadToc()),
                         )
                       else if (_tocLoading)
-                        const SizedBox(
-                          height: 40,
-                          child: LoadingSkeleton(
-                            layout: SkeletonLayout.inline,
-                            label: '正在加载目录',
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: palette.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              AppText(
+                                '正在加载目录',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: palette.secondaryInk,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     ],
                   ),
                 ),
               ),
-              if (showingChapters)
+              if (showingChapters && chapters.isEmpty)
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontal,
-                    0,
-                    edge + safe.right,
-                    0,
-                  ),
-                  sliver: SliverList.builder(
-                    itemCount: chapters.length,
-                    itemBuilder: (context, index) =>
-                        _chapterRow(context, chapters[index], index),
+                  padding: EdgeInsets.fromLTRB(horizontal, 0, rightPad, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: AppleBooksGroupedCard(
+                      radius: AppleBooksShape.cardRadius,
+                      backgroundColor: cardColor,
+                      showDividers: false,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 20,
+                          ),
+                          child: Center(
+                            child: AppText(
+                              '暂无章节',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: palette.secondaryInk,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              SliverToBoxAdapter(child: SizedBox(height: geometry.extent + 20)),
+              if (showingChapters && chapters.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(horizontal, 0, rightPad, 0),
+                  sliver: DecoratedSliver(
+                    decoration: ShapeDecoration(
+                      color: cardColor,
+                      shape: AppleBooksShape.superellipse(
+                        AppleBooksShape.cardRadius,
+                        side: cardBorder,
+                      ),
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: chapters.length,
+                      itemBuilder: (context, index) => _chapterRow(
+                        context,
+                        chapters[index],
+                        index,
+                        total: chapters.length,
+                        palette: palette,
+                      ),
+                    ),
+                  ),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
         ),
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          child: DetailArchiveDockUnderlay(height: geometry.extent),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              DockLayout.actionSideInset + safe.left,
-              0,
-              DockLayout.actionSideInset + safe.right,
-              DockLayout.bottomPaddingOf(context, viewPadding: true),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: DockLayout.actionMaxWidth,
-              ),
-              child: DetailArchiveDock(
-                primaryLabel: chapters.isEmpty ? '暂无章节' : _readLabel,
-                primaryIcon: CupertinoIcons.play_fill,
-                onPrimary: chapters.isEmpty ? null : _openReading,
-              ),
-            ),
-          ),
-        ),
+        _bottomActionBar(context, palette, chapters),
       ],
     );
   }
 
-  Widget _identity(BuildContext context, ShuqiBook book) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _bottomActionBar(
+    BuildContext context,
+    AppleBooksPalette palette,
+    List<ShuqiChapter> chapters,
+  ) {
+    final hairline = palette.eink ? 1.0 : 0.5;
+    final disabled = chapters.isEmpty;
+    final buttonHeight = DockLayout.heightOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.canvas,
+        border: Border(
+          top: BorderSide(color: palette.separator, width: hairline),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: DockLayout.actionMaxWidth,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: buttonHeight,
+                child: FilledButton.icon(
+                  key: const Key('detail_read_button'),
+                  onPressed: disabled ? null : _openReading,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: palette.ctaFill,
+                    foregroundColor: palette.ctaOnFill,
+                    disabledBackgroundColor: palette.secondarySurface,
+                    disabledForegroundColor: palette.tertiaryInk,
+                    elevation: 0,
+                    minimumSize: Size(double.infinity, buttonHeight),
+                    shape: AppleBooksShape.superellipse(
+                      AppleBooksShape.pillRadius,
+                      side: palette.eink && disabled
+                          ? const BorderSide(color: Colors.black, width: 1)
+                          : BorderSide.none,
+                    ),
+                  ),
+                  icon: const Icon(CupertinoIcons.play_fill, size: 17),
+                  label: AppText(
+                    disabled ? '暂无章节' : _readLabel,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _identity(
+    BuildContext context,
+    ShuqiBook book,
+    AppleBooksPalette palette,
+  ) {
     final cover = book.coverUrl.trim();
     final meta = [
       book.status,
@@ -371,19 +487,20 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 650;
-        final coverWidth = wide ? 150.0 : 118.0;
-        final art = ClipRRect(
-          borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
+        final coverWidth = wide ? 148.0 : 114.0;
+        final art = AppleBooksCoverFrame(
+          radius: AppleBooksShape.largeCoverRadius,
+          elevated: !palette.eink,
           child: SizedBox(
             width: coverWidth,
             height: coverWidth * 1.4,
             child: cover.isEmpty
-                ? ColoredBox(color: scheme.surfaceContainerHighest)
+                ? ColoredBox(color: palette.secondarySurface)
                 : Image.network(
                     cover,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) =>
-                        ColoredBox(color: scheme.surfaceContainerHighest),
+                        ColoredBox(color: palette.secondarySurface),
                   ),
           ),
         );
@@ -394,42 +511,43 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
               book.name.isEmpty ? _title : book.name,
               key: const Key('shuqi-book-title'),
               style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: wide ? 28 : 24,
-                height: 1.25,
-                letterSpacing: -.5,
+                color: palette.ink,
+                fontWeight: FontWeight.w700,
+                fontSize: wide ? 28 : 23,
+                height: 1.22,
+                letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 8),
-            if (book.author.isNotEmpty)
+            if (book.author.isNotEmpty) ...[
+              const SizedBox(height: 8),
               AppText(
                 book.author,
-                style: const TextStyle(
+                style: TextStyle(
+                  color: palette.ink,
                   fontSize: 15,
-                  height: 1.4,
+                  height: 1.35,
                   fontWeight: FontWeight.w600,
                 ),
               ),
+            ],
             if (meta.isNotEmpty) ...[
-              const SizedBox(height: 9),
+              const SizedBox(height: 8),
               AppText(
                 meta,
                 style: TextStyle(
-                  color: scheme.onSurfaceVariant,
+                  color: palette.secondaryInk,
                   fontSize: 13,
-                  height: 1.55,
+                  height: 1.45,
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            ArchiveCode(detailArchiveFileCode(book.bookId), inverse: true),
           ],
         );
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             art,
-            SizedBox(width: wide ? 28 : 20),
+            SizedBox(width: wide ? 28 : 18),
             Expanded(child: info),
           ],
         );
@@ -441,86 +559,129 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
     BuildContext context,
     ShuqiToc? toc,
     List<ShuqiChapter> chapters,
+    AppleBooksPalette palette,
   ) {
-    return Row(
-      children: [
-        Expanded(
-          child: ArchiveSection(
-            title: '目录',
-            code: '02 / CONTENTS',
-            subtitle: toc == null ? '目录未加载' : '共 ${chapters.length} 章',
-          ),
-        ),
-        if (toc != null && !toc.hasRealTitles)
-          AppText(
-            '（章名为占位）',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-            ),
-          ),
-      ],
+    return AppleBooksSectionHeader(
+      title: '目录',
+      subtitle: toc == null ? '目录未加载' : '共 ${chapters.length} 章',
+      showTopDivider: true,
+      action: toc != null && !toc.hasRealTitles
+          ? AppText(
+              '（章名为占位）',
+              style: TextStyle(color: palette.secondaryInk, fontSize: 12),
+            )
+          : null,
     );
   }
 
-  Widget _chapterRow(BuildContext context, ShuqiChapter chapter, int index) {
-    final scheme = Theme.of(context).colorScheme;
-    return _archiveChapterRow(context, chapter, index, scheme);
-  }
-
-  Widget _archiveChapterRow(
+  Widget _chapterRow(
     BuildContext context,
     ShuqiChapter chapter,
-    int index,
-    ColorScheme scheme,
-  ) {
-    return JellyTapSurface(
+    int index, {
+    required int total,
+    required AppleBooksPalette palette,
+  }) {
+    final isFirst = index == 0;
+    final isLast = index == total - 1;
+    final hairline = palette.eink ? 1.0 : 0.5;
+    final rowRadius = BorderRadius.vertical(
+      top: isFirst
+          ? const Radius.circular(AppleBooksShape.cardRadius)
+          : Radius.zero,
+      bottom: isLast
+          ? const Radius.circular(AppleBooksShape.cardRadius)
+          : Radius.zero,
+    );
+
+    return Material(
       key: ValueKey('shuqi-chapter-$index'),
-      onTap: () => unawaited(_openChapter(index)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: Theme.of(context).dividerColor,
-              width: .7,
-            ),
-          ),
-        ),
-        child: Row(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => unawaited(_openChapter(index)),
+        customBorder: RoundedSuperellipseBorder(borderRadius: rowRadius),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: palette.eink
+            ? Colors.transparent
+            : palette.ink.withValues(alpha: 0.04),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: 36,
-              child: AppText(
-                (index + 1).toString().padLeft(2, '0'),
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    child: AppText(
+                      (index + 1).toString().padLeft(2, '0'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.secondaryInk,
+                        fontFeatures: detailNumericFeatures,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: AppText(
+                      chapter.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.ink,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 14.5,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                  if (chapter.isVip) ...[
+                    const SizedBox(width: 10),
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: palette.eink
+                            ? Colors.white
+                            : palette.accent.withValues(alpha: 0.12),
+                        shape: AppleBooksShape.superellipse(
+                          AppleBooksShape.pillRadius,
+                          side: palette.eink
+                              ? const BorderSide(color: Colors.black, width: 1)
+                              : BorderSide.none,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        child: AppText(
+                          'VIP',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.eink
+                                ? Colors.black
+                                : palette.accentText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 10),
+                  Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 13,
+                    color: palette.tertiaryInk,
+                  ),
+                ],
               ),
             ),
-            Expanded(
-              child: AppText(
-                chapter.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w500,
-                  fontSize: 14,
-                  height: 1.5,
-                ),
+            if (!isLast)
+              Divider(
+                height: hairline,
+                thickness: hairline,
+                indent: 52,
+                color: palette.separator,
               ),
-            ),
-            if (chapter.isVip) ...[
-              const SizedBox(width: 10),
-              AppText(
-                'VIP',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            const SizedBox(width: 12),
-            const ArchiveIcon(CupertinoIcons.chevron_right, size: 13),
           ],
         ),
       ),

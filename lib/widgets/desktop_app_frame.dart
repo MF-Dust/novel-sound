@@ -62,7 +62,7 @@ class DesktopAppFrame extends StatelessWidget {
                     final canExpand = constraints.maxWidth >= 1040;
                     final compactRail = constraints.maxWidth < 680;
                     final collapsedWidth = compactRail ? 56.0 : 68.0;
-                    const expandedWidth = 220.0;
+                    const expandedWidth = 224.0;
                     return ValueListenableBuilder<bool>(
                       valueListenable: DesktopShellState.sidebarExpanded,
                       builder: (context, userExpanded, _) {
@@ -203,6 +203,11 @@ class _DesktopNavPane extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                RailSectionHeader(
+                                  title: '阅读',
+                                  progress: progress,
+                                  palette: palette,
+                                ),
                                 for (
                                   var i = 0;
                                   i < DesktopAppFrame._destinations.length;
@@ -237,6 +242,11 @@ class _DesktopNavPane extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 6),
+                        RailSectionHeader(
+                          title: '偏好',
+                          progress: progress,
+                          palette: palette,
+                        ),
                         RailNavItem(
                           key: const Key('desktop-settings'),
                           icon: LucideIcons.settings,

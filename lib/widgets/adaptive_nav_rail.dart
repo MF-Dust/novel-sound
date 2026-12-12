@@ -155,7 +155,7 @@ class AdaptiveNavRail extends StatelessWidget {
     required this.canExpand,
     required this.progress,
     this.collapsedWidth = 72.0,
-    this.expandedWidth = 196.0,
+    this.expandedWidth = 224.0,
     required this.onToggleExpanded,
     required this.onOpenSettings,
   });
@@ -219,27 +219,11 @@ class AdaptiveNavRail extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (progress > 0.55)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 6, 16, 4),
-                              child: Opacity(
-                                opacity: ((progress - 0.55) / 0.45).clamp(
-                                  0.0,
-                                  1.0,
-                                ),
-                                child: Text(
-                                  '阅读与书库',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.2,
-                                    color: palette.secondaryInk,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          RailSectionHeader(
+                            title: '阅读',
+                            progress: progress,
+                            palette: palette,
+                          ),
                           for (var i = 0; i < _destinations.length; i++)
                             RailNavItem(
                               key: ValueKey('adaptive-rail-tab-$i'),
@@ -268,6 +252,11 @@ class AdaptiveNavRail extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  RailSectionHeader(
+                    title: '偏好',
+                    progress: progress,
+                    palette: palette,
+                  ),
                   RailNavItem(
                     key: const Key('adaptive-rail-settings'),
                     icon: LucideIcons.settings,
@@ -470,6 +459,46 @@ class _RailIconButtonState extends State<_RailIconButton> {
   }
 }
 
+class RailSectionHeader extends StatelessWidget {
+  const RailSectionHeader({
+    super.key,
+    required this.title,
+    required this.progress,
+    required this.palette,
+  });
+
+  final String title;
+  final double progress;
+  final AppleBooksPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ((progress - 0.55) / 0.45).clamp(0.0, 1.0);
+    if (t <= 0) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      heightFactor: t,
+      child: Opacity(
+        opacity: t,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 16, 4),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+              color: palette.secondaryInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class RailNavItem extends StatefulWidget {
   const RailNavItem({
     super.key,
@@ -506,9 +535,7 @@ class _RailNavItemState extends State<RailNavItem> {
     final palette = widget.palette;
     final selectedBg = palette.eink
         ? Colors.black
-        : (palette.dark
-              ? palette.secondarySurface
-              : Colors.black.withValues(alpha: 0.06));
+        : palette.accent.withValues(alpha: palette.dark ? 0.18 : 0.12);
     final hoverBg = palette.eink
         ? Colors.white
         : (palette.dark
@@ -529,10 +556,12 @@ class _RailNavItemState extends State<RailNavItem> {
       widget.expandedWidth,
       widget.progress,
     )!;
+    final collapsedHeight = widget.showCompactLabel ? 42.0 : 36.0;
+    final itemHeight = ui.lerpDouble(collapsedHeight, 36.0, widget.progress)!;
     final pillWidth = math.max(0.0, visualWidth - 16);
     final iconChannelWidth = math.max(0.0, widget.collapsedWidth - 16);
     final iconDy = widget.showCompactLabel
-        ? ui.lerpDouble(-5.0, 0.0, widget.progress)!
+        ? ui.lerpDouble(-6.0, 0.0, widget.progress)!
         : 0.0;
     final compactLabelOpacity = (1.0 - widget.progress / 0.4).clamp(0.0, 1.0);
     final expandedLabelOpacity = ((widget.progress - 0.25) / 0.75).clamp(
@@ -552,7 +581,7 @@ class _RailNavItemState extends State<RailNavItem> {
         alignment: Alignment.centerLeft,
         child: SizedBox(
           width: pillWidth,
-          height: 44,
+          height: itemHeight,
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _hovered = true),

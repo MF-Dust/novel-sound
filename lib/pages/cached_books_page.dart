@@ -1,17 +1,3 @@
-// Upstream source: Wenku8_Flutter rev ebcd7f1
-//   lib/offline_widgets.dart (OfflineCachePage: ArchiveFeaturePage shell,
-//     ArchiveSection '本地存储', cached-byte caption, ContentPanel book rows,
-//     empty-copy placement, GlassIconButton clear action)
-//   lib/local_maintenance_page.dart (ContentPanel row rhythm and typography)
-// Mechanical substitutions:
-// - fqapp's ChapterCacheStore / BookTxtExport / openCachedBook stay untouched;
-//   only the presentation scaffold changes.
-// - The upstream OfflineBookMenu (GlassMenuAnchor) is not part of the shared
-//   slice; the two explicit row actions (export TXT, delete cache) keep their
-//   keys and tooltips.
-// - `formatCacheBytes`, `AppText`, `ContentPanel`, `ArchiveFeaturePage`,
-//   `ArchiveSection` and `GlassIconButton` are re-used as-is. E-ink delete
-//   colour still follows `HomePalette.eink`.
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -22,7 +8,9 @@ import '../services/app_theme.dart';
 import '../services/book_txt_export.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/shuqi_reader_source.dart';
-import '../widgets/home/home_design.dart';
+import '../widgets/apple_books/apple_books_design.dart';
+import '../widgets/home/home_back_button.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'cached_book_reader.dart';
@@ -105,11 +93,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     if (_openingBook) return;
     _openingBook = true;
     try {
-      final opened = await openCachedBook(
-        context,
-        book: book,
-        cache: _store,
-      );
+      final opened = await openCachedBook(context, book: book, cache: _store);
       // 目录与章节对不上（章节已被逐出）时刷新列表，别让一行点不动又没反馈。
       if (!opened && mounted) await _reload();
     } catch (_) {
@@ -217,15 +201,25 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   String _sourceLabel(CachedBook book) =>
       book.id.startsWith('shuqi:') ? '书旗' : '番茄';
 
-  Color _deleteColor(BuildContext context) =>
-      HomePalette.of(context).eink ? Colors.black : AppTheme.deleteRed;
+  Color _deleteColor(AppleBooksPalette palette) =>
+      palette.eink ? Colors.black : AppTheme.deleteRed;
 
-  /// Export/delete actions shared by both presentations. Only colours, not
-  /// behaviour, differ: the export button keeps its key and shows progress,
-  /// with cancellation available until saving starts.
+  EdgeInsets _listPadding(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final gutter = responsiveArchiveGutter(media.size.width);
+    return EdgeInsets.fromLTRB(
+      media.padding.left + gutter,
+      12,
+      media.padding.right + gutter,
+      media.padding.bottom + 32,
+    );
+  }
+
+  /// Export/delete actions preserve keys and tooltips while adopting Apple
+  /// Books tinting and e-ink safety.
   Widget _bookActions(
-    CachedBookSummary item, {
-    required Color muted,
+    CachedBookSummary item,
+    AppleBooksPalette palette, {
     required Color deleteColor,
   }) {
     final bookId = item.book.id;
@@ -245,6 +239,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
                     ? null
                     : progress.fraction,
                 strokeWidth: 2,
+                color: palette.accent,
               ),
             ),
           )
@@ -253,18 +248,24 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
             key: Key('cached_book_export_$bookId'),
             tooltip: '导出 TXT 文件',
             onPressed: _export == null ? () => _startExport(item.book) : null,
-            icon: Icon(LucideIcons.download, size: 20, color: muted),
+            icon: Icon(
+              LucideIcons.download,
+              size: 19,
+              color: _export == null
+                  ? palette.secondaryInk
+                  : palette.tertiaryInk,
+            ),
           ),
         IconButton(
           tooltip: '删除《${item.book.title}》缓存',
           onPressed: () => _clear(item.book),
-          icon: Icon(LucideIcons.trash, size: 20, color: deleteColor),
+          icon: Icon(LucideIcons.trash, size: 19, color: deleteColor),
         ),
       ],
     );
   }
 
-  Widget? _exportProgress(CachedBookSummary item, {required Color color}) {
+  Widget? _exportProgress(CachedBookSummary item, AppleBooksPalette palette) {
     final bookId = item.book.id;
     final progress = _exportBookId == bookId ? _export?.value : null;
     if (progress == null) return null;
@@ -275,149 +276,272 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
         ? '导出中…'
         : '导出 ${progress.completed}/${progress.total} 章';
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 8),
       child: Align(
         alignment: Alignment.centerLeft,
         child: AppText(
           label,
           key: key,
-          style: TextStyle(fontSize: 12, color: color),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: palette.accentText,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     );
   }
 
-  /// Archive row: ContentPanel with the upstream archive row rhythm.
-  Widget _archiveBookCard(
+  Widget _bookLeadingCover(CachedBook book, AppleBooksPalette palette) {
+    final cover = book.cover.trim();
+    final placeholder = ColoredBox(
+      color: palette.secondarySurface,
+      child: Center(
+        child: Icon(
+          LucideIcons.book_open,
+          size: 17,
+          color: palette.secondaryInk,
+        ),
+      ),
+    );
+    return AppleBooksCoverFrame(
+      radius: 7,
+      elevated: false,
+      showSpineCrease: cover.isNotEmpty,
+      child: SizedBox(
+        width: 38,
+        height: 50,
+        child: cover.isEmpty
+            ? placeholder
+            : Image.network(
+                cover,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder,
+              ),
+      ),
+    );
+  }
+
+  Widget _cachedBookRow(
     CachedBookSummary item,
-    ColorScheme scheme,
+    AppleBooksPalette palette,
     Color deleteColor,
   ) {
-    final progress = _exportProgress(item, color: scheme.primary);
-    return Padding(
+    final progress = _exportProgress(item, palette);
+    return Material(
       key: ValueKey('cached-book-row-${item.book.id}'),
-      padding: const EdgeInsets.only(bottom: 12),
-      child: ContentPanel(
+      color: Colors.transparent,
+      child: InkWell(
         onTap: () => _open(item.book),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ArchiveIcon(LucideIcons.book_open, size: 21),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        item.book.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 7),
-                      AppText(
-                        '${_sourceLabel(item.book)} · '
-                        '${item.stats.chapterCount}/'
-                        '${item.book.chapters.length} 章'
-                        ' · ${formatCacheBytes(item.stats.byteCount)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.5,
-                          color: scheme.onSurfaceVariant,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: palette.eink
+            ? Colors.transparent
+            : palette.ink.withValues(alpha: 0.04),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 13, 8, 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _bookLeadingCover(item.book, palette),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          item.book.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                            color: palette.ink,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 5),
+                        AppText(
+                          '${_sourceLabel(item.book)} · '
+                          '${item.stats.chapterCount}/'
+                          '${item.book.chapters.length} 章'
+                          ' · ${formatCacheBytes(item.stats.byteCount)}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: palette.secondaryInk,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 6),
+                  _bookActions(item, palette, deleteColor: deleteColor),
+                ],
+              ),
+              if (progress != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 52),
+                  child: progress,
                 ),
-                const SizedBox(width: 12),
-                _bookActions(
-                  item,
-                  muted: scheme.onSurfaceVariant,
-                  deleteColor: deleteColor,
-                ),
-              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(AppleBooksPalette palette) {
+    if (_loading) {
+      return Center(child: CircularProgressIndicator(color: palette.accent));
+    }
+    if (_error case final error?) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: _listPadding(context),
+            children: [
+              AppleBooksGroupedCard(
+                radius: AppleBooksShape.cardRadius,
+                showDividers: false,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          error,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: palette.secondaryInk,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: _reload,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: palette.ctaFill,
+                            foregroundColor: palette.ctaOnFill,
+                            elevation: 0,
+                            minimumSize: const Size(96, 40),
+                            shape: AppleBooksShape.superellipse(
+                              AppleBooksShape.pillRadius,
+                            ),
+                          ),
+                          child: const AppText(
+                            '重试',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final count = _books.fold(0, (sum, item) => sum + item.stats.chapterCount);
+    final bytes = _books.fold(0, (sum, item) => sum + item.stats.byteCount);
+    final deleteColor = _deleteColor(palette);
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(
+          key: const ValueKey('cached-books-scroll'),
+          padding: _listPadding(context),
+          children: [
+            AppleBooksSectionHeader(
+              title: '本地存储',
+              subtitle: _books.isEmpty
+                  ? '已缓存正文与插图可离线阅读。清理缓存不会移出书架，也不会删除阅读进度。'
+                  : '已缓存 ${_books.length} 本 · 共 $count 章 · '
+                        '${formatCacheBytes(bytes)}',
             ),
-            ?progress,
+            if (_books.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              AppText(
+                '已缓存正文与插图可离线阅读。清理缓存不会移出书架，也不会删除阅读进度。',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.55,
+                  color: palette.secondaryInk,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (_books.isEmpty)
+              AppleBooksGroupedCard(
+                radius: AppleBooksShape.cardRadius,
+                showDividers: false,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 28,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          LucideIcons.book_open,
+                          size: 34,
+                          color: palette.secondaryInk,
+                        ),
+                        const SizedBox(height: 12),
+                        AppText(
+                          '暂无缓存章节',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: palette.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        AppText(
+                          '阅读小说后会自动保存，详情页「下载」会保存整本；下载的章节不会被自动清理。',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.55,
+                            color: palette.secondaryInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            else
+              AppleBooksGroupedCard(
+                radius: AppleBooksShape.cardRadius,
+                dividerIndent: 68,
+                children: [
+                  for (final item in _books)
+                    _cachedBookRow(item, palette, deleteColor),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _body(ColorScheme scheme) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error case final error?) {
-      return ListView(
-        padding: featurePadding(context),
-        children: [
-          FeatureError(error),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GlassTextButton(
-              onPressed: _reload,
-              child: const AppText('重试'),
-            ),
-          ),
-        ],
-      );
-    }
-    final count = _books.fold(0, (sum, item) => sum + item.stats.chapterCount);
-    final bytes = _books.fold(0, (sum, item) => sum + item.stats.byteCount);
-    final deleteColor = _deleteColor(context);
-    return ListView(
-      key: const ValueKey('cached-books-scroll'),
-      padding: featurePadding(context),
-      children: [
-        ArchiveSection(
-          title: '本地存储',
-          code: 'ARCHIVE / LOCAL STORAGE',
-          subtitle: _books.isEmpty
-              ? ''
-              : '已缓存 ${_books.length} 本 · 共 $count 章 · '
-                    '${formatCacheBytes(bytes)}',
-        ),
-        const SizedBox(height: 14),
-        AppText(
-          '已缓存正文与插图可离线阅读。清理缓存不会移出书架，也不会删除阅读进度。',
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.7,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 22),
-        if (_books.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: AppText(
-              '暂无缓存章节',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-          )
-        else
-          for (final item in _books)
-            _archiveBookCard(item, scheme, deleteColor),
-        if (_books.isEmpty) ...[
-          const SizedBox(height: 10),
-          AppText(
-            '阅读小说后会自动保存，详情页「下载」会保存整本；下载的章节不会被自动清理。',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.7,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     final writing = _export?.value.writing == true;
+    final hairline = palette.eink ? 1.0 : 0.5;
     return PopScope(
       canPop: !writing,
       onPopInvokedWithResult: (didPop, _) {
@@ -425,18 +549,55 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
           _snack('正在保存文件，请稍候');
         }
       },
-      child: ArchiveFeaturePage(
-        title: '小说离线缓存',
-        code: 'ARCHIVE / LOCAL STORAGE',
-        canPop: !writing,
-        actions: [
-          GlassIconButton(
-            icon: CupertinoIcons.trash,
-            label: '清空全部缓存',
-            onPressed: _books.isEmpty ? null : () => _clear(),
+      child: Scaffold(
+        backgroundColor: palette.groupedCanvas,
+        appBar: AppBar(
+          backgroundColor: palette.groupedCanvas,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          leadingWidth: 56,
+          automaticallyImplyLeading: false,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 10),
+            child: Center(
+              child: HomeBackButton(
+                onPressed: writing ? null : () => Navigator.maybePop(context),
+              ),
+            ),
           ),
-        ],
-        child: _body(scheme),
+          title: AppText(
+            '小说离线缓存',
+            style: TextStyle(
+              color: palette.ink,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.2,
+            ),
+          ),
+          actions: [
+            IconButton(
+              tooltip: '清空全部缓存',
+              onPressed: _books.isEmpty ? null : () => _clear(),
+              icon: Icon(
+                CupertinoIcons.trash,
+                size: 20,
+                color: _books.isEmpty ? palette.tertiaryInk : palette.ink,
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+          bottom: PreferredSize(
+            preferredSize: Size.fromHeight(hairline),
+            child: Divider(
+              height: hairline,
+              thickness: hairline,
+              color: palette.separator,
+            ),
+          ),
+        ),
+        body: _body(palette),
       ),
     );
   }

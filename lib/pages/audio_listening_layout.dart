@@ -20,7 +20,7 @@ extension _AudioListeningLayout on _AudioPageState {
             AudioTopBar(
               onCollapse: () => Navigator.maybePop(context),
               onMore: _showMore,
-              center: AudioModeSwitch(
+              center: AudioSegmentedModeSwitch(
                 realSelected: realAudio,
                 onSelectTts: !c._switchingVersion && c._ttsTones.isNotEmpty
                     ? () => _onToneSelected(c._ttsTones.first)
@@ -83,63 +83,186 @@ extension _AudioListeningLayout on _AudioPageState {
     required BookDetail? detail,
     required String introSummary,
     required RelatedWork? related,
-  }) => SingleChildScrollView(
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AudioRealBookRow(
-              cover: c._cover,
-              chapterTitle: chapter.title,
-              bookTitle: detail?.title.isNotEmpty == true
-                  ? detail!.title
-                  : c._title,
-              onSwap: () => _showIntroSheet(
+  }) {
+    final palette = HomePalette.of(context);
+    final bookTitle = detail?.title.isNotEmpty == true
+        ? detail!.title
+        : c._title;
+    return SingleChildScrollView(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _listeningBookHeader(
                 theme: theme,
-                detail: detail,
-                introSummary: introSummary,
-                related: related,
-              ),
-            ),
-            _listeningTranscript(realAudio: realAudio),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: AudioIconRow(
-                actions: _iconActions(real: true),
-                real: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _listeningSeekRow(),
-            const SizedBox(height: 6),
-            _listeningTransportRow(),
-            _listeningReadAlong(realAudio: realAudio),
-            const SizedBox(height: 16),
-            AudioVoiceRow(
-              modeLabel: realAudio ? '真人讲书' : '智能朗读',
-              voiceLabel: c._switchingVersion
-                  ? '正在切换…'
-                  : realAudio
-                  ? _narratorLabel
-                  : _currentToneLabel,
-              onTap: c._switchingVersion ? null : _showVoices,
-            ),
-            if (c._extras.related.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: AudioRelatedRow(
-                  works: c._extras.related,
-                  onTap: _openRelated,
+                palette: palette,
+                chapterTitle: chapter.title,
+                bookTitle: bookTitle,
+                onSwap: () => _showIntroSheet(
+                  theme: theme,
+                  detail: detail,
+                  introSummary: introSummary,
+                  related: related,
                 ),
               ),
+              _listeningTranscript(realAudio: realAudio),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: AudioIconRow(
+                  actions: _iconActions(real: true),
+                  real: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _listeningSeekRow(),
+              const SizedBox(height: 8),
+              _listeningTransportRow(),
+              _listeningReadAlong(realAudio: realAudio),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: AudioVoiceCardRow(
+                  modeLabel: realAudio ? '真人讲书' : '智能朗读',
+                  voiceLabel: c._switchingVersion
+                      ? '正在切换…'
+                      : realAudio
+                      ? _narratorLabel
+                      : _currentToneLabel,
+                  onTap: c._switchingVersion ? null : _showVoices,
+                ),
+              ),
+              if (c._extras.related.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: palette.eink ? Colors.white : palette.surface,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: palette.eink
+                            ? const BorderSide(color: Colors.black, width: 1)
+                            : BorderSide(color: palette.line, width: 0.5),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '相关作品',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: palette.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          AudioRelatedRow(
+                            works: c._extras.related,
+                            onTap: _openRelated,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 28),
             ],
-            const SizedBox(height: 28),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _listeningBookHeader({
+    required AudioPageTheme theme,
+    required HomePalette palette,
+    required String chapterTitle,
+    required String bookTitle,
+    required VoidCallback onSwap,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+    child: Row(
+      children: [
+        SizedBox(
+          key: const Key('audio_real_book_cover'),
+          width: 64,
+          height: 86,
+          child: AudioCoverImage(
+            url: c._cover,
+            radius: 14,
+            elevated: !palette.eink,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                chapterTitle,
+                key: const Key('audio_chapter_title'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: theme.ink,
+                  fontSize: 17,
+                  height: 1.25,
+                  letterSpacing: -0.3,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (bookTitle.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  bookTitle,
+                  key: const Key('audio_real_book_title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.muted,
+                    fontSize: 14,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        HomePressable(
+          key: const Key('audio_real_swap'),
+          semanticLabel: '书籍简介',
+          onTap: onSwap,
+          borderRadius: BorderRadius.circular(10),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: palette.eink ? Colors.white : palette.soft,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: palette.eink
+                    ? const BorderSide(color: Colors.black, width: 1)
+                    : BorderSide(color: palette.line, width: 0.5),
+              ),
+            ),
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: Icon(
+                LucideIcons.arrow_right_left,
+                size: 16,
+                color: palette.ink,
+              ),
+            ),
+          ),
+        ),
+      ],
     ),
   );
 
@@ -397,13 +520,22 @@ extension _AudioListeningLayout on _AudioPageState {
     required String introSummary,
     required RelatedWork? related,
   }) async {
+    final eink = einkModeNotifier.value;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      backgroundColor: theme.card,
+      backgroundColor: eink ? Colors.white : theme.card,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        side: eink
+            ? const BorderSide(color: Colors.black, width: 1)
+            : BorderSide.none,
+      ),
       builder: (context) => AudioPageThemeScope(
         theme: theme,
+        eink: eink,
         child: SafeArea(
           child: SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.6,

@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/desktop_platform.dart';
+import '../apple_books/apple_books_design.dart';
 import '../responsive_layout.dart';
 
 import 'home_archive.dart';
-import 'home_design.dart';
 
 // The home shelf: one card language, one gutter, one rhythm.
 //
@@ -96,7 +96,7 @@ SliverGridDelegate homeShelfDelegate(
   );
 }
 
-/// Cover (5:7), two title lines, code row, and metadata.
+/// Cover (5:7), two title lines, and metadata.
 double homeCardExtent(
   BuildContext context,
   double cardWidth,
@@ -105,9 +105,7 @@ double homeCardExtent(
   return cardWidth * 1.4 +
       8 +
       scaler.scale(homeCardTitleSize) * 1.35 * 2 +
-      5 +
-      scaler.scale(homeCardCodeSize) * 1.35 +
-      2 +
+      4 +
       scaler.scale(homeCardMetaSize) * 1.3 +
       2;
 }
@@ -145,7 +143,7 @@ class HomeSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, topPadding, gutter, bottomPadding),
       child: Row(
@@ -156,10 +154,10 @@ class HomeSectionHeader extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 19,
+                fontSize: 21,
                 height: 1.25,
                 fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
+                letterSpacing: -0.45,
                 color: palette.ink,
               ),
             ),

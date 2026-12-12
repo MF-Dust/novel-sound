@@ -9,9 +9,9 @@ import '../services/api_client.dart';
 import '../services/desktop_platform.dart';
 import '../services/rank_cache.dart';
 import '../services/user_facing_error.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_back_button.dart';
-import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_media_card.dart' show StoryCover;
 import '../widgets/home/home_shelf.dart' show homeGutter;
@@ -215,26 +215,49 @@ class _RankPageState extends State<RankPage> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
+    final hairline = palette.eink ? 1.0 : 0.5;
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
+    final hasFilters =
+        _catalog.tabs.isNotEmpty || _catalog.categories.isNotEmpty;
+
     return Scaffold(
       backgroundColor: palette.canvas,
       appBar: AppBar(
         backgroundColor: palette.canvas,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
-        leading: inDesktopFrame ? null : const HomeBackButton(),
+        leadingWidth: inDesktopFrame ? null : 56,
+        leading: inDesktopFrame
+            ? null
+            : const Padding(
+                padding: EdgeInsets.only(left: 10),
+                child: Center(child: HomeBackButton()),
+              ),
+        centerTitle: !inDesktopFrame,
         titleSpacing: inDesktopFrame ? homeGutter : null,
         title: Text(
           '排行榜',
           style: TextStyle(
             color: palette.ink,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
           ),
         ),
+        bottom: !hasFilters
+            ? PreferredSize(
+                preferredSize: Size.fromHeight(hairline),
+                child: Divider(
+                  height: hairline,
+                  thickness: hairline,
+                  color: palette.separator,
+                ),
+              )
+            : null,
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -248,8 +271,22 @@ class _RankPageState extends State<RankPage> {
                   selectedIndex: _rankIndex,
                   onSelect: _selectRank,
                 ),
-              if (_catalog.categories.isNotEmpty) _categoryChips(palette),
-              Expanded(child: _body()),
+              if (_catalog.categories.isNotEmpty)
+                RankCategoryChips(
+                  categories: _catalog.categories,
+                  selectedIndex: _categoryIndex,
+                  onSelect: _selectCategory,
+                ),
+              if (hasFilters)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Divider(
+                    height: hairline,
+                    thickness: hairline,
+                    color: palette.separator,
+                  ),
+                ),
+              Expanded(child: _body(palette)),
             ],
           ),
         ),
@@ -257,34 +294,9 @@ class _RankPageState extends State<RankPage> {
     );
   }
 
-  Widget _categoryChips(HomePalette palette) => SizedBox(
-    height: HomeChip.minTapTarget,
-    child: ListView.separated(
-      key: const Key('rank_categories'),
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: homeGutter),
-      itemCount: _catalog.categories.length,
-      separatorBuilder: (context, _) => const SizedBox(width: 8),
-      itemBuilder: (context, index) {
-        final category = _catalog.categories[index];
-        return Center(
-          child: HomeChip(
-            key: ValueKey('rank_category_${category.id}'),
-            label: category.name,
-            selected: index == _categoryIndex,
-            semanticLabel: '筛选${category.name}',
-            onTap: () => _selectCategory(index),
-          ),
-        );
-      },
-    ),
-  );
-
-  Widget _body() {
+  Widget _body(AppleBooksPalette palette) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: HomePalette.accent),
-      );
+      return Center(child: CircularProgressIndicator(color: palette.accent));
     }
     if (_error != null) {
       return RankStateView(
@@ -308,7 +320,7 @@ class _RankPageState extends State<RankPage> {
       );
     }
     final hasFooter = _loadingMore || _loadMoreError != null || !_page.hasMore;
-    final palette = HomePalette.of(context);
+    final hairline = palette.eink ? 1.0 : 0.5;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
@@ -323,11 +335,11 @@ class _RankPageState extends State<RankPage> {
           if (isWindowsDesktop && constraints.maxWidth >= 880) {
             final scaler = MediaQuery.textScalerOf(context);
             final rowExtent = math.max(
-              108.0,
+              112.0,
               scaler.scale(15) * 2.7 +
-                  scaler.scale(11.5) * 1.4 +
-                  scaler.scale(12) * 3.2 +
-                  40.0,
+                  scaler.scale(12) * 1.4 +
+                  scaler.scale(12.5) * 3.2 +
+                  42.0,
             );
             return CustomScrollView(
               key: const Key('rank_list'),
@@ -335,7 +347,7 @@ class _RankPageState extends State<RankPage> {
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     homeGutter,
-                    8,
+                    12,
                     homeGutter,
                     hasFooter ? 0 : 24 + MediaQuery.paddingOf(context).bottom,
                   ),
@@ -349,10 +361,15 @@ class _RankPageState extends State<RankPage> {
                     delegate: SliverChildBuilderDelegate((context, index) {
                       final entry = _page.entries[index];
                       return DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: palette.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: palette.line),
+                        decoration: ShapeDecoration(
+                          color: palette.eink ? Colors.white : palette.surface,
+                          shape: AppleBooksShape.superellipse(
+                            AppleBooksShape.cardRadius,
+                            side: BorderSide(
+                              color: palette.separator,
+                              width: hairline,
+                            ),
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -383,9 +400,22 @@ class _RankPageState extends State<RankPage> {
               if (index >= _page.entries.length) {
                 return _footer();
               }
-              return _RankRow(
-                entry: _page.entries[index],
-                onTap: () => _openEntry(_page.entries[index]),
+              final isLastEntry = index == _page.entries.length - 1;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _RankRow(
+                    entry: _page.entries[index],
+                    onTap: () => _openEntry(_page.entries[index]),
+                  ),
+                  if (!isLastEntry)
+                    Divider(
+                      height: hairline,
+                      thickness: hairline,
+                      indent: 46,
+                      color: palette.separator,
+                    ),
+                ],
               );
             },
           );
@@ -424,7 +454,7 @@ class _RankRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     // The top three get the accent colour, as rank boards conventionally do.
     final top = entry.position <= 3;
     return HomePressable(
@@ -433,29 +463,31 @@ class _RankRow extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 30,
+              width: 38,
               child: Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  '${entry.position}',
+                  '#${entry.position}',
                   textAlign: TextAlign.center,
+                  maxLines: 1,
                   style: TextStyle(
-                    color: top ? palette.accentText : palette.muted,
-                    fontSize: top ? 17 : 15,
+                    color: top ? palette.accentText : palette.secondaryInk,
+                    fontSize: top ? 15.5 : 13.5,
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+            const SizedBox(width: 8),
+            AppleBooksCoverFrame(
+              radius: AppleBooksShape.coverRadius,
+              elevated: !palette.eink,
               child: SizedBox(
                 width: 56,
                 height: 78,
@@ -466,7 +498,7 @@ class _RankRow extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,24 +515,27 @@ class _RankRow extends StatelessWidget {
                     ),
                   ),
                   if (entry.metaLabel.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                     Text(
                       entry.metaLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: palette.muted, fontSize: 11.5),
+                      style: TextStyle(
+                        color: palette.secondaryInk,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                   if (entry.abstract.isNotEmpty) ...[
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 6),
                     Text(
                       entry.abstract,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 12,
-                        height: 1.6,
+                        color: palette.secondaryInk,
+                        fontSize: 12.5,
+                        height: 1.5,
                       ),
                     ),
                   ],

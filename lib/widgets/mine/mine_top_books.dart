@@ -1,23 +1,10 @@
-// Upstream source: Wenku8_Flutter rev ebcd7f1
-//   lib/reading_statistics_page.dart (ArchiveSection section headers,
-//     _Metrics/_RankLine list vocabulary, _muted)
-// Mechanical substitutions:
-// - The rank rows use the vendored `ContentPanel` / `ArchiveSection` /
-//   `GlassTextButton` instead of fqapp's `HomeSectionHeader` / `HomePressable`,
-//   so the statistics route shares the archive surface.
-// - Upstream has no "most read" ranking; fqapp's local read-time ranking is
-//   kept because it is the only book-level statistic fqapp records. Cover
-//   loading stays on fqapp's `PosterCache` pipeline (upstream `NovelCover` is
-//   not part of this slice).
-// - The full-list sheet stays fqapp's `showHomeSheet`; the row and its
-//   duration formatting are shared between the preview and the sheet.
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/reading_stats.dart';
-import '../home/home_sheet.dart';
-import '../wenku/wenku_ui.dart';
+import '../apple_books/apple_books_design.dart';
 import 'mine_top_book_common.dart';
 
 typedef MineOpenEntry = void Function(Map<String, dynamic> entry);
@@ -33,51 +20,59 @@ class MineTopBooks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ArchiveSection(
+        AppleBooksSectionHeader(
           title: '读得最多',
-          code: '05 / MOST READ',
-          subtitle: rank.isEmpty ? '' : '累计 ${rank.length} 本',
-        ),
-        if (rank.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: AppText(
-              '读过的书会按时长排在这里',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          )
-        else ...[
-          if (rank.length > previewCount)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: GlassTextButton(
-                  compact: true,
+          subtitle: rank.isEmpty ? null : '累计 ${rank.length} 本',
+          action: rank.length > previewCount
+              ? CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 32),
                   onPressed: () => showMineRankSheet(context, rank, onOpen),
-                  child: const AppText('全部'),
+                  child: Text(
+                    '全部',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: palette.eink ? Colors.black : palette.accentText,
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(height: 12),
+        if (rank.isEmpty)
+          AppleBooksGroupedCard(
+            showDividers: false,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  '读过的书会按时长排在这里',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.4,
+                    color: palette.secondaryInk,
+                  ),
                 ),
               ),
-            ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < rank.length && i < previewCount; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: MineRankRow(
-                rank: i + 1,
-                item: rank[i],
-                onTap: () => onOpen(rank[i].entry),
-              ),
-            ),
-        ],
+            ],
+          )
+        else
+          AppleBooksGroupedCard(
+            dividerIndent: 52,
+            children: [
+              for (var i = 0; i < rank.length && i < previewCount; i++)
+                MineRankRow(
+                  rank: i + 1,
+                  item: rank[i],
+                  onTap: () => onOpen(rank[i].entry),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -89,21 +84,28 @@ Future<void> showMineRankSheet(
   List<ReadingRankItem> rank,
   MineOpenEntry onOpen,
 ) async {
-  await showHomeSheet<void>(
+  final palette = AppleBooksPalette.of(context);
+  await showAppleBooksSheet<void>(
     context: context,
     title: '全部 ${rank.length} 本',
-    contentPadding: EdgeInsets.zero,
-    children: [
-      for (var i = 0; i < rank.length; i++)
-        MineRankRow(
-          rank: i + 1,
-          item: rank[i],
-          onTap: () {
-            Navigator.pop(context);
-            onOpen(rank[i].entry);
-          },
-        ),
-    ],
+    backgroundColor: palette.groupedCanvas,
+    builder: (sheetContext) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: AppleBooksGroupedCard(
+        dividerIndent: 52,
+        children: [
+          for (var i = 0; i < rank.length; i++)
+            MineRankRow(
+              rank: i + 1,
+              item: rank[i],
+              onTap: () {
+                Navigator.pop(sheetContext);
+                onOpen(rank[i].entry);
+              },
+            ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -121,68 +123,80 @@ class MineRankRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ContentPanel(
+    final palette = AppleBooksPalette.of(context);
+    return InkWell(
       onTap: onTap,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 22,
-            child: AppText(
-              '$rank',
-              style: ArchiveDesign.codeStyle(
-                context,
-                color: rank <= 3
-                    ? Theme.of(context).colorScheme.primary
-                    : scheme.onSurfaceVariant,
-              ).copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          ),
-          MineTopBookCover(
-            url: item.entry['cover']?.toString() ?? '',
-            placeholderColor: scheme.surfaceContainerHighest,
-            iconColor: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: Text(
+                '$rank',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: palette.eink
+                      ? Colors.black
+                      : (rank <= 3 ? palette.accentText : palette.tertiaryInk),
+                  fontFeatures: const [ui.FontFeature.tabularFigures()],
                 ),
-                const SizedBox(height: 3),
-                AppText(
-                  mineTopBookMeta(item.entry),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppleBooksCoverFrame(
+              radius: 7,
+              elevated: !palette.eink,
+              child: MineTopBookCover(
+                url: item.entry['cover']?.toString() ?? '',
+                placeholderColor: palette.secondarySurface,
+                iconColor: palette.tertiaryInk,
+                borderRadius: 0,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    mineTopBookMeta(item.entry),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.3,
+                      color: palette.secondaryInk,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          AppText(
-            formatReadingDuration(item.minutes),
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              color: scheme.onSurfaceVariant,
-              fontFeatures: const [ui.FontFeature.tabularFigures()],
+            const SizedBox(width: 10),
+            Text(
+              formatReadingDuration(item.minutes),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.3,
+                color: palette.secondaryInk,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

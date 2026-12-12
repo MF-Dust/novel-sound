@@ -4,9 +4,13 @@ import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/apple_books/apple_books_design.dart';
 import 'package:fqapp/widgets/home/home_masthead.dart';
+import 'package:fqapp/widgets/home/home_rank_shelf.dart';
 import 'package:fqapp/widgets/home/home_reading_row.dart';
 import 'package:fqapp/widgets/settings/settings_widgets.dart';
 import 'package:fqapp/widgets/shelf/book_collection_tiles.dart';
+import 'package:fqapp/widgets/shell_dock.dart';
+import 'package:fqapp/widgets/wenku/archive_shelf.dart';
+import 'package:fqapp/widgets/wenku/src/archive_shelf_entry.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrapWithTheme(
@@ -25,15 +29,23 @@ Widget _wrapWithTheme(
   );
 }
 
-MediaItem _sampleBook({String id = '12345', String title = '山河枕'}) {
+MediaItem _sampleBook({
+  String id = '12345',
+  String title = '山河枕',
+  String author = '墨书白',
+  String source = 'fanqie',
+  String intro = '',
+}) {
   return MediaItem(
     id: id,
     title: title,
     cover: '',
-    author: '墨书白',
+    author: author,
     badge: '',
     ep: '',
     kind: 'book',
+    intro: intro,
+    source: source,
   );
 }
 
@@ -368,6 +380,281 @@ void main() {
         await tester.tap(find.byType(ShelfNovelRow));
         await tester.pumpAndSettle();
         expect(tapped, 1);
+      },
+    );
+  });
+
+  group('HomeRankShelf Cover Flow', () {
+    List<MediaItem> sampleBooks() => [
+      _sampleBook(id: '101', title: '第一卷·山河枕', intro: '少年将军与长嫂的乱世家国。'),
+      _sampleBook(id: '102', title: '第二卷·将进酒', intro: '浪荡败类纨绔攻对决睚眦必报美人受。'),
+      _sampleBook(id: '103', title: '第三卷·诡秘之主', intro: '蒸汽与机械的浪潮之中，谁能触及非凡。'),
+    ];
+
+    testWidgets(
+      'renders phone Cover Flow with #1, title, and advances to book #2 on next tap',
+      (tester) async {
+        final prevEink = einkModeNotifier.value;
+        einkModeNotifier.value = false;
+        addTearDown(() => einkModeNotifier.value = prevEink);
+
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final books = sampleBooks();
+        await tester.pumpWidget(
+          _wrapWithTheme(HomeRankShelf(books: books, onOpen: (_) {})),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('#1'), findsOneWidget);
+        expect(find.text('第一卷·山河枕'), findsWidgets);
+        final prevBtn = find.byKey(const Key('home_rank_previous'));
+        final nextBtn = find.byKey(const Key('home_rank_next'));
+        expect(prevBtn, findsOneWidget);
+        expect(nextBtn, findsOneWidget);
+
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('第二卷·将进酒'), findsWidgets);
+        expect(find.text('第一卷·山河枕'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('renders cleanly in wide mode (~960px)', (tester) async {
+      final prevEink = einkModeNotifier.value;
+      einkModeNotifier.value = false;
+      addTearDown(() => einkModeNotifier.value = prevEink);
+
+      tester.view.physicalSize = const Size(960, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _wrapWithTheme(HomeRankShelf(books: sampleBooks(), onOpen: (_) {})),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('#1 排行榜'), findsOneWidget);
+      expect(find.text('01 / 03'), findsOneWidget);
+      expect(find.text('查看详情'), findsOneWidget);
+      expect(find.byKey(const Key('home_rank_previous')), findsOneWidget);
+      expect(find.byKey(const Key('home_rank_next')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('renders cleanly and steps in e-ink mode', (tester) async {
+      final prevEink = einkModeNotifier.value;
+      einkModeNotifier.value = true;
+      addTearDown(() => einkModeNotifier.value = prevEink);
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _wrapWithTheme(
+          HomeRankShelf(books: sampleBooks(), onOpen: (_) {}),
+          einkMode: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('第一卷·山河枕'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('home_rank_next')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('第二卷·将进酒'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('ArchiveFileCarousel Cover Flow', () {
+    List<ArchiveShelfEntry> sampleEntries() => [
+      ArchiveShelfEntry(
+        item: _sampleBook(
+          id: '2001',
+          title: '雪中悍刀行',
+          source: 'fanqie',
+          intro: '江湖是一张珠帘。',
+        ),
+        read: true,
+        fraction: 0.35,
+        chapterLabel: '第35章',
+        sourceLabel: '番茄',
+      ),
+      ArchiveShelfEntry(
+        item: _sampleBook(
+          id: '2002',
+          title: '庆余年',
+          source: 'shuqi',
+          intro: '积善之家，必有余庆。',
+        ),
+        read: true,
+        fraction: 0.62,
+        chapterLabel: '第62章',
+        sourceLabel: '书旗',
+      ),
+      ArchiveShelfEntry(
+        item: _sampleBook(
+          id: '2003',
+          title: '剑来',
+          source: 'fanqie',
+          intro: '大千世界，无奇不有。',
+        ),
+        sourceLabel: '番茄',
+      ),
+    ];
+
+    testWidgets(
+      'renders focused title and 1 / 3 scrubber in narrow mode without FQ-/SQ- codes',
+      (tester) async {
+        final prevEink = einkModeNotifier.value;
+        einkModeNotifier.value = false;
+        addTearDown(() => einkModeNotifier.value = prevEink);
+
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            ArchiveFileCarousel(
+              entries: sampleEntries(),
+              onOpen: (_) {},
+              directReading: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('雪中悍刀行'), findsWidgets);
+        expect(find.text('1 / 3'), findsOneWidget);
+        expect(find.textContaining('FQ-'), findsNothing);
+        expect(find.textContaining('SQ-'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders wide info panel with ValueKey(archive-shelf-wide-open), 1 / 3 scrubber, and no FQ-/SQ- codes',
+      (tester) async {
+        final prevEink = einkModeNotifier.value;
+        einkModeNotifier.value = false;
+        addTearDown(() => einkModeNotifier.value = prevEink);
+
+        tester.view.physicalSize = const Size(960, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            ArchiveFileCarousel(
+              entries: sampleEntries(),
+              onOpen: (_) {},
+              directReading: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('archive-shelf-wide-title')),
+          findsOneWidget,
+        );
+        expect(find.text('雪中悍刀行'), findsWidgets);
+        expect(find.text('1 / 3'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('archive-shelf-wide-open')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('FQ-'), findsNothing);
+        expect(find.textContaining('SQ-'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('ShellDock', () {
+    testWidgets(
+      'renders liquid-dock segments in light mode and calls onSelected(1) on tap',
+      (tester) async {
+        final prevEink = einkModeNotifier.value;
+        einkModeNotifier.value = false;
+        addTearDown(() => einkModeNotifier.value = prevEink);
+
+        int? selected;
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            ShellDock(
+              selectedIndex: 0,
+              onSelected: (index) => selected = index,
+              staticMaterial: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('liquid-dock')), findsOneWidget);
+        expect(find.text('首页'), findsOneWidget);
+        expect(find.text('书架'), findsOneWidget);
+        expect(find.text('我的'), findsOneWidget);
+
+        await tester.tap(find.text('书架'));
+        await tester.pumpAndSettle();
+
+        expect(selected, 1);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders liquid-dock cleanly in e-ink mode without blur and handles tap',
+      (tester) async {
+        final prevEink = einkModeNotifier.value;
+        einkModeNotifier.value = true;
+        addTearDown(() => einkModeNotifier.value = prevEink);
+
+        int? selected;
+        await tester.pumpWidget(
+          _wrapWithTheme(
+            ShellDock(
+              selectedIndex: 0,
+              onSelected: (index) => selected = index,
+              staticMaterial: false,
+            ),
+            einkMode: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('liquid-dock')), findsOneWidget);
+        expect(find.text('首页'), findsOneWidget);
+        expect(find.text('书架'), findsOneWidget);
+        expect(find.text('我的'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('liquid-dock')),
+            matching: find.byType(BackdropFilter),
+          ),
+          findsNothing,
+        );
+
+        await tester.tap(find.text('书架'));
+        await tester.pumpAndSettle();
+
+        expect(selected, 1);
+        expect(tester.takeException(), isNull);
       },
     );
   });

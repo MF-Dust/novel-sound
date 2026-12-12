@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, setEquals;
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pull_down_button/pull_down_button.dart';
@@ -34,8 +35,6 @@ import '../services/shelf_store.dart';
 import '../services/shelf_view_store.dart';
 import '../services/update_check_gate.dart';
 import '../widgets/desktop_shell_scope.dart';
-import '../widgets/home/home_chip.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/responsive_layout.dart';
 import '../widgets/shelf/book_collection_tiles.dart';
 import '../widgets/shelf/shelf_collection_view.dart';
@@ -50,14 +49,9 @@ import '../widgets/wenku/shelf_toolbar.dart';
 import '../widgets/wenku/src/app_text.dart';
 import '../widgets/wenku/src/archive_shelf_entry.dart';
 import '../widgets/wenku/src/dock_layout.dart';
-import '../widgets/wenku/wenku_archive.dart';
-import '../widgets/wenku/wenku_feature.dart';
-import '../widgets/wenku/wenku_glass.dart';
-import '../widgets/wenku/wenku_icons.dart';
 import '../widgets/wenku/wenku_loading.dart';
 import '../widgets/wenku/wenku_overlay.dart';
 import '../widgets/wenku/wenku_reveal.dart';
-import '../widgets/wenku/wenku_segments.dart';
 import 'cached_book_reader.dart';
 import 'cached_books_page.dart';
 import 'detail_page.dart';
@@ -186,8 +180,20 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   }
 
   /// 壳层切走/切回：只补数据与刷新，不触发整页重建。
+  ///
+  /// 桌面/移动端切壳时 `LazyIndexedStack.dispose` 会在树锁定期间同步将
+  /// [shellVisibleTab] 置空，此时必须延迟到帧末再应用，避免
+  /// `setState() or markNeedsBuild() called when widget tree was locked`。
   void _onShellVisibility() {
     if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final shown = shellVisibleTab.value;
+        _applyVisibility(shown == null || shown == widget.shellIndex);
+      });
+      return;
+    }
     final shown = shellVisibleTab.value;
     _applyVisibility(shown == null || shown == widget.shellIndex);
   }
@@ -410,38 +416,15 @@ class _LibraryPageState extends State<LibraryPage>
   Widget build(BuildContext context) {
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
-    final media = MediaQuery.of(context);
-    final gutter = responsiveArchiveGutter(media.size.width);
-    final topInset = featurePadding(context).top;
+    final palette = AppleBooksPalette.of(context);
     final archiveContent = ShelfPerformanceScope(
       shelf3d: ShelfViewStore.instance.state.shelf3d,
       child: Column(
         children: [
           if (inDesktopFrame)
             _desktopArchiveHeader(context)
-          else ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                media.padding.left + gutter,
-                topInset,
-                media.padding.right + gutter,
-                0,
-              ),
-              child: _editing
-                  ? _editBar(context)
-                  : media.size.width >= kCompactWidthBreakpoint
-                  ? Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: _tabSegments(context),
-                      ),
-                    )
-                  : _tabSegments(context),
-            ),
-            // 一级 tab 与内容区间距 8 → 6（issue #478）：dense 胶囊已经矮了
-            // 6dp，再收紧夹缝让顶部整块回到“切换器”的体积。
-            const SizedBox(height: 6),
-          ],
+          else
+            _mobileArchiveHeader(context),
           Expanded(
             child: TabSwipeArea(
               index: _tab,
@@ -472,17 +455,13 @@ class _LibraryPageState extends State<LibraryPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _editing) _exitEdit();
       },
-      child: inDesktopFrame
-          ? Scaffold(
-              backgroundColor: HomePalette.of(context).canvas,
-              bottomNavigationBar: _editing ? _editBottomBar(context) : null,
-              body: archiveContent,
-            )
-          : WenkuPage(
-              header: _header(context),
-              bottomNavigationBar: _editing ? _editBottomBar(context) : null,
-              child: archiveContent,
-            ),
+      child: Scaffold(
+        backgroundColor: palette.canvas,
+        bottomNavigationBar: _editing ? _editBottomBar(context) : null,
+        body: inDesktopFrame
+            ? archiveContent
+            : SafeArea(bottom: false, child: archiveContent),
+      ),
     );
   }
 }

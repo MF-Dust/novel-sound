@@ -3,30 +3,18 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/category_front.dart';
 import '../services/api_client.dart';
+import '../services/app_theme.dart';
 import '../services/desktop_platform.dart';
 import '../services/user_facing_error.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/category/category_dim_rail.dart';
 import '../widgets/desktop_shell_scope.dart';
+import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
 import 'search_page.dart';
 
-/// 官方分类页（`BookCategoryActivity`，7.0.9.32 实测形态）：
-///
-/// * 顶部横向频道 tab（男生/女生/有声书/出版/短剧；选中黑加粗，未选灰
-///   #8C8C8C），左端返回、右端搜索；
-/// * 左侧 88dp 维度栏（热门标签/主题/角色/情节），项高 50dp、14sp 居中，
-///   **选中橙字、未选黑字**（真机像素取证，无指示条、无底色变化）；
-/// * 右侧 12dp 圆角内容区：**所有分组纵向堆叠**（官方
-///   `TabPageRightContent` 遍历 cells，每组一个组头 + `chunked(3)` 网格行；
-///   老身份只回平铺数据，这里按「热门标签=全量 + 其余 dim 各一组」重建）。
-///   组头 12sp 灰 #969696、行高 24dp，>30 的组在组头右端出「展开/收起」；
-///   chip 为**等宽网格**（官方每颗 `weight(1f)`，尾行补 Spacer）：定高
-///   30dp、圆角 6dp、底 #ECECEC、上6下4行距、7dp 列距、14sp 黑字居中，
-///   热门项左侧 16dp 近黑火苗。官方在手机上固定三列；桌面窗口宽，这里按
-///   [_chipTargetWidth] 加列（手机仍夹在三列），否则 chip 会被拉成横条。
-/// * 左栏点击 → 滚动定位到对应分组（官方 `TabPageScrollEffect`），滚动
-///   反向同步左栏高亮（官方 `c1` 按 firstVisibleItem 反查）。
+/// 分类浏览页（Apple Books 侧边维度栏 + 超椭圆分类瓦片网格）。
 ///
 /// 数据一次 GET 一个频道（`category_tab` 不同瓦片不同）。
 class CategoryPage extends StatefulWidget {
@@ -52,15 +40,9 @@ class _Section {
 const _collapsedCount = 30;
 
 /// 桌面下每颗 chip 的目标宽度。
-///
-/// 官方在手机上把内容区 `chunked(3)` 三等分，375dp 屏上每颗约 80dp。桌面
-/// 窗口宽得多，若仍死守三列，1280dp 下每颗会被拉到 350dp——一排三条 12:1
-/// 的横条，中间大片空白。这里改成「内容区够宽就加列」：手机上仍夹在官方
-/// 那 3 列（255 / 170 = 1.5），1280dp 下是 6 列（每颗约 187dp）。
 const double _chipTargetWidth = 170;
 
-/// 列数夹取区间：下限固定为官方的三列，上限防超宽屏（5K 全屏 2483dp）
-/// 排出十几列后每颗又变得过窄。
+/// 列数夹取区间：下限固定为三列，上限防超宽屏排出过窄瓦片。
 const int _chipMinColumns = 3;
 const int _chipMaxColumns = 10;
 
@@ -86,10 +68,6 @@ class _CategoryPageState extends State<CategoryPage> {
   bool _programmaticScroll = false;
 
   /// 当前列数，由 [build] 里的 `LayoutBuilder` 按实际宽度写回。
-  ///
-  /// 滚动定位用的是「组高前缀和」，而行数按列数算，两者必须用同一个值；
-  /// 列数只在布局阶段变化，所以这里存成普通字段而不是 `setState`——它不
-  /// 影响已经渲染的内容，只在下一帧的 `_sectionHeight` 里被读到。
   int _columns = _chipMinColumns;
 
   @override
@@ -142,9 +120,6 @@ class _CategoryPageState extends State<CategoryPage> {
     }
   }
 
-  /// 分组重建：首组「热门标签」= 全量瓦片（老 schema 的 dim=0 不下瓦片，
-  /// 官方该组是跨 dim 精选，数据不可得，用全量保内容），其余 dim 各一组，
-  /// 空组跳过。游离 dim 的瓦片只出现在首组。
   static List<_Section> _sectionsFor(CategoryFront front) {
     final out = <_Section>[_Section('热门标签', front.tiles)];
     for (final dim in front.dims) {
@@ -155,9 +130,8 @@ class _CategoryPageState extends State<CategoryPage> {
     return out;
   }
 
-  // —— 滚动 ↔ 左栏联动（官方 R0 前缀和定位 + c1 反查）——
-  // 所有行高都是定值：组头上距 16 + 组头 24 + 每网格行 40（上6+30+下4）；
-  // 行数按当前列数 [_columns] 算，与 `_SectionView` 的换行步长同源。
+  // —— 滚动 ↔ 左栏联动（前缀和定位 + 反向高亮）——
+  // 所有行高都是定值：组头上距 16 + 组头 24 + 每网格行 40（上4+32+下4）。
   double _sectionHeight(int index) {
     final section = _sections[index];
     final visible = _expanded.contains(index)
@@ -192,6 +166,14 @@ class _CategoryPageState extends State<CategoryPage> {
     final target = _sectionOffset(
       index,
     ).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
+    final reduceMotion =
+        einkModeNotifier.value || MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      _programmaticScroll = true;
+      _scroll.jumpTo(target);
+      _programmaticScroll = false;
+      return;
+    }
     _programmaticScroll = true;
     _scroll
         .animateTo(
@@ -232,7 +214,7 @@ class _CategoryPageState extends State<CategoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final front = _front;
     return Scaffold(
       backgroundColor: palette.canvas,
@@ -249,7 +231,7 @@ class _CategoryPageState extends State<CategoryPage> {
             if (_loading)
               Padding(
                 padding: const EdgeInsets.only(top: 120),
-                child: CircularProgressIndicator(color: HomePalette.accent),
+                child: CircularProgressIndicator(color: palette.accent),
               )
             else if (_error != null)
               Expanded(
@@ -266,8 +248,6 @@ class _CategoryPageState extends State<CategoryPage> {
               )
             else if (front != null)
               Expanded(
-                // 列数按实际内容区宽度算：手机仍是官方三列，桌面按 170dp
-                // 一颗的目标宽度加列，免得 chip 被拉成细长横条。
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final columns = _chipColumnsFor(
@@ -318,32 +298,26 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
+    final hairline = palette.eink ? 1.0 : 0.5;
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     return Container(
       height: 48,
-      decoration: isWindowsDesktop
-          ? BoxDecoration(
-              color: palette.canvas,
-              border: Border(bottom: BorderSide(color: palette.line)),
-            )
-          : null,
+      decoration: BoxDecoration(
+        color: palette.canvas,
+        border: Border(
+          bottom: BorderSide(color: palette.separator, width: hairline),
+        ),
+      ),
       child: Row(
         children: [
-          // 桌面壳层顶栏已经有「← 什锦铺」，这里再放一个返回键就是两个
-          // 箭头上下叠着。手机上保留官方形态。
           if (isWindowsDesktop)
             const SizedBox(width: 16)
           else
-            IconButton(
-              key: const Key('category_back'),
-              icon: Icon(
-                LucideIcons.chevron_left,
-                size: 24,
-                color: palette.ink,
-              ),
-              onPressed: () => Navigator.maybePop(context),
+            const Padding(
+              padding: EdgeInsets.only(left: 10, right: 6),
+              child: HomeBackButton(key: Key('category_back')),
             ),
           Expanded(
             child: tabs.isEmpty
@@ -352,7 +326,7 @@ class _TopBar extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.only(right: 8),
                     itemCount: tabs.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 24),
+                    separatorBuilder: (_, _) => const SizedBox(width: 22),
                     itemBuilder: (context, index) {
                       final tab = tabs[index];
                       final isSelected = int.tryParse(tab.value) == selected;
@@ -361,19 +335,35 @@ class _TopBar extends StatelessWidget {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => onSelect(tab.value),
                         child: Center(
-                          child: Text(
-                            tab.name,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: isSelected
-                                  ? palette.ink
-                                  : (palette.eink
-                                        ? palette.ink
-                                        : const Color(0xFF8C8C8C)),
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                tab.name,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? palette.ink
+                                      : (palette.eink
+                                            ? palette.ink
+                                            : palette.secondaryInk),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Container(
+                                width: 16,
+                                height: 2,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? palette.ink
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(1),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -393,9 +383,7 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// 右侧内容区：官方是 12dp 圆角画布 + `contentPadding(横16, 底16)` 的
-/// LazyColumn，每组「组头 + chunked(3) 网格行」两个 item；此处一组一个
-/// item（组头 + Column(网格行)），行高全是定值，滚动定位用前缀和。
+/// 右侧内容区：纯画布底色 + `13sp` 粗体组头 + 10dp superellipse 分类瓦片网格。
 class _SectionList extends StatelessWidget {
   const _SectionList({
     required this.state,
@@ -409,13 +397,9 @@ class _SectionList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.canvas,
-        borderRadius: const BorderRadius.horizontal(left: Radius.circular(12)),
-      ),
-      clipBehavior: Clip.antiAlias,
+    final palette = AppleBooksPalette.of(context);
+    return ColoredBox(
+      color: palette.canvas,
       child: ListView.builder(
         key: const ValueKey('category_tile_list'),
         controller: state._scroll,
@@ -480,8 +464,7 @@ class _SectionView extends StatelessWidget {
   }
 }
 
-/// 组头行：上距 16、行高 24；左端组名（12sp 灰），>30 的组右端挂
-/// 「展开/收起」（12sp + 12dp 箭头，官方 `CategoryLayoutKt` 766-786）。
+/// 组头行：上距 16、行高 24；左端组名（13sp 粗体），>30 的组右端挂「展开/收起」。
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.keyIndex,
@@ -499,10 +482,7 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final gray = palette.dark || palette.eink
-        ? palette.muted
-        : const Color(0xFF969696);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: SizedBox(
@@ -510,7 +490,15 @@ class _SectionHeader extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: TextStyle(fontSize: 12, color: gray)),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.1,
+                color: palette.ink,
+              ),
+            ),
             if (collapsible)
               GestureDetector(
                 key: ValueKey('category_expand_toggle_$keyIndex'),
@@ -520,15 +508,19 @@ class _SectionHeader extends StatelessWidget {
                   children: [
                     Text(
                       expanded ? '收起' : '展开',
-                      style: TextStyle(fontSize: 12, color: gray),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: palette.secondaryInk,
+                      ),
                     ),
                     const SizedBox(width: 2),
                     Icon(
                       expanded
                           ? LucideIcons.chevron_up
                           : LucideIcons.chevron_down,
-                      size: 12,
-                      color: gray,
+                      size: 13,
+                      color: palette.secondaryInk,
                     ),
                   ],
                 ),
@@ -540,9 +532,6 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// 一行 [columns] 颗等宽 chip（官方 `chunked(3)` + 每颗 `weight(1f)`，手机上
-/// 就是三列；桌面按宽度加列）。不足 [columns] 颗的尾行用同权 Spacer 补位，
-/// 保持前几颗不抢宽。列距 7dp。
 class _ChipRow extends StatelessWidget {
   const _ChipRow({
     required this.tiles,
@@ -558,7 +547,7 @@ class _ChipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final cells = <Widget>[];
     for (var i = 0; i < columns; i++) {
-      if (i > 0) cells.add(const SizedBox(width: 7));
+      if (i > 0) cells.add(const SizedBox(width: 8));
       cells.add(
         Expanded(
           child: i < tiles.length
@@ -574,9 +563,8 @@ class _ChipRow extends StatelessWidget {
   }
 }
 
-/// 一颗分类 chip：定宽（由 `_ChipRow` 的 Expanded 决定）、定高 30dp、
-/// 圆角 6dp、底 #ECECEC、上下边距 6/4；内容水平居中，热门项左侧 16dp
-/// 近黑火苗（真机像素取证：官方火苗非橙，与文字同色系）。
+/// Apple Books 分类瓦片：10dp superellipse、`secondarySurface` 底色
+/// （墨水屏白底 + 1px 黑框），行高 40dp（上 4 + 32 + 下 4）。
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({required this.tile, required this.onTap});
 
@@ -585,33 +573,48 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: HomePressable(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
         semanticLabel: '搜索${tile.name}分类',
         child: Container(
           key: ValueKey('category_tile_${tile.id}_${tile.name}'),
-          height: 30,
-          decoration: BoxDecoration(
-            color: palette.eink
-                ? Colors.white
-                : (palette.dark ? palette.soft : const Color(0xFFECECEC)),
-            borderRadius: BorderRadius.circular(6),
-            border: palette.eink ? Border.all(color: palette.line) : null,
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: ShapeDecoration(
+            color: palette.eink ? Colors.white : palette.secondarySurface,
+            shape: AppleBooksShape.superellipse(
+              10,
+              side: palette.eink
+                  ? const BorderSide(color: Colors.black, width: 1)
+                  : BorderSide.none,
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (tile.hot) ...[
-                Icon(LucideIcons.flame, size: 16, color: palette.ink),
-                const SizedBox(width: 2),
+                Icon(
+                  LucideIcons.flame,
+                  size: 14,
+                  color: palette.eink ? palette.ink : palette.accentText,
+                ),
+                const SizedBox(width: 3),
               ],
-              Text(
-                tile.name,
-                style: TextStyle(fontSize: 14, color: palette.ink),
+              Flexible(
+                child: Text(
+                  tile.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: palette.ink,
+                  ),
+                ),
               ),
             ],
           ),

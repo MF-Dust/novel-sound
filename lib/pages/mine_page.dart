@@ -421,100 +421,124 @@ class _LocalIdentityPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _IdentityAvatar(
-                      avatarUrl: identity?.avatarUrl,
-                      loading: account.identityLoading,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.3,
-                                  color: palette.ink,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final nameAndBadge = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.3,
+                                color: palette.ink,
+                              ),
+                            ),
+                            if (loggedIn)
+                              GestureDetector(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const FanqieAccountPage(),
+                                  ),
+                                ),
+                                child: DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    color: palette.eink
+                                        ? Colors.transparent
+                                        : palette.accent.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                    shape: AppleBooksShape.superellipse(
+                                      6,
+                                      side: palette.eink
+                                          ? const BorderSide(
+                                              color: Colors.black,
+                                              width: 0.8,
+                                            )
+                                          : BorderSide.none,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      '番茄已登录',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: palette.eink
+                                            ? Colors.black
+                                            : palette.accentText,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                              if (loggedIn)
-                                GestureDetector(
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const FanqieAccountPage(),
-                                    ),
-                                  ),
-                                  child: DecoratedBox(
-                                    decoration: ShapeDecoration(
-                                      color: palette.eink
-                                          ? Colors.transparent
-                                          : palette.accent.withValues(
-                                              alpha: 0.12,
-                                            ),
-                                      shape: AppleBooksShape.superellipse(
-                                        6,
-                                        side: palette.eink
-                                            ? const BorderSide(
-                                                color: Colors.black,
-                                                width: 0.8,
-                                              )
-                                            : BorderSide.none,
-                                      ),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      child: Text(
-                                        '番茄已登录',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                          color: palette.eink
-                                              ? Colors.black
-                                              : palette.accentText,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            color: palette.secondaryInk,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.35,
-                              color: palette.secondaryInk,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    _DailyGoalRing(
+                        ),
+                      ],
+                    );
+                    final avatar = _IdentityAvatar(
+                      avatarUrl: identity?.avatarUrl,
+                      loading: account.identityLoading,
+                    );
+                    final goalRing = _DailyGoalRing(
                       todayMinutes: todayMinutes,
                       goalMinutes: goalMinutes,
                       onTap: onTapGoal,
-                    ),
-                  ],
+                    );
+                    if (constraints.maxWidth < 210) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              avatar,
+                              const SizedBox(width: 12),
+                              Expanded(child: nameAndBadge),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: goalRing,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        avatar,
+                        const SizedBox(width: 14),
+                        Expanded(child: nameAndBadge),
+                        const SizedBox(width: 12),
+                        goalRing,
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 14),
                 Divider(

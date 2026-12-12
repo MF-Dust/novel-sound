@@ -11,6 +11,7 @@
 // read-time listeners) is unchanged.
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/reading_stats.dart';
@@ -18,17 +19,15 @@ import '../services/book_open_preferences.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../services/shelf_store.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/mine/mine_heatmap.dart';
 import '../widgets/mine/mine_summary.dart';
 import '../widgets/mine/mine_top_books.dart';
-import '../widgets/settings/settings_adaptive.dart';
-import '../widgets/settings/settings_archive_page.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/wenku/reading_charts.dart';
-import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
 
-/// 统计：沿用 Wenku8 Flutter 的档案页骨架与图表语汇，数据来自 fqapp 本机
-/// 阅读历史与阅读时长。
+/// 统计：Apple Books 风格的阅读档案统计页，数据来自 fqapp 本机阅读历史与阅读时长。
 class ReadingStatisticsPage extends StatefulWidget {
   const ReadingStatisticsPage({super.key});
 
@@ -120,36 +119,92 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
     final today = DateUtils.dateOnly(DateTime.now());
-    return SettingsArchivePage(
-      title: '统计',
-      code: 'PERSONAL / READING RECORDS',
-      child: _loading
-          ? const Center(child: CircularProgressIndicator())
+    final media = MediaQuery.of(context);
+    final gutter = responsiveArchiveGutter(media.size.width);
+    return Scaffold(
+      backgroundColor: palette.groupedCanvas,
+      appBar: AppBar(
+        backgroundColor: palette.groupedCanvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        leading: Navigator.of(context).canPop()
+            ? IconButton(
+                tooltip: '返回',
+                onPressed: () => Navigator.maybePop(context),
+                icon: Icon(CupertinoIcons.back, color: palette.ink, size: 22),
+              )
+            : null,
+        title: Text(
+          '统计',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+            color: palette.ink,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(palette.eink ? 1 : 0.5),
+          child: Divider(
+            height: palette.eink ? 1 : 0.5,
+            thickness: palette.eink ? 1 : 0.5,
+            color: palette.separator,
+          ),
+        ),
+      ),
+      body: _loading
+          ? Center(
+              child: CircularProgressIndicator(
+                color: palette.eink ? Colors.black : palette.accent,
+              ),
+            )
           : ListView(
               key: const ValueKey('reading-statistics-list'),
-              padding: featurePadding(context),
+              padding: EdgeInsets.fromLTRB(
+                media.padding.left + gutter,
+                20,
+                media.padding.right + gutter,
+                media.padding.bottom + 32,
+              ),
               children: [
-                MineSummary(stats: _stats, today: today),
-                const SizedBox(height: 30),
-                MineLibraryOverview(
-                  today: today,
-                  shelfBooks: _shelfBooks,
-                  readingBooks: _stats.rank.length,
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        MineSummary(stats: _stats, today: today),
+                        const SizedBox(height: 24),
+                        MineLibraryOverview(
+                          today: today,
+                          shelfBooks: _shelfBooks,
+                          readingBooks: _stats.rank.length,
+                        ),
+                        const SizedBox(height: 24),
+                        _rhythm(context, today, palette),
+                        const SizedBox(height: 24),
+                        MineHeatmap(stats: _stats, today: today),
+                        const SizedBox(height: 24),
+                        MineTopBooks(rank: _stats.rank, onOpen: _openEntry),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 34),
-                _rhythm(context, today),
-                const SizedBox(height: 34),
-                MineHeatmap(stats: _stats, today: today),
-                const SizedBox(height: 34),
-                MineTopBooks(rank: _stats.rank, onOpen: _openEntry),
               ],
             ),
     );
   }
 
-  Widget _rhythm(BuildContext context, DateTime today) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _rhythm(
+    BuildContext context,
+    DateTime today,
+    AppleBooksPalette palette,
+  ) {
     final dates = [
       for (var back = _rhythmDays - 1; back >= 0; back--)
         DateTime(today.year, today.month, today.day - back),
@@ -165,43 +220,69 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     final selected = _rhythmSelected.clamp(0, dates.length - 1);
     final selectedMinutes = minutes[selected];
     final muted = TextStyle(
-      fontSize: 12,
+      fontSize: 12.5,
       height: 1.4,
-      color: scheme.onSurfaceVariant,
+      color: palette.secondaryInk,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SettingsSection(title: '阅读节律', code: 'READING / RHYTHM'),
-        const SizedBox(height: 22),
-        ReadingRhythmChart(
-          dates: dates,
-          minutes: minutes,
-          averageMinutes: averages,
-          selectedIndex: selected,
-          onSelected: (index) => setState(() => _rhythmSelected = index),
-        ),
+        const AppleBooksSectionHeader(title: '阅读节律'),
         const SizedBox(height: 12),
-        Row(
+        AppleBooksGroupedCard(
+          showDividers: false,
           children: [
-            Expanded(
-              child: AppText(
-                '${dates[selected].year}年${dates[selected].month}月'
-                '${dates[selected].day}日',
-                style: muted,
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ReadingRhythmChart(
+                    dates: dates,
+                    minutes: minutes,
+                    averageMinutes: averages,
+                    selectedIndex: selected,
+                    reduceMotion: palette.eink,
+                    onSelected: (index) =>
+                        setState(() => _rhythmSelected = index),
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: palette.eink ? 1 : 0.5,
+                    thickness: palette.eink ? 1 : 0.5,
+                    color: palette.separator,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${dates[selected].year}年${dates[selected].month}月'
+                          '${dates[selected].day}日',
+                          style: muted,
+                        ),
+                      ),
+                      if (selectedMinutes > 0)
+                        Flexible(
+                          child: Text(
+                            formatReadingDuration(selectedMinutes),
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: palette.ink,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            if (selectedMinutes > 0)
-              Flexible(
-                child: AppText(
-                  formatReadingDuration(selectedMinutes),
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
           ],
         ),
       ],

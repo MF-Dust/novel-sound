@@ -1,13 +1,15 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_theme.dart';
 import '../services/frame_stats.dart';
-import 'wenku/src/easy_glass.dart';
-import 'wenku/wenku_ui.dart';
+import 'apple_books/apple_books_design.dart';
+import 'wenku/src/app_haptics.dart';
 
-/// 主壳层底部导航：上游 Wenku8 `HomeShell` 的 `GlassDock` + `DockUnderlay`，
-/// 入口换成 fqapp 的首页 / 书架 / 我的。
+/// iOS 26 / Apple Books floating frosted pill dock for the main shell.
 class ShellDock extends StatelessWidget {
   const ShellDock({
     super.key,
@@ -21,31 +23,24 @@ class ShellDock extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final bool overVideo;
 
-  /// OLED 纯黑画布时不跑实时折射/模糊，改用上游轻量模式的同色底板。
+  /// When true (e.g. OLED or over video), skips live BackdropFilter blur and
+  /// renders a solid surface instead.
   final bool staticMaterial;
 
-  static const _items = [
-    GlassDockItem(CupertinoIcons.book_fill, '首页'),
-    GlassDockItem(CupertinoIcons.rectangle_stack_fill, '书架'),
-    GlassDockItem(CupertinoIcons.person_crop_circle, '我的'),
-  ];
+  static const double _dockHeight = 58.0;
+  static const double _dockMaxWidth = 330.0;
 
-  static const _lightweight = PerformancePreferences(
-    enabled: true,
-    effects: {
-      PerformanceEffect.motion,
-      PerformanceEffect.animatedIcons,
-      PerformanceEffect.shelf3d,
-    },
-  );
+  static const _items = <({IconData icon, String label})>[
+    (icon: CupertinoIcons.book_fill, label: '首页'),
+    (icon: CupertinoIcons.rectangle_stack_fill, label: '书架'),
+    (icon: CupertinoIcons.person_crop_circle_fill, label: '我的'),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    // Record the dock build time for debug frame diagnostics.
-    // release 下 enabled 恒假，连 Stopwatch 都不创建。
-    if (!FrameStats.enabled) return _buildShell(context);
+    if (!FrameStats.enabled) return _buildDock(context);
     final watch = Stopwatch()..start();
-    final result = _buildShell(context);
+    final result = _buildDock(context);
     FrameStats.mark(
       'dock build ${watch.elapsedMicroseconds ~/ 1000}ms '
       'static=$staticMaterial overVideo=$overVideo',
@@ -53,115 +48,238 @@ class ShellDock extends StatelessWidget {
     return result;
   }
 
-  Widget _buildShell(BuildContext context) {
-    Widget dock = WenkuScope(
-      entrance: false,
-      performance: staticMaterial
-          ? _lightweight
-          : const PerformancePreferences(),
-      child: Builder(builder: _buildDock),
-    );
-    if (overVideo && Theme.of(context).brightness != Brightness.dark) {
-      dock = Theme(
-        data: Theme.of(context).copyWith(brightness: Brightness.dark),
-        child: dock,
-      );
-    }
-    return dock;
-  }
-
   Widget _buildDock(BuildContext context) {
     final media = MediaQuery.of(context);
-    final eink = WenkuTheme.isEinkOf(context);
-    final underlay =
+    final basePalette = AppleBooksPalette.of(context);
+    final isEink = basePalette.eink;
+    final isDark = !isEink && (overVideo || basePalette.dark);
+    final isOled = !isEink && basePalette.oled && isDark;
+    final palette = AppleBooksPalette(isDark, eink: isEink, oled: isOled);
+
+    final reduceMotion =
+        palette.eink || MediaQuery.disableAnimationsOf(context);
+    final useBlur =
         !staticMaterial &&
-        !eink &&
-        !media.highContrast &&
-        PerformanceScope.of(context).edgeBlur;
-    final blur = GlassAppearance.of(context).blur;
-    return SizedBox(
-      height: DockLayout.underlayExtentOf(context),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (underlay)
-            Positioned.fill(
-              child: IgnorePointer(
-                key: const ValueKey('dock-underlay'),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final plateau = DockLayout.bottomPaddingOf(
-                      context,
-                      viewPadding: true,
-                    );
-                    final isDark =
-                        overVideo ||
-                        Theme.of(context).brightness == Brightness.dark;
-                    final edgeColor = isDark
-                        ? Colors.black.withValues(
-                            alpha: DockLayout.edgeShadeOpacity,
-                          )
-                        : Colors.white.withValues(alpha: 0.78);
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        EasyScrollEdge(
-                          blur: blur,
-                          plateau: plateau,
-                          fromBottom: true,
-                          child: const SizedBox.expand(),
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                              colors: [
-                                edgeColor,
-                                edgeColor,
-                                Colors.transparent,
-                              ],
-                              stops: [
-                                0,
-                                (plateau / constraints.maxHeight).clamp(
-                                  0.0,
-                                  1.0,
-                                ),
-                                1,
-                              ],
-                            ),
+        !palette.eink &&
+        !palette.oled &&
+        !media.highContrast;
+
+    final Color fillColor;
+    final BorderSide borderSide;
+    final List<BoxShadow> shadows;
+
+    if (palette.eink) {
+      fillColor = Colors.white;
+      borderSide = const BorderSide(color: Colors.black, width: 1);
+      shadows = const [];
+    } else if (palette.oled || staticMaterial) {
+      fillColor = palette.surface;
+      borderSide = BorderSide(color: palette.separator, width: 0.5);
+      shadows = palette.oled
+          ? const []
+          : const [
+              BoxShadow(
+                color: Color(0x45000000),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ];
+    } else if (palette.dark) {
+      fillColor = const Color(
+        0xFF1C1C1E,
+      ).withValues(alpha: useBlur ? 0.86 : 0.96);
+      borderSide = const BorderSide(color: Color(0x2EFFFFFF), width: 0.5);
+      shadows = const [
+        BoxShadow(
+          color: Color(0x26000000),
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+        BoxShadow(
+          color: Color(0x45000000),
+          blurRadius: 20,
+          offset: Offset(0, 8),
+        ),
+      ];
+    } else {
+      fillColor = Colors.white.withValues(alpha: useBlur ? 0.84 : 0.96);
+      borderSide = const BorderSide(color: Color(0x1F000000), width: 0.5);
+      shadows = const [
+        BoxShadow(
+          color: Color(0x0D000000),
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+        BoxShadow(
+          color: Color(0x18000000),
+          blurRadius: 20,
+          offset: Offset(0, 8),
+        ),
+      ];
+    }
+
+    final indicatorColor = palette.eink
+        ? Colors.black
+        : (palette.dark
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.06));
+    final activeIndex = selectedIndex.clamp(0, _items.length - 1);
+    final alignX = activeIndex - 1.0;
+
+    final pillShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
+    );
+
+    Widget pillBody = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
+          side: borderSide,
+        ),
+      ),
+      child: ColoredBox(
+        color: fillColor,
+        child: SizedBox(
+          height: _dockHeight,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: AnimatedAlign(
+                      alignment: Alignment(alignX, 0),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / _items.length,
+                        heightFactor: 1.0,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: indicatorColor,
+                            shape: pillShape,
                           ),
                         ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                22 + media.padding.left,
-                0,
-                22 + media.padding.right,
-                DockLayout.bottomPaddingOf(context),
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.bottomCenter,
-                child: GlassDock(
-                  key: const ValueKey('liquid-dock'),
-                  selectedIndex: selectedIndex,
-                  reduceMotion: eink,
-                  onSelected: onSelected,
-                  onReselected: onSelected,
-                  items: _items,
-                ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < _items.length; i++)
+                        Expanded(
+                          child: _DockSegment(
+                            icon: _items[i].icon,
+                            label: _items[i].label,
+                            selected: i == activeIndex,
+                            palette: palette,
+                            onTap: () {
+                              AppHaptics.play(context, HapticCue.selection);
+                              onSelected(i);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
+      ),
+    );
+
+    if (useBlur) {
+      pillBody = BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: pillBody,
+      );
+    }
+
+    final bottomMargin = math.max(12.0, media.padding.bottom + 4);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16 + media.padding.left,
+        0,
+        16 + media.padding.right,
+        bottomMargin,
+      ),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _dockMaxWidth),
+          child: DecoratedBox(
+            key: const ValueKey('liquid-dock'),
+            decoration: ShapeDecoration(shape: pillShape, shadows: shadows),
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
+              child: pillBody,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockSegment extends StatelessWidget {
+  const _DockSegment({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final AppleBooksPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected
+        ? (palette.eink ? Colors.white : palette.accent)
+        : palette.secondaryInk;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox.expand(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 22, color: fg),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.15,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

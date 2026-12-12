@@ -228,11 +228,25 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                                       ),
                                     );
                                   }
+                                  final searchFill = eink
+                                      ? Colors.white
+                                      : (palette.dark
+                                            ? palette.secondarySurface
+                                            : palette.surface);
+                                  final searchBorder = eink
+                                      ? const BorderSide(
+                                          color: Colors.black,
+                                          width: 1,
+                                        )
+                                      : BorderSide(
+                                          color: palette.separator,
+                                          width: 0.5,
+                                        );
                                   return Align(
                                     alignment: Alignment.center,
                                     child: ConstrainedBox(
                                       constraints: const BoxConstraints(
-                                        maxWidth: 400,
+                                        maxWidth: 380,
                                       ),
                                       child: SizedBox(
                                         height: 30,
@@ -243,22 +257,26 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                                               _submitSearch(context, v),
                                           textInputAction:
                                               TextInputAction.search,
+                                          textAlignVertical:
+                                              TextAlignVertical.center,
                                           style: TextStyle(
                                             fontSize: 13,
+                                            height: 1.2,
                                             color: palette.ink,
                                           ),
                                           decoration: InputDecoration(
                                             hintText: '搜索书名、作者或作品 ID',
                                             hintStyle: TextStyle(
                                               fontSize: 12.5,
+                                              height: 1.2,
                                               color: palette.secondaryInk,
                                             ),
                                             isDense: true,
                                             filled: true,
-                                            fillColor: palette.secondarySurface,
+                                            fillColor: searchFill,
                                             contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal: 12,
+                                                const EdgeInsets.only(
+                                                  right: 12,
                                                 ),
                                             prefixIcon: Icon(
                                               LucideIcons.search,
@@ -273,30 +291,22 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                                             enabledBorder: OutlineInputBorder(
                                               borderRadius:
                                                   BorderRadius.circular(999),
-                                              borderSide: eink
-                                                  ? const BorderSide(
-                                                      color: Colors.black,
-                                                      width: 1,
-                                                    )
-                                                  : BorderSide.none,
+                                              borderSide: searchBorder,
                                             ),
                                             focusedBorder: OutlineInputBorder(
                                               borderRadius:
                                                   BorderRadius.circular(999),
                                               borderSide: BorderSide(
-                                                color: accent,
-                                                width: eink ? 1.2 : 0.8,
+                                                color: eink
+                                                    ? Colors.black
+                                                    : accent,
+                                                width: eink ? 1.2 : 1.0,
                                               ),
                                             ),
                                             border: OutlineInputBorder(
                                               borderRadius:
                                                   BorderRadius.circular(999),
-                                              borderSide: eink
-                                                  ? const BorderSide(
-                                                      color: Colors.black,
-                                                      width: 1,
-                                                    )
-                                                  : BorderSide.none,
+                                              borderSide: searchBorder,
                                             ),
                                           ),
                                         ),

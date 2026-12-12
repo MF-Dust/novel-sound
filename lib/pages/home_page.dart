@@ -16,6 +16,7 @@ import '../services/shell_visibility.dart';
 import '../services/home_continue_preferences.dart';
 import '../services/home_page_affinity.dart';
 import '../services/library_store.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_archive.dart';
 import '../widgets/home/home_cell_blocks.dart';
 import '../widgets/home/home_cell_renderers.dart';
@@ -372,60 +373,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   children: [
                     if (isWindowsDesktop &&
                         DesktopShellScope.hasFrameOf(context))
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: palette.canvas,
-                          border: Border(
-                            bottom: BorderSide(color: palette.line),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.only(right: gutter),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: HomeTabBar(
-                                  selectedIndex: state.tabIndex,
-                                  onSelect: _selectTab,
-                                  categories: categories,
-                                  showBottomBorder: false,
-                                  horizontalPadding: gutter,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                key: const Key('home_category_button'),
-                                onPressed: _openCategory,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: palette.ink,
-                                  backgroundColor: palette.surface,
-                                  side: BorderSide(color: palette.line),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  minimumSize: const Size(0, 32),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                                icon: Icon(
-                                  LucideIcons.layout_grid,
-                                  size: 15,
-                                  color: palette.ink,
-                                ),
-                                label: const Text(
-                                  '分类',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      _buildDesktopTopBar(
+                        context,
+                        state: state,
+                        categories: categories,
+                        gutter: gutter,
                       )
                     else ...[
                       HomeMasthead(
@@ -464,6 +416,107 @@ class _HomePageState extends ConsumerState<HomePage> {
               },
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopTopBar(
+    BuildContext context, {
+    required HomeState state,
+    required List<HomeCategory> categories,
+    required double gutter,
+  }) {
+    final palette = AppleBooksPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.canvas,
+        border: Border(
+          bottom: BorderSide(
+            color: palette.separator,
+            width: palette.eink ? 1 : 0.5,
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '首页',
+                style: TextStyle(
+                  fontSize: 22,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                  color: palette.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: HomeTabBar(
+                selectedIndex: state.tabIndex,
+                onSelect: _selectTab,
+                categories: categories,
+                showBottomBorder: false,
+                horizontalPadding: 0,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: palette.eink ? Colors.white : palette.secondarySurface,
+                  shape: AppleBooksShape.superellipse(
+                    AppleBooksShape.pillRadius,
+                    side: BorderSide(
+                      color: palette.eink ? Colors.black : palette.separator,
+                      width: palette.eink ? 1 : 0.5,
+                    ),
+                  ),
+                ),
+                child: HomePressable(
+                  key: const Key('home_category_button'),
+                  onTap: _openCategory,
+                  borderRadius: BorderRadius.circular(
+                    AppleBooksShape.pillRadius,
+                  ),
+                  semanticLabel: '分类',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.layout_grid,
+                          size: 14,
+                          color: palette.ink,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '分类',
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                            color: palette.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

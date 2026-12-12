@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/media_item.dart';
 import '../models/shelf_identity.dart';
 import '../models/shuqi_book.dart';
+import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/library_store.dart';
@@ -15,8 +16,10 @@ import '../services/reader_bookmark_store.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
 import '../services/shuqi_reader_source.dart';
+import '../widgets/apple_books/apple_books_design.dart';
+import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
-import '../widgets/settings/settings_archive_page.dart';
+import '../widgets/responsive_layout.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
@@ -52,11 +55,7 @@ class _NoteEntry {
 
 /// 跨书籍查看与管理本地保存的阅读书签和划线笔记。
 class MyNotesPage extends StatefulWidget {
-  const MyNotesPage({
-    super.key,
-    this.bookmarkStore,
-    this.underlineStore,
-  });
+  const MyNotesPage({super.key, this.bookmarkStore, this.underlineStore});
 
   final ReaderBookmarkStore? bookmarkStore;
   final ReaderUnderlineStore? underlineStore;
@@ -277,52 +276,111 @@ class _MyNotesPageState extends State<MyNotesPage> {
     );
   }
 
+  EdgeInsets _listPadding(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final gutter = responsiveArchiveGutter(media.size.width);
+    return EdgeInsets.fromLTRB(
+      media.padding.left + gutter,
+      12,
+      media.padding.right + gutter,
+      media.padding.bottom + 32,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurfaceVariant;
+    final palette = AppleBooksPalette.of(context);
+    final hairline = palette.eink ? 1.0 : 0.5;
+    final canPop = Navigator.of(context).canPop();
     final bookmarkCount = _notes.where((n) => n.isBookmark).length;
     final underlineCount = _notes.length - bookmarkCount;
     final filtered = _filteredNotes;
 
     Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(child: CircularProgressIndicator(color: palette.accent));
     } else if (_error != null) {
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error!, style: TextStyle(color: muted)),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: _reload, child: const Text('重试')),
-            ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: AppleBooksGroupedCard(
+              radius: AppleBooksShape.cardRadius,
+              showDividers: false,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: palette.secondaryInk,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _reload,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.ctaFill,
+                          foregroundColor: palette.ctaOnFill,
+                          elevation: 0,
+                          minimumSize: const Size(104, 42),
+                          shape: AppleBooksShape.superellipse(
+                            AppleBooksShape.pillRadius,
+                          ),
+                        ),
+                        child: const AppText(
+                          '重试',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
     } else {
+      final fieldSide = BorderSide(color: palette.separator, width: hairline);
       body = Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
             key: const ValueKey('my-notes-list'),
-            padding: featurePadding(context),
+            padding: _listPadding(context),
             children: [
               TextField(
                 key: const ValueKey('my-notes-search'),
                 controller: _searchController,
+                style: TextStyle(fontSize: 14.5, color: palette.ink),
                 decoration: InputDecoration(
                   hintText: '搜索书名、章节或摘录内容',
-                  prefixIcon: const Icon(LucideIcons.search, size: 18),
+                  hintStyle: TextStyle(
+                    fontSize: 14,
+                    color: palette.tertiaryInk,
+                  ),
+                  prefixIcon: Icon(
+                    LucideIcons.search,
+                    size: 17,
+                    color: palette.secondaryInk,
+                  ),
                   suffixIcon: _query.isEmpty
                       ? null
                       : IconButton(
                           tooltip: '清空搜索',
-                          icon: const Icon(LucideIcons.x, size: 16),
+                          icon: Icon(
+                            LucideIcons.x,
+                            size: 16,
+                            color: palette.secondaryInk,
+                          ),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _query = '');
@@ -330,10 +388,25 @@ class _MyNotesPageState extends State<MyNotesPage> {
                         ),
                   isDense: true,
                   filled: true,
-                  fillColor: scheme.surface,
+                  fillColor: palette.surface,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: palette.line),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: fieldSide,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: fieldSide,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: palette.eink ? Colors.black : palette.accent,
+                      width: palette.eink ? 1.2 : 1.0,
+                    ),
                   ),
                 ),
                 onChanged: (value) => setState(() => _query = value),
@@ -345,73 +418,180 @@ class _MyNotesPageState extends State<MyNotesPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final filter in _NotesFilter.values)
-                    ChoiceChip(
+                    _NotesFilterPill(
                       key: ValueKey('my-notes-filter-${filter.name}'),
-                      label: Text(filter.label),
+                      label: filter.label,
                       selected: _filter == filter,
-                      onSelected: (_) => setState(() => _filter = filter),
+                      onTap: () => setState(() => _filter = filter),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                '共 ${_notes.length} 条 · 书签 $bookmarkCount · 划线 $underlineCount',
-                style: TextStyle(fontSize: 12, color: muted),
+              const SizedBox(height: 18),
+              AppleBooksSectionHeader(
+                title: '阅读笔记',
+                subtitle:
+                    '共 ${_notes.length} 条 · 书签 $bookmarkCount · 划线 $underlineCount',
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               if (filtered.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 48),
-                  child: Column(
-                    children: [
-                      Icon(LucideIcons.bookmark, size: 36, color: muted),
-                      const SizedBox(height: 12),
-                      Text(
-                        _notes.isEmpty ? '还没有书签或划线' : '没有匹配的记录',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurface,
-                        ),
+                AppleBooksGroupedCard(
+                  radius: AppleBooksShape.cardRadius,
+                  showDividers: false,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 36,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _notes.isEmpty
-                            ? '阅读小说时添加的书签与段落/选文划线会统一汇集在这里。'
-                            : '试试更换筛选条件或搜索关键词。',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12.5, color: muted),
+                      child: Column(
+                        children: [
+                          Icon(
+                            LucideIcons.bookmark,
+                            size: 34,
+                            color: palette.secondaryInk,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _notes.isEmpty ? '还没有书签或划线' : '没有匹配的记录',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                              color: palette.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _notes.isEmpty
+                                ? '阅读小说时添加的书签与段落/选文划线会统一汇集在这里。'
+                                : '试试更换筛选条件或搜索关键词。',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.5,
+                              color: palette.secondaryInk,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 )
               else
-                for (var i = 0; i < filtered.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  _NoteCard(
-                    note: filtered[i],
-                    bookTitle: _bookItemFor(filtered[i].bookId).title,
-                    onOpen: () => _openBook(filtered[i]),
-                    onCopy: () => _copy(filtered[i]),
-                    onDelete: () => _delete(filtered[i]),
-                  ),
-                ],
+                AppleBooksGroupedCard(
+                  radius: AppleBooksShape.cardRadius,
+                  dividerIndent: 16,
+                  children: [
+                    for (final note in filtered)
+                      _NoteRow(
+                        note: note,
+                        bookTitle: _bookItemFor(note.bookId).title,
+                        onOpen: () => _openBook(note),
+                        onCopy: () => _copy(note),
+                        onDelete: () => _delete(note),
+                      ),
+                  ],
+                ),
             ],
           ),
         ),
       );
     }
 
-    return SettingsArchivePage(
-      title: '书签与划线',
-      code: 'PERSONAL / NOTES',
-      child: body,
+    return Scaffold(
+      backgroundColor: palette.groupedCanvas,
+      appBar: AppBar(
+        backgroundColor: palette.groupedCanvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        leadingWidth: 56,
+        leading: canPop
+            ? const Padding(
+                padding: EdgeInsets.only(left: 10),
+                child: Center(child: HomeBackButton()),
+              )
+            : null,
+        title: AppText(
+          '书签与划线',
+          style: TextStyle(
+            color: palette.ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(hairline),
+          child: Divider(
+            height: hairline,
+            thickness: hairline,
+            color: palette.separator,
+          ),
+        ),
+      ),
+      body: body,
     );
   }
 }
 
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({
+class _NotesFilterPill extends StatelessWidget {
+  const _NotesFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final background = selected ? palette.ctaFill : palette.surface;
+    final foreground = selected ? palette.ctaOnFill : palette.ink;
+    final side = selected
+        ? BorderSide.none
+        : BorderSide(color: palette.separator, width: palette.eink ? 1.0 : 0.5);
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      onTap: onTap,
+      child: HomePressable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: background,
+            shape: AppleBooksShape.superellipse(
+              AppleBooksShape.pillRadius,
+              side: side,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: foreground,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoteRow extends StatelessWidget {
+  const _NoteRow({
     required this.note,
     required this.bookTitle,
     required this.onOpen,
@@ -427,121 +607,151 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final ink = scheme.onSurface;
-    final muted = scheme.onSurfaceVariant;
+    final palette = AppleBooksPalette.of(context);
     final date = _formatTimestamp(note.createdAt);
+    final deleteColor = palette.eink ? Colors.black : AppTheme.deleteRed;
 
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                bookTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: ink,
-                ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onOpen,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: palette.eink
+            ? Colors.transparent
+            : palette.ink.withValues(alpha: 0.04),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 15, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      bookTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: palette.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: palette.eink
+                          ? Colors.white
+                          : palette.accent.withValues(alpha: 0.12),
+                      shape: AppleBooksShape.superellipse(
+                        AppleBooksShape.pillRadius,
+                        side: palette.eink
+                            ? const BorderSide(color: Colors.black, width: 1)
+                            : BorderSide.none,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        note.typeLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: palette.eink
+                              ? Colors.black
+                              : palette.accentText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 8),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.eink
-                    ? Colors.transparent
-                    : scheme.primaryContainer,
-                border: palette.eink
-                    ? Border.all(color: Colors.black, width: 0.7)
-                    : null,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                child: Text(
-                  note.typeLabel,
+              if (note.chapterTitle.isNotEmpty || date.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    if (note.chapterTitle.isNotEmpty) note.chapterTitle,
+                    if (date.isNotEmpty) date,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: palette.eink
-                        ? Colors.black
-                        : scheme.onPrimaryContainer,
+                    fontSize: 12,
+                    color: palette.secondaryInk,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.only(left: 10),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: palette.eink ? Colors.black : palette.accentText,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  note.text,
+                  maxLines: 6,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.55,
+                    color: palette.ink,
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-        if (note.chapterTitle.isNotEmpty || date.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            [
-              if (note.chapterTitle.isNotEmpty) note.chapterTitle,
-              if (date.isNotEmpty) date,
-            ].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: muted),
-          ),
-        ],
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.only(left: 10),
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: palette.eink ? Colors.black : palette.accentText,
-                width: 2,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: onOpen,
+                    icon: const Icon(LucideIcons.book_open, size: 14),
+                    label: const Text('打开书籍'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.accentText,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onCopy,
+                    icon: const Icon(LucideIcons.copy, size: 14),
+                    label: const Text('复制'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.secondaryInk,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: '删除笔记',
+                    onPressed: onDelete,
+                    icon: Icon(LucideIcons.trash, size: 16, color: deleteColor),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ),
-            ),
-          ),
-          child: Text(
-            note.text,
-            maxLines: 6,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13.5, height: 1.55, color: ink),
+            ],
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            TextButton.icon(
-              onPressed: onOpen,
-              icon: const Icon(LucideIcons.book_open, size: 14),
-              label: const Text('打开书籍'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: onCopy,
-              icon: const Icon(LucideIcons.copy, size: 14),
-              label: const Text('复制'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              ),
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: '删除笔记',
-              onPressed: onDelete,
-              icon: Icon(LucideIcons.trash, size: 16, color: muted),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-        ),
-      ],
+      ),
     );
-
-    return ContentPanel(onTap: onOpen, child: content);
   }
 
   static String _formatTimestamp(int millis) {

@@ -1,69 +1,382 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/audio_page_theme.dart';
 import '../../services/audio_time_format.dart';
 import '../../services/playback_format.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_design.dart';
+
+export 'audio_cover_card.dart';
+
+/// Sleek Apple Books sliding pill segment for switching between 智能朗读 and 真人讲书.
+class AudioSegmentedModeSwitch extends StatelessWidget {
+  final bool realSelected;
+  final VoidCallback? onSelectTts;
+  final VoidCallback? onSelectNarrator;
+
+  const AudioSegmentedModeSwitch({
+    super.key,
+    required this.realSelected,
+    required this.onSelectTts,
+    required this.onSelectNarrator,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final reduceMotion = eink || MediaQuery.disableAnimationsOf(context);
+    final trackBorder = eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : BorderSide(color: palette.separator, width: 0.5);
+    final pillBorder = eink
+        ? BorderSide.none
+        : BorderSide(color: palette.separator, width: 0.5);
+
+    return Center(
+      child: SizedBox(
+        width: 184,
+        height: 34,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: eink ? Colors.white : palette.secondarySurface,
+            shape: AppleBooksShape.superellipse(
+              AppleBooksShape.pillRadius,
+              side: trackBorder,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedAlign(
+                    alignment: realSelected
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.5,
+                      heightFactor: 1.0,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: eink ? Colors.black : palette.surface,
+                          shape: AppleBooksShape.superellipse(
+                            AppleBooksShape.pillRadius,
+                            side: pillBorder,
+                          ),
+                          shadows: eink || palette.dark
+                              ? null
+                              : const [
+                                  BoxShadow(
+                                    color: Color(0x14000000),
+                                    offset: Offset(0, 1),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _segmentTab(
+                        key: const Key('audio_mode_tts'),
+                        label: '智能朗读',
+                        selected: !realSelected,
+                        eink: eink,
+                        palette: palette,
+                        onTap: onSelectTts,
+                      ),
+                    ),
+                    Expanded(
+                      child: _segmentTab(
+                        key: const Key('audio_mode_narrator'),
+                        label: '真人讲书',
+                        selected: realSelected,
+                        eink: eink,
+                        palette: palette,
+                        onTap: onSelectNarrator,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _segmentTab({
+    required Key key,
+    required String label,
+    required bool selected,
+    required bool eink,
+    required AppleBooksPalette palette,
+    required VoidCallback? onTap,
+  }) {
+    final Color labelColor;
+    if (eink) {
+      labelColor = selected ? Colors.white : Colors.black;
+    } else if (selected) {
+      labelColor = palette.ink;
+    } else if (onTap == null) {
+      labelColor = palette.tertiaryInk.withValues(alpha: 0.5);
+    } else {
+      labelColor = palette.secondaryInk;
+    }
+
+    return Semantics(
+      label: label,
+      selected: selected,
+      enabled: onTap != null,
+      button: true,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: IgnorePointer(
+        ignoring: onTap == null,
+        child: HomePressable(
+          key: key,
+          onTap: onTap ?? () {},
+          borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: labelColor,
+                  fontSize: 13,
+                  height: 1.2,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Apple Books surface pill container for switching voice / narrator.
+class AudioVoiceCardRow extends StatelessWidget {
+  final String modeLabel;
+  final String voiceLabel;
+  final VoidCallback? onTap;
+
+  const AudioVoiceCardRow({
+    super.key,
+    required this.modeLabel,
+    required this.voiceLabel,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final borderSide = eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : BorderSide(color: palette.separator, width: 0.5);
+
+    return Semantics(
+      label: '选择音色',
+      enabled: onTap != null,
+      button: true,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: HomePressable(
+        key: const Key('audio-voice'),
+        semanticLabel: '选择音色',
+        onTap: onTap ?? () {},
+        borderRadius: BorderRadius.circular(14),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: eink ? Colors.white : palette.secondarySurface,
+            shape: AppleBooksShape.superellipse(14, side: borderSide),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.waveform,
+                    size: 16,
+                    color: eink ? Colors.black : palette.accentText,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    modeLabel,
+                    style: TextStyle(
+                      color: eink ? Colors.black : palette.accentText,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      voiceLabel.isEmpty ? '暂无可选音色' : voiceLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: voiceLabel.isEmpty
+                            ? palette.secondaryInk
+                            : palette.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '声音',
+                    style: TextStyle(
+                      color: palette.secondaryInk,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 14,
+                    color: palette.tertiaryInk,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class AudioIconRow extends StatelessWidget {
   final List<AudioIconAction> actions;
 
-  /// 真人讲书模式（样稿 `.acts`）：图标与文字间距 6dp，条目本身不再留
-  /// 上下空白，整个操作行的 `8/8/8/0` 外边距由页面给出。
+  /// 真人讲书模式（样稿 `.acts`）：紧凑排布图标与文字，保持高辨识度的表面容器。
   final bool real;
 
   const AudioIconRow({super.key, required this.actions, this.real = false});
 
   @override
   Widget build(BuildContext context) {
-    final theme = AudioPageThemeScope.of(context);
+    final palette = AppleBooksPalette.of(context);
+    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+
     return Row(
       children: [
-        for (final action in actions)
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
           Expanded(
-            child: HomePressable(
-              key: ValueKey(action.key),
-              semanticLabel: action.semanticLabel ?? action.label,
-              onTap: action.onTap ?? () {},
-              onLongPress: action.onLongPress,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: real ? 0 : 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(action.icon, size: 24, color: theme.ink),
-                    SizedBox(height: real ? 6 : 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            action.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: action.active ? theme.accent : theme.muted,
-                              fontSize: 12,
-                              height: 1.25,
-                            ),
-                          ),
-                        ),
-                        if (action.badgeIcon case final badge?) ...[
-                          const SizedBox(width: 3),
-                          Icon(badge, size: 12, color: theme.accent),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+            child: _actionTile(
+              action: actions[i],
+              palette: palette,
+              eink: eink,
             ),
           ),
+        ],
       ],
+    );
+  }
+
+  Widget _actionTile({
+    required AudioIconAction action,
+    required AppleBooksPalette palette,
+    required bool eink,
+  }) {
+    final active = action.active;
+    final Color fill;
+    final BorderSide side;
+    final Color iconColor;
+    final Color textColor;
+
+    if (eink) {
+      fill = active ? Colors.black : Colors.white;
+      side = const BorderSide(color: Colors.black, width: 1);
+      iconColor = active ? Colors.white : Colors.black;
+      textColor = active ? Colors.white : Colors.black;
+    } else if (active) {
+      fill = palette.accent.withValues(alpha: 0.14);
+      side = BorderSide(
+        color: palette.accent.withValues(alpha: 0.35),
+        width: 0.5,
+      );
+      iconColor = palette.accentText;
+      textColor = palette.accentText;
+    } else {
+      fill = palette.secondarySurface;
+      side = BorderSide(color: palette.separator, width: 0.5);
+      iconColor = palette.ink;
+      textColor = palette.secondaryInk;
+    }
+
+    return HomePressable(
+      key: ValueKey(action.key),
+      semanticLabel: action.semanticLabel ?? action.label,
+      onTap: action.onTap ?? () {},
+      onLongPress: action.onLongPress,
+      borderRadius: BorderRadius.circular(14),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: fill,
+          shape: AppleBooksShape.superellipse(14, side: side),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 3, vertical: real ? 9 : 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(action.icon, size: 20, color: iconColor),
+              const SizedBox(height: 5),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      action.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 11.5,
+                        height: 1.2,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  if (action.badgeIcon case final badge?) ...[
+                    const SizedBox(width: 2),
+                    Icon(
+                      badge,
+                      size: 11,
+                      color: eink ? iconColor : palette.accentText,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -96,15 +409,14 @@ class AudioIconAction {
 
 /// `layout/bjg.xml` + `AudioLabelSeekBar`：`-15 s` / 轨道 / 时间药丸 / `+15 s`。
 ///
-/// 官方在轨道的播放头位置挂一枚深色药丸显示 `08:01/11:40`（截图 2.jpg），
-
+/// 官方在轨道的播放头位置挂一枚深色药丸显示 `08:01/11:40`（截图 2.jpg）。
 class AudioTimeSeekRow extends StatelessWidget {
   /// 真人讲书模式的行高（样稿 `.seek { height: 44px }`）。
   static const realHeight = 44.0;
 
-  /// 真人模式时间药丸：高 18dp、圆角 4dp、10.5sp、左右 6dp 内边距。
+  /// 真人模式时间药丸：高 18dp、圆角 6dp、10.5sp、左右 6dp 内边距。
   static const realPillHeight = 18.0;
-  static const realPillRadius = 4.0;
+  static const realPillRadius = 6.0;
   static const realPillFontSize = 10.5;
   static const realPillPadding = 6.0;
 
@@ -118,7 +430,7 @@ class AudioTimeSeekRow extends StatelessWidget {
   final VoidCallback? onForward15;
 
   /// 真人讲书模式（样稿 `.seek`）：44dp 行高、12sp ink 跳转文字、2dp 轨道、
-  /// 18dp accent 药丸，药丸按播放头居中后再夹在轨道两端。
+  /// 18dp 药丸，药丸按播放头居中后再夹在轨道两端。
   final bool real;
 
   const AudioTimeSeekRow({
@@ -137,6 +449,8 @@ class AudioTimeSeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
+    final palette = AppleBooksPalette.of(context);
+    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
     final maximum = duration.inMilliseconds.toDouble();
     final value = (preview ?? position.inMilliseconds.toDouble()).clamp(
       0.0,
@@ -145,9 +459,31 @@ class AudioTimeSeekRow extends StatelessWidget {
     final active = enabled && maximum > 0;
     final row = Row(
       children: [
-        _SkipLabel(text: '-15 s', onTap: onBack15, theme: theme, real: real),
-        Expanded(child: _buildTrack(context, theme, value, maximum, active)),
-        _SkipLabel(text: '+15 s', onTap: onForward15, theme: theme, real: real),
+        _SkipLabel(
+          text: '-15 s',
+          onTap: onBack15,
+          theme: theme,
+          palette: palette,
+          real: real,
+        ),
+        Expanded(
+          child: _buildTrack(
+            context,
+            theme,
+            palette,
+            eink,
+            value,
+            maximum,
+            active,
+          ),
+        ),
+        _SkipLabel(
+          text: '+15 s',
+          onTap: onForward15,
+          theme: theme,
+          palette: palette,
+          real: real,
+        ),
       ],
     );
     return real ? SizedBox(height: realHeight, child: row) : row;
@@ -156,6 +492,8 @@ class AudioTimeSeekRow extends StatelessWidget {
   Widget _buildTrack(
     BuildContext context,
     AudioPageTheme theme,
+    AppleBooksPalette palette,
+    bool eink,
     double value,
     double maximum,
     bool active,
@@ -171,9 +509,9 @@ class AudioTimeSeekRow extends StatelessWidget {
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: real ? 2 : 2.5,
-                activeTrackColor: theme.accent,
-                inactiveTrackColor: theme.line,
-                thumbColor: theme.accent,
+                activeTrackColor: eink ? Colors.black : theme.accent,
+                inactiveTrackColor: eink ? Colors.black26 : theme.line,
+                thumbColor: eink ? Colors.black : theme.accent,
                 // 官方把播放头画成药丸，滑块本身不可见。
                 thumbShape: const RoundSliderThumbShape(
                   enabledThumbRadius: 0,
@@ -197,10 +535,10 @@ class AudioTimeSeekRow extends StatelessWidget {
             ),
             // 药丸压在滑轨上、跟着进度走。IgnorePointer 保证拖拽仍然落在 Slider。
             if (real)
-              _realPill(context, theme, ratio, width, value)
+              _realPill(context, palette, eink, ratio, width, value)
             else
               IgnorePointer(
-                child: _legacyPill(theme, ratio, width, value, maximum),
+                child: _legacyPill(palette, eink, ratio, width, value, maximum),
               ),
           ],
         );
@@ -211,7 +549,8 @@ class AudioTimeSeekRow extends StatelessWidget {
   /// 样稿：药丸中心对准播放头，左右两侧再夹回轨道内。
   Widget _realPill(
     BuildContext context,
-    AudioPageTheme theme,
+    AppleBooksPalette palette,
+    bool eink,
     double ratio,
     double width,
     double value,
@@ -228,14 +567,15 @@ class AudioTimeSeekRow extends StatelessWidget {
       left: left,
       top: (realHeight - realPillHeight) / 2,
       child: IgnorePointer(
-        child: _TimePill(text: text, theme: theme, real: true),
+        child: _TimePill(text: text, palette: palette, eink: eink, real: true),
       ),
     );
   }
 
   /// 智能朗读沿用旧行为：药丸宽度按轨道 40% 取档、两端按比例对齐。
   Widget _legacyPill(
-    AudioPageTheme theme,
+    AppleBooksPalette palette,
+    bool eink,
     double ratio,
     double width,
     double value,
@@ -252,7 +592,8 @@ class AudioTimeSeekRow extends StatelessWidget {
         child: Center(
           child: _TimePill(
             text: '${_time(value)}/${_time(maximum.toInt().toDouble())}',
-            theme: theme,
+            palette: palette,
+            eink: eink,
           ),
         ),
       ),
@@ -284,12 +625,14 @@ class _SkipLabel extends StatelessWidget {
   final String text;
   final VoidCallback? onTap;
   final AudioPageTheme theme;
+  final AppleBooksPalette palette;
   final bool real;
 
   const _SkipLabel({
     required this.text,
     this.onTap,
     required this.theme,
+    required this.palette,
     this.real = false,
   });
 
@@ -300,15 +643,16 @@ class _SkipLabel extends StatelessWidget {
       onTap: onTap ?? () {},
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: real ? 0 : 8, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: real ? 4 : 8, vertical: 10),
         child: Text(
           text,
           style: TextStyle(
             color: onTap == null
-                ? theme.line
-                : (real ? theme.ink : theme.muted),
+                ? palette.tertiaryInk.withValues(alpha: 0.45)
+                : (real ? theme.ink : palette.secondaryInk),
             fontSize: real ? 12 : 14,
             fontWeight: FontWeight.w500,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),
@@ -319,19 +663,26 @@ class _SkipLabel extends StatelessWidget {
 class _TimePill extends StatelessWidget {
   static const realTextStyle = TextStyle(
     fontSize: AudioTimeSeekRow.realPillFontSize,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     height: 1,
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
   final String text;
-  final AudioPageTheme theme;
+  final AppleBooksPalette palette;
+  final bool eink;
   final bool real;
 
-  const _TimePill({required this.text, required this.theme, this.real = false});
+  const _TimePill({
+    required this.text,
+    required this.palette,
+    required this.eink,
+    this.real = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final radius = real ? AudioTimeSeekRow.realPillRadius : 8.0;
     return Container(
       key: const Key('audio-time-pill'),
       height: real ? AudioTimeSeekRow.realPillHeight : null,
@@ -341,22 +692,23 @@ class _TimePill extends StatelessWidget {
               horizontal: AudioTimeSeekRow.realPillPadding,
             )
           : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: real ? theme.accent : theme.ink,
-        borderRadius: BorderRadius.circular(
-          real ? AudioTimeSeekRow.realPillRadius : 7,
-        ),
+      decoration: ShapeDecoration(
+        color: eink ? Colors.black : palette.ctaFill,
+        shape: AppleBooksShape.superellipse(radius),
       ),
       child: Text(
         text,
         maxLines: 1,
         style: real
-            ? realTextStyle.copyWith(color: theme.canvas)
+            ? realTextStyle.copyWith(
+                color: eink ? Colors.white : palette.ctaOnFill,
+              )
             : TextStyle(
-                color: theme.canvas,
+                color: eink ? Colors.white : palette.ctaOnFill,
                 fontSize: 13,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 height: 1.2,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
       ),
     );
@@ -364,18 +716,11 @@ class _TimePill extends StatelessWidget {
 }
 
 /// `layout/bin.xml`：目录 / 上一章 / 播放(60dp) / 下一章 / 定时。
-///
-/// 第 5 个槽位在官方是**悬浮的橙色圆钮**（截图 2.jpg 右侧，带一个 ×），不是
-
 class AudioTransportRow extends StatelessWidget {
-  /// 真人模式（样稿 `.trans`）：两侧槽位 48dp、换章图标 26dp、
-  /// 播放键图标 34dp（外圈仍是 60dp 点击区）、播放键与换章间距 40dp。
   static const realSideWidth = 48.0;
   static const realChapterIconSize = 26.0;
   static const realPlayIconSize = 34.0;
   static const realMidGap = 40.0;
-
-  /// 真人模式的固定宽度：两侧 48 + 换章 26×2 + 播放 60 = 208dp。
   static const realFixedWidth = 208.0;
 
   final VoidCallback? onCatalog;
@@ -387,11 +732,7 @@ class AudioTransportRow extends StatelessWidget {
   final bool loading;
   final bool ready;
   final String? sleepLabel;
-
-  /// 真人讲书模式使用样稿的 48/26/34/40dp 版式；智能朗读保持原布局。
   final bool real;
-
-  /// 展开态只留图标，隐藏「目录」「定时」文字（样稿 `.trans.bare`）。
   final bool bare;
 
   const AudioTransportRow({
@@ -412,12 +753,15 @@ class AudioTransportRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
+    final palette = AppleBooksPalette.of(context);
+    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final gap = _middleGap(constraints.maxWidth);
         final sideWidth = real ? realSideWidth : 56.0;
         final labelGap = real ? 4.0 : 2.0;
-        final labelColor = real ? theme.ink : theme.muted;
+        final labelColor = real ? theme.ink : palette.secondaryInk;
         return Row(
           children: [
             _LabeledIcon(
@@ -425,6 +769,8 @@ class AudioTransportRow extends StatelessWidget {
               label: '目录',
               onTap: onCatalog,
               theme: theme,
+              palette: palette,
+              eink: eink,
               width: sideWidth,
               gap: labelGap,
               labelColor: labelColor,
@@ -432,7 +778,7 @@ class AudioTransportRow extends StatelessWidget {
             ),
             const Spacer(),
             _BareIcon(
-              icon: LucideIcons.skip_back,
+              icon: CupertinoIcons.backward_end_fill,
               tooltip: '上一章',
               onTap: onPrevious,
               theme: theme,
@@ -440,10 +786,10 @@ class AudioTransportRow extends StatelessWidget {
               tight: real,
             ),
             SizedBox(width: gap),
-            _playButton(theme),
+            _playButton(palette, eink),
             SizedBox(width: gap),
             _BareIcon(
-              icon: LucideIcons.skip_forward,
+              icon: CupertinoIcons.forward_end_fill,
               tooltip: '下一章',
               onTap: onNext,
               theme: theme,
@@ -451,14 +797,14 @@ class AudioTransportRow extends StatelessWidget {
               tight: real,
             ),
             const Spacer(),
-            // 官方 `bin.xml` 的 `i58`：与左侧「目录」(`axr`) 同构的
-            // 24dp 图标 + 12sp 文字。截图里那颗橙色圆钮是广告浮层，不是定时。
             _LabeledIcon(
               key: const Key('audio_sleep'),
-              icon: LucideIcons.timer,
+              icon: CupertinoIcons.timer,
               label: sleepLabel ?? '定时',
               onTap: onSleepTimer,
               theme: theme,
+              palette: palette,
+              eink: eink,
               active: sleepLabel != null,
               width: sideWidth,
               gap: labelGap,
@@ -480,34 +826,72 @@ class AudioTransportRow extends StatelessWidget {
     return ((width - 252) / 3).clamp(8.0, 40.0);
   }
 
-  Widget _playButton(AudioPageTheme theme) => Semantics(
-    button: true,
-    child: SizedBox(
-      key: const Key('audio_play'),
-      width: 60,
-      height: 60,
-      child: IconButton(
-        tooltip: playing ? '暂停' : '播放',
-        onPressed: ready ? onPlayPause : null,
-        padding: EdgeInsets.zero,
-        iconSize: real ? realPlayIconSize : 40,
-        style: IconButton.styleFrom(
-          foregroundColor: theme.ink,
-          disabledForegroundColor: theme.muted.withValues(alpha: 0.5),
+  Widget _playButton(AppleBooksPalette palette, bool eink) {
+    final fill = eink
+        ? (ready ? Colors.black : Colors.white)
+        : (ready ? palette.ctaFill : palette.secondarySurface);
+    final fg = eink
+        ? (ready ? Colors.white : Colors.black)
+        : (ready ? palette.ctaOnFill : palette.tertiaryInk);
+
+    return Semantics(
+      button: true,
+      child: SizedBox(
+        key: const Key('audio_play'),
+        width: 60,
+        height: 60,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: fill,
+            shape: CircleBorder(
+              side: eink
+                  ? const BorderSide(color: Colors.black, width: 1)
+                  : ready
+                  ? BorderSide.none
+                  : BorderSide(color: palette.separator, width: 0.5),
+            ),
+            shadows: eink || !ready || palette.dark
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Color(0x26000000),
+                      offset: Offset(0, 4),
+                      blurRadius: 12,
+                    ),
+                  ],
+          ),
+          child: IconButton(
+            tooltip: playing ? '暂停' : '播放',
+            onPressed: ready ? onPlayPause : null,
+            padding: EdgeInsets.zero,
+            iconSize: 26,
+            style: IconButton.styleFrom(
+              foregroundColor: fg,
+              disabledForegroundColor: fg,
+              shape: const CircleBorder(),
+            ),
+            icon: loading && !playing
+                ? SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: fg,
+                    ),
+                  )
+                : Padding(
+                    padding: EdgeInsets.only(left: playing ? 0 : 2),
+                    child: Icon(
+                      playing
+                          ? CupertinoIcons.pause_fill
+                          : CupertinoIcons.play_fill,
+                    ),
+                  ),
+          ),
         ),
-        icon: loading && !playing
-            ? SizedBox(
-                width: 26,
-                height: 26,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: theme.accent,
-                ),
-              )
-            : Icon(playing ? LucideIcons.pause : LucideIcons.play),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _BareIcon extends StatelessWidget {
@@ -569,20 +953,12 @@ class _LabeledIcon extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final AudioPageTheme theme;
-
-  /// 激活态（例如定时已开启）用强调色。
+  final AppleBooksPalette palette;
+  final bool eink;
   final bool active;
-
-  /// 槽位宽度。智能朗读 56dp；真人模式按官方 `bin.xml` 的 minWidth 取 48dp。
   final double width;
-
-  /// 图标与文字的间距。智能朗读 2dp；真人模式 4dp。
   final double gap;
-
-  /// 文字颜色。为空时用主题次级色（智能朗读的原行为）。
   final Color? labelColor;
-
-  /// 展开态的裸模式隐藏文字，只留图标。
   final bool showLabel;
 
   const _LabeledIcon({
@@ -591,6 +967,8 @@ class _LabeledIcon extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.theme,
+    required this.palette,
+    required this.eink,
     this.active = false,
     this.width = 56,
     this.gap = 2,
@@ -600,8 +978,7 @@ class _LabeledIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 保留 tooltip：官方是 `bin.xml` 里图标 + 12sp 文案的组合，而我们仓库
-    // 一直有「按 tooltip 找目录键」的测试/无障碍契约。
+    final activeColor = eink ? Colors.black : palette.accentText;
     return Tooltip(
       message: label,
       child: HomePressable(
@@ -609,14 +986,11 @@ class _LabeledIcon extends StatelessWidget {
         onTap: onTap ?? () {},
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
-          // 官方 minWidth 48dp。智能朗读保持 56：`AudioTransportRow` 的 gap
-          // 公式把 252(=56+40+60+40+56) 当固定宽度算，改成 64 会在 320dp
-          // 窄屏溢出 6.7px。「剩余本章」四个汉字 12sp 约 48dp，装得下。
           width: width,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 24, color: active ? theme.accent : theme.ink),
+              Icon(icon, size: 23, color: active ? activeColor : theme.ink),
               if (showLabel) ...[
                 SizedBox(height: gap),
                 Text(
@@ -625,9 +999,12 @@ class _LabeledIcon extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: active ? theme.accent : (labelColor ?? theme.muted),
+                    color: active
+                        ? activeColor
+                        : (labelColor ?? palette.secondaryInk),
                     fontSize: 12,
                     height: 1.2,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ],
