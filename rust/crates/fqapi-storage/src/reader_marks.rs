@@ -265,11 +265,9 @@ impl EncryptedStore {
         record.validate()?;
         let storage_key = record.storage_key();
         let payload = serde_json::to_vec(record).map_err(|e| format!("序列化划线记录失败：{e}"))?;
-        let blob = self.cipher_ref().encrypt(
-            TableId::ReaderUnderlines.name(),
-            &storage_key,
-            &payload,
-        )?;
+        let blob =
+            self.cipher_ref()
+                .encrypt(TableId::ReaderUnderlines.name(), &storage_key, &payload)?;
 
         let _gate = self
             .underline_write_gate
@@ -462,11 +460,9 @@ impl EncryptedStore {
         record.validate()?;
         let storage_key = record.storage_key();
         let payload = serde_json::to_vec(record).map_err(|e| format!("序列化书签记录失败：{e}"))?;
-        let blob = self.cipher_ref().encrypt(
-            TableId::ReaderBookmarks.name(),
-            &storage_key,
-            &payload,
-        )?;
+        let blob =
+            self.cipher_ref()
+                .encrypt(TableId::ReaderBookmarks.name(), &storage_key, &payload)?;
 
         let tx = self.begin_write()?;
         {

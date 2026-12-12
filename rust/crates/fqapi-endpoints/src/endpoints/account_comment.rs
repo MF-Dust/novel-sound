@@ -144,11 +144,19 @@ fn build_body(input: &CommentRequest) -> Value {
             let (object_type, action_type) = match input.action {
                 Action::LikeComment => (
                     OBJECT_COMMENT,
-                    if input.liked { ACTION_LIKE } else { ACTION_CANCEL_LIKE },
+                    if input.liked {
+                        ACTION_LIKE
+                    } else {
+                        ACTION_CANCEL_LIKE
+                    },
                 ),
                 _ => (
                     OBJECT_REPLY,
-                    if input.liked { ACTION_DIGG } else { ACTION_UN_DIGG },
+                    if input.liked {
+                        ACTION_DIGG
+                    } else {
+                        ACTION_UN_DIGG
+                    },
                 ),
             };
             json!({
@@ -225,7 +233,8 @@ fn valid(input: &CommentRequest) -> bool {
 }
 
 pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
-    if let Some(response) = check_request(req, "请使用 POST 进行评论互动", "评论互动参数无效或过长") {
+    if let Some(response) = check_request(req, "请使用 POST 进行评论互动", "评论互动参数无效或过长")
+    {
         return response;
     }
     let input: CommentRequest = match serde_json::from_slice(&req.body) {
@@ -256,9 +265,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     let upstream = match signed_request(&url, cookie, "POST", Some(body)).await {
         Ok(response) => response,
         Err(RequestFailure::Transport) => return failure(503, "无法初始化评论连接"),
-        Err(RequestFailure::Upstream) => {
-            return failure(502, "无法连接番茄评论接口，请稍后重试")
-        }
+        Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄评论接口，请稍后重试"),
     };
     if upstream.status != 200 {
         return failure(502, "番茄未接受评论互动请求，登录态可能不兼容 App 接口");

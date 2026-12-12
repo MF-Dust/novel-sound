@@ -132,11 +132,7 @@ impl ChapterCacheIndex {
     }
 
     fn is_book_pinned(&self, book_id: &str) -> bool {
-        self.pinned_count_by_book
-            .get(book_id)
-            .copied()
-            .unwrap_or(0)
-            > 0
+        self.pinned_count_by_book.get(book_id).copied().unwrap_or(0) > 0
     }
 
     fn remove_entry(&mut self, storage_key: &str) {
@@ -165,8 +161,16 @@ impl ChapterCacheIndex {
                 if *pcnt == 0 {
                     self.pinned_count_by_book.remove(&old.book_id);
                     // Remaining chapters of this book now compete for the unpinned budget.
-                    let rem_cnt = self.book_chapter_count.get(&old.book_id).copied().unwrap_or(0);
-                    let rem_bytes = self.book_total_bytes.get(&old.book_id).copied().unwrap_or(0);
+                    let rem_cnt = self
+                        .book_chapter_count
+                        .get(&old.book_id)
+                        .copied()
+                        .unwrap_or(0);
+                    let rem_bytes = self
+                        .book_total_bytes
+                        .get(&old.book_id)
+                        .copied()
+                        .unwrap_or(0);
                     self.unpinned_budget_count += rem_cnt;
                     self.unpinned_budget_bytes += rem_bytes;
                 }
@@ -342,7 +346,10 @@ impl EncryptedStore {
                         idx.unpinned_budget_bytes - old.bytes + bytes,
                     )
                 } else {
-                    (idx.unpinned_budget_count + 1, idx.unpinned_budget_bytes + bytes)
+                    (
+                        idx.unpinned_budget_count + 1,
+                        idx.unpinned_budget_bytes + bytes,
+                    )
                 };
 
                 if sim_count > max_entries || sim_bytes > max_bytes {
@@ -392,11 +399,9 @@ impl EncryptedStore {
         };
         let payload =
             serde_json::to_vec(&meta).map_err(|e| format!("序列化章节缓存元数据失败：{e}"))?;
-        let meta_blob = self.cipher_ref().encrypt(
-            TableId::ChapterCacheMeta.name(),
-            &storage_key,
-            &payload,
-        )?;
+        let meta_blob =
+            self.cipher_ref()
+                .encrypt(TableId::ChapterCacheMeta.name(), &storage_key, &payload)?;
 
         let tx = self.begin_write()?;
         {
@@ -545,11 +550,9 @@ impl EncryptedStore {
         updated.accessed_at_us = now_us;
         let payload =
             serde_json::to_vec(&updated).map_err(|e| format!("序列化章节缓存元数据失败：{e}"))?;
-        let blob = self.cipher_ref().encrypt(
-            TableId::ChapterCacheMeta.name(),
-            storage_key,
-            &payload,
-        )?;
+        let blob =
+            self.cipher_ref()
+                .encrypt(TableId::ChapterCacheMeta.name(), storage_key, &payload)?;
         let _gate = self
             .cache_write_gate
             .lock()

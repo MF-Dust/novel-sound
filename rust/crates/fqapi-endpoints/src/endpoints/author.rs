@@ -157,10 +157,7 @@ fn handle_rank_data<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiRe
     })
 }
 
-fn handle_tones<'a>(
-    ctx: &'a Ctx,
-    params: &'a Params,
-) -> BoxFuture<'a, ApiResult<EndpointBody>> {
+fn handle_tones<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
         if book_id.is_empty() {

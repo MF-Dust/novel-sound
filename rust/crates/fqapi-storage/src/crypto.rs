@@ -149,12 +149,7 @@ impl RecordCipher {
 
     /// Decrypts `blob` in place into a single output buffer, verifying version,
     /// AEAD tag, and `{table}\0{record_key}` associated data.
-    pub fn decrypt(
-        &self,
-        table: &str,
-        record_key: &str,
-        blob: &[u8],
-    ) -> Result<Vec<u8>, String> {
+    pub fn decrypt(&self, table: &str, record_key: &str, blob: &[u8]) -> Result<Vec<u8>, String> {
         let mut out = Vec::with_capacity(blob.len().saturating_sub(MIN_BLOB_LEN));
         self.decrypt_into(table, record_key, blob, &mut out)?;
         Ok(out)

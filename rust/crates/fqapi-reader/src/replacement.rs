@@ -38,13 +38,13 @@ impl CompiledRegex {
     }
 }
 
-static REGEX_CACHE: LazyLock<Mutex<(HashMap<String, CompiledRegex>, VecDeque<String>)>> =
-    LazyLock::new(|| {
-        Mutex::new((
-            HashMap::with_capacity(REGEX_CACHE_CAPACITY),
-            VecDeque::with_capacity(REGEX_CACHE_CAPACITY),
-        ))
-    });
+type RegexCache = (HashMap<String, CompiledRegex>, VecDeque<String>);
+static REGEX_CACHE: LazyLock<Mutex<RegexCache>> = LazyLock::new(|| {
+    Mutex::new((
+        HashMap::with_capacity(REGEX_CACHE_CAPACITY),
+        VecDeque::with_capacity(REGEX_CACHE_CAPACITY),
+    ))
+});
 
 pub enum ReplacementOutcome {
     Applied(Vec<BlockReplacementDto>),

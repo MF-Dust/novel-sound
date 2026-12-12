@@ -1276,8 +1276,7 @@ pub fn parse_chapter_cache_text(cache_text: &str) -> Result<ParsedChapter, Strin
                                         element_index: index,
                                         start,
                                         length,
-                                        start_offset_in_para: p
-                                            .and_then(|n| i32::try_from(n).ok()),
+                                        start_offset_in_para: p.and_then(|n| i32::try_from(n).ok()),
                                     });
                                 }
                             }

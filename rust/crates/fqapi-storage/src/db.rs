@@ -316,11 +316,9 @@ impl EncryptedStore {
                 let mut meta = tx
                     .open_table(META)
                     .map_err(|e| format!("创建 meta 表失败：{e}"))?;
-                let blob = self.cipher.encrypt(
-                    TableId::Meta.name(),
-                    CANARY_KEY,
-                    CANARY_PLAINTEXT,
-                )?;
+                let blob =
+                    self.cipher
+                        .encrypt(TableId::Meta.name(), CANARY_KEY, CANARY_PLAINTEXT)?;
                 meta.insert(CANARY_KEY, blob.as_slice())
                     .map_err(|e| format!("写入 canary 失败：{e}"))?;
             }
@@ -540,11 +538,9 @@ impl EncryptedStore {
             let mut meta = tx
                 .open_table(META)
                 .map_err(|e| format!("打开 meta 表失败：{e}"))?;
-            let blob = self.cipher.encrypt(
-                TableId::Meta.name(),
-                &marker_key,
-                MIGRATION_MARKER,
-            )?;
+            let blob = self
+                .cipher
+                .encrypt(TableId::Meta.name(), &marker_key, MIGRATION_MARKER)?;
             meta.insert(marker_key.as_str(), blob.as_slice())
                 .map_err(|e| format!("写入迁移标记失败：{e}"))?;
         }
@@ -649,8 +645,7 @@ impl EncryptedStore {
             .iter()
             .map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
         for item in range {
-            let (key, value) =
-                item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+            let (key, value) = item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
             let key_str = key.value();
             let plain = self.cipher.decrypt(table.name(), key_str, value.value())?;
             out.push((key_str.to_string(), plain));

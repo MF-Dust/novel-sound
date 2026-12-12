@@ -69,7 +69,7 @@ fn simon_keys() -> [u64; 4] {
 
 fn simon_encrypt_padded(protobuf: &mut [u8]) {
     let key = simon_keys();
-    for block in protobuf.chunks_exact_mut(16) {
+    for block in protobuf.as_chunks_mut::<16>().0 {
         let mut a = [0u8; 8];
         let mut b = [0u8; 8];
         a.copy_from_slice(&block[..8]);

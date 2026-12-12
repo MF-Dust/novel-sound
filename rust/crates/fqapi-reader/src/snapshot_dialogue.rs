@@ -203,7 +203,10 @@ pub fn scan_dialogue_ranges(
                     let q_start = open.pop().expect("non-empty").start;
                     pairs.push((q_start, index + 1));
                 } else if let Some(close) = closing_quote_for(unit) {
-                    open.push(OpenQuote { start: index, close });
+                    open.push(OpenQuote {
+                        start: index,
+                        close,
+                    });
                 }
             }
             index += 1;

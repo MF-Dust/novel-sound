@@ -120,9 +120,9 @@ struct CachedImportedBook {
 
 const BOOK_MANIFEST_CACHE_CAPACITY: usize = 32;
 
-static BOOK_MANIFEST_CACHE: LazyLock<
-    Mutex<VecDeque<((String, String), Arc<CachedImportedBook>)>>,
-> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(BOOK_MANIFEST_CACHE_CAPACITY)));
+type ManifestCache = VecDeque<((String, String), Arc<CachedImportedBook>)>;
+static BOOK_MANIFEST_CACHE: LazyLock<Mutex<ManifestCache>> =
+    LazyLock::new(|| Mutex::new(VecDeque::with_capacity(BOOK_MANIFEST_CACHE_CAPACITY)));
 
 fn cache_key(root_dir: &str, book_id: &str) -> (String, String) {
     (root_dir.to_string(), book_id.to_string())
@@ -548,8 +548,7 @@ pub fn read_imported_chapter(
     if !is_local_book_id(book_id) {
         return Err("找不到本地书籍".to_string());
     }
-    let book =
-        load_cached_book(root_dir, book_id)?.ok_or_else(|| "找不到本地书籍".to_string())?;
+    let book = load_cached_book(root_dir, book_id)?.ok_or_else(|| "找不到本地书籍".to_string())?;
     let file_name = book
         .chapter_files
         .get(chapter_id)

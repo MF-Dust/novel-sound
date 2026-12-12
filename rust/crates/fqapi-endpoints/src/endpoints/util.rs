@@ -65,8 +65,9 @@ pub fn clean_item_ids(raw: &str) -> String {
 
 /// Validates upstream JSON syntax without allocating a DOM tree.
 pub fn validate_raw_json_only(raw: &[u8]) -> Result<(), fqapi_upstream::error::ApiError> {
-    serde_json::from_slice::<serde::de::IgnoredAny>(raw)
-        .map_err(|e| fqapi_upstream::error::ApiError::Internal(format!("parse upstream json: {e}")))?;
+    serde_json::from_slice::<serde::de::IgnoredAny>(raw).map_err(|e| {
+        fqapi_upstream::error::ApiError::Internal(format!("parse upstream json: {e}"))
+    })?;
     Ok(())
 }
 
@@ -101,8 +102,9 @@ pub(crate) fn validate_raw_json_cacheable(
         Any(serde::de::IgnoredAny),
     }
 
-    let probe: CodeProbe = serde_json::from_slice(raw)
-        .map_err(|e| fqapi_upstream::error::ApiError::Internal(format!("parse upstream json: {e}")))?;
+    let probe: CodeProbe = serde_json::from_slice(raw).map_err(|e| {
+        fqapi_upstream::error::ApiError::Internal(format!("parse upstream json: {e}"))
+    })?;
     Ok(match probe {
         CodeProbe::Obj { code, err_no } => {
             if let Some(c) = code.as_ref().and_then(val_as_i64) {
