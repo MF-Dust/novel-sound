@@ -818,7 +818,8 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 | GET | `/api/v1/audio/play?book_id=&item_ids=&tone_id=0` | 听书播放模型和时长，默认音色为 0 |
 | GET | `/api/v1/fonts?font_order_key=&require_variable_fonts=` | 官方字体包列表（`data[]` 每项带 `readerFontId`/`fontTitle`/`fontFamily`/`fileUrl`/`fontPic`/`fontVipType`/`fileSize`）。失败时客户端回空表，阅读设置继续只用内置字体 |
 | GET | `/api/v1/fonts/{font_size}` | 官方按当前字号回的 `FontData`（`data.fontSize`） |
-| POST | `/api/v1/account/fanqie/profile` | 账号资料与会员状态。body `{cookie, resource: info\|vip, device_id?}`，cookie 只进请求体；`info` 回 `{balance, ticket}`，`vip` 回 `{isVip, updateTime, vipPriceInfo}`，响应一律 `no-store` |
+| POST | `/api/v1/account/fanqie/profile` | 账号资料与会员状态。body `{cookie, resource: info\|vip\|user, device_id?}`，cookie 只进请求体；`info` 回 `{balance, ticket}`，`vip` 回 `{isVip, updateTime, vipPriceInfo}`，`user` 回 `{user_name, user_avatar, expand_user_avatar}`；响应一律 `no-store` |
+| POST | `/api/v1/account/fanqie/comment` | 登录态评论互动。body `{cookie, action: like_comment\|like_reply\|add_comment\|add_reply\|del_comment, device_id?, ...}`，cookie 只进请求体，响应 `no-store`。数据空间按 `(comment_source, comment_type, group_type)` 四元组切分：发表书评 `(1, 2, 1)`、发表段评 `(2, 1, 15)`（`group_type=15` 必须同时带 `book_id`/`item_id`/`item_version`/`para_index`，缺一上游空回）、回复书评 `(501, 2, 1)`、回复段评 `(503, 1, 1)`。错元组不报错，只回空列表 |
 | GET | `/api/v1/booklists?genre=&page_index=&page_count=` | 官方书单（`data.bookList[]`、`data.totalCount`）；`page_count` 上限 50 |
 | GET | `/api/v1/books/{id}/fan-rank?rank_type=&offset=&count=` | 某本书的粉丝榜／人气榜列表（`data.userList[]`）；`book_id` 必填，`count` 上限 50。**上游当前恒回 `101003`**（同书的 `/fan-rank/tabs` 正常），响应原样透传，不伪装成空榜单 |
 | GET | `/api/v1/books/{id}/fan-rank/tabs?rank_type=&is_previous=` | 同一本书的榜单页签（`data.tabInfo[]`） |
@@ -945,6 +946,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 - 书籍简介三行折叠可展开，题材标签，`查看目录` 行与 3 章目录预览
 - 目录预览每章附正文开头数行（一次请求覆盖 3 章）；上游字段名虽为 `summary`，实际内容是正文开头，故按试读呈现
 - 书评区：评分卡 + 评论列表（0-10 分转五星、相对时间、在读时长、点赞与回复数）
+- 书评「写书评」入口在区块标题右侧与空态里，写作框可填正文与 2/4/6/8/10 五档评分（再点同一颗星清回不评分）；未登录只提示并给出「去登录」，不弹假编辑器；发表成功后重载书评首屏。「全部书评」面板里也有入口，发表后自我刷新
 - 书评的「回复 N」可展开回复（点击时懒加载，失败只在该条下提示，不影响列表）
 - 作者行整行可点进入作者主页（核心无关注端点，因此不提供假的关注按钮）
 - 底部：听书 / 下载 / 阅读（播放、续看）三键；听书与下载仅小说显示
@@ -994,7 +996,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 - 章节正文解析上游 `<p idx>` 段落 ID，随结构化缓存持久化；旧缓存没有该字段时只影响段评
 - 段评面板按官方版式：只展示**所点那一段**的评论列表（头像、昵称、时间、正文、赞/回复数），
   顶部为段落选择条（仅当本章有多段时）、`全部/最新` 筛选（客户端排序）、段落引文，面板高 90%；
-  底部发布栏未做——核心无写接口，不做点了没反应的控件
+  登录态下可发表段评、回复与点赞，离线注入的调用方保持只读（不给点了没反应的控件）
 - 段落评论正文由 `server_channel=39` 拉取（**不是**官方 presenter 里的 43；43 会被接受但恒返回空），
   面板展示该段真实段评：头像、昵称、时间、正文、赞/回复数、作者徽章，以及「读 N 分钟」；
   实测第 0 段 287 条、第 32 段 6 条，计数与段评气泡逐段一致

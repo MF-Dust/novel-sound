@@ -20,6 +20,7 @@ Future<void> showDetailReviewsSheet(
   Future<BookCommentPage> Function(int offset)? loader,
   CommentLikeHandler? likeHandler,
   CommentReplyHandler Function(String commentId)? replyHandlerFor,
+  Future<bool> Function()? onWriteReview,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -44,6 +45,7 @@ Future<void> showDetailReviewsSheet(
     loader: loader,
     likeHandler: likeHandler,
     replyHandlerFor: replyHandlerFor,
+    onWriteReview: onWriteReview,
   ),
 );
 
@@ -56,6 +58,9 @@ class DetailReviewsSheet extends StatefulWidget {
   final CommentLikeHandler? likeHandler;
   final CommentReplyHandler Function(String commentId)? replyHandlerFor;
 
+  /// 面板内的发表入口：返回是否真的发上去了；true 时面板自己重载首屏。
+  final Future<bool> Function()? onWriteReview;
+
   const DetailReviewsSheet({
     super.key,
     required this.bookId,
@@ -65,6 +70,7 @@ class DetailReviewsSheet extends StatefulWidget {
     this.loader,
     this.likeHandler,
     this.replyHandlerFor,
+    this.onWriteReview,
   });
 
   @override
@@ -107,8 +113,21 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
     }
   }
 
-  Future<void> _loadMore() async {
-    if (_loading || !_hasMore) return;
+  /// 面板内发表：成功后从第一页重载，官方把最新书评放在最前。
+  Future<void> _write() async {
+    final handler = widget.onWriteReview;
+    if (handler == null) return;
+    if (!await handler() || !mounted) return;
+    setState(() {
+      _comments = [];
+      _nextOffset = 0;
+      _hasMore = true;
+      _error = null;
+    });
+    await _loadMore();
+  }
+
+  Future<void> _loadMore() async {    if (_loading || !_hasMore) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -192,6 +211,15 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                     ],
                   ),
                 ),
+                if (widget.onWriteReview != null)
+                  TextButton(
+                    key: const Key('detail_reviews_sheet_write'),
+                    onPressed: () => unawaited(_write()),
+                    child: Text(
+                      '写书评',
+                      style: TextStyle(color: palette.ink, fontSize: 14),
+                    ),
+                  ),
                 IconButton(
                   tooltip: '关闭',
                   onPressed: () => Navigator.pop(context),
@@ -199,8 +227,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                 ),
               ],
             ),
-          ),
-          Divider(height: 1, color: palette.line),
+          ),          Divider(height: 1, color: palette.line),
           // 虚拟化评论列表
           Expanded(
             child: _comments.isEmpty && !_loading

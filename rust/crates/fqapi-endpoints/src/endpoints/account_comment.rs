@@ -103,8 +103,10 @@ struct CommentRequest {
     item_id: String,
     #[serde(default)]
     item_version: String,
+    /// 段落序号。**0 是真实段落**（官方 `<p idx>` 从 0 起），所以用 Option 区分
+    /// 「没传」与「第 0 段」；段评缺这个字段会被上游空回。
     #[serde(default)]
-    para_index: i64,
+    para_index: Option<i64>,
     /// 回复链：被回复的评论顶层 id（`add_reply` 时必填）、父回复 id、上游用户 id。
     #[serde(default)]
     reply_to_comment_id: String,
@@ -132,8 +134,8 @@ fn build_body(input: &CommentRequest) -> Value {
     if !input.item_version.is_empty() {
         business["item_version"] = json!(input.item_version);
     }
-    if input.para_index > 0 {
-        business["para_index"] = json!(input.para_index);
+    if let Some(para_index) = input.para_index {
+        business["para_index"] = json!(para_index);
     }
     if input.score > 0 {
         business["score"] = json!(input.score);
@@ -217,11 +219,12 @@ fn valid(input: &CommentRequest) -> bool {
                 && (1..=2000).contains(&text_len)
                 && (0..=10).contains(&input.score)
                 // 段评（group_type=15）必须带齐段落上下文，缺一会被上游空回。
+                // `para_index=0` 是第一段，照样是有效位置。
                 && (input.group_type != 15
                     || (!input.book_id.is_empty()
                         && !input.item_id.is_empty()
                         && !input.item_version.is_empty()
-                        && input.para_index > 0))
+                        && input.para_index.is_some_and(|index| index >= 0)))
         }
         Action::AddReply => {
             numeric_id(&input.group_id)
@@ -335,12 +338,26 @@ mod tests {
         req.book_id = "111".into();
         req.item_id = "222".into();
         req.item_version = "7".into();
-        req.para_index = 3;
+        req.para_index = Some(3);
         assert!(valid(&req));
         assert_eq!(
             build_body(&req)["business_param"],
             json!({"book_id": "111", "item_id": "222", "item_version": "7", "para_index": 3})
         );
+    }
+
+    #[test]
+    fn first_paragraph_is_a_real_position() {
+        let req: CommentRequest = serde_json::from_value(json!({
+            "cookie": "sessionid=test", "action": "add_comment",
+            "group_id": "999", "group_type": 15, "comment_source": 2,
+            "comment_type": 1, "text": "开头就好看",
+            "book_id": "111", "item_id": "222", "item_version": "7",
+            "para_index": 0,
+        }))
+        .unwrap();
+        assert!(valid(&req), "第 0 段是第一段，不能当缺参拒掉");
+        assert_eq!(build_body(&req)["business_param"]["para_index"], json!(0));
     }
 
     #[test]

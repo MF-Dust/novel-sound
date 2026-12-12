@@ -33,6 +33,7 @@ import '../widgets/detail/desktop_detail_directory.dart';
 import '../widgets/detail/detail_hero.dart';
 import '../widgets/detail/detail_id_row.dart';
 import '../widgets/detail/detail_reviews.dart';
+import '../widgets/detail/detail_review_composer.dart';
 import '../widgets/detail/detail_reviews_sheet.dart';
 import '../widgets/detail/detail_states.dart';
 import '../widgets/detail/detail_style.dart';
@@ -44,6 +45,7 @@ import '../widgets/wenku/wenku_ui.dart';
 import 'audio_page.dart';
 import 'author_page.dart';
 import 'cached_book_reader.dart';
+import 'fanqie_account_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
 import 'ai_reading/settings/ai_book_settings_page.dart';
@@ -853,14 +855,14 @@ class _DetailPageState extends State<DetailPage> {
             const SizedBox(height: 24),
             DetailInlineError(message: _detailError!, onRetry: _load),
           ],
-          if (hasReviews || _reviewsError != null) ...[
+          if (hasReviews || _reviewsError != null || _canWriteReview) ...[
             const SizedBox(height: 28),
             _phoneCard(
               context,
               child: _reviewsSection(
                 HomePalette.of(context),
                 hasReviews: hasReviews,
-                showEmpty: false,
+                showEmpty: true,
                 flush: true,
               ),
             ),
@@ -1712,10 +1714,15 @@ class _DetailPageState extends State<DetailPage> {
       bookId: _contentId,
       onLoadMore: _comments.hasMore ? _loadMoreComments : null,
       onOpenAll: _openAllReviews,
+      onWriteReview: _canWriteReview ? _writeReview : null,
       loadingMore: _commentsLoadingMore,
       flush: flush,
     );
   }
+
+  /// 在线（未注入自有 loader）且拿到了作品 id 才有发表入口。
+  bool get _canWriteReview =>
+      widget.directoryLoader == null && _contentId.isNotEmpty;
 
   /// 内嵌目录:面板撑满窗口时目录跟着铺到底,不再在面板下留一截空白。
   List<Widget> _desktopDirectoryTab(
@@ -1808,9 +1815,22 @@ class _DetailPageState extends State<DetailPage> {
 
   Widget _emptyReviews(HomePalette palette) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 24),
-    child: Text(
-      '还没有读者评论',
-      style: TextStyle(color: palette.muted, fontSize: 13),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          '还没有读者评论',
+          style: TextStyle(color: palette.muted, fontSize: 13),
+        ),
+        if (_canWriteReview) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('detail_reviews_write_empty'),
+            onPressed: _writeReview,
+            child: const Text('写书评'),
+          ),
+        ],
+      ],
     ),
   );
 
@@ -1888,6 +1908,54 @@ class _DetailPageState extends State<DetailPage> {
     if (mounted && chapter != null) _openChapter(chapter);
   }
 
+  /// 发表书评：需要官方登录态，成功后重载书评首屏。
+  ///
+  /// 注入自有 loader 的调用方（测试、预览）是离线构造的，不给写入口；未登录
+  /// 时也不静默失败，而是把用户送到番茄账号页的官方登录窗口——手机号与人机
+  /// 验证由用户本人在 WebView 里完成，客户端不代收凭据。
+  Future<bool> _submitReview() async {
+    if (widget.directoryLoader != null || _contentId.isEmpty) return false;
+    final account = FanqieAccountService.instance;
+    if (!account.available) {
+      _reviewToast('当前平台不支持番茄账号登录');
+      return false;
+    }
+    if (!account.loggedIn) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('发表书评需先登录番茄账号'),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: '去登录',
+            onPressed: () => unawaited(_push(const FanqieAccountPage())),
+          ),
+        ),
+      );
+      return false;
+    }
+    final draft = await showDetailReviewComposer(context);
+    if (draft == null || !mounted) return false;
+    final ok = await account.addBookComment(
+      _contentId,
+      text: draft.text,
+      score: draft.score,
+    );
+    if (!mounted) return false;
+    _reviewToast(ok ? '书评已发表' : '发表失败，请确认已登录番茄账号');
+    if (ok) await _retryReviews();
+    return ok;
+  }
+
+  Future<void> _writeReview() => _submitReview();
+
+  void _reviewToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
   void _openAllReviews() {
     showDetailReviewsSheet(
       context,
@@ -1908,6 +1976,7 @@ class _DetailPageState extends State<DetailPage> {
                   commentId,
                   text: text,
                 ),
+      onWriteReview: widget.directoryLoader != null ? null : _submitReview,
     );
   }
 

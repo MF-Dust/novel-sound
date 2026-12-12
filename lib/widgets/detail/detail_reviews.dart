@@ -23,6 +23,9 @@ class DetailReviews extends StatelessWidget {
   final BookDetail? detail;
   final VoidCallback? onLoadMore;
   final VoidCallback? onOpenAll;
+
+  /// 发表书评入口；null 时不显示（离线注入的调用方保持只读）。
+  final VoidCallback? onWriteReview;
   final bool loadingMore;
 
   /// The book whose reviews these are.
@@ -38,6 +41,7 @@ class DetailReviews extends StatelessWidget {
     this.detail,
     this.onLoadMore,
     this.onOpenAll,
+    this.onWriteReview,
     this.loadingMore = false,
     this.bookId = '',
     this.flush = false,
@@ -71,6 +75,13 @@ class DetailReviews extends StatelessWidget {
                   subtitle: countLabel,
                 ),
               ),
+              if (onWriteReview != null)
+                GlassTextButton(
+                  key: const Key('detail_reviews_write'),
+                  compact: true,
+                  onPressed: onWriteReview,
+                  child: const AppText('写书评'),
+                ),
               if (action == null)
                 Text(
                   countLabel,
@@ -81,7 +92,8 @@ class DetailReviews extends StatelessWidget {
                     fontSize: 12,
                   ),
                 )
-              else
+              else ...[
+                if (onWriteReview != null) const SizedBox(width: 6),
                 GlassTextButton(
                   key: const Key('detail_reviews_more'),
                   compact: true,
@@ -93,6 +105,7 @@ class DetailReviews extends StatelessWidget {
                         )
                       : const AppText('全部'),
                 ),
+              ],
             ],
           ),
         ),
