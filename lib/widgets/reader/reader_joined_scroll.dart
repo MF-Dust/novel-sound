@@ -64,6 +64,7 @@ class ReaderJoinedScroll extends StatefulWidget {
     required this.blockBuilder,
     this.showParagraphBubbles = true,
     this.onChapterComments,
+    this.decorate,
   });
 
   final ScrollController controller;
@@ -71,6 +72,8 @@ class ReaderJoinedScroll extends StatefulWidget {
   final JoinedReaderChapter chapter;
   final int chapterCount;
   final Future<JoinedReaderChapter> Function(int, ReaderLayoutSpec) loader;
+  final Future<JoinedReaderChapter?> Function(int, JoinedReaderChapter)?
+  decorate;
   final ValueChanged<JoinedReaderPosition> onPosition;
   final VoidCallback onDragStart;
   final bool showParagraphBubbles;
@@ -316,12 +319,29 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
             !_chapters.containsKey(index)) {
           return;
         }
-        if (index == widget.index) continue;
+        if (index == widget.index || !identical(old, _chapters[index])) {
+          continue;
+        }
         if (fresh.displayRevision == old.displayRevision) continue;
         _replaceChapter(index, fresh);
+        unawaited(_decorate(index, fresh));
       }
     } finally {
       _refreshing = false;
+    }
+  }
+
+  Future<void> _decorate(int index, JoinedReaderChapter base) async {
+    final decorate = widget.decorate;
+    if (decorate == null) return;
+    try {
+      final fresh = await decorate(index, base);
+      if (!mounted || fresh == null || !identical(_chapters[index], base)) {
+        return;
+      }
+      _replaceChapter(index, fresh);
+    } catch (_) {
+      // Missing annotations must never turn readable text into a load error.
     }
   }
 
@@ -346,9 +366,8 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
           before.scroll,
         );
         _correctBy(
-          chapterStart(index) +
-              chapter.layout.scrollForTextOffset(textOffset) -
-              (before.start + before.scroll),
+          chapter.layout.scrollForTextOffset(textOffset) -
+              before.chapter.layout.scrollForTextOffset(textOffset),
         );
       }
     }
@@ -472,6 +491,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       final delta = before == null ? 0 : chapterStart(before.index) - oldStart;
       _correctBy(delta.toDouble());
       _schedulePosition();
+      unawaited(_decorate(index, chapter));
     } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() {

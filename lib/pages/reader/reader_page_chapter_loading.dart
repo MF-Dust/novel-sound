@@ -641,15 +641,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         await _load(startAtEnd: startAtEnd, chapterTurn: chapterTurn);
         return;
       }
-      final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
-      final cachedIdeas = _ideasCache[cacheKey];
-      final cachedUnderlines = _underlineCache[cacheKey];
-      final ideas = cachedIdeas?.version == chapter.version
-          ? cachedIdeas!.ideas
-          : ChapterIdeas.empty;
-      final underlines = cachedUnderlines?.version == chapter.version
-          ? cachedUnderlines
-          : null;
+      final (ideas, underlines) = _cachedDecorations(chapter);
       _setState(() {
         _replacement = replacement;
         _content = text;
@@ -663,7 +655,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         _ideas = ideas;
         _underlines = underlines?.ids ?? const {};
         _rangeUnderlines = underlines?.ranges ?? const [];
-        if (cachedIdeas != null) ++_ideasRevision;
+        if (ideas.isNotEmpty) ++_ideasRevision;
         if (underlines != null) ++_underlineRevision;
         _selection = null;
         _selectionBarOpen = false;
@@ -1008,6 +1000,23 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         : (text: cached, fetched: false);
   }
 
+  (
+    ChapterIdeas,
+    ({String version, Set<int> ids, List<ReaderRangeUnderline> ranges})?,
+  )
+  _cachedDecorations(Chapter chapter) {
+    final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
+    final cachedIdeas = _ideasCache[cacheKey];
+    final cachedUnderlines = _underlineCache[cacheKey];
+    final ideas = cachedIdeas?.version == chapter.version
+        ? cachedIdeas!.ideas
+        : ChapterIdeas.empty;
+    final underlines = cachedUnderlines?.version == chapter.version
+        ? cachedUnderlines
+        : null;
+    return (ideas, underlines);
+  }
+
   Future<void> _prefetchAround(int index) async {
     final generation = _loadGeneration;
     final spec = _lastLayoutSpec ?? _chapterLayout?.spec;
@@ -1023,21 +1032,13 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
           final currentSpec = spec ?? _lastLayoutSpec ?? _chapterLayout?.spec;
           if (currentSpec == null) return;
           final bubblesVisible = _preferences.showParagraphBubbles;
-          final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
-          final cachedIdeas = _ideasCache[cacheKey];
-          final cachedUnderlines = _underlineCache[cacheKey];
-          final ideas = cachedIdeas?.version == chapter.version
-              ? cachedIdeas!.ideas
-              : ChapterIdeas.empty;
-          final underlines = cachedUnderlines?.version == chapter.version
-              ? cachedUnderlines!.ids
-              : const <int>{};
+          final (ideas, marks) = _cachedDecorations(chapter);
           await _prepareChapterWithLayout(
             chapter: chapter,
             text: loaded.text,
             spec: currentSpec,
             ideas: ideas,
-            underlines: underlines,
+            underlines: marks?.ids ?? const {},
             bubblesVisible: bubblesVisible,
             isCurrentChapter: false,
             isCancelled: () => !mounted || generation != _loadGeneration,

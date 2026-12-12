@@ -38,20 +38,94 @@ extension _ReaderJoinedContent on _ReaderPageState {
     ReaderLayoutSpec spec,
   ) async {
     final chapter = widget.chapters[index];
-    final ideasFuture = _joinedIdeas(chapter);
-    final marksFuture = _joinedMarks(chapter);
     final loaded = await _chapterText(chapter);
-    final ideas = await ideasFuture;
-    final marks = await marksFuture;
+    final (ideas, marks) = _cachedDecorations(chapter);
+    return _joinedLayout(
+      index,
+      spec,
+      loaded.text,
+      ideas,
+      marks?.ids ?? const {},
+      marks?.ranges ?? const [],
+    );
+  }
+
+  Future<JoinedReaderChapter?> _decorateJoined(
+    int index,
+    JoinedReaderChapter base,
+  ) async {
+    final chapter = widget.chapters[index];
+    final state = _joinedKey.currentState;
+    bool valid() =>
+        mounted &&
+        _joined &&
+        state != null &&
+        state.mounted &&
+        index < widget.chapters.length &&
+        identical(widget.chapters[index], chapter) &&
+        identical(state.chapterAt(index)?.layout, base.layout);
+    final (loadedIdeas, loadedMarks) = await (
+      _joinedIdeas(chapter),
+      _joinedMarks(chapter),
+    ).wait;
+    final ideas = loadedIdeas ?? base.ideas;
+    final marks =
+        loadedMarks ?? (ids: base.underlines, ranges: base.rangeUnderlines);
+    if (!valid() ||
+        (_sameChapterIdeas(base.ideas, ideas) &&
+            setEquals(base.underlines, marks.ids) &&
+            _sameRangeUnderlines(base.rangeUnderlines, marks.ranges))) {
+      return null;
+    }
+
+    final fresh = index == _index
+        ? null
+        : await _joinedLayout(
+            index,
+            base.layout.spec,
+            base.text,
+            ideas,
+            marks.ids,
+            marks.ranges,
+          );
+    if (!valid()) return null;
+    // A neighbor can become the host's current chapter during either await.
+    if (index == _index) {
+      if (!identical(_chapterLayout, base.layout) ||
+          !identical(_underlines, base.underlines) ||
+          !identical(_rangeUnderlines, base.rangeUnderlines)) {
+        return null;
+      }
+      _setState(() {
+        _ideas = ideas;
+        _underlines = marks.ids;
+        _rangeUnderlines = marks.ranges;
+        ++_ideasRevision;
+        ++_underlineRevision;
+      });
+      return null;
+    }
+    return fresh;
+  }
+
+  Future<JoinedReaderChapter> _joinedLayout(
+    int index,
+    ReaderLayoutSpec spec,
+    String text,
+    ChapterIdeas ideas,
+    Set<int> ids,
+    List<ReaderRangeUnderline> ranges,
+  ) async {
     if (!mounted) throw StateError('Reader disposed');
+    final chapter = widget.chapters[index];
     final _PreparedChapterEntry entry;
     try {
       entry = await _prepareChapterWithLayout(
         chapter: chapter,
-        text: loaded.text,
+        text: text,
         spec: spec,
         ideas: ideas,
-        underlines: marks.ids,
+        underlines: ids,
         bubblesVisible: _preferences.showParagraphBubbles,
         isCurrentChapter: index == _index,
         isCancelled: () => !mounted,
@@ -60,34 +134,34 @@ extension _ReaderJoinedContent on _ReaderPageState {
       throw StateError('Reader disposed');
     }
     return JoinedReaderChapter(
-      loaded.text,
+      text,
       entry.content,
       entry.replacement,
       entry.layout!,
       ideas: ideas,
-      underlines: marks.ids,
-      rangeUnderlines: marks.ranges,
+      underlines: ids,
+      rangeUnderlines: ranges,
       displayRevision: entry.displayRevision,
       aiView: entry.aiView,
     );
   }
 
-  Future<ChapterIdeas> _joinedIdeas(Chapter chapter) async {
+  Future<ChapterIdeas?> _joinedIdeas(Chapter chapter) async {
     if (widget.localOnly || widget.chapterCache != null) {
-      return ChapterIdeas.empty;
+      return null;
     }
     try {
       return await _defaultIdeas(chapter.itemId);
     } catch (_) {
-      return ChapterIdeas.empty;
+      return null;
     }
   }
 
-  Future<({Set<int> ids, List<ReaderRangeUnderline> ranges})> _joinedMarks(
+  Future<({Set<int> ids, List<ReaderRangeUnderline> ranges})?> _joinedMarks(
     Chapter chapter,
   ) async {
     if (widget.underlineStore == null && !ReaderUnderlineStore.hiveReady) {
-      return (ids: <int>{}, ranges: <ReaderRangeUnderline>[]);
+      return null;
     }
     final store = widget.underlineStore ?? ReaderUnderlineStore.instance;
     try {
@@ -95,7 +169,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
       final ranges = await store.loadRanges(widget.bookId, chapter.itemId);
       return (ids: {for (final mark in saved.values) mark.id}, ranges: ranges);
     } catch (_) {
-      return (ids: <int>{}, ranges: <ReaderRangeUnderline>[]);
+      return null;
     }
   }
 
@@ -166,6 +240,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
       chapterCount: widget.chapters.length,
       showParagraphBubbles: _preferences.showParagraphBubbles,
       loader: _loadJoinedChapter,
+      decorate: _decorateJoined,
       onChapterComments: (index, chapter) => unawaited(
         _showIdeas(
           focusParaIndex: chapter.ideas.paragraphs.last.paraIndex,

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/audio_extra.dart';
+import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_download.dart';
@@ -319,6 +320,7 @@ void main() {
       }
 
       final chapters = List.generate(5, buildChapter);
+      final comments = Completer<void>();
       final controller = ScrollController();
       addTearDown(controller.dispose);
       final joinedKey = GlobalKey<ReaderJoinedScrollState>();
@@ -336,6 +338,20 @@ void main() {
                 chapter: chapters[2],
                 chapterCount: chapters.length,
                 loader: (index, _) async => chapters[index],
+                decorate: (index, base) async {
+                  if (index != 1) return null;
+                  await comments.future;
+                  return JoinedReaderChapter(
+                    base.text,
+                    base.content,
+                    base.replacement,
+                    base.layout,
+                    ideas: const ChapterIdeas(
+                      paragraphs: [ParagraphIdeas(paraIndex: 1, count: 3)],
+                    ),
+                    underlines: const {1},
+                  );
+                },
                 onPosition: (_) {},
                 onDragStart: () {},
                 blockBuilder: (_, chapterLayout, block) =>
@@ -354,6 +370,17 @@ void main() {
       expect(state.chapterAt(1), isNotNull);
       expect(state.chapterAt(2), isNotNull);
       expect(state.chapterAt(3), isNotNull);
+
+      expect(state.chapterAt(1)!.ideas.isEmpty, isTrue);
+      controller.jumpTo(state.chapterStart(2) + 73.5);
+      await tester.pump();
+      final oldStart = state.chapterStart(2);
+      comments.complete();
+      await tester.pumpAndSettle();
+      expect(state.chapterAt(1)!.underlines, {1});
+      expect(state.chapterStart(2), greaterThan(oldStart));
+      expect(state.position!.index, 2);
+      expect(state.position!.scroll, closeTo(73.5, 0.01));
 
       // Scroll up near chapter 1 start to prepend chapter 0.
       controller.jumpTo(state.chapterStart(1) + 40);
