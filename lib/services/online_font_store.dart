@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'api_client.dart';
 import 'app_log.dart';
 
@@ -103,7 +104,8 @@ class OnlineFontStore {
   final Map<int, Future<String>> _inflight = {};
 
   Future<Directory> _root() async {
-    final base = await (_rootOverride?.call() ?? getApplicationSupportDirectory());
+    final base =
+        await (_rootOverride?.call() ?? getApplicationSupportDirectory());
     final dir = Directory('${base.path}/reader_fonts');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
@@ -148,28 +150,24 @@ class OnlineFontStore {
 
     // 上游给的是 ZIP；个别字体直接给 TTF，按魔数判断而不是按扩展名猜。
     if (_looksLikeZip(bytes)) {
-      final archive = ZipDecoder().decodeBytes(bytes);
-      final wanted = font.fileName.toLowerCase();
-      ArchiveFile? match;
-      for (final file in archive.files) {
-        if (!file.isFile) continue;
-        final name = file.name.toLowerCase();
-        if (!name.endsWith('.ttf') &&
-            !name.endsWith('.otf') &&
-            !name.endsWith('.ttc')) {
-          continue;
-        }
-        // 优先精确匹配上游声明的文件名；否则取第一个字体文件。
-        if (name.split('/').last == wanted) {
-          match = file;
-          break;
-        }
-        match ??= file;
+      if (!RustLib.instance.initialized) {
+        throw const OnlineFontException('字体包解压缩需要原生核心就绪');
       }
-      if (match == null) {
-        throw const OnlineFontException('字体包里没有字体文件');
+      try {
+        final extracted = await rust.extractFontFromZipNative(
+          zipBytes: bytes,
+          preferredFileName: font.fileName,
+        );
+        await target.writeAsBytes(extracted.bytes, flush: true);
+      } catch (error) {
+        if (error is OnlineFontException) rethrow;
+        var msg = '$error';
+        const prefix = 'AnyhowException(';
+        if (msg.startsWith(prefix) && msg.endsWith(')')) {
+          msg = msg.substring(prefix.length, msg.length - 1);
+        }
+        throw OnlineFontException(msg);
       }
-      await target.writeAsBytes(match.content as List<int>, flush: true);
     } else {
       await target.writeAsBytes(bytes, flush: true);
     }

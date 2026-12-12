@@ -6,8 +6,11 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:ffi/ffi.dart';
+
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
+import '../src/rust/storage_audio_dto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -863,21 +866,30 @@ class DesktopPlatform with WindowListener {
         final file = File('${root.path}/$name');
         return await file.exists() ? file.readAsBytes() : null;
       case 'exportFanqieCapture':
-        final root = await _captureDirectory();
-        final archive = Archive();
-        final bytes = args['bytes'] as Uint8List;
-        archive.addFile(ArchiveFile('capture.json', bytes.length, bytes));
-        for (final name in (args['parts'] as List).cast<String>().toSet()) {
-          if (!_validPart(name)) throw PlatformException(code: 'invalid_part');
-          final bytes = await File('${root.path}/$name').readAsBytes();
-          archive.addFile(ArchiveFile(name, bytes.length, bytes));
+        if (!RustLib.instance.initialized) {
+          throw PlatformException(
+            code: 'rust_unavailable',
+            message: '原生核心未初始化，无法导出采集归档',
+          );
         }
-        return await _save(
-              args['name'] as String,
-              Uint8List.fromList(ZipEncoder().encode(archive)),
-              ['zip'],
-            ) !=
-            null;
+        final root = await _captureDirectory();
+        final partNames = (args['parts'] as List).cast<String>().toSet();
+        for (final name in partNames) {
+          if (!_validPart(name)) throw PlatformException(code: 'invalid_part');
+        }
+        final entries = <ZipEntryInputDto>[
+          ZipEntryInputDto(
+            name: 'capture.json',
+            bytes: args['bytes'] as Uint8List,
+          ),
+          for (final name in partNames)
+            ZipEntryInputDto(
+              name: name,
+              bytes: await File('${root.path}/$name').readAsBytes(),
+            ),
+        ];
+        final zipped = await rust.createZipBytesNative(entries: entries);
+        return await _save(args['name'] as String, zipped, ['zip']) != null;
     }
     throw MissingPluginException(method);
   }

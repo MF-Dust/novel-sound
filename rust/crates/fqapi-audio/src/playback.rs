@@ -1,0 +1,488 @@
+//! Chapter title matching and paragraph-to-audio start time estimation helpers,
+//! mirroring `lib/services/audio_playback_controller.dart` and
+//! `lib/services/audio_time_point_lookup.dart`.
+
+use std::collections::HashMap;
+
+/// Paragraph ids at or above this threshold represent chapter title rows rather than body text
+/// (upstream `AudioSyncPoint._titleParaBase`).
+pub const TITLE_PARA_BASE: i64 = 10_000;
+
+/// One `/timepoints` sync entry used for paragraph-to-audio start lookup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioTimePointInput {
+    pub start_time_ms: i64,
+    pub start_para: i64,
+    pub is_title: bool,
+}
+
+impl AudioTimePointInput {
+    /// Returns `true` when this point addresses body text rather than the chapter title.
+    pub fn is_body(&self) -> bool {
+        !self.is_title && self.start_para >= 0 && self.start_para < TITLE_PARA_BASE
+    }
+}
+
+fn is_chapter_num_char(ch: char) -> bool {
+    ch.is_ascii_digit()
+        || matches!(
+            ch,
+            '零' | '〇'
+                | '一'
+                | '二'
+                | '三'
+                | '四'
+                | '五'
+                | '六'
+                | '七'
+                | '八'
+                | '九'
+                | '十'
+                | '百'
+                | '千'
+                | '万'
+                | '两'
+        )
+}
+
+fn is_chapter_unit_char(ch: char) -> bool {
+    matches!(ch, '章' | '节' | '集' | '回' | '话')
+}
+
+fn is_title_sep_char(ch: char) -> bool {
+    matches!(ch, '、' | '.' | '，' | ',' | '：' | ':' | '·' | '-')
+}
+
+fn trim_dart_whitespace(s: &str) -> &str {
+    s.trim_matches(|c: char| c.is_whitespace() || c == '\u{FEFF}')
+}
+
+/// Strips the leading chapter ordinal prefix so titles from different audio/text versions
+/// (e.g. `第一章合着，我是出生头子！？` and `001 合着，我是出生头子！？`) compare equal.
+pub fn chapter_core_title(title: &str) -> String {
+    let trimmed = trim_dart_whitespace(title);
+    let mut rest = None;
+
+    if let Some(after_di) = trimmed.strip_prefix('第') {
+        let mut s = after_di.trim_start_matches(char::is_whitespace);
+        let num_end = s
+            .char_indices()
+            .take_while(|&(_, ch)| is_chapter_num_char(ch))
+            .last()
+            .map(|(idx, ch)| idx + ch.len_utf8());
+        if let Some(end) = num_end {
+            s = s[end..].trim_start_matches(char::is_whitespace);
+            if let Some(first) = s.chars().next() {
+                if is_chapter_unit_char(first) {
+                    s = &s[first.len_utf8()..];
+                }
+            }
+            rest = Some(s);
+        }
+    } else {
+        let num_end = trimmed
+            .char_indices()
+            .take_while(|&(_, ch)| ch.is_ascii_digit())
+            .last()
+            .map(|(idx, ch)| idx + ch.len_utf8());
+        if let Some(end) = num_end {
+            rest = Some(&trimmed[end..]);
+        }
+    }
+
+    let Some(mut tail) = rest else {
+        return trimmed.to_string();
+    };
+
+    tail = tail.trim_start_matches(char::is_whitespace);
+    if let Some(first) = tail.chars().next() {
+        if is_title_sep_char(first) {
+            tail = &tail[first.len_utf8()..];
+        }
+    }
+    trim_dart_whitespace(tail).to_string()
+}
+
+fn chinese_digit(ch: char) -> Option<i64> {
+    match ch {
+        '零' | '〇' => Some(0),
+        '一' => Some(1),
+        '二' | '两' => Some(2),
+        '三' => Some(3),
+        '四' => Some(4),
+        '五' => Some(5),
+        '六' => Some(6),
+        '七' => Some(7),
+        '八' => Some(8),
+        '九' => Some(9),
+        _ => None,
+    }
+}
+
+fn chinese_unit(ch: char) -> Option<i64> {
+    match ch {
+        '十' => Some(10),
+        '百' => Some(100),
+        '千' => Some(1000),
+        '万' => Some(10_000),
+        _ => None,
+    }
+}
+
+fn parse_chinese_numeral(s: &str) -> Option<i64> {
+    if s.is_empty() {
+        return None;
+    }
+    let has_unit = s.chars().any(|ch| chinese_unit(ch).is_some());
+    if !has_unit {
+        let mut val: i64 = 0;
+        for ch in s.chars() {
+            let d = chinese_digit(ch)?;
+            val = val.checked_mul(10)?.checked_add(d)?;
+        }
+        return Some(val);
+    }
+
+    let mut total: i64 = 0;
+    let mut section: i64 = 0;
+    let mut current: Option<i64> = None;
+
+    for ch in s.chars() {
+        if let Some(d) = chinese_digit(ch) {
+            current = if d == 0 { None } else { Some(d) };
+        } else {
+            let unit = chinese_unit(ch)?;
+            if unit == 10_000 {
+                section = section.checked_add(current.take().unwrap_or(0))?;
+                if section == 0 {
+                    section = 1;
+                }
+                total = total.checked_add(section.checked_mul(unit)?)?;
+                section = 0;
+            } else {
+                let factor = current.take().unwrap_or(1);
+                section = section.checked_add(factor.checked_mul(unit)?)?;
+            }
+        }
+    }
+
+    total
+        .checked_add(section)?
+        .checked_add(current.unwrap_or(0))
+}
+
+fn parse_numeral_token(token: &str) -> Option<i64> {
+    if token.is_empty() {
+        return None;
+    }
+    if token.chars().all(|c| c.is_ascii_digit()) {
+        return token.parse::<i64>().ok();
+    }
+    if token.chars().all(|c| !c.is_ascii_digit()) {
+        return parse_chinese_numeral(token);
+    }
+    None
+}
+
+fn find_di_ordinal(title: &str, require_unit: bool) -> Option<i64> {
+    let mut search = title;
+    while let Some(pos) = search.find('第') {
+        let after_di = &search[pos + '第'.len_utf8()..];
+        let trimmed = after_di.trim_start_matches(char::is_whitespace);
+        let token_end = trimmed
+            .char_indices()
+            .take_while(|&(_, ch)| is_chapter_num_char(ch))
+            .last()
+            .map(|(idx, ch)| idx + ch.len_utf8());
+        if let Some(end) = token_end {
+            let token = &trimmed[..end];
+            let after_token = trimmed[end..].trim_start_matches(char::is_whitespace);
+            let has_unit = after_token.chars().next().is_some_and(is_chapter_unit_char);
+            if (!require_unit || has_unit) && !token.is_empty() {
+                if let Some(val) = parse_numeral_token(token) {
+                    return Some(val);
+                }
+            }
+        }
+        search = after_di;
+    }
+    None
+}
+
+/// Extracts the chapter ordinal from `title`, supporting both `第…[章节集回话]` forms
+/// (Chinese numerals and Arabic digits) and Arabic numbers (`001 …`, `麻衣风水师01`),
+/// plus leading Chinese numerals followed by whitespace or a chapter/separator marker.
+pub fn chapter_ordinal(title: &str) -> Option<i64> {
+    // 1. Prefer explicit `第...章/节/集/回/话` (e.g. `第一卷 第2章` -> 2, `第一章 1999年` -> 1).
+    if let Some(n) = find_di_ordinal(title, true) {
+        return Some(n);
+    }
+    // 2. Next check `第<num>` without unit suffix (e.g. `第12 标题`, `第十二 标题`).
+    if let Some(n) = find_di_ordinal(title, false) {
+        return Some(n);
+    }
+    // 3. Fall back to the first Arabic digit run anywhere in the title (`001 …`, `麻衣风水师01`).
+    if let Some(start) = title.find(|c: char| c.is_ascii_digit()) {
+        let tail = &title[start..];
+        let end = tail
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(tail.len());
+        if let Ok(n) = tail[..end].parse::<i64>() {
+            return Some(n);
+        }
+    }
+    // 4. Finally check a leading Chinese numeral followed by end/whitespace/unit/separator
+    //    (e.g. `十二、归来`), avoiding false positives on book words like `八鬼抬轿`.
+    let trimmed = trim_dart_whitespace(title);
+    let end = trimmed
+        .char_indices()
+        .take_while(|&(_, ch)| chinese_digit(ch).is_some() || chinese_unit(ch).is_some())
+        .last()
+        .map(|(idx, ch)| idx + ch.len_utf8())?;
+    let next = trimmed[end..].chars().next();
+    let valid_boundary = next
+        .is_none_or(|ch| ch.is_whitespace() || is_chapter_unit_char(ch) || is_title_sep_char(ch));
+    if !valid_boundary {
+        return None;
+    }
+    parse_chinese_numeral(&trimmed[..end])
+}
+
+/// Finds the best-matching chapter index in `candidate_titles` for `text_title`.
+///
+/// Mirrors `AudioPlaybackController._narratorChapterIndex`:
+/// 1. Match normalized core title (`chapter_core_title`) when non-empty.
+/// 2. Otherwise fall back to matching `chapter_ordinal`.
+/// 3. Returns `None` when neither matches (caller falls back to positional index).
+pub fn match_narrator_chapter_index(
+    text_title: &str,
+    candidate_titles: &[String],
+) -> Option<usize> {
+    if candidate_titles.is_empty() {
+        return None;
+    }
+    let want = chapter_core_title(text_title);
+    if !want.is_empty() {
+        for (i, candidate) in candidate_titles.iter().enumerate() {
+            if chapter_core_title(candidate) == want {
+                return Some(i);
+            }
+        }
+    }
+    if let Some(ordinal) = chapter_ordinal(text_title) {
+        for (i, candidate) in candidate_titles.iter().enumerate() {
+            if chapter_ordinal(candidate) == Some(ordinal) {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
+/// Resolves the start millisecond from `/timepoints` for a paragraph by `para_index`
+/// or display `ordinal`, matching `startMsForParagraph` in `audio_time_point_lookup.dart`.
+///
+/// Tries `para_index` first, then `ordinal` (title excluded from numbering) and
+/// `ordinal + 1` (title counted as paragraph 0).
+pub fn lookup_start_ms_for_paragraph(
+    points: &[AudioTimePointInput],
+    para_index: Option<i64>,
+    ordinal: i64,
+) -> Option<i64> {
+    if points.is_empty() {
+        return None;
+    }
+    let mut starts: HashMap<i64, i64> = HashMap::new();
+    for point in points {
+        if !point.is_body() || point.start_time_ms < 0 {
+            continue;
+        }
+        starts
+            .entry(point.start_para)
+            .and_modify(|existing| {
+                if point.start_time_ms < *existing {
+                    *existing = point.start_time_ms;
+                }
+            })
+            .or_insert(point.start_time_ms);
+    }
+    if starts.is_empty() {
+        return None;
+    }
+    if let Some(idx) = para_index {
+        if let Some(&exact) = starts.get(&idx) {
+            return Some(exact);
+        }
+    }
+    if ordinal < 0 {
+        return None;
+    }
+    if let Some(&ms) = starts.get(&ordinal) {
+        return Some(ms);
+    }
+    ordinal
+        .checked_add(1)
+        .and_then(|next| starts.get(&next).copied())
+}
+
+/// Estimates start milliseconds from a reading-progress `fraction` (`0.0..=1.0`) and
+/// total chapter `duration_ms`, matching `AudioPlaybackController._estimatedFromFraction`.
+pub fn estimate_start_ms_from_fraction(fraction: Option<f64>, duration_ms: i64) -> Option<i64> {
+    let f = fraction?;
+    if !f.is_finite() || duration_ms <= 0 {
+        return None;
+    }
+    let clamped = f.clamp(0.0, 1.0);
+    if clamped <= 0.0 {
+        return None;
+    }
+    let ms = ((duration_ms as f64) * clamped).round() as i64;
+    Some(ms.clamp(0, duration_ms))
+}
+
+/// Resolves or estimates the playback start millisecond for a paragraph,
+/// trying exact `/timepoints` lookup first and falling back to fraction estimation.
+pub fn estimate_start_ms_for_paragraph(
+    points: &[AudioTimePointInput],
+    para_index: Option<i64>,
+    ordinal: i64,
+    fraction: Option<f64>,
+    duration_ms: i64,
+) -> Option<i64> {
+    lookup_start_ms_for_paragraph(points, para_index, ordinal)
+        .or_else(|| estimate_start_ms_from_fraction(fraction, duration_ms))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn core_title_normalizes_chinese_and_arabic_prefixes() {
+        assert_eq!(
+            chapter_core_title("第一章合着，我是出生头子！？"),
+            "合着，我是出生头子！？"
+        );
+        assert_eq!(
+            chapter_core_title("  001 合着，我是出生头子！？  "),
+            "合着，我是出生头子！？"
+        );
+        assert_eq!(chapter_core_title("第 12 章 ： 风起云涌"), "风起云涌");
+        assert_eq!(chapter_core_title("第十二集·归来"), "归来");
+        assert_eq!(chapter_core_title("001-起航"), "起航");
+        assert_eq!(chapter_core_title("第1章"), "");
+        assert_eq!(chapter_core_title("序章"), "序章");
+    }
+
+    #[test]
+    fn chapter_ordinal_parses_arabic_and_chinese_numerals() {
+        assert_eq!(chapter_ordinal("第1章 起航"), Some(1));
+        assert_eq!(chapter_ordinal("001 起航"), Some(1));
+        assert_eq!(chapter_ordinal("麻衣风水师01"), Some(1));
+        assert_eq!(chapter_ordinal("麻衣风水师00片花"), Some(0));
+        assert_eq!(chapter_ordinal("九霄神帝02"), Some(2));
+
+        assert_eq!(chapter_ordinal("第一章 合着"), Some(1));
+        assert_eq!(chapter_ordinal("第十章"), Some(10));
+        assert_eq!(chapter_ordinal("第十二回 归来"), Some(12));
+        assert_eq!(chapter_ordinal("第二十三集"), Some(23));
+        assert_eq!(chapter_ordinal("第一百零五章 1999年"), Some(105));
+        assert_eq!(chapter_ordinal("第一千零一章"), Some(1001));
+        assert_eq!(chapter_ordinal("第一万两千三百四十五章"), Some(12345));
+        assert_eq!(chapter_ordinal("第零章 楔子"), Some(0));
+        assert_eq!(chapter_ordinal("第一部 第2章"), Some(2));
+        assert_eq!(chapter_ordinal("十二、归来"), Some(12));
+
+        assert_eq!(chapter_ordinal("序章"), None);
+        assert_eq!(chapter_ordinal("八鬼抬轿"), None);
+        assert_eq!(chapter_ordinal("三体"), None);
+    }
+
+    #[test]
+    fn match_narrator_chapter_index_matches_core_then_ordinal() {
+        let candidates = vec![
+            "麻衣风水师00片花".to_string(),
+            "麻衣风水师01".to_string(),
+            "002 合着，我是出生头子！？".to_string(),
+        ];
+
+        // Exact core title match beats ordinal mismatch
+        assert_eq!(
+            match_narrator_chapter_index("第99章 合着，我是出生头子！？", &candidates),
+            Some(2)
+        );
+        // Core mismatch falls back to ordinal (1 -> index 1, skipping teaser 00)
+        assert_eq!(
+            match_narrator_chapter_index("第1章 八鬼抬轿", &candidates),
+            Some(1)
+        );
+        // Chinese ordinal matches Arabic ordinal in narrator title
+        assert_eq!(
+            match_narrator_chapter_index("第一章 八鬼抬轿", &candidates),
+            Some(1)
+        );
+        // No match
+        assert_eq!(match_narrator_chapter_index("番外 尾声", &candidates), None);
+        assert_eq!(match_narrator_chapter_index("第1章", &[]), None);
+    }
+
+    #[test]
+    fn estimate_start_ms_for_paragraph_mirrors_lookup_and_fraction_fallback() {
+        let points = vec![
+            AudioTimePointInput {
+                start_time_ms: 0,
+                start_para: TITLE_PARA_BASE,
+                is_title: true,
+            },
+            AudioTimePointInput {
+                start_time_ms: 1200,
+                start_para: 0,
+                is_title: false,
+            },
+            AudioTimePointInput {
+                start_time_ms: 2500,
+                start_para: 0,
+                is_title: false,
+            },
+            AudioTimePointInput {
+                start_time_ms: 4800,
+                start_para: 2,
+                is_title: false,
+            },
+        ];
+
+        // Exact para_index picks earliest point for that paragraph
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&points, Some(0), 5, Some(0.5), 10_000),
+            Some(1200)
+        );
+        // Ordinal fallback tries `ordinal` then `ordinal + 1`
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&points, None, 1, Some(0.5), 10_000),
+            Some(4800)
+        );
+        // Missing paragraph falls back to fraction * duration
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&points, Some(99), 99, Some(0.25), 10_000),
+            Some(2500)
+        );
+        // Invalid/zero fraction or non-positive duration yields None
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&[], None, -1, Some(0.0), 10_000),
+            None
+        );
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&[], None, -1, Some(f64::NAN), 10_000),
+            None
+        );
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&[], None, -1, Some(0.5), 0),
+            None
+        );
+        // Fraction > 1 clamps to duration_ms
+        assert_eq!(
+            estimate_start_ms_for_paragraph(&[], None, -1, Some(1.5), 10_000),
+            Some(10_000)
+        );
+    }
+}

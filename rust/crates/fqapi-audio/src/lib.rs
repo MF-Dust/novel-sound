@@ -6,6 +6,7 @@
 //! - [`manager`]: concurrency-limited `(index, seq)` priority queue with pause/resume/discard and retry policy.
 
 pub mod manager;
+pub mod playback;
 pub mod transfer;
 pub mod types;
 
@@ -14,6 +15,7 @@ pub use manager::{
     HttpTransferRunner, ProgressSink, TransferFuture, MAX_ATTEMPTS, RETRY_BACKOFF,
     SNAPSHOT_INTERVAL,
 };
+pub use playback::*;
 pub use transfer::{
     build_audio_client, build_audio_client_with, parse_content_range, transfer_audio_file,
     AudioPaths, ContentRange, TransferError, CONNECT_TIMEOUT, READ_TIMEOUT,

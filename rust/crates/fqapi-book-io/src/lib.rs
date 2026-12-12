@@ -1,9 +1,11 @@
+pub mod archive_util;
 pub mod cover;
 pub mod epub;
 pub mod export;
 pub mod store;
 pub mod txt;
 
+pub use archive_util::*;
 pub use cover::{
     COVER_JPEG_QUALITY, MAX_COVER_ALPHA_SCAN_PIXELS, MAX_COVER_DOCUMENT_BYTES,
     MAX_COVER_IMAGE_EDGE, MAX_COVER_RESOURCE_BYTES,

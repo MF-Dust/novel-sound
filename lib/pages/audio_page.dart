@@ -33,6 +33,9 @@ import '../services/boss_key_service.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_text_formatter.dart';
 import '../services/fair_memory.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
+import '../src/rust/storage_audio_dto.dart';
 import '../services/library_store.dart';
 import '../services/listening_session.dart';
 import '../services/media_history_store.dart';
@@ -1855,7 +1858,8 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
 
   Widget _commentList(HomePalette palette, bool hasMore) => ListView.separated(
     itemCount: _comments.length + (hasMore ? 1 : 0),
-    separatorBuilder: (context, index) => Divider(height: 1, color: palette.line),
+    separatorBuilder: (context, index) =>
+        Divider(height: 1, color: palette.line),
     itemBuilder: (context, index) => index >= _comments.length
         ? _moreRow(palette)
         : DetailCommentTile(

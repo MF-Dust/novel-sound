@@ -440,6 +440,50 @@ Future<void> fanqieValidateGroupWriteNative({required String envelopeJson}) =>
       envelopeJson: envelopeJson,
     );
 
+Future<ExtractedFontDto> extractFontFromZipNative({
+  required List<int> zipBytes,
+  String? preferredFileName,
+}) => RustLib.instance.api.crateApiExtractFontFromZipNative(
+  zipBytes: zipBytes,
+  preferredFileName: preferredFileName,
+);
+
+Future<String> extractFontToFileNative({
+  required List<int> bytes,
+  required String destPath,
+  String? preferredFileName,
+}) => RustLib.instance.api.crateApiExtractFontToFileNative(
+  bytes: bytes,
+  destPath: destPath,
+  preferredFileName: preferredFileName,
+);
+
+Future<Uint8List> createZipBytesNative({
+  required List<ZipEntryInputDto> entries,
+}) => RustLib.instance.api.crateApiCreateZipBytesNative(entries: entries);
+
+Future<int?> audioMatchNarratorChapterNative({
+  required String textTitle,
+  required List<String> candidateTitles,
+}) => RustLib.instance.api.crateApiAudioMatchNarratorChapterNative(
+  textTitle: textTitle,
+  candidateTitles: candidateTitles,
+);
+
+Future<PlatformInt64?> audioEstimateStartMsNative({
+  required List<AudioTimePointInputDto> points,
+  PlatformInt64? paraIndex,
+  required PlatformInt64 ordinal,
+  double? fraction,
+  required PlatformInt64 durationMs,
+}) => RustLib.instance.api.crateApiAudioEstimateStartMsNative(
+  points: points,
+  paraIndex: paraIndex,
+  ordinal: ordinal,
+  fraction: fraction,
+  durationMs: durationMs,
+);
+
 /// Idempotent initialization. A second call while running returns `"running"`.
 Future<String> init({
   required String configPath,

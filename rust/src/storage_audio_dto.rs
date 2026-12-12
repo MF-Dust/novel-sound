@@ -138,3 +138,22 @@ pub struct AudioTransferResultDto {
     pub requested_digest: String,
     pub effective_digest: String,
 }
+
+#[derive(Debug, Clone)]
+pub struct ZipEntryInputDto {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExtractedFontDto {
+    pub file_name: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
+pub struct AudioTimePointInputDto {
+    pub start_time_ms: i64,
+    pub start_para: i64,
+    pub is_title: bool,
+}

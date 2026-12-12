@@ -51,6 +51,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AiValidationResultDto dco_decode_ai_validation_result_dto(dynamic raw);
 
   @protected
+  AudioTimePointInputDto dco_decode_audio_time_point_input_dto(dynamic raw);
+
+  @protected
   AudioTransferParamsDto dco_decode_audio_transfer_params_dto(dynamic raw);
 
   @protected
@@ -105,6 +108,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportedBookDto dco_decode_box_autoadd_imported_book_dto(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
@@ -118,6 +124,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DialogueRangeDto dco_decode_dialogue_range_dto(dynamic raw);
+
+  @protected
+  ExtractedFontDto dco_decode_extracted_font_dto(dynamic raw);
 
   @protected
   double dco_decode_f_64(dynamic raw);
@@ -142,6 +151,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AudioTimePointInputDto> dco_decode_list_audio_time_point_input_dto(
+    dynamic raw,
+  );
 
   @protected
   List<BlockDialogueRangesDto> dco_decode_list_block_dialogue_ranges_dto(
@@ -213,6 +227,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UnderlineRecordDto> dco_decode_list_underline_record_dto(dynamic raw);
 
   @protected
+  List<ZipEntryInputDto> dco_decode_list_zip_entry_input_dto(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -234,6 +251,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ImportedBookDto? dco_decode_opt_box_autoadd_imported_book_dto(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
@@ -299,6 +319,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  ZipEntryInputDto dco_decode_zip_entry_input_dto(dynamic raw);
+
+  @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
@@ -332,6 +355,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AiValidationResultDto sse_decode_ai_validation_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AudioTimePointInputDto sse_decode_audio_time_point_input_dto(
     SseDeserializer deserializer,
   );
 
@@ -408,6 +436,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
@@ -425,6 +456,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DialogueRangeDto sse_decode_dialogue_range_dto(SseDeserializer deserializer);
+
+  @protected
+  ExtractedFontDto sse_decode_extracted_font_dto(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
@@ -455,6 +489,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AudioTimePointInputDto> sse_decode_list_audio_time_point_input_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<BlockDialogueRangesDto> sse_decode_list_block_dialogue_ranges_dto(
@@ -550,6 +589,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ZipEntryInputDto> sse_decode_list_zip_entry_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -575,6 +619,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportedBookDto? sse_decode_opt_box_autoadd_imported_book_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
@@ -658,6 +705,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  ZipEntryInputDto sse_decode_zip_entry_input_dto(SseDeserializer deserializer);
+
+  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
     SseSerializer serializer,
@@ -702,6 +752,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ai_validation_result_dto(
     AiValidationResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_audio_time_point_input_dto(
+    AudioTimePointInputDto self,
     SseSerializer serializer,
   );
 
@@ -793,6 +849,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
 
   @protected
@@ -816,6 +875,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_dialogue_range_dto(
     DialogueRangeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_extracted_font_dto(
+    ExtractedFontDto self,
     SseSerializer serializer,
   );
 
@@ -854,6 +919,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_audio_time_point_input_dto(
+    List<AudioTimePointInputDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_block_dialogue_ranges_dto(
@@ -979,6 +1050,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_zip_entry_input_dto(
+    List<ZipEntryInputDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -1010,6 +1087,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ImportedBookDto? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
@@ -1109,6 +1189,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zip_entry_input_dto(
+    ZipEntryInputDto self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class

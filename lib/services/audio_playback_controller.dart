@@ -1043,11 +1043,26 @@ class _AudioPlaybackController extends ChangeNotifier
           _timeTrack = track;
           _timeTrackReady = true;
           timeTrackReady = true;
-          final ms = startMsForParagraph(
-            track,
-            paraIndex: paragraph.paraIndex,
-            ordinal: paragraph.ordinal,
-          );
+          final ms = RustLib.instance.initialized
+              ? await rust.audioEstimateStartMsNative(
+                  points: [
+                    for (final point in track.points)
+                      AudioTimePointInputDto(
+                        startTimeMs: point.startTime,
+                        startPara: point.startPara,
+                        isTitle: point.isTitle,
+                      ),
+                  ],
+                  paraIndex: paragraph.paraIndex,
+                  ordinal: paragraph.ordinal,
+                  fraction: fraction,
+                  durationMs: duration.inMilliseconds,
+                )
+              : startMsForParagraph(
+                  track,
+                  paraIndex: paragraph.paraIndex,
+                  ordinal: paragraph.ordinal,
+                );
           if (ms != null) anchorPosition = Duration(milliseconds: ms);
         } catch (_) {
           // 没有映射不是错误：这本书没生成过时间轴，或请求超时。
@@ -1922,7 +1937,9 @@ class _AudioPlaybackController extends ChangeNotifier
       ).timeout(const Duration(seconds: 20));
       if (!_current(generation)) return;
       if (chapters.isEmpty) throw const FormatException('所选声音版本暂无目录');
-      final start = _chapters.isEmpty ? 0 : _narratorChapterIndex(chapters);
+      final start = _chapters.isEmpty
+          ? 0
+          : await _narratorChapterIndexAsync(chapters);
       await _persistProgress();
       if (!_current(generation)) return;
       _discardNextAudio();
@@ -1980,6 +1997,18 @@ class _AudioPlaybackController extends ChangeNotifier
   /// The two versions number the same text their own way (`第一章合着…` vs
   /// `001 合着…`), so the ordinal prefix is stripped before comparing; a
   /// version whose titles do not line up falls back to the same position.
+  Future<int> _narratorChapterIndexAsync(List<Chapter> chapters) async {
+    if (RustLib.instance.initialized) {
+      final matched = await rust.audioMatchNarratorChapterNative(
+        textTitle: _chapters[_index].title,
+        candidateTitles: [for (final c in chapters) c.title],
+      );
+      if (matched != null) return matched;
+      return _index < chapters.length ? _index : 0;
+    }
+    return _narratorChapterIndex(chapters);
+  }
+
   int _narratorChapterIndex(List<Chapter> chapters) {
     final want = _chapterCore(_chapters[_index].title);
     if (want.isNotEmpty) {

@@ -41,8 +41,9 @@ pub use crate::reader::{
     TextOffsetEditDto, TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
 };
 pub use crate::storage_audio_dto::{
-    AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
-    ChapterCacheStatsDto, StoreKvEntryDto, UnderlineRecordDto,
+    AudioTimePointInputDto, AudioTransferParamsDto, AudioTransferProgressDto,
+    AudioTransferResultDto, BookmarkRecordDto, ChapterCacheStatsDto, ExtractedFontDto,
+    StoreKvEntryDto, UnderlineRecordDto, ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -1152,6 +1153,80 @@ pub async fn fanqie_validate_group_write_native(envelope_json: String) -> Result
     })
     .await
     .map_err(|e| format!("fanqie_validate_group_write task failed: {e}"))?
+}
+
+pub async fn extract_font_from_zip_native(
+    zip_bytes: Vec<u8>,
+    preferred_file_name: Option<String>,
+) -> Result<ExtractedFontDto, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::extract_font_from_zip_bytes(&zip_bytes, preferred_file_name.as_deref()).map(
+            |font| ExtractedFontDto {
+                file_name: font.file_name,
+                bytes: font.bytes,
+            },
+        )
+    })
+    .await
+    .map_err(|e| format!("extract_font_from_zip task failed: {e}"))?
+}
+
+pub async fn extract_font_to_file_native(
+    bytes: Vec<u8>,
+    dest_path: String,
+    preferred_file_name: Option<String>,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::extract_font_to_file(&bytes, &dest_path, preferred_file_name.as_deref())
+    })
+    .await
+    .map_err(|e| format!("extract_font_to_file task failed: {e}"))?
+}
+
+pub async fn create_zip_bytes_native(entries: Vec<ZipEntryInputDto>) -> Result<Vec<u8>, String> {
+    tokio::task::spawn_blocking(move || {
+        let inputs: Vec<fqapi_book_io::ZipEntryInput> = entries
+            .into_iter()
+            .map(|e| fqapi_book_io::ZipEntryInput {
+                name: e.name,
+                bytes: e.bytes,
+            })
+            .collect();
+        fqapi_book_io::create_zip_bytes(&inputs)
+    })
+    .await
+    .map_err(|e| format!("create_zip_bytes task failed: {e}"))?
+}
+
+pub fn audio_match_narrator_chapter_native(
+    text_title: String,
+    candidate_titles: Vec<String>,
+) -> Option<u32> {
+    fqapi_audio::match_narrator_chapter_index(&text_title, &candidate_titles).map(|idx| idx as u32)
+}
+
+pub fn audio_estimate_start_ms_native(
+    points: Vec<AudioTimePointInputDto>,
+    para_index: Option<i64>,
+    ordinal: i64,
+    fraction: Option<f64>,
+    duration_ms: i64,
+) -> Option<i64> {
+    let converted: Vec<fqapi_audio::AudioTimePointInput> = points
+        .into_iter()
+        .map(|p| fqapi_audio::AudioTimePointInput {
+            start_time_ms: p.start_time_ms,
+            start_para: p.start_para,
+            is_title: p.is_title,
+        })
+        .collect();
+    fqapi_audio::estimate_start_ms_for_paragraph(
+        &converted,
+        para_index,
+        ordinal,
+        fraction,
+        duration_ms,
+    )
 }
 
 /// Resolves the runtime root (contains web/, filters/).
