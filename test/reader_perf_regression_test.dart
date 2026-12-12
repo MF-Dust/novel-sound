@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/audio_extra.dart';
 import 'package:fqapp/models/chapter_ideas.dart';
 import 'package:fqapp/models/media_item.dart';
+import 'package:fqapp/pages/reader_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fqapp/services/chapter_cache_store.dart';
 import 'package:fqapp/services/chapter_download.dart';
 import 'package:fqapp/services/chapter_text_formatter.dart';
@@ -22,6 +24,43 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final exitFirst in [true, false]) {
+    testWidgets(
+      'cold reader paints before catalog save (exit first: $exitFirst)',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final cache = _BlockedCatalog();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ReaderPage(
+              bookId: 'book',
+              title: 'Book',
+              startIndex: 0,
+              chapters: [
+                Chapter(itemId: 'one', title: 'First', volumeName: ''),
+              ],
+              chapterCache: cache,
+              chapterLoader: (_) async => '正文不等待目录写入。',
+            ),
+          ),
+        );
+        final surface = find.byKey(const ValueKey('reader-page-surface'));
+        for (var i = 0; i < 20 && surface.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(surface, findsOneWidget);
+        expect(cache.started, isTrue);
+        expect(cache.written, isFalse);
+        if (exitFirst) await tester.pumpWidget(const SizedBox());
+        cache.resume.complete();
+        await tester.pump();
+        expect(cache.written, !exitFirst);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      },
+    );
+  }
 
   testWidgets('subtitle ticks reuse rows until a cue changes', (tester) async {
     const track = SubtitleTrack([
@@ -661,6 +700,35 @@ void main() {
       expect((await store.stats()).bookCount, 1);
     },
   );
+}
+
+class _BlockedCatalog extends ChapterCacheStore {
+  final resume = Completer<void>();
+  bool started = false;
+  bool written = false;
+
+  @override
+  Future<String?> read({
+    required String bookId,
+    required String chapterId,
+  }) async => null;
+
+  @override
+  Future<void> saveBook(CachedBook book) {
+    started = true;
+    return resume.future;
+  }
+
+  @override
+  Future<void> write({
+    required String bookId,
+    required String chapterId,
+    required String title,
+    required String text,
+    bool pinned = false,
+  }) async {
+    written = true;
+  }
 }
 
 class _CacheChangingAtCommit extends ChapterCacheStore {
