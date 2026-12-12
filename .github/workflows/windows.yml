@@ -3,16 +3,43 @@ name: Windows build and regression
 on:
   workflow_dispatch:
   pull_request:
-    # 与 android-apk.yml 同理：路径列表只定义一次，push 引用同一份。
+    # 与 android-apk.yml 同理：路径列表只定义一次，push 引用同一份。两份
+    # 列表必须保持逐字一致：release.yml 只认同一 SHA 上两端都成功的构建，
+    # 任一端少一条路径都会让 master 预览永远拼不齐（另一端该 SHA 根本没跑）；
+    # 反之放宽本端 paths 也会给无关 PR 白跑一趟昂贵 Windows 构建。两份列表
+    # 同时列入了这两个工作流文件本身，保证改任一 workflow 都同时触发两端。
     paths: &windows_paths
       - 'lib/**'
-      - 'rust/**'
-      - 'native/**'
+      - 'test/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'linux/**'
+      - 'macos/**'
       - 'windows/**'
+      - 'native/**'
+      - 'rust/**'
+      - 'assets/**'
       - 'third_party/**'
-      - 'pubspec.*'
-      - 'scripts/*windows*'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
+      - 'rustfmt.toml'
+      - 'flutter_rust_bridge.yaml'
+      - 'LICENSE'
+      - 'WINDOWS.md'
+      - 'scripts/build_rust_backend.sh'
+      - 'scripts/build_rust_backend.ps1'
+      - 'scripts/build_windows.ps1'
+      - 'scripts/prepare_windows_media.ps1'
+      - 'scripts/collect_windows_licenses.py'
+      - 'scripts/check_native_alignment.cjs'
+      - 'scripts/format_all.cjs'
+      - 'scripts/format_all.sh'
+      - 'scripts/generate_app_icons.py'
+      - 'scripts/verify_android_apk.py'
+      - '.github/workflows/android-apk.yml'
       - '.github/workflows/windows.yml'
+      - '.cargo/config.toml'
   push:
     branches: [master, listen-follow, listen-follow-ex]
     # 打 tag 也出包（与 android-apk.yml 同理）：发版时 Windows 绿色包随
@@ -51,6 +78,13 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Analyze application
         run: flutter analyze --no-pub
+      # 与 Android 的 dart-gate 对齐：真跑全量 Dart 与工作区 Rust 测试，
+      # 不只剩 analyze。不带路径的 `flutter test --no-pub` 跑 test/ 下全部
+      # 当前套件；Rust 必须 --workspace，否则漏 crates/ 子成员用例。
+      - name: Test application
+        run: flutter test --no-pub
+      - name: Rust tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace --locked
       - name: Restore matching release binaries
         id: bundle-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

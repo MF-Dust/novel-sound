@@ -262,10 +262,11 @@ flutter build apk --release --target-platform android-arm64 --split-per-abi
 Remove-Item Env:FQAPP_COEXIST
 ```
 
-> **release 构建不要加 `--no-pub`**：`integration_test` 在 `dev_dependencies` 里，`flutter test` 会把
-> 它写进 Android 插件注册表；随后用 `--no-pub` 构建 release，Gradle 会报
-> `package dev.flutter.plugins.integration_test does not exist`。先跑测试再构建时保留 pub 步骤即可
-> （CI 正是这样构建的）。
+> **release 构建不要加 `--no-pub`**：仓库当前 `dev_dependencies` 只含
+> `flutter_test` / `flutter_lints`，没有 `integration_test`；测试也不会改写
+> Android 插件注册表。先跑测试（`flutter test --no-pub` 即可，前提是已
+> `flutter pub get`）再构建时保留 pub 步骤仍是稳妥姿势：CI 的 release 构建自
+> 带 pub 解析以生成注册表，本地同理。
 
 ### GitHub Actions 云端编译
 
@@ -280,8 +281,12 @@ Rust 核心、C 解密库与 `third_party/bytevc2/` 的 bytevc2 转码器都会�
 (转码器是先打补丁再交叉编译 ffmpeg,源码树单独缓存,细节见该目录 `README.md`)。CI 设置 `FQAPP_USE_MAVEN_MIRRORS=false`
 使用官方 Maven 源；本地构建默认仍使用国内镜像。
 
-每次构建运行 Rust、Web 与诊断脚本测试、Flutter 静态分析与完整单元/组件测试，
-并验证 Android JVM 测试和最终 APK。
+CI 的 Android 与 Windows 两条流水线都真跑静态分析、全量 Dart 测试
+（`flutter test --no-pub`，覆盖 `test/` 下全部当前套件）和工作区 Rust 测试
+（`cargo test --manifest-path rust/Cargo.toml --workspace --locked`），并各自
+验证最终产物（Android APK / Windows 便携包）。两端共用同一份 push/pull_request
+`paths`（含 `test/**`）：任一端多改一条都会破坏 `release.yml` 的同 SHA 拼装，
+改路径须两端同步。无关主题的 PR（非应用/原生/构建路径）不触发昂贵构建。
 
 产品构建不依赖任何私有检出或额外工具链；`rust/testdata/` 的黄金向量随仓库分发，
 不进入产品构建。
@@ -460,7 +465,7 @@ $serial = '127.0.0.1:16384' # 仅为已验证示例，必须按本次 info 输�
 ```powershell
 flutter --version
 flutter analyze --no-pub
-bash scripts/test_quick.sh home
+flutter test --no-pub test/reader_anchor_test.dart
 ```
 
 构建 MuMu 验证包用 `flutter build apk --release --target-platform android-arm64 --split-per-abi --no-pub`；不带 `--split-per-abi` 的 fat APK 的 versionCode 低于已装包，安装会报 `INSTALL_FAILED_VERSION_DOWNGRADE`。
@@ -606,18 +611,25 @@ MuMu 实例 `0` / Android 12 / `127.0.0.1:16385`，720x1280、字体比例 1.0�
 - #304 的只读契约修正在该 PR 独立工作树处理，不带入本分支；公共生产修复和 #300 隔离同步过去。账号/上游写入旧测试按用户例外授权收窄或移除，保留公开读取及本机来源限制，不恢复废弃接口，也不跳过门禁。
 - APK 和完整静态分析已验证；远程 CI 以各 PR 推送后对应新 head 的实际状态为准，不能沿用旧 run 或本地诊断结果。Windows、ARMv7 与物理设备未在本机复验。
 
-测试按「秒级模块 → 收尾全量 → CI 兜底」三层跑，日常迭代不要每次都付全量的成本：
+测试分两层：日常按文件迭代，收尾/交付前与 CI 一致地跑全量。仓库里没有
+`scripts/test_quick.sh` 之类的快捷脚本（历史上提及它的门禁已失效），
+直接用 `flutter test` 传路径即可：
 
-| 层 | 命令 | 规模 | 何时用 |
-|---|---|---|---|
-| 模块 | `./scripts/test_quick.sh home` | 秒级 | 改动迭代的每一轮 |
-| 全量 | `./scripts/test_quick.sh --all`（即 `flutter test --no-pub`） | 2000+ 项 / 数分钟 | 交付前收尾 |
-| CI | `android-apk.yml` 与 `windows.yml` 每次 master push 全量 | 同全量 | 兜底 |
+| 层 | 命令 | 何时用 |
+|---|---|---|
+| 模块 | `flutter pub get --enforce-lockfile` 一次后，`flutter test --no-pub test/<文件>_test.dart` | 改动迭代的每一轮 |
+| 全量 | `flutter test --no-pub`（不带路径，跑完 `test/` 全部当前套件） | 交付前收尾，与 CI 同口径 |
+| CI | `android-apk.yml` 的 `dart-gate` 与 `windows.yml` 的门禁：analyze + 全量 Dart + 工作区 Rust 测试（`cargo test --manifest-path rust/Cargo.toml --workspace --locked`） | 兜底；路径过滤与两端一致，含 `test/**` |
 
-- `test_quick.sh` 的模块词按测试文件名**子串**匹配：`home` 会同时命中 `home_page_test.dart`、`home_scroll_cost_test.dart`、`real_home_payload_test.dart`（子串宽是特性，`provider` 这类词会带出全部 `*_provider_test.dart`）。多个词合并去重后一次跑，也可直接传测试文件路径；拼错的模块词是硬错误，不会静默少跑。
-- 脚本固定带 `--no-pub`：首次 `flutter pub get` 之后，每次运行前的依赖解析是纯启动开销。`--concurrency=N` 可提并行（默认沿用 Flutter 的 4）。
-- **收尾仍要全量**：跨模块的涟漪只有全量能兜住——例如 `dramaProvider` 复用 `HomeNotifier`，改 `home_provider.dart` 可能影响 `drama_page_test.dart` 的断言；CI 反正会全量跑，本地先跑一次（数分钟）换一个比 CI 快得多的失败反馈。
-- 套件平均单项约 0.2 秒，没有病态慢测试；耗时大头是播放器/短剧/音频侧的广度（约六成文件）。靠删测试精简省不了多少时间，还会丢掉按回归记录的防坑文档——要精简就精简跑法，不是删用例。
+- 先 `flutter pub get`（或 `flutter pub get --enforce-lockfile`）再带 `--no-pub`
+  跑测试，省掉每次运行前的依赖解析；多文件可一次传多个路径，如
+  `flutter test --no-pub test/a_test.dart test/b_test.dart`；`--concurrency=N`
+  可提并行（默认沿用 Flutter 的调度）。
+- **收尾仍要全量**：跨模块的涟漪只有全量能兜住——例如 `dramaProvider` 复用对应
+  的已跟踪入口，改一个 provider 可能影响其他套件的断言；本地先跑一次全量，
+  反馈比等 CI 快得多。
+- 套件规模以仓库当前 `test/` 为准（CI 日志可查本轮实际项数），不在文档里写死
+  数字；耗时主要花在播放器/音频类回归文件上，以本机实跑为准，不预设秒级。
 
 ---
 
