@@ -215,7 +215,7 @@ class AdaptiveNavRail extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           for (var i = 0; i < _destinations.length; i++)
-                            _RailNavItem(
+                            RailNavItem(
                               key: ValueKey('adaptive-rail-tab-$i'),
                               icon: _destinations[i].icon,
                               label: _destinations[i].label,
@@ -242,7 +242,7 @@ class AdaptiveNavRail extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  _RailNavItem(
+                  RailNavItem(
                     key: const Key('adaptive-rail-settings'),
                     icon: LucideIcons.settings,
                     label: '设置',
@@ -433,8 +433,8 @@ class _RailIconButtonState extends State<_RailIconButton> {
   }
 }
 
-class _RailNavItem extends StatefulWidget {
-  const _RailNavItem({
+class RailNavItem extends StatefulWidget {
+  const RailNavItem({
     super.key,
     required this.icon,
     required this.label,
@@ -442,6 +442,7 @@ class _RailNavItem extends StatefulWidget {
     required this.progress,
     required this.collapsedWidth,
     required this.expandedWidth,
+    this.showCompactLabel = true,
     required this.palette,
     required this.onTap,
   });
@@ -452,14 +453,15 @@ class _RailNavItem extends StatefulWidget {
   final double progress;
   final double collapsedWidth;
   final double expandedWidth;
+  final bool showCompactLabel;
   final HomePalette palette;
   final VoidCallback onTap;
 
   @override
-  State<_RailNavItem> createState() => _RailNavItemState();
+  State<RailNavItem> createState() => _RailNavItemState();
 }
 
-class _RailNavItemState extends State<_RailNavItem> {
+class _RailNavItemState extends State<RailNavItem> {
   bool _hovered = false;
 
   @override
@@ -478,7 +480,9 @@ class _RailNavItemState extends State<_RailNavItem> {
     )!;
     final pillWidth = math.max(0.0, visualWidth - 16);
     final iconChannelWidth = math.max(0.0, widget.collapsedWidth - 16);
-    final iconDy = ui.lerpDouble(-5.0, 0.0, widget.progress)!;
+    final iconDy = widget.showCompactLabel
+        ? ui.lerpDouble(-5.0, 0.0, widget.progress)!
+        : 0.0;
     final compactLabelOpacity = (1.0 - widget.progress / 0.4).clamp(0.0, 1.0);
     final expandedLabelOpacity = ((widget.progress - 0.25) / 0.75).clamp(
       0.0,
@@ -552,7 +556,7 @@ class _RailNavItemState extends State<_RailNavItem> {
                             ),
                           ),
                         ),
-                        if (compactLabelOpacity > 0)
+                        if (widget.showCompactLabel && compactLabelOpacity > 0)
                           Positioned(
                             left: 0,
                             width: iconChannelWidth,

@@ -13,10 +13,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 
 /** SAF picker for local novels. It grants access only to the document the user chose. */
@@ -135,38 +131,7 @@ class LocalBookPickerPlugin : FlutterPlugin, ActivityAware,
             }
             output.toByteArray()
         } ?: error("无法读取所选文件")
-        val text = if (name.lowercase().endsWith(".txt")) decodeText(bytes) else null
-        return if (text != null) {
-            mapOf("name" to name, "byteLength" to bytes.size, "text" to text)
-        } else {
-            mapOf("name" to name, "byteLength" to bytes.size, "bytes" to bytes)
-        }
-    }
-
-    /** TXT books commonly use GB18030/GBK; decode them on Android's charset provider. */
-    private fun decodeText(bytes: ByteArray): String {
-        if (bytes.size >= 3 &&
-            bytes[0] == 0xef.toByte() && bytes[1] == 0xbb.toByte() && bytes[2] == 0xbf.toByte()
-        ) {
-            return String(bytes, 3, bytes.size - 3, StandardCharsets.UTF_8)
-        }
-        if (bytes.size >= 2 && bytes[0] == 0xff.toByte() && bytes[1] == 0xfe.toByte()) {
-            return String(bytes, 2, bytes.size - 2, Charset.forName("UTF-16LE"))
-        }
-        if (bytes.size >= 2 && bytes[0] == 0xfe.toByte() && bytes[1] == 0xff.toByte()) {
-            return String(bytes, 2, bytes.size - 2, Charset.forName("UTF-16BE"))
-        }
-        val utf8 = StandardCharsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-        try {
-            return utf8.decode(ByteBuffer.wrap(bytes)).toString()
-        } catch (_: Exception) {
-            val gb18030 = Charset.forName("GB18030").newDecoder()
-                .onMalformedInput(CodingErrorAction.REPLACE)
-                .onUnmappableCharacter(CodingErrorAction.REPLACE)
-            return gb18030.decode(ByteBuffer.wrap(bytes)).toString()
-        }
+        return mapOf("name" to name, "bytes" to bytes)
     }
 
     private fun cancelPending(message: String) {

@@ -1,9 +1,9 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use std::sync::LazyLock;
 
 use encoding_rs::{UTF_16BE, UTF_16LE};
+use fqapi_reader::html_parser::{decode_xhtml_entities, has_uri_scheme, is_void_tag};
 use regex::Regex;
 use zip::ZipArchive;
 
@@ -309,25 +309,6 @@ pub(crate) fn resolve_archive_href(base_directory: &str, href: &str) -> String {
     parts.join("/")
 }
 
-fn has_uri_scheme(raw: &str) -> bool {
-    let mut bytes = raw.bytes();
-    let Some(first) = bytes.next() else {
-        return false;
-    };
-    if !first.is_ascii_alphabetic() {
-        return false;
-    }
-    for b in bytes {
-        if b == b':' {
-            return true;
-        }
-        if !(b.is_ascii_alphanumeric() || b == b'+' || b == b'-' || b == b'.') {
-            return false;
-        }
-    }
-    false
-}
-
 fn percent_decode_utf8(input: &str) -> Option<String> {
     if !input.contains('%') {
         return Some(input.to_string());
@@ -419,26 +400,6 @@ fn is_block_tag(tag: &str) -> bool {
             | "table"
             | "tr"
             | "ul"
-    )
-}
-
-fn is_void_tag(tag: &str) -> bool {
-    matches!(
-        tag,
-        "area"
-            | "base"
-            | "br"
-            | "col"
-            | "embed"
-            | "hr"
-            | "img"
-            | "input"
-            | "link"
-            | "meta"
-            | "param"
-            | "source"
-            | "track"
-            | "wbr"
     )
 }
 
@@ -893,77 +854,4 @@ fn normalize_html_text(value: &str) -> String {
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
-}
-
-fn decode_xhtml_entities(input: &str) -> Cow<'_, str> {
-    if !input.contains('&') {
-        return Cow::Borrowed(input);
-    }
-    let mut out = String::with_capacity(input.len());
-    let bytes = input.as_bytes();
-    let mut i = 0;
-    let mut last = 0;
-    while i < bytes.len() {
-        if bytes[i] != b'&' {
-            i += 1;
-            continue;
-        }
-        if let Some(semi_rel) = input[i + 1..].find(';') {
-            if semi_rel > 0 && semi_rel <= 12 {
-                let entity = &input[i + 1..i + 1 + semi_rel];
-                if let Some(decoded) = decode_single_entity(entity) {
-                    out.push_str(&input[last..i]);
-                    out.push(decoded);
-                    i = i + 1 + semi_rel + 1;
-                    last = i;
-                    continue;
-                }
-            }
-        }
-        i += 1;
-    }
-    if last == 0 {
-        return Cow::Borrowed(input);
-    }
-    out.push_str(&input[last..]);
-    Cow::Owned(out)
-}
-
-fn decode_single_entity(entity: &str) -> Option<char> {
-    match entity {
-        "amp" => Some('&'),
-        "lt" => Some('<'),
-        "gt" => Some('>'),
-        "quot" => Some('"'),
-        "apos" => Some('\''),
-        "nbsp" => Some('\u{00A0}'),
-        "mdash" => Some('—'),
-        "ndash" => Some('–'),
-        "hellip" => Some('…'),
-        "ldquo" => Some('“'),
-        "rdquo" => Some('”'),
-        "lsquo" => Some('‘'),
-        "rsquo" => Some('’'),
-        "middot" => Some('·'),
-        _ if entity.starts_with('#') => {
-            let body = &entity[1..];
-            let cp = if let Some(hex) = body.strip_prefix('x').or_else(|| body.strip_prefix('X')) {
-                if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-                    return None;
-                }
-                u32::from_str_radix(hex, 16).ok()?
-            } else {
-                if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
-                    return None;
-                }
-                body.parse::<u32>().ok()?
-            };
-            if cp == 0 {
-                Some('\u{FFFD}')
-            } else {
-                Some(char::from_u32(cp).unwrap_or('\u{FFFD}'))
-            }
-        }
-        _ => None,
-    }
 }

@@ -102,30 +102,16 @@ class ImportedBookStore {
     );
     if (selected == null) return null;
     final fileName = selected['name']?.toString() ?? '';
-    final decodedText = selected['text'] is String
-        ? selected['text'] as String
-        : null;
-    final sourceByteLength = selected['byteLength'] is int
-        ? selected['byteLength'] as int
-        : null;
     final rawBytes = selected['bytes'];
     final bytes = rawBytes is Uint8List
         ? rawBytes
         : rawBytes is List<int>
         ? Uint8List.fromList(rawBytes)
         : null;
-    final isTxt = fileName.toLowerCase().endsWith('.txt');
-    if (fileName.isEmpty ||
-        (isTxt && (decodedText == null || sourceByteLength == null)) ||
-        (!isTxt && bytes == null)) {
+    if (fileName.isEmpty || bytes == null) {
       throw const FormatException('无法读取所选文件');
     }
-    return importBytes(
-      fileName: fileName,
-      bytes: bytes ?? Uint8List(0),
-      decodedText: decodedText,
-      sourceByteLength: sourceByteLength,
-    );
+    return importBytes(fileName: fileName, bytes: bytes);
   }
 
   Future<Directory> _createRoot() async {
@@ -141,15 +127,9 @@ class ImportedBookStore {
   Future<ImportedBook> importBytes({
     required String fileName,
     required Uint8List bytes,
-    String? decodedText,
-    int? sourceByteLength,
   }) async {
-    if (bytes.isEmpty && decodedText == null) {
-      throw const FormatException('文件内容为空');
-    }
-    final byteLength = sourceByteLength ?? bytes.lengthInBytes;
-    if (byteLength < 0) throw const FormatException('文件长度无效');
-    if (byteLength > _maxBookFileBytes) {
+    if (bytes.isEmpty) throw const FormatException('文件内容为空');
+    if (bytes.lengthInBytes > _maxBookFileBytes) {
       throw const FormatException('请选择小于 32 MB 的 TXT 或 EPUB 文件');
     }
     if (!RustLib.instance.initialized) {
@@ -161,10 +141,6 @@ class ImportedBookStore {
         rootDir: root.path,
         fileName: fileName,
         bytes: bytes,
-        decodedText: decodedText,
-        sourceByteLength: sourceByteLength != null
-            ? BigInt.from(sourceByteLength)
-            : null,
       );
       _chapterManifests.remove(dto.id);
       return ImportedBook._fromDto(dto);

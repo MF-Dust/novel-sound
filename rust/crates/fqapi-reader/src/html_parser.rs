@@ -61,7 +61,7 @@ fn is_rawtext_hidden_tag(tag: &str) -> bool {
     matches!(tag, "script" | "style" | "title")
 }
 
-fn is_void_tag(tag: &str) -> bool {
+pub fn is_void_tag(tag: &str) -> bool {
     matches!(
         tag,
         "area"
@@ -152,7 +152,7 @@ pub(crate) fn strip_content_markers(text: &str) -> Cow<'_, str> {
 }
 
 /// Splits text into trimmed, non-empty chapter paragraphs matching Dart `splitChapterParagraphs`.
-pub(crate) fn split_chapter_paragraphs(text: &str) -> Vec<String> {
+pub fn split_chapter_paragraphs(text: &str) -> Vec<String> {
     if text.is_empty() {
         return Vec::new();
     }
@@ -196,12 +196,12 @@ fn normalize_line_breaks_and_nbsp(text: &str) -> Cow<'_, str> {
 }
 
 /// Strips all whitespace from a string for chapter title matching.
-pub(crate) fn strip_all_whitespace(text: &str) -> String {
+pub fn strip_all_whitespace(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
 /// Returns the index of the leading title block in `blocks` when it matches `title`.
-pub(crate) fn leading_title_index(blocks: &[ParsedChapterBlock], title: &str) -> Option<usize> {
+pub fn leading_title_index(blocks: &[ParsedChapterBlock], title: &str) -> Option<usize> {
     let wanted = strip_all_whitespace(title);
     if wanted.is_empty() {
         return None;
@@ -221,6 +221,25 @@ pub(crate) fn leading_title_index(blocks: &[ParsedChapterBlock], title: &str) ->
 
 /// Decodes HTML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;`, `&#DEC;`, `&#xHEX;`).
 fn decode_html_entities(input: &str) -> Cow<'_, str> {
+    decode_entities(input, decode_single_entity)
+}
+
+/// EPUB also accepts named punctuation that the chapter parser leaves literal.
+pub fn decode_xhtml_entities(input: &str) -> Cow<'_, str> {
+    decode_entities(input, |entity| match entity {
+        "mdash" => Some('—'),
+        "ndash" => Some('–'),
+        "hellip" => Some('…'),
+        "ldquo" => Some('“'),
+        "rdquo" => Some('”'),
+        "lsquo" => Some('‘'),
+        "rsquo" => Some('’'),
+        "middot" => Some('·'),
+        _ => decode_single_entity(entity),
+    })
+}
+
+fn decode_entities(input: &str, decode: impl Fn(&str) -> Option<char>) -> Cow<'_, str> {
     if !input.contains('&') {
         return Cow::Borrowed(input);
     }
@@ -237,7 +256,7 @@ fn decode_html_entities(input: &str) -> Cow<'_, str> {
             // Entities are short; cap search window to avoid quadratic scan on stray `&`.
             if semi_rel > 0 && semi_rel <= 12 {
                 let entity = &input[i + 1..i + 1 + semi_rel];
-                if let Some(decoded) = decode_single_entity(entity) {
+                if let Some(decoded) = decode(entity) {
                     out.push_str(&input[last..i]);
                     out.push(decoded);
                     i = i + 1 + semi_rel + 1;
@@ -253,6 +272,13 @@ fn decode_html_entities(input: &str) -> Cow<'_, str> {
     }
     out.push_str(&input[last..]);
     Cow::Owned(out)
+}
+
+#[test]
+fn epub_punctuation_is_not_decoded_in_regular_chapters() {
+    let input = "&mdash;&amp;&#x1F600;&unknown;";
+    assert_eq!(decode_html_entities(input), "&mdash;&😀&unknown;");
+    assert_eq!(decode_xhtml_entities(input), "—&😀&unknown;");
 }
 
 fn decode_single_entity(entity: &str) -> Option<char> {
@@ -296,7 +322,7 @@ fn resolve_backend_resource(base: &str, raw: &str) -> Option<Url> {
     base_url.join(trimmed).ok()
 }
 
-fn has_uri_scheme(raw: &str) -> bool {
+pub fn has_uri_scheme(raw: &str) -> bool {
     let mut bytes = raw.bytes();
     let Some(first) = bytes.next() else {
         return false;

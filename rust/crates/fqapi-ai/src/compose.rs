@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use fqapi_reader::replacement::{apply_replacements, ReplacementOutcome};
 use fqapi_reader::{
-    prepare_chapter, AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto,
-    ParsedChapter, ParsedChapterBlock, ReplacementRuleInput, TextOffsetEditDto, TextOffsetStageDto,
+    prepare_chapter, AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, ParsedChapter,
+    ParsedChapterBlock, ReplacementRuleInput, TextOffsetEditDto, TextOffsetStageDto,
 };
 use serde::{Deserialize, Serialize};
 
@@ -1145,173 +1145,12 @@ fn compute_display_revision(
     h
 }
 
-/// Scans dialogue ranges across displayed body blocks (post-AI / post-replacement)
-/// matching `fqapi-reader`'s `scan_dialogue_ranges` algorithm and DTO types.
+/// Scan the final display blocks, which already include AI and custom replacements.
 pub fn scan_blocks_dialogue_ranges(
     blocks: &[ParsedChapterBlock],
     chapter_title: &str,
 ) -> Vec<BlockDialogueRangesDto> {
-    let title_idx = leading_title_index(blocks, chapter_title);
-
-    struct BodySpan {
-        block_index: usize,
-        is_image: bool,
-        start: u32,
-        end: u32,
-    }
-
-    let mut body_spans = Vec::with_capacity(blocks.len());
-    let mut total_bytes = 0usize;
-    let mut offset: u32 = 0;
-
-    for (idx, block) in blocks.iter().enumerate() {
-        if Some(idx) == title_idx {
-            continue;
-        }
-        let text = if block.is_image {
-            "\u{FFFC}"
-        } else {
-            block.text.as_str()
-        };
-        if !body_spans.is_empty() {
-            total_bytes += 1;
-        }
-        total_bytes += text.len();
-        let start = offset;
-        let end = start + utf16_len(text);
-        body_spans.push(BodySpan {
-            block_index: idx,
-            is_image: block.is_image,
-            start,
-            end,
-        });
-        offset = end + 1;
-    }
-
-    if body_spans.is_empty() {
-        return Vec::new();
-    }
-
-    let mut joined = String::with_capacity(total_bytes);
-    for (pos, span) in body_spans.iter().enumerate() {
-        if pos > 0 {
-            joined.push('\n');
-        }
-        let block = &blocks[span.block_index];
-        if block.is_image {
-            joined.push('\u{FFFC}');
-        } else {
-            joined.push_str(&block.text);
-        }
-    }
-
-    let ranges = reader_dialogue_ranges(&joined);
-    if ranges.is_empty() {
-        return Vec::new();
-    }
-
-    let mut out = Vec::new();
-    let mut first = 0usize;
-    for span in &body_spans {
-        if span.is_image || span.start == span.end {
-            continue;
-        }
-        while first < ranges.len() && ranges[first].1 <= span.start {
-            first += 1;
-        }
-        let mut local = Vec::new();
-        for &(r_start, r_end) in &ranges[first..] {
-            if r_start >= span.end {
-                break;
-            }
-            local.push(DialogueRangeDto {
-                start: r_start.max(span.start) - span.start,
-                end: r_end.min(span.end) - span.start,
-            });
-        }
-        if !local.is_empty() {
-            out.push(BlockDialogueRangesDto {
-                block_index: span.block_index as u32,
-                ranges: local,
-            });
-        }
-    }
-    out
-}
-
-#[inline]
-fn closing_quote_for(unit: u16) -> Option<u16> {
-    match unit {
-        0x201C => Some(0x201D),
-        0x2018 => Some(0x2019),
-        0x300C => Some(0x300D),
-        0x300E => Some(0x300F),
-        0x0022 => Some(0x0022),
-        _ => None,
-    }
-}
-
-fn reader_dialogue_ranges(text: &str) -> Vec<(u32, u32)> {
-    struct OpenQuote {
-        start: u32,
-        close: u16,
-    }
-
-    let mut open: Vec<OpenQuote> = Vec::new();
-    let mut pairs: Vec<(u32, u32)> = Vec::new();
-    let mut escaped = false;
-
-    for (index, unit) in text.encode_utf16().enumerate() {
-        if unit == 0x005C {
-            escaped = !escaped;
-            continue;
-        }
-        let escaped_quote = escaped && unit == 0x0022;
-        escaped = false;
-        if escaped_quote {
-            continue;
-        }
-        if open.last().map(|o| o.close) == Some(unit) {
-            let start = open.pop().expect("non-empty").start;
-            pairs.push((start, index as u32 + 1));
-        } else if let Some(close) = closing_quote_for(unit) {
-            open.push(OpenQuote {
-                start: index as u32,
-                close,
-            });
-        }
-    }
-
-    if pairs.is_empty() {
-        return Vec::new();
-    }
-    pairs.sort_by_key(|p| p.0);
-
-    let mut ranges: Vec<(u32, u32)> = Vec::with_capacity(pairs.len());
-    for pair in pairs {
-        match ranges.last_mut() {
-            None => ranges.push(pair),
-            Some(last) if pair.0 > last.1 => ranges.push(pair),
-            Some(last) if pair.1 > last.1 => last.1 = pair.1,
-            Some(_) => {}
-        }
-    }
-    ranges
-}
-
-fn leading_title_index(blocks: &[ParsedChapterBlock], title: &str) -> Option<usize> {
-    let wanted: String = title.chars().filter(|c| !c.is_whitespace()).collect();
-    if wanted.is_empty() {
-        return None;
-    }
-    for (i, block) in blocks.iter().enumerate() {
-        if block.is_image || block.is_image_caption {
-            continue;
-        }
-        let block_key: String = block.text.chars().filter(|c| !c.is_whitespace()).collect();
-        return if block_key == wanted { Some(i) } else { None };
-    }
-    None
+    fqapi_reader::snapshot_dialogue::scan_dialogue_ranges(blocks, chapter_title, &HashMap::new())
 }
 
 fn build_utf16_to_byte_table(s: &str) -> Vec<usize> {

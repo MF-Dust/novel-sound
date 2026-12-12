@@ -149,7 +149,7 @@ pub(crate) fn reader_dialogue_ranges(text: &str) -> Vec<(u32, u32)> {
 /// Scans dialogue ranges across displayed body blocks (all blocks except `leading_title_index`).
 ///
 /// Returned `BlockDialogueRangesDto.block_index` values are 0-based source indices into `blocks`.
-pub(crate) fn scan_dialogue_ranges(
+pub fn scan_dialogue_ranges(
     blocks: &[ParsedChapterBlock],
     chapter_title: &str,
     replaced_texts: &HashMap<usize, &str>,

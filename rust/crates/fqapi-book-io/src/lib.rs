@@ -151,6 +151,17 @@ mod tests {
     }
 
     #[test]
+    fn txt_picker_bytes_decode_utf_boms() {
+        let text = "正文😀";
+        let marked = format!("\u{feff}{text}");
+        let le: Vec<_> = marked.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let be: Vec<_> = marked.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        for bytes in [marked.as_bytes(), &le, &be] {
+            assert_eq!(decode_txt_bytes(bytes), text);
+        }
+    }
+
+    #[test]
     fn txt_import_utf8_and_gb18030_heading_split_and_title_author() {
         let root = temp_dir("txt");
         let root_str = root.to_str().unwrap();
