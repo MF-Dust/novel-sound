@@ -105,10 +105,7 @@ class SubtitleSynthesis {
         ],
       );
       if (cues.isEmpty) return SubtitleTrack.empty;
-      return SubtitleTrack([
-        for (final cue in cues)
-          SubtitleCue(startMs: cue.startMs, text: cue.text),
-      ]);
+      return SubtitleTrack(List.unmodifiable(cues));
     }
     if (text.length < isolateThreshold &&
         (anchors == null || anchors.points.length < 512)) {
