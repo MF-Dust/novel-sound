@@ -1,19 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import '../../models/book_detail.dart';
 import '../../models/media_item.dart';
+import '../apple_books/apple_books_design.dart';
 import '../copyable_text.dart';
 import '../home/home_design.dart';
+import '../home/home_media_card.dart';
 import 'detail_cover_tile.dart';
 import 'detail_style.dart';
 
 /// Detail-page masthead: the cover on the left with the title, the author /
-/// category meta line, the single rating, the rank pill, the update line and
-/// the tags stacked to its right.
-///
-/// Mockup: 6/16 padding, a 14 gap, a 19/1.3 title, and a 5dp gap between the
-/// rows of `.hcol`. Each row appears only when it has data. The title
-/// deliberately has no `maxLines` so it always wraps in full rather than
-/// truncating.
+/// category meta line, the Apple Books metric bar, the rank pill, the update
+/// line and the tags stacked to its right.
 class DetailHero extends StatelessWidget {
   final MediaItem item;
   final BookDetail? detail;
@@ -24,6 +21,9 @@ class DetailHero extends StatelessWidget {
   /// Last chapter title used by the `更新至 …` line; the page resolves it from
   /// `BookDetail.lastChapterTitle` or the directory.
   final String? lastChapterTitle;
+
+  /// Chapter count from the loaded catalogue when available.
+  final int? chapterCount;
 
   /// 桌面两栏布局：去掉顶部色块，封面放大并整体居中。
   final bool desktop;
@@ -43,6 +43,7 @@ class DetailHero extends StatelessWidget {
     this.detail,
     this.onOpenAuthor,
     this.lastChapterTitle,
+    this.chapterCount,
     this.desktop = false,
     this.compactDesktop = false,
     this.horizontalDesktop = false,
@@ -82,26 +83,53 @@ class DetailHero extends StatelessWidget {
                   ? 22
                   : 19,
               fontWeight: FontWeight.w700,
-              height: 1.3,
+              letterSpacing: -0.4,
+              height: 1.25,
             ),
           ),
         ),
         for (var i = 0; i < rows.length; i++) ...[
-          SizedBox(height: i == rows.length - 1 ? 7 : 5),
+          SizedBox(height: i == rows.length - 1 ? 8 : 6),
           rows[i],
         ],
       ],
     );
-    final cover = DetailCoverTile(
-      item: item,
-      desktop: desktop,
-      compact: compactDesktop,
-      horizontalDesktop: horizontalDesktop,
+
+    final coverWidth = desktop
+        ? (compactDesktop
+              ? 112.0
+              : horizontalDesktop
+              ? 142.0
+              : 168.0)
+        : 92.0;
+    final coverHeight = desktop ? coverWidth * 4 / 3 : 128.0;
+    final cover = SizedBox(
+      width: coverWidth,
+      height: coverHeight,
+      child: HomePressable(
+        key: const Key('detail_cover_button'),
+        semanticLabel: '查看《${item.title}》封面',
+        onTap: () => showDetailCover(context, item),
+        borderRadius: BorderRadius.circular(AppleBooksShape.largeCoverRadius),
+        child: ExcludeSemantics(
+          child: AppleBooksCoverFrame(
+            radius: AppleBooksShape.largeCoverRadius,
+            elevated: !palette.eink,
+            child: SizedBox(
+              width: coverWidth,
+              height: coverHeight,
+              child: StoryCover(item: item, cacheWidth: 320),
+            ),
+          ),
+        ),
+      ),
     );
 
     final masthead = (stacked || centered)
         ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: centered
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               Center(child: cover),
               const SizedBox(height: 18),
@@ -114,7 +142,7 @@ class DetailHero extends StatelessWidget {
                 : CrossAxisAlignment.start,
             children: [
               cover,
-              const SizedBox(width: 14),
+              const SizedBox(width: 18),
               Expanded(child: info),
             ],
           );
@@ -140,7 +168,7 @@ class DetailHero extends StatelessWidget {
     );
   }
 
-  /// The optional meta / rating / rank / update / tags rows, in mockup order.
+  /// The optional meta / metric bar / rank / update / tags rows.
   List<Widget> _rows(
     HomePalette palette, {
     required bool centered,
@@ -149,39 +177,65 @@ class DetailHero extends StatelessWidget {
     final authorName = detail?.author.name.isNotEmpty == true
         ? detail!.author.name
         : item.author.trim();
-    final metaParts = detail?.metaParts ?? const <String>[];
+    final category = detail?.category.trim() ?? '';
     final score = detail?.scoreLabel ?? '';
     final readers = detail?.readLabel ?? '';
+    final wordLabel = detail?.wordLabel ?? '';
+    final statusLabel = detail?.statusLabel ?? '';
+    final effectiveChapters =
+        chapterCount ??
+        ((detail?.serialCount ?? 0) > 0 ? detail!.serialCount : 0);
     final rank = detail?.rankLabel ?? '';
     final latest = lastChapterTitle?.trim() ?? '';
     final updating = detail?.creationStatus == 1 && latest.isNotEmpty
         ? '更新至 $latest'
         : '';
     final tags = detail?.tags ?? const <String>[];
+    final hasMetricBar =
+        score.isNotEmpty ||
+        readers.isNotEmpty ||
+        wordLabel.isNotEmpty ||
+        effectiveChapters > 0 ||
+        statusLabel.isNotEmpty;
+    // Keep `detail_meta_line` present whenever category or fallback meta exists.
+    final metaTailParts = category.isNotEmpty
+        ? <String>[category]
+        : (!hasMetricBar
+              ? (detail?.metaParts ?? const <String>[])
+              : <String>[]);
+    final emitMetaKeyOnMetricBar =
+        metaTailParts.isEmpty && (detail?.metaParts.isNotEmpty ?? false);
+
     return [
-      if (authorName.isNotEmpty || metaParts.isNotEmpty)
+      if (authorName.isNotEmpty || metaTailParts.isNotEmpty)
         _MetaLine(
           palette: palette,
           author: detail?.author,
           fallbackAuthor: item.author,
-          parts: metaParts,
+          parts: metaTailParts,
           onOpenAuthor: onOpenAuthor,
           centered: centered,
         ),
-      if (score.isNotEmpty || readers.isNotEmpty)
-        _RatingLine(
+      if (hasMetricBar)
+        _HeroMetricBar(
+          key: emitMetaKeyOnMetricBar ? const Key('detail_meta_line') : null,
           palette: palette,
           score: score,
           readers: readers,
+          wordLabel: wordLabel,
+          chapterCount: effectiveChapters,
+          statusLabel: statusLabel,
           centered: centered,
         ),
-      if (rank.isNotEmpty) _RankPill(palette: palette, label: rank),
+      if (rank.isNotEmpty)
+        _RankPill(palette: palette, label: rank, centered: centered),
       if (updating.isNotEmpty)
         Text(
           updating,
           key: const Key('detail_update_line'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
           style: TextStyle(color: palette.muted, fontSize: 12, height: 1.5),
         ),
       if (includeTags && tags.isNotEmpty)
@@ -190,26 +244,215 @@ class DetailHero extends StatelessWidget {
   }
 }
 
+/// Apple Books style metadata metric strip separated by 0.5dp vertical hairlines.
+class _HeroMetricBar extends StatelessWidget {
+  final HomePalette palette;
+  final String score;
+  final String readers;
+  final String wordLabel;
+  final int chapterCount;
+  final String statusLabel;
+  final bool centered;
+
+  const _HeroMetricBar({
+    super.key,
+    required this.palette,
+    required this.score,
+    required this.readers,
+    required this.wordLabel,
+    required this.chapterCount,
+    required this.statusLabel,
+    required this.centered,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final readLabel = readers.isEmpty
+        ? ''
+        : (readers.endsWith('在读') ? readers : '$readers人在读');
+    final items = <Widget>[
+      if (score.isNotEmpty || readLabel.isNotEmpty)
+        _MetricItem(
+          key: const Key('detail_rating_line'),
+          palette: palette,
+          centered: centered,
+          primary: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (score.isNotEmpty) ...[
+                Text(
+                  '★',
+                  style: TextStyle(
+                    color: detailStarColor(palette),
+                    fontSize: 12,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  score,
+                  style: TextStyle(
+                    color: palette.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                    fontFeatures: detailNumericFeatures,
+                  ),
+                ),
+              ] else
+                Flexible(
+                  child: Text(
+                    readLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          caption: score.isNotEmpty
+              ? (readLabel.isNotEmpty ? readLabel : '评分')
+              : '在读',
+        ),
+      if (wordLabel.isNotEmpty || chapterCount > 0)
+        _MetricItem(
+          palette: palette,
+          centered: centered,
+          primary: Text(
+            wordLabel.isNotEmpty ? wordLabel : '$chapterCount章',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: palette.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+              fontFeatures: detailNumericFeatures,
+            ),
+          ),
+          caption: wordLabel.isNotEmpty && chapterCount > 0
+              ? '共$chapterCount章'
+              : (wordLabel.isNotEmpty ? '总字数' : '章节'),
+        ),
+      if (statusLabel.isNotEmpty)
+        _MetricItem(
+          palette: palette,
+          centered: centered,
+          primary: Text(
+            statusLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: palette.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          caption: '状态',
+        ),
+    ];
+
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final dividerColor = palette.line;
+    final dividerWidth = palette.eink ? 1.0 : 0.5;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
+          mainAxisAlignment: centered
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Container(
+                    width: dividerWidth,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    color: dividerColor,
+                  ),
+                ),
+              Flexible(child: items[i]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricItem extends StatelessWidget {
+  final HomePalette palette;
+  final Widget primary;
+  final String caption;
+  final bool centered;
+
+  const _MetricItem({
+    super.key,
+    required this.palette,
+    required this.primary,
+    required this.caption,
+    required this.centered,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        primary,
+        const SizedBox(height: 2),
+        Text(
+          caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: palette.muted, fontSize: 11, height: 1.3),
+        ),
+      ],
+    );
+  }
+}
+
 /// `科幻热榜 第3名` — rank pill in the hero's right column.
 class _RankPill extends StatelessWidget {
   final HomePalette palette;
   final String label;
+  final bool centered;
 
-  const _RankPill({required this.palette, required this.label});
+  const _RankPill({
+    required this.palette,
+    required this.label,
+    this.centered = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: centered ? Alignment.center : Alignment.centerLeft,
       child: Container(
         key: const Key('detail_rank_pill'),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: ShapeDecoration(
           color: detailRankFill(palette),
-          borderRadius: BorderRadius.circular(99),
-          border: palette.eink
-              ? Border.all(color: palette.line, width: 1)
-              : null,
+          shape: AppleBooksShape.superellipse(
+            AppleBooksShape.pillRadius,
+            side: palette.eink
+                ? BorderSide(color: palette.ink, width: 1)
+                : BorderSide.none,
+          ),
         ),
         child: Text(
           label,
@@ -248,10 +491,12 @@ class _HeroTags extends StatelessWidget {
     final palette = HomePalette.of(context);
     Widget pill(String tag) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: palette.soft,
-        borderRadius: BorderRadius.circular(99),
-        border: palette.eink ? Border.all(color: palette.line) : null,
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.pillRadius,
+          side: palette.eink ? BorderSide(color: palette.ink) : BorderSide.none,
+        ),
       ),
       child: Text(
         tag,
@@ -279,7 +524,7 @@ class _HeroTags extends StatelessWidget {
     );
     return SizedBox(
       key: const Key('detail_hero_tags'),
-      height: 20.5,
+      height: 21,
       child: centered
           ? Center(child: row)
           : ClipRect(
@@ -293,7 +538,7 @@ class _HeroTags extends StatelessWidget {
   }
 }
 
-/// `作者 › · 分类 · 完结 · 238万字`. The author is the only tappable part.
+/// `作者 › · 分类`. The author is the only tappable part.
 class _MetaLine extends StatelessWidget {
   final HomePalette palette;
   final BookAuthor? author;
@@ -322,7 +567,7 @@ class _MetaLine extends StatelessWidget {
         name.isNotEmpty &&
         author?.id.isNotEmpty == true &&
         onOpenAuthor != null;
-    final style = TextStyle(color: palette.muted, fontSize: 12, height: 1.5);
+    final style = TextStyle(color: palette.muted, fontSize: 13, height: 1.45);
     final children = <Widget>[
       if (name.isNotEmpty)
         canOpen
@@ -335,7 +580,10 @@ class _MetaLine extends StatelessWidget {
                 child: CopyableText(
                   '$name ›',
                   textKey: const Key('detail_author_name'),
-                  style: style.copyWith(color: palette.ink),
+                  style: style.copyWith(
+                    color: palette.ink,
+                    fontWeight: FontWeight.w500,
+                  ),
                   onTap: onOpenAuthor,
                   // 作者行看着像按钮，保留按下回弹（拖动/长按都不影响）。
                   pressFeedback: true,
@@ -361,70 +609,6 @@ class _MetaLine extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: children,
             ),
-    );
-  }
-}
-
-/// `★ 8.7 · 12.4万人在读` — the one rating on the page.
-class _RatingLine extends StatelessWidget {
-  final HomePalette palette;
-  final String score;
-  final String readers;
-  final bool centered;
-
-  const _RatingLine({
-    required this.palette,
-    required this.score,
-    required this.readers,
-    required this.centered,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (score.isEmpty && readers.isEmpty) return const SizedBox.shrink();
-    final readLabel = readers.isEmpty
-        ? ''
-        : (readers.endsWith('在读') ? readers : '$readers人在读');
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Row(
-        key: const Key('detail_rating_line'),
-        mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
-        children: [
-          if (score.isNotEmpty) ...[
-            Text(
-              '★',
-              style: TextStyle(
-                color: detailStarColor(palette),
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              score,
-              style: TextStyle(
-                color: palette.ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-                fontFeatures: detailNumericFeatures,
-              ),
-            ),
-          ],
-          if (score.isNotEmpty && readLabel.isNotEmpty)
-            Text(' · ', style: TextStyle(color: palette.muted, fontSize: 12)),
-          if (readLabel.isNotEmpty)
-            Flexible(
-              child: Text(
-                readLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: palette.muted, fontSize: 12),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

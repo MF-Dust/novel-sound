@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Persisted theme-mode preference key: 'theme_mode' = 'light'|'dark'|'system'.
@@ -83,10 +84,10 @@ ThemeMode themeModeFromName(String? name) {
 
 /// Unified design system and theme factory for fqapp.
 class AppTheme {
-  static const Color accent = Color(0xFFEF5038);
-  static const Color accentStrong = Color(0xFFC73D29);
-  static const Color accentDark = Color(0xFFF05E47);
-  static const Color deleteRed = Color(0xFFF43207);
+  static const Color accent = Color(0xFFE85D04);
+  static const Color accentStrong = Color(0xFFC44D00);
+  static const Color accentDark = Color(0xFFFF8A3D);
+  static const Color deleteRed = Color(0xFFFF3B30);
 
   /// Pure black-on-white theme for e-ink (#15/#9). No tonal / seed palette,
   /// no grey scale except black-on-white, no ripple, no page transition.
@@ -142,74 +143,69 @@ class AppTheme {
     // OLED 纯黑只在深色下成立；浅色模式忽略该开关。
     final oled = oledMode && isDark;
     final primary = isDark ? accentDark : accent;
-    // 浅色画布与 HomePalette.canvas 同取档案纸 #F4F3EF（2026-11 首页重做）。
-    // 只设 body 色的页面 AppBar（取 canvas）与 body 必须同色，否则拼成两截；
-    // 深色 / OLED / 墨水屏本来就与 HomePalette.canvas 一致。
-    final canvas = oled
-        ? Colors.black
-        : (isDark ? const Color(0xFF191919) : const Color(0xFFF4F3EF));
+    final canvas = oled ? Colors.black : (isDark ? Colors.black : Colors.white);
     final surface = oled
-        ? const Color(0xFF0C0C0E)
-        : (isDark ? const Color(0xFF242427) : Colors.white);
+        ? const Color(0xFF121214)
+        : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
     final surfaceContainerLow = oled
-        ? const Color(0xFF121215)
-        : (isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF7F5F0));
+        ? const Color(0xFF0C0C0E)
+        : (isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7));
     final surfaceContainer = oled
-        ? const Color(0xFF17171A)
-        : (isDark ? const Color(0xFF242428) : const Color(0xFFF2EFE9));
+        ? const Color(0xFF1C1C1F)
+        : (isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7));
     final surfaceContainerHigh = oled
-        ? const Color(0xFF1F1F23)
-        : (isDark ? const Color(0xFF2C2C32) : const Color(0xFFEBE7DF));
-    final ink = isDark ? const Color(0xFFF5F1EB) : const Color(0xFF262522);
-    final muted = isDark ? const Color(0xFFA7A39E) : const Color(0xFF706C66);
+        ? const Color(0xFF242428)
+        : (isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA));
+    final ink = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+    final muted = isDark ? const Color(0xFF98989D) : const Color(0xFF6E6E73);
     final line = oled
-        ? const Color(0xFF2E2E34)
-        : (isDark ? const Color(0xFF333336) : const Color(0xFFE8E4DE));
+        ? const Color(0xFF2C2C2E)
+        : (isDark ? const Color(0x2E545458) : const Color(0x1F3C3C43));
 
     final scheme = ColorScheme(
       brightness: brightness,
       primary: primary,
-      onPrimary: Colors.white,
+      onPrimary: isDark ? const Color(0xFF1C1C1E) : Colors.white,
       primaryContainer: isDark
-          ? const Color(0xFF381C17)
-          : const Color(0xFFFFECE8),
+          ? const Color(0xFF3D220D)
+          : const Color(0xFFFFEDE0),
       onPrimaryContainer: isDark
-          ? const Color(0xFFFFDAD4)
-          : const Color(0xFF410002),
-      secondary: isDark ? const Color(0xFFE5806B) : const Color(0xFFD3513B),
-      onSecondary: Colors.white,
+          ? const Color(0xFFFFD8BD)
+          : const Color(0xFF421800),
+      secondary: isDark ? const Color(0xFFFFA366) : const Color(0xFFC44D00),
+      onSecondary: isDark ? const Color(0xFF1C1C1E) : Colors.white,
       secondaryContainer: isDark
-          ? const Color(0xFF33201C)
-          : const Color(0xFFFFECE5),
+          ? const Color(0xFF352214)
+          : const Color(0xFFFFEFE6),
       onSecondaryContainer: isDark
-          ? const Color(0xFFFFDAD2)
-          : const Color(0xFF3C0E07),
-      tertiary: isDark ? const Color(0xFF7DB3EC) : const Color(0xFF4A90D9),
-      onTertiary: Colors.white,
+          ? const Color(0xFFFFDFC7)
+          : const Color(0xFF3B1500),
+      tertiary: isDark ? const Color(0xFF64D2FF) : const Color(0xFF007AFF),
+      onTertiary: isDark ? const Color(0xFF1C1C1E) : Colors.white,
       surface: surface,
       onSurface: ink,
       surfaceContainerLowest: oled
           ? Colors.black
-          : (isDark ? const Color(0xFF0F0F11) : Colors.white),
+          : (isDark ? Colors.black : Colors.white),
       surfaceContainerLow: surfaceContainerLow,
       surfaceContainer: surfaceContainer,
       surfaceContainerHigh: surfaceContainerHigh,
       surfaceContainerHighest: oled
-          ? const Color(0xFF27272C)
-          : (isDark ? const Color(0xFF34343A) : const Color(0xFFE4DFD6)),
+          ? const Color(0xFF2C2C2E)
+          : (isDark ? const Color(0xFF48484A) : const Color(0xFFD1D1D6)),
       onSurfaceVariant: muted,
       outline: oled
-          ? const Color(0xFF8A867F)
-          : (isDark ? const Color(0xFF7A7670) : const Color(0xFF9E9A92)),
+          ? const Color(0xFF636366)
+          : (isDark ? const Color(0xFF636366) : const Color(0xFF8E8E93)),
       // 描边比卡片底色亮一档：纯黑画布上仍能看出卡片 / 弹层边界。
-      outlineVariant: oled ? const Color(0xFF3F3F47) : line,
-      error: isDark ? const Color(0xFFFFB4AB) : const Color(0xFFBA1A1A),
-      onError: isDark ? const Color(0xFF690005) : Colors.white,
+      outlineVariant: oled ? const Color(0xFF2C2C2E) : line,
+      error: isDark ? const Color(0xFFFF453A) : deleteRed,
+      onError: Colors.white,
       errorContainer: isDark
-          ? const Color(0xFF93000A)
-          : const Color(0xFFFFDAD6),
+          ? const Color(0xFF4D1412)
+          : const Color(0xFFFFE5E3),
       onErrorContainer: isDark
-          ? const Color(0xFFFFDAD6)
+          ? const Color(0xFFFFD9D6)
           : const Color(0xFF410002),
     );
 
@@ -221,8 +217,8 @@ class AppTheme {
       muted: muted,
       line: line,
       snackBarBackground: isDark
-          ? const Color(0xFF2C2C30)
-          : const Color(0xFF2C2825),
+          ? const Color(0xFF2C2C2E)
+          : const Color(0xFF1C1C1E),
     );
   }
 
@@ -263,7 +259,22 @@ class AppTheme {
                 TargetPlatform.fuchsia: _NoPageTransitionBuilder(),
               },
             )
-          : null,
+          : const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+              },
+            ),
+      cupertinoOverrideTheme: eink
+          ? null
+          : CupertinoThemeData(
+              brightness: scheme.brightness,
+              primaryColor: scheme.primary,
+              primaryContrastingColor: scheme.onPrimary,
+              scaffoldBackgroundColor: canvas,
+              barBackgroundColor: surface,
+            ),
       appBarTheme: AppBarTheme(
         backgroundColor: canvas,
         surfaceTintColor: Colors.transparent,
@@ -282,18 +293,18 @@ class AppTheme {
         color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: line, width: 0.6),
+          side: BorderSide(color: line, width: eink ? 1.0 : 0.5),
         ),
         clipBehavior: Clip.antiAlias,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: line, width: 0.6),
+          side: BorderSide(color: line, width: eink ? 1.0 : 0.5),
         ),
         titleTextStyle: TextStyle(
           fontSize: 18,
@@ -306,13 +317,20 @@ class AppTheme {
         backgroundColor: surface,
         modalBackgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          side: eink
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide.none,
         ),
         dragHandleColor: line,
         dragHandleSize: const Size(36, 4),
       ),
-      dividerTheme: DividerThemeData(color: line, thickness: 0.6, space: 1),
+      dividerTheme: DividerThemeData(
+        color: line,
+        thickness: eink ? 1.0 : 0.5,
+        space: 1,
+      ),
       // `PopupMenuButton` reads its shape from here, so the popup menus take
       // the same fill, hairline and corner radius as the cards around them.
       popupMenuTheme: PopupMenuThemeData(
@@ -320,9 +338,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: line, width: 0.6),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: line, width: eink ? 1.0 : 0.5),
         ),
       ),
       listTileTheme: ListTileThemeData(

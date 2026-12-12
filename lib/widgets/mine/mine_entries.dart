@@ -9,10 +9,11 @@ import '../../pages/my_notes_page.dart';
 import '../../pages/settings_page.dart';
 import '../../services/chapter_cache_store.dart';
 import '../../services/fanqie_account_service.dart';
+import '../apple_books/apple_books_design.dart';
 import '../wenku/wenku_ui.dart';
 
-/// “我的”页的入口卡片，顺序沿用 Wenku8 Flutter 的设置／数据分层，并展示
-/// 本机账号、同步、笔记与缓存的实时状态。
+/// “我的”页的入口卡片：按 Apple Books / iOS Inset Grouped 分组排列，
+/// 展示本机账号、缓存、笔记、备份、设置与关于入口的实时状态。
 class MineEntries extends StatelessWidget {
   const MineEntries({
     super.key,
@@ -28,64 +29,80 @@ class MineEntries extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        FanqieAccountService.instance,
-      ]),
+      listenable: Listenable.merge([FanqieAccountService.instance]),
       builder: (context, _) {
         final account = FanqieAccountService.instance;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FeatureEntry(
-              key: const ValueKey('mine-fanqie-account'),
-              title: '番茄账号',
-              subtitle: _accountSubtitle(account),
-              trailingText: _accountTrailing(account),
-              icon: CupertinoIcons.person_crop_circle,
-              onTap: () => _push(context, const FanqieAccountPage()),
+            AppleBooksGroupedCard(
+              dividerIndent: 56,
+              children: [
+                _MineEntryRow(
+                  key: const ValueKey('mine-fanqie-account'),
+                  title: '番茄账号',
+                  subtitle: _accountSubtitle(account),
+                  trailingText: _accountTrailing(account),
+                  icon: CupertinoIcons.person_crop_circle,
+                  badgeColor: const Color(0xFFE85D04),
+                  onTap: () => _push(context, const FanqieAccountPage()),
+                ),
+                _MineEntryRow(
+                  key: const ValueKey('mine-cache'),
+                  title: '离线缓存',
+                  subtitle: '离线续读、导出 TXT 与清理缓存',
+                  trailingText: _cacheTrailing(),
+                  icon: CupertinoIcons.tray_arrow_down,
+                  badgeColor: const Color(0xFF007AFF),
+                  onTap: () => _push(context, const CachedBooksPage()),
+                ),
+                _MineEntryRow(
+                  key: const ValueKey('mine-notes'),
+                  title: '书签与划线',
+                  subtitle: '查看与管理全书签和划线摘录',
+                  trailingText: _noteTrailing(),
+                  icon: CupertinoIcons.bookmark,
+                  badgeColor: const Color(0xFFFF9500),
+                  onTap: () => _push(context, const MyNotesPage()),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('mine-settings'),
-              title: '设置',
-              subtitle: '阅读、外观、播放与本地数据',
-              icon: CupertinoIcons.settings,
-              onTap: () => _push(context, const SettingsPage()),
+            const SizedBox(height: 16),
+            AppleBooksGroupedCard(
+              dividerIndent: 56,
+              children: [
+                _MineEntryRow(
+                  key: const ValueKey('mine-backup'),
+                  title: '备份与导入',
+                  subtitle: '本机备份、恢复与外部书架导入',
+                  icon: CupertinoIcons.archivebox,
+                  badgeColor: const Color(0xFF34C759),
+                  onTap: () => _push(context, const LibraryBackupPage()),
+                ),
+                _MineEntryRow(
+                  key: const ValueKey('mine-settings'),
+                  title: '设置',
+                  subtitle: '阅读、外观、播放与本地数据',
+                  icon: CupertinoIcons.settings,
+                  badgeColor: const Color(0xFF8E8E93),
+                  onTap: () => _push(context, const SettingsPage()),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('mine-cache'),
-              title: '离线缓存',
-              subtitle: '离线续读、导出 TXT 与清理缓存',
-              trailingText: _cacheTrailing(),
-              icon: CupertinoIcons.tray_arrow_down,
-              onTap: () => _push(context, const CachedBooksPage()),
-            ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('mine-notes'),
-              title: '书签与划线',
-              subtitle: '查看与管理全书签和划线摘录',
-              trailingText: _noteTrailing(),
-              icon: CupertinoIcons.bookmark,
-              onTap: () => _push(context, const MyNotesPage()),
-            ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('mine-backup'),
-              title: '备份与导入',
-              subtitle: '本机备份、恢复与外部书架导入',
-              icon: CupertinoIcons.archivebox,
-              onTap: () => _push(context, const LibraryBackupPage()),
-            ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('mine-about'),
-              title: '关于',
-              subtitle: '版本、开源许可与项目信息',
-              trailingText: AboutPage.versionText,
-              icon: CupertinoIcons.info_circle,
-              onTap: () => _push(context, const AboutPage()),
+            const SizedBox(height: 16),
+            AppleBooksGroupedCard(
+              dividerIndent: 56,
+              children: [
+                _MineEntryRow(
+                  key: const ValueKey('mine-about'),
+                  title: '关于',
+                  subtitle: '版本、开源许可与项目信息',
+                  trailingText: AboutPage.versionText,
+                  icon: CupertinoIcons.info_circle,
+                  badgeColor: const Color(0xFF5856D6),
+                  onTap: () => _push(context, const AboutPage()),
+                ),
+              ],
             ),
           ],
         );
@@ -122,6 +139,121 @@ class MineEntries extends StatelessWidget {
     if (count <= 0) return '暂无缓存';
     final bytes = cachedBytes ?? 0;
     return bytes > 0 ? '$count本 · ${formatCacheBytes(bytes)}' : '$count本';
+  }
+}
+
+class _MineEntryRow extends StatelessWidget {
+  const _MineEntryRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.badgeColor,
+    required this.onTap,
+    this.trailingText,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color badgeColor;
+  final String? trailingText;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final badge = palette.eink
+        ? SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: ArchiveIcon(icon, size: 19, color: Colors.black),
+            ),
+          )
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color: badgeColor,
+              shape: AppleBooksShape.superellipse(7),
+            ),
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Center(
+                child: ArchiveIcon(icon, size: 16, color: Colors.white),
+              ),
+            ),
+          );
+
+    return InkWell(
+      onTap: () {
+        AppHaptics.play(context, HapticCue.action);
+        onTap();
+      },
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: palette.eink
+          ? Colors.transparent
+          : palette.ink.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            badge,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.2,
+                      color: palette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  AppText(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: palette.secondaryInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (trailingText != null) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: AppText(
+                  trailingText!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: palette.secondaryInk,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(width: 6),
+            ArchiveIcon(
+              CupertinoIcons.chevron_right,
+              size: 14,
+              color: palette.eink ? Colors.black : palette.tertiaryInk,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

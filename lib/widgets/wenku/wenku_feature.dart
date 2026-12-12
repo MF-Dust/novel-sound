@@ -6,6 +6,7 @@ import 'src/app_text.dart';
 import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_icons.dart';
+import 'wenku_theme.dart';
 
 /// Archive feature page: milk paper, address code and the glass back affordance.
 class ArchiveFeaturePage extends StatelessWidget {
@@ -86,80 +87,123 @@ class FeatureEntry extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => ContentPanel(
-    onTap: onTap,
-    child: ArchivePart(
-      start: .18,
-      end: .84,
-      travel: const Offset(0, 6),
-      child: Row(
-        children: [
-          ArchiveIcon(icon, size: 21),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 5),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final eink = WenkuTheme.isEinkOf(context);
+    final dark = theme.brightness == Brightness.dark;
+    final iconBadge = eink
+        ? SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: ArchiveIcon(icon, size: 20, color: Colors.black),
+            ),
+          )
+        : Container(
+            width: 28,
+            height: 28,
+            decoration: ShapeDecoration(
+              color: (dark ? Colors.white : scheme.onSurface).withValues(
+                alpha: 0.08,
+              ),
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Center(
+              child: ArchiveIcon(icon, size: 16, color: scheme.onSurface),
+            ),
+          );
+
+    return ContentPanel(
+      onTap: onTap,
+      child: ArchivePart(
+        start: .18,
+        end: .84,
+        travel: const Offset(0, 6),
+        child: Row(
+          children: [
+            iconBadge,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   AppText(
-                    subtitle!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
-          // The value and the chevron are one trailing group. The value used
-          // to be a loose `Flexible` whose text took its natural width, and
-          // the chevron sat right next to it instead of at the row edge -
-          // the one row that showed a value had its arrow somewhere else than
-          // every other row. The group is a tight `Expanded` that ends its
-          // content at the trailing edge, so the chevron always sits at the
-          // same x; the title keeps its own `Expanded` share.
-          if (trailing != null || trailingText != null)
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (trailing != null) ...[
-                    Flexible(child: trailing!),
-                    const SizedBox(width: 8),
-                  ],
-                  if (trailingText != null)
-                    Flexible(
-                      fit: FlexFit.tight,
-                      child: AppText(
-                        trailingText!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    AppText(
+                      subtitle!,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  const SizedBox(width: 8),
-                  const ArchiveIcon(CupertinoIcons.chevron_right, size: 14),
+                  ],
                 ],
               ),
-            )
-          else ...[
-            const SizedBox(width: 8),
-            const ArchiveIcon(CupertinoIcons.chevron_right, size: 14),
+            ),
+            // The value and the chevron are one trailing group. The value used
+            // to be a loose `Flexible` whose text took its natural width, and
+            // the chevron sat right next to it instead of at the row edge -
+            // the one row that showed a value had its arrow somewhere else than
+            // every other row. The group is a tight `Expanded` that ends its
+            // content at the trailing edge, so the chevron always sits at the
+            // same x; the title keeps its own `Expanded` share.
+            if (trailing != null || trailingText != null)
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (trailing != null) ...[
+                      Flexible(child: trailing!),
+                      const SizedBox(width: 8),
+                    ],
+                    if (trailingText != null)
+                      Flexible(
+                        fit: FlexFit.tight,
+                        child: AppText(
+                          trailingText!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    ArchiveIcon(
+                      CupertinoIcons.chevron_right,
+                      size: 14,
+                      color: eink ? Colors.black : scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              const SizedBox(width: 8),
+              ArchiveIcon(
+                CupertinoIcons.chevron_right,
+                size: 14,
+                color: eink ? Colors.black : scheme.onSurfaceVariant,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class FeatureError extends StatelessWidget {

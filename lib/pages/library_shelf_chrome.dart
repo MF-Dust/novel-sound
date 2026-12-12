@@ -22,26 +22,63 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         label: '导入图书',
         onPressed: _importLocalBook,
       ),
-      GlassMenuAnchor(
-        child: Builder(
-          builder: (anchor) => GlassIconButton(
-            key: const Key('library-more-button'),
-            icon: CupertinoIcons.ellipsis,
-            label: '更多',
-            onPressed: () => _openMoreMenu(anchor),
-          ),
+      _moreMenuButton(
+        context,
+        builder: (onPressed) => GlassIconButton(
+          key: const Key('library-more-button'),
+          icon: CupertinoIcons.ellipsis,
+          label: '更多',
+          onPressed: onPressed,
         ),
       ),
     ],
   );
 
+  Widget _moreMenuButton(
+    BuildContext context, {
+    required Widget Function(VoidCallback onPressed) builder,
+  }) {
+    if (einkModeNotifier.value) {
+      return builder(() => _openEinkMoreSheet(context));
+    }
+    return PullDownButton(
+      itemBuilder: (context) => [
+        PullDownMenuItem(
+          title: '导入图书',
+          icon: CupertinoIcons.arrow_down_doc,
+          onTap: _importLocalBook,
+        ),
+        PullDownMenuItem(
+          title: '离线缓存',
+          icon: CupertinoIcons.tray_arrow_down,
+          onTap: _openCachedBooks,
+        ),
+        if (_tab == 1 && _browseHistory.isNotEmpty) ...[
+          const PullDownMenuDivider.large(),
+          PullDownMenuItem(
+            title: '清空历史',
+            icon: CupertinoIcons.trash,
+            isDestructive: true,
+            onTap: _confirmClear,
+          ),
+        ],
+      ],
+      buttonBuilder: (context, showMenu) => builder(showMenu),
+    );
+  }
+
   Widget _desktopArchiveHeader(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 10),
+      padding: const EdgeInsets.fromLTRB(24, 14, 24, 12),
       decoration: BoxDecoration(
         color: palette.canvas,
-        border: Border(bottom: BorderSide(color: palette.line)),
+        border: Border(
+          bottom: BorderSide(
+            color: palette.separator,
+            width: palette.eink ? 1 : 0.5,
+          ),
+        ),
       ),
       child: _editing
           ? _editBar(context)
@@ -53,8 +90,9 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
                     Text(
                       '书架',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 24,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5,
                         color: palette.ink,
                       ),
                     ),
@@ -78,16 +116,15 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
                       onPressed: _importLocalBook,
                     ),
                     const SizedBox(width: 8),
-                    GlassMenuAnchor(
-                      child: Builder(
-                        builder: (anchor) => _desktopShelfAction(
-                          key: const Key('library-more-button'),
-                          icon: CupertinoIcons.ellipsis,
-                          label: '更多',
-                          showLabel: showLabels,
-                          palette: palette,
-                          onPressed: () => _openMoreMenu(anchor),
-                        ),
+                    _moreMenuButton(
+                      context,
+                      builder: (onPressed) => _desktopShelfAction(
+                        key: const Key('library-more-button'),
+                        icon: CupertinoIcons.ellipsis,
+                        label: '更多',
+                        showLabel: showLabels,
+                        palette: palette,
+                        onPressed: onPressed,
                       ),
                     ),
                   ],
@@ -102,7 +139,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     required IconData icon,
     required String label,
     required bool showLabel,
-    required HomePalette palette,
+    required AppleBooksPalette palette,
     required VoidCallback onPressed,
   }) {
     final button = OutlinedButton(
@@ -110,17 +147,19 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: palette.ink,
-        backgroundColor: palette.surface,
-        side: BorderSide(color: palette.line),
-        padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 8),
+        backgroundColor: palette.eink ? Colors.white : palette.secondarySurface,
+        side: palette.eink
+            ? const BorderSide(color: Colors.black, width: 1)
+            : BorderSide(color: palette.separator, width: 0.5),
+        padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 9),
         minimumSize: const Size(34, 34),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: AppleBooksShape.superellipse(10),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: palette.ink),
+          Icon(icon, size: 15, color: palette.ink),
           if (showLabel) ...[
             const SizedBox(width: 6),
             Text(

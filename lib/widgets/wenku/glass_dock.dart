@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 
+import '../apple_books/apple_books_design.dart';
 import 'src/app_text.dart';
 import 'src/dock_layout.dart';
 import 'src/performance_preferences.dart';
@@ -375,20 +376,73 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
               children: [
                 Positioned.fill(
                   child: IgnorePointer(
-                    child: LiquidGlass(
-                      key: const ValueKey('dock-fluid-surface'),
-                      radius: height / 2,
-                      thickness: 16 + pressure * 2,
-                      activation: pressure,
-                      touchPosition:
-                          (_position.value.clamp(
-                                0.0,
-                                (widget.items.length - 1).toDouble(),
-                              ) +
-                              .5) /
-                          widget.items.length,
-                      elevated: false,
-                      child: const SizedBox.expand(),
+                    child: Builder(
+                      builder: (context) {
+                        final palette = AppleBooksPalette.of(context);
+                        final eink =
+                            WenkuTheme.isEinkOf(context) || palette.eink;
+                        final highContrast = MediaQuery.highContrastOf(context);
+                        final plain = eink || highContrast;
+                        final radius = height / 2;
+                        final glass = LiquidGlass(
+                          key: const ValueKey('dock-fluid-surface'),
+                          radius: radius,
+                          thickness: 16 + pressure * 2,
+                          activation: pressure,
+                          touchPosition:
+                              (_position.value.clamp(
+                                    0.0,
+                                    (widget.items.length - 1).toDouble(),
+                                  ) +
+                                  .5) /
+                              widget.items.length,
+                          elevated: false,
+                          child: const SizedBox.expand(),
+                        );
+                        if (plain) return glass;
+                        return DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: AppleBooksShape.superellipse(radius),
+                            shadows: palette.dark
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x52000000),
+                                      offset: Offset(0, 8),
+                                      blurRadius: 24,
+                                      spreadRadius: -4,
+                                    ),
+                                  ]
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x14000000),
+                                      offset: Offset(0, 6),
+                                      blurRadius: 20,
+                                      spreadRadius: -4,
+                                    ),
+                                    BoxShadow(
+                                      color: Color(0x0A000000),
+                                      offset: Offset(0, 2),
+                                      blurRadius: 6,
+                                    ),
+                                  ],
+                          ),
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: ShapeDecoration(
+                              shape: AppleBooksShape.superellipse(
+                                radius,
+                                side: BorderSide(
+                                  color: palette.dark
+                                      ? const Color(0x26FFFFFF)
+                                      : const Color(0x14000000),
+                                  width: 0.5,
+                                ),
+                              ),
+                            ),
+                            child: glass,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -492,9 +546,21 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
   Widget _nav(int index, GlassDockItem item, {required bool compact}) {
     final proximity = (1 - (_position.value - index).abs()).clamp(0.0, 1.0);
     final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
+    final eink = WenkuTheme.isEinkOf(context) || palette.eink;
+    final dark = scheme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final selectedColor = eink
+        ? scheme.onSurface
+        : dark
+        ? (highContrast ? Colors.white : AppleBooksPalette.accentDark)
+        : AppleBooksPalette.accentLight;
+    final unselectedColor = eink
+        ? scheme.onSurface
+        : scheme.onSurface.withValues(alpha: 0.65);
     final color = !item.enabled && index != widget.selectedIndex
         ? scheme.onSurfaceVariant.withValues(alpha: .4)
-        : Color.lerp(scheme.onSurfaceVariant, scheme.primary, proximity);
+        : Color.lerp(unselectedColor, selectedColor, proximity);
     final icon = ArchiveIconContact(
       pressed:
           _pointer != null &&
@@ -567,7 +633,7 @@ class _GlassDockState extends State<GlassDock> with TickerProviderStateMixin {
                       width: 12,
                       height: 1.5,
                       child: ColoredBox(
-                        color: scheme.onSurface.withValues(alpha: proximity),
+                        color: selectedColor.withValues(alpha: proximity),
                       ),
                     ),
                   ),

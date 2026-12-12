@@ -33,29 +33,29 @@ extension ReaderThemeColors on ReaderThemePreset {
   };
 
   Color get backgroundColor => switch (this) {
-    ReaderThemePreset.light => const Color(0xFFFAF9F6),
+    ReaderThemePreset.light => const Color(0xFFFBFBF9),
     ReaderThemePreset.eyeCare => const Color(0xFFE8F1DF),
-    ReaderThemePreset.parchment => const Color(0xFFF3E4C2),
-    ReaderThemePreset.dark => isOled ? Colors.black : const Color(0xFF171717),
+    ReaderThemePreset.parchment => const Color(0xFFF5EFE0),
+    ReaderThemePreset.dark => isOled ? Colors.black : const Color(0xFF141414),
     ReaderThemePreset.eink => Colors.white,
     ReaderThemePreset.mistBlue => const Color(0xFFD8E4F0),
   };
 
   Color get textColor => switch (this) {
-    ReaderThemePreset.light => const Color(0xFF292724),
-    ReaderThemePreset.eyeCare => const Color(0xFF273128),
-    ReaderThemePreset.parchment => const Color(0xFF493D2B),
-    ReaderThemePreset.dark => const Color(0xFFD2D2D2),
+    ReaderThemePreset.light => const Color(0xFF1C1C1E),
+    ReaderThemePreset.eyeCare => const Color(0xFF222E24),
+    ReaderThemePreset.parchment => const Color(0xFF3D3122),
+    ReaderThemePreset.dark => const Color(0xFFD8D8DC),
     ReaderThemePreset.eink => Colors.black,
-    ReaderThemePreset.mistBlue => const Color(0xFF243447),
+    ReaderThemePreset.mistBlue => const Color(0xFF1E2D3D),
   };
 
   Color get accentColor => switch (this) {
     ReaderThemePreset.mistBlue => const Color(0xFF3D668C),
     ReaderThemePreset.eyeCare => const Color(0xFF4F6F52),
-    ReaderThemePreset.dark => const Color(0xFFE9AD82),
+    ReaderThemePreset.dark => const Color(0xFFFF8A3D),
     ReaderThemePreset.eink => Colors.black,
-    _ => const Color(0xFF9B6743),
+    _ => const Color(0xFFE85D04),
   };
 
   Color get mutedTextColor {

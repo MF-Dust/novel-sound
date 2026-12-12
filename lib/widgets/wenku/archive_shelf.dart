@@ -51,6 +51,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../services/app_theme.dart' show einkModeNotifier;
+import '../apple_books/apple_books_design.dart';
 import '../responsive_layout.dart';
 import '../shelf/shelf_cover_image.dart';
 import 'book_source_badge.dart';
@@ -435,10 +437,18 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                   valueListenable: _active,
                   builder: (context, index, _) {
                     final entry = widget.entries[index % widget.entries.length];
+                    final palette = AppleBooksPalette.of(context);
                     final scale =
-                        MediaQuery.textScalerOf(context).scale(17) / 17;
+                        MediaQuery.textScalerOf(context).scale(18) / 18;
+                    final progressLabel =
+                        entry.chapterLabel?.trim().isNotEmpty == true
+                        ? entry.chapterLabel!.trim()
+                        : (entry.read && entry.progressText.isNotEmpty
+                              ? entry.progressText
+                              : null);
+                    final author = entry.subtitleLine.trim();
                     return SizedBox(
-                      height: 16 + 17 * 1.35 * 2 * scale + 12 * 1.4 * scale,
+                      height: 20 + 18 * 1.3 * 2 * scale + 26 * scale,
                       child: LoadingHandoff(
                         animation: _entrance,
                         crossfade: true,
@@ -466,31 +476,70 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                                         entry.item.title,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 17,
-                                          height: 1.35,
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          height: 1.3,
                                           fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.3,
+                                          color: palette.ink,
                                         ),
                                       ),
-                                      AppText(
-                                        entry.detailLine,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          height: 1.4,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          if (author.isNotEmpty)
+                                            Flexible(
+                                              child: AppText(
+                                                author,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  height: 1.35,
+                                                  color: palette.secondaryInk,
+                                                ),
+                                              ),
+                                            ),
+                                          if (author.isNotEmpty &&
+                                              progressLabel != null)
+                                            const SizedBox(width: 8),
+                                          if (progressLabel != null)
+                                            Flexible(
+                                              child: _AccentProgressPill(
+                                                label: progressLabel,
+                                                palette: palette,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                const ArchiveIcon(
-                                  CupertinoIcons.arrow_up_right,
-                                  size: 20,
+                                const SizedBox(width: 10),
+                                DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    color: palette.eink
+                                        ? Colors.white
+                                        : palette.secondarySurface,
+                                    shape: AppleBooksShape.superellipse(
+                                      AppleBooksShape.pillRadius,
+                                      side: palette.eink
+                                          ? const BorderSide(
+                                              color: Colors.black,
+                                              width: 1,
+                                            )
+                                          : BorderSide.none,
+                                    ),
+                                  ),
+                                  child: SizedBox(
+                                    width: 34,
+                                    height: 34,
+                                    child: Icon(
+                                      CupertinoIcons.arrow_up_right,
+                                      size: 16,
+                                      color: palette.ink,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -581,8 +630,8 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
       final read = entry.read;
       final direct = widget.directReading;
       final progress = entry.fraction?.clamp(0.0, 1.0);
-      final colors = Theme.of(context).colorScheme;
-      final muted = colors.onSurfaceVariant;
+      final palette = AppleBooksPalette.of(context);
+      final muted = palette.secondaryInk;
       final summary = item.intro.trim();
       final tags = item.categories.take(3).join(' · ');
       final scaler = MediaQuery.textScalerOf(context);
@@ -616,11 +665,16 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ArchiveCode(
-              '${(index % widget.entries.length + 1).toString().padLeft(2, '0')} / ${widget.entries.length.toString().padLeft(2, '0')}',
-              decorative: false,
+            AppText(
+              '第 ${index % widget.entries.length + 1} 本 / 共 ${widget.entries.length} 本',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             SizedBox(
               key: const ValueKey('archive-shelf-title-slot'),
               height: scaler.scale(28) * 1.25 * 2,
@@ -629,14 +683,16 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                 key: const ValueKey('archive-shelf-wide-title'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 28,
                   height: 1.25,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                  color: palette.ink,
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             SizedBox(
               height: scaler.scale(14) * 1.5,
               child: AppText(
@@ -646,7 +702,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                 style: TextStyle(fontSize: 14, height: 1.5, color: muted),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             SizedBox(
               height: scaler.scale(12) * 1.5 * 2,
               child: AppText(
@@ -656,7 +712,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                 style: TextStyle(fontSize: 12, height: 1.5, color: muted),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             SizedBox(
               key: const ValueKey('archive-shelf-summary-slot'),
               height: scaler.scale(14) * 1.7 * 3,
@@ -674,23 +730,22 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText(
-                    entry.progressText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, height: 1.5, color: muted),
-                  ),
+                  if (entry.progressText.isNotEmpty)
+                    _AccentProgressPill(
+                      label: entry.progressText,
+                      palette: palette,
+                    ),
                   const Spacer(),
                   if (read && progress != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
+                    AppleBooksClip(
+                      radius: 2,
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 3,
-                        color: colors.onSurface.withValues(alpha: .65),
-                        backgroundColor: colors.onSurface.withValues(
-                          alpha: .08,
-                        ),
+                        color: palette.eink ? Colors.black : palette.accent,
+                        backgroundColor: palette.eink
+                            ? Colors.black12
+                            : palette.separator,
                       ),
                     ),
                 ],
@@ -699,13 +754,31 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
             const SizedBox(height: 24),
             Align(
               alignment: Alignment.centerLeft,
-              child: GlassPillButton(
+              child: FilledButton.icon(
                 key: const ValueKey('archive-shelf-wide-open'),
-                icon: direct
-                    ? CupertinoIcons.play_fill
-                    : CupertinoIcons.arrow_up_right,
-                label: direct ? (read ? '继续阅读' : '开始阅读') : '查看详情',
                 onPressed: () => _open(_pose.focus.round()),
+                style: FilledButton.styleFrom(
+                  backgroundColor: palette.ctaFill,
+                  foregroundColor: palette.ctaOnFill,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  shape: AppleBooksShape.superellipse(
+                    AppleBooksShape.pillRadius,
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                icon: Icon(
+                  direct
+                      ? CupertinoIcons.play_fill
+                      : CupertinoIcons.arrow_up_right,
+                  size: 16,
+                ),
+                label: AppText(direct ? (read ? '继续阅读' : '开始阅读') : '查看详情'),
               ),
             ),
           ],
@@ -864,10 +937,6 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel>
                           ],
                         ),
                       ),
-                      if (widget.showChrome) ...[
-                        const SizedBox(height: 4),
-                        ArchiveCode(entry.fileCode),
-                      ],
                     ],
                   ),
                 ),
@@ -1060,15 +1129,19 @@ class _FlatArchiveCarouselState extends State<_FlatArchiveCarousel> {
                                   fit: BoxFit.contain,
                                   child: Stack(
                                     children: [
-                                      ShelfCoverImage(
-                                        item: item,
-                                        width: 154,
-                                        height: 220,
-                                        radius: ArchiveDesign.coverRadius,
-                                        decodeWidth: shelfCoverDecodeWidth(
-                                          154,
-                                          MediaQuery.devicePixelRatioOf(
-                                            context,
+                                      AppleBooksCoverFrame(
+                                        radius: AppleBooksShape.coverRadius,
+                                        elevated: !einkModeNotifier.value,
+                                        child: ShelfCoverImage(
+                                          item: item,
+                                          width: 154,
+                                          height: 220,
+                                          radius: 0,
+                                          decodeWidth: shelfCoverDecodeWidth(
+                                            154,
+                                            MediaQuery.devicePixelRatioOf(
+                                              context,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1139,6 +1212,43 @@ class _FlatArchiveCarouselState extends State<_FlatArchiveCarousel> {
       ),
     );
   }
+}
+
+/// Apple Books accent progress pill for the focused Cover Flow caption.
+class _AccentProgressPill extends StatelessWidget {
+  const _AccentProgressPill({required this.label, required this.palette});
+
+  final String label;
+  final AppleBooksPalette palette;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: palette.eink
+          ? Colors.white
+          : palette.accent.withValues(alpha: 0.12),
+      shape: AppleBooksShape.superellipse(
+        AppleBooksShape.pillRadius,
+        side: palette.eink
+            ? const BorderSide(color: Colors.black, width: 1)
+            : BorderSide.none,
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: AppText(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 11.5,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+          color: palette.eink ? Colors.black : palette.accentText,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Keep only the crest and its two neighbours mounted as actual image widgets.
@@ -1246,7 +1356,7 @@ class _LazyArchiveCoverState extends State<_LazyArchiveCover> {
                 item: widget.entry.item,
                 width: widget.width,
                 height: widget.height,
-                radius: ArchiveDesign.coverRadius,
+                radius: AppleBooksShape.coverRadius,
                 decodeWidth: shelfCoverDecodeWidth(
                   widget.width,
                   MediaQuery.devicePixelRatioOf(context),

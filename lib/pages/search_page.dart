@@ -15,6 +15,7 @@ import '../services/desktop_platform.dart';
 import '../services/search_filters.dart';
 import '../services/search_history_store.dart';
 import '../services/user_facing_error.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_shell_scope.dart';
 import '../widgets/search/search_discovery.dart';
 import '../widgets/search/search_media_tile.dart';
@@ -27,14 +28,12 @@ import 'search_shuqi.dart';
 /// route keeps upstream's 420ms `ArchivePlaneTransition` (diagonal incoming
 /// sheet).
 class SearchRoute<T> extends PageRouteBuilder<T> {
-  SearchRoute({
-    required WidgetBuilder builder,
-    super.settings,
-  }) : super(
-         transitionDuration: WenkuMotion.enter,
-         reverseTransitionDuration: WenkuMotion.exit,
-         pageBuilder: (context, _, _) => builder(context),
-       );
+  SearchRoute({required WidgetBuilder builder, super.settings})
+    : super(
+        transitionDuration: WenkuMotion.enter,
+        reverseTransitionDuration: WenkuMotion.exit,
+        pageBuilder: (context, _, _) => builder(context),
+      );
 
   /// Pushes search with the archive route transition.
   static SearchRoute<T> open<T>(
@@ -943,48 +942,127 @@ class _SearchPageState extends State<SearchPage> {
     ),
   );
 
-  /// Upstream expanded search plate: one 46dp glass capsule holding a 44dp
-  /// search glyph, the embedded field and a 46dp close button.
-  Widget _searchBar(BuildContext context) => LiquidGlass(
-    key: const ValueKey('expanded-search-bar'),
-    radius: 23,
-    elevated: false,
-    touchPosition: .94,
-    child: SizedBox(
-      height: 46,
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 44,
-            child: ArchiveIcon(CupertinoIcons.search, size: 19),
-          ),
-          Expanded(
-            child: AppSearchField(
-              inputKey: const Key('search-input'),
-              embedded: true,
-              showLeading: false,
-              focusNode: _searchFocus,
-              controller: _ctrl,
-              hint: _shuqiSource ? '搜索书旗书名或作者' : '搜索名称或作品 ID',
-              clearTooltip: '清空',
-              onChanged: _onQueryChanged,
-              onSubmitted: _search,
+  /// Apple Books pill search bar (`secondarySurface` fill, clear button, and
+  /// `'取消'` action).
+  Widget _searchBar(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: DecoratedBox(
+            key: const ValueKey('expanded-search-bar'),
+            decoration: ShapeDecoration(
+              color: palette.secondarySurface,
+              shape: AppleBooksShape.superellipse(
+                AppleBooksShape.pillRadius,
+                side: palette.eink
+                    ? const BorderSide(color: Colors.black, width: 1)
+                    : BorderSide.none,
+              ),
+            ),
+            child: SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    child: Icon(
+                      CupertinoIcons.search,
+                      size: 17,
+                      color: palette.tertiaryInk,
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('search-input'),
+                      controller: _ctrl,
+                      focusNode: _searchFocus,
+                      textInputAction: TextInputAction.search,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.25,
+                        color: palette.ink,
+                      ),
+                      onTap: () =>
+                          AppHaptics.play(context, HapticCue.selection),
+                      onTapAlwaysCalled: true,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: (value) {
+                        AppHaptics.play(context, HapticCue.action);
+                        _search(value);
+                      },
+                      decoration: InputDecoration(
+                        hintText: appText(
+                          context,
+                          _shuqiSource ? '搜索书旗书名或作者' : '搜索名称或作品 ID',
+                        ),
+                        hintStyle: TextStyle(
+                          fontSize: 15,
+                          height: 1.25,
+                          color: palette.tertiaryInk,
+                        ),
+                        filled: false,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _ctrl,
+                    builder: (context, value, _) => value.text.isEmpty
+                        ? const SizedBox(width: 12)
+                        : Tooltip(
+                            message: '清空',
+                            excludeFromSemantics: true,
+                            child: CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              minimumSize: const Size(36, 40),
+                              onPressed: () {
+                                _ctrl.clear();
+                                _onQueryChanged('');
+                              },
+                              child: Icon(
+                                CupertinoIcons.xmark_circle_fill,
+                                size: 17,
+                                color: palette.tertiaryInk,
+                                semanticLabel: '清空',
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
-          SizedBox(
-            width: 46,
-            height: 46,
-            child: ArchiveIconButton(
-              key: const ValueKey('inline-search-close'),
-              tooltip: '收起搜索',
-              onPressed: () => Navigator.maybePop(context),
-              icon: const ArchiveIcon(CupertinoIcons.xmark, size: 17),
+        ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: '收起搜索',
+          excludeFromSemantics: true,
+          child: CupertinoButton(
+            key: const ValueKey('inline-search-close'),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(44, 40),
+            onPressed: () => Navigator.maybePop(context),
+            child: Text(
+              '取消',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: palette.accentText,
+              ),
             ),
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      ],
+    );
+  }
 
   /// Upstream search tabs: one full-width archive segmented control. fqapp's
   /// content categories and the 书旗 source share it; 书旗 has no categories,
@@ -1295,38 +1373,45 @@ class _SearchPageState extends State<SearchPage> {
     IconData? icon,
     required VoidCallback onTap,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
+    final fill = active
+        ? (palette.eink ? Colors.black : palette.accent.withValues(alpha: 0.14))
+        : (palette.eink ? Colors.white : palette.secondarySurface);
+    final fg = active
+        ? (palette.eink ? Colors.white : palette.accentText)
+        : palette.secondaryInk;
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      customBorder: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: active
-              ? scheme.primary.withValues(alpha: 0.16)
-              : scheme.onSurface.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(20),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: fill,
+          shape: AppleBooksShape.superellipse(
+            AppleBooksShape.pillRadius,
+            side: palette.eink && !active
+                ? const BorderSide(color: Colors.black, width: 1)
+                : BorderSide.none,
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: fg,
+                ),
               ),
-            ),
-            if (icon != null) ...[
-              const SizedBox(width: 4),
-              Icon(
-                icon,
-                size: 12,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
-              ),
+              if (icon != null) ...[
+                const SizedBox(width: 4),
+                Icon(icon, size: 12, color: fg),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1347,57 +1432,56 @@ class _SearchPageState extends State<SearchPage> {
     active: active,
     icon: CupertinoIcons.chevron_down,
     onTap: () async {
-      final picked = await showModalBottomSheet<int>(
+      final picked = await showAppleBooksSheet<int>(
         context: context,
-        showDragHandle: true,
-        builder: (sheetContext) => SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        title: '筛选条件',
+        builder: (sheetContext) {
+          final sheetPalette = AppleBooksPalette.of(sheetContext);
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: AppleBooksGroupedCard(
+              backgroundColor: sheetPalette.eink
+                  ? Colors.white
+                  : sheetPalette.secondarySurface,
               children: [
                 for (final entry in values.entries)
                   InkWell(
                     onTap: () => Navigator.of(sheetContext).pop(entry.key),
                     child: SizedBox(
                       height: 48,
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 22),
-                          Expanded(
-                            child: Text(
-                              entry.value,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: entry.key == current
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: entry.key == current
-                                    ? Theme.of(sheetContext).colorScheme.primary
-                                    : Theme.of(
-                                        sheetContext,
-                                      ).colorScheme.onSurface,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entry.value,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: entry.key == current
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: entry.key == current
+                                      ? sheetPalette.accentText
+                                      : sheetPalette.ink,
+                                ),
                               ),
                             ),
-                          ),
-                          if (entry.key == current)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 18),
-                              child: Icon(
+                            if (entry.key == current)
+                              Icon(
                                 CupertinoIcons.checkmark_alt,
                                 size: 18,
-                                color: Theme.of(
-                                  sheetContext,
-                                ).colorScheme.primary,
+                                color: sheetPalette.accentText,
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       );
       if (!mounted || picked == null || picked == current) return;
       onSelected(picked);
@@ -1405,14 +1489,14 @@ class _SearchPageState extends State<SearchPage> {
   );
 
   Widget _resultsHeading(BuildContext context, int count) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     final secondary = TextStyle(
-      color: scheme.onSurfaceVariant,
+      color: palette.secondaryInk,
       fontSize: 13,
-      height: 1.6,
+      height: 1.5,
     );
     return Padding(
-      padding: const EdgeInsets.only(left: 6, bottom: 7),
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1424,7 +1508,7 @@ class _SearchPageState extends State<SearchPage> {
               Semantics(
                 container: true,
                 header: true,
-                child: AppText(
+                child: Text(
                   // Upstream says 已显示 when results are filtered locally: the
                   // count only covers loaded pages and grows while paging.
                   _idQuery == null &&
@@ -1433,9 +1517,11 @@ class _SearchPageState extends State<SearchPage> {
                       ? '已显示 $count 个结果'
                       : '找到 $count 个结果',
                   maxLines: 1,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 18,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 19,
+                    letterSpacing: -0.4,
+                    color: palette.ink,
                   ),
                 ),
               ),

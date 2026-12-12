@@ -25,8 +25,8 @@ class ShellDock extends StatelessWidget {
   final bool staticMaterial;
 
   static const _items = [
-    GlassDockItem(CupertinoIcons.house, '首页'),
-    GlassDockItem(CupertinoIcons.book, '书架', symbol: ArchiveSymbol.shelf),
+    GlassDockItem(CupertinoIcons.book_fill, '首页'),
+    GlassDockItem(CupertinoIcons.rectangle_stack_fill, '书架'),
     GlassDockItem(CupertinoIcons.person_crop_circle, '我的'),
   ];
 
@@ -94,6 +94,14 @@ class ShellDock extends StatelessWidget {
                       context,
                       viewPadding: true,
                     );
+                    final isDark =
+                        overVideo ||
+                        Theme.of(context).brightness == Brightness.dark;
+                    final edgeColor = isDark
+                        ? Colors.black.withValues(
+                            alpha: DockLayout.edgeShadeOpacity,
+                          )
+                        : Colors.white.withValues(alpha: 0.78);
                     return Stack(
                       fit: StackFit.expand,
                       children: [
@@ -109,12 +117,8 @@ class ShellDock extends StatelessWidget {
                               begin: Alignment.bottomCenter,
                               end: Alignment.topCenter,
                               colors: [
-                                Colors.black.withValues(
-                                  alpha: DockLayout.edgeShadeOpacity,
-                                ),
-                                Colors.black.withValues(
-                                  alpha: DockLayout.edgeShadeOpacity,
-                                ),
+                                edgeColor,
+                                edgeColor,
                                 Colors.transparent,
                               ],
                               stops: [

@@ -112,7 +112,7 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
     }
     return WenkuTonalColors(
       pageStart: dark ? ArchiveDesign.darkBackground : ArchiveDesign.surface,
-      pageEnd: dark ? ArchiveDesign.darkSurface : ArchiveDesign.background,
+      pageEnd: dark ? ArchiveDesign.darkBackground : ArchiveDesign.background,
       milk: ArchiveDesign.milk,
       darkMilk: ArchiveDesign.darkMilk,
       glassSurface: ArchiveDesign.darkSurface,
@@ -170,10 +170,11 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
 }
 
 abstract final class WenkuTheme {
-  static const ink = Color(0xFF181818);
-  static const accent = Color(0xFF202020);
+  static const ink = Color(0xFF1C1C1E);
+  static const accent = Color(0xFFE85D04);
+  static const accentDark = Color(0xFFFF8A3D);
   static const canvas = ArchiveDesign.background;
-  static const hairline = Color(0xFFD8DBD5);
+  static const hairline = Color(0x1F3C3C43);
 
   static WenkuAppearance appearanceOf(BuildContext context) =>
       Theme.of(context).extension<WenkuAppearance>() ??
@@ -228,20 +229,17 @@ abstract final class WenkuTheme {
       );
     }
 
-    // Extracted from the upstream novelTheme original palette. Do not replace
-    // this with hand-picked fqapp colors: the archive surfaces are intentional.
     final dark = requestedBrightness == Brightness.dark;
     final baseScheme = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: requestedBrightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
-      primary: dark ? Colors.white : ink,
-      onPrimary: dark ? ink : Colors.white,
+      primary: dark ? accentDark : accent,
+      onPrimary: dark ? const Color(0xFF1C1C1E) : Colors.white,
       surface: dark ? ArchiveDesign.darkSurface : ArchiveDesign.surface,
       onSurface: dark ? ArchiveDesign.darkInk : ink,
       onSurfaceVariant: dark
           ? ArchiveDesign.darkMuted
-          : const Color(0xFF646B62),
+          : const Color(0xFF6E6E73),
     );
     final scheme = dark
         ? baseScheme.copyWith(
@@ -250,13 +248,24 @@ abstract final class WenkuTheme {
             surfaceContainerLowest: ArchiveDesign.darkBackground,
             surfaceContainerLow: ArchiveDesign.darkSurface,
             surfaceContainer: ArchiveDesign.darkRaised,
-            surfaceContainerHigh: const Color(0xFF333333),
-            surfaceContainerHighest: ArchiveDesign.darkRaisedHigh,
-            outline: const Color(0xFF7A7A7A),
+            surfaceContainerHigh: ArchiveDesign.darkRaisedHigh,
+            surfaceContainerHighest: const Color(0xFF48484A),
+            outline: const Color(0xFF636366),
             outlineVariant: ArchiveDesign.darkOutline,
             surfaceTint: Colors.transparent,
           )
-        : baseScheme;
+        : baseScheme.copyWith(
+            surfaceDim: const Color(0xFFF2F2F7),
+            surfaceBright: Colors.white,
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: const Color(0xFFF5F5F7),
+            surfaceContainer: const Color(0xFFF2F2F7),
+            surfaceContainerHigh: const Color(0xFFE5E5EA),
+            surfaceContainerHighest: const Color(0xFFD1D1D6),
+            outline: const Color(0xFF8E8E93),
+            outlineVariant: hairline,
+            surfaceTint: Colors.transparent,
+          );
     final theme = ThemeData(
       useMaterial3: true,
       brightness: requestedBrightness,
@@ -266,7 +275,8 @@ abstract final class WenkuTheme {
         brightness: requestedBrightness,
         primaryColor: scheme.primary,
         primaryContrastingColor: scheme.onPrimary,
-        scaffoldBackgroundColor: scheme.surface,
+        scaffoldBackgroundColor: dark ? ArchiveDesign.darkBackground : canvas,
+        barBackgroundColor: scheme.surface,
       ),
       splashFactory: InkRipple.splashFactory,
       textTheme: ThemeData(brightness: requestedBrightness).textTheme.apply(
@@ -293,7 +303,7 @@ abstract final class WenkuTheme {
           height: 1.5,
         ),
         actionTextColor: scheme.onInverseSurface,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(ArchiveDesign.panelRadius),
         ),
       ),

@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../pages/search_page.dart';
 import '../services/desktop_platform.dart';
+import 'apple_books/apple_books_design.dart';
 import 'desktop_app_frame.dart' show desktopTab;
 import 'desktop_shell_scope.dart';
-import 'home/home_design.dart';
 
 /// Custom Fluent / Windows 11 integrated title bar replacing the native OS caption
 /// bar when `TitleBarStyle.hidden` is active.
@@ -51,14 +51,16 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final reader = widget.readerChrome;
-    final barBg = reader?.barBackground ?? palette.canvas;
-    final hoverColor = reader?.hoverBackground ?? palette.soft;
+    final barBg = reader?.barBackground ?? palette.sidebar;
+    final hoverColor =
+        reader?.hoverBackground ??
+        (palette.eink ? Colors.white : palette.secondarySurface);
     final inkColor = reader?.ink ?? palette.ink;
-    final mutedColor = reader?.muted ?? palette.muted;
+    final mutedColor = reader?.muted ?? palette.secondaryInk;
     final eink = reader?.isEink ?? palette.eink;
-    final accent = palette.eink ? palette.ink : HomePalette.accent;
+    final accent = palette.accent;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
       child: LayoutBuilder(
@@ -168,7 +170,7 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                     ),
                   ],
                   const SizedBox(width: 8),
-                  ClipRRect(
+                  ClipRSuperellipse(
                     borderRadius: BorderRadius.circular(5),
                     child: Image.asset(
                       'assets/images/app_logo.webp',
@@ -184,8 +186,9 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         fontSize: 13.5,
+                        letterSpacing: -0.2,
                         color: palette.ink,
                       ),
                     ),
@@ -248,46 +251,52 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                                             hintText: '搜索书名、作者或作品 ID',
                                             hintStyle: TextStyle(
                                               fontSize: 12.5,
-                                              color: palette.muted,
+                                              color: palette.secondaryInk,
                                             ),
                                             isDense: true,
                                             filled: true,
-                                            fillColor: palette.surface,
+                                            fillColor: palette.secondarySurface,
                                             contentPadding:
                                                 const EdgeInsets.symmetric(
-                                                  horizontal: 10,
+                                                  horizontal: 12,
                                                 ),
                                             prefixIcon: Icon(
                                               LucideIcons.search,
                                               size: 14,
-                                              color: palette.muted,
+                                              color: palette.secondaryInk,
                                             ),
                                             prefixIconConstraints:
                                                 const BoxConstraints.tightFor(
-                                                  width: 32,
+                                                  width: 34,
                                                   height: 30,
                                                 ),
                                             enabledBorder: OutlineInputBorder(
                                               borderRadius:
-                                                  BorderRadius.circular(8),
-                                              borderSide: BorderSide(
-                                                color: palette.line,
-                                              ),
+                                                  BorderRadius.circular(999),
+                                              borderSide: eink
+                                                  ? const BorderSide(
+                                                      color: Colors.black,
+                                                      width: 1,
+                                                    )
+                                                  : BorderSide.none,
                                             ),
                                             focusedBorder: OutlineInputBorder(
                                               borderRadius:
-                                                  BorderRadius.circular(8),
+                                                  BorderRadius.circular(999),
                                               borderSide: BorderSide(
                                                 color: accent,
-                                                width: 1.2,
+                                                width: eink ? 1.2 : 0.8,
                                               ),
                                             ),
                                             border: OutlineInputBorder(
                                               borderRadius:
-                                                  BorderRadius.circular(8),
-                                              borderSide: BorderSide(
-                                                color: palette.line,
-                                              ),
+                                                  BorderRadius.circular(999),
+                                              borderSide: eink
+                                                  ? const BorderSide(
+                                                      color: Colors.black,
+                                                      width: 1,
+                                                    )
+                                                  : BorderSide.none,
                                             ),
                                           ),
                                         ),
@@ -361,9 +370,14 @@ class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
                   : const Duration(milliseconds: 100),
               width: 34,
               height: 30,
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: _hovered ? widget.hoverColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(7),
+                  side: (widget.eink && _hovered)
+                      ? const BorderSide(color: Colors.black, width: 1)
+                      : BorderSide.none,
+                ),
               ),
               alignment: Alignment.center,
               child: Icon(widget.icon, size: 16, color: widget.color),

@@ -4,9 +4,12 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:pull_down_button/pull_down_button.dart';
 
 import '../models/media_item.dart';
+import '../services/app_theme.dart' show einkModeNotifier;
 import '../services/fanqie_account_service.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/settings/settings_widgets.dart'
     show showSettingsConfirmDialog;
 import '../models/shelf_categories.dart';
@@ -69,19 +72,6 @@ part 'library_shelf_widgets.dart';
 
 /// 顶栏一级 tab 的官方文案（书架 / 浏览历史）。
 const _tabTitles = ['书架', '浏览历史'];
-
-/// 「更多」菜单只保留 fqapp 有数据源的入口。版式已移进视图弹层
-/// （design §1.3 #10），菜单不再承载 switchGrid/switchDouble/switchList。
-enum _MenuAction {
-  importBook('导入图书', CupertinoIcons.arrow_down_doc),
-  cachedBooks('离线缓存', CupertinoIcons.tray_arrow_down),
-  clearHistory('清空历史', CupertinoIcons.trash);
-
-  const _MenuAction(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
 
 /// 书架页（两 tab）。
 ///

@@ -1,7 +1,8 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/app_theme.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_back_button.dart';
 import '../home/home_design.dart';
 import '../home/home_shelf.dart';
@@ -29,7 +30,7 @@ AppBar settingsAppBar(
 }) {
   final palette = HomePalette.of(context);
   return AppBar(
-    backgroundColor: palette.canvas,
+    backgroundColor: palette.groupedCanvas,
     surfaceTintColor: Colors.transparent,
     elevation: 0,
     scrolledUnderElevation: 0,
@@ -48,7 +49,7 @@ AppBar settingsAppBar(
   );
 }
 
-/// 设置页外壳：画布底色 + [settingsAppBar]。
+/// 设置页外壳：分组画布底色 + [settingsAppBar]。
 class SettingsScaffold extends StatelessWidget {
   const SettingsScaffold({
     super.key,
@@ -75,7 +76,7 @@ class SettingsScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     return Scaffold(
-      backgroundColor: palette.canvas,
+      backgroundColor: palette.groupedCanvas,
       appBar: settingsAppBar(
         context,
         title: title,
@@ -124,32 +125,32 @@ class SurfacePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
+    final borderSide = palette.eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : BorderSide(color: palette.line, width: 0.5);
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: borderSide,
+    );
     final body = Padding(padding: padding, child: child);
     if (!ink) {
       return DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: palette.line, width: 0.6),
-        ),
+        decoration: ShapeDecoration(color: palette.surface, shape: shape),
         child: body,
       );
     }
     return Material(
       color: palette.surface,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: palette.line, width: 0.6),
-      ),
+      shape: shape,
       child: body,
     );
   }
 }
 
-/// 设置分组卡片：surface 底 + 0.6dp line 描边 + 唯一圆角 token。
+/// 设置分组卡片：Apple Books / iOS Inset Grouped 超椭圆卡片。
 ///
-/// [children] 之间自动插入一条缩进 68dp 的分隔线（与 38dp 图标砖 +
+/// [children] 之间自动插入一条缩进 56dp 的发丝分隔线（与 28dp 图标砖 +
 /// 12dp 间距后的文字起点对齐）；放自定义内容时可用 [showDividers] 关掉。
 class SettingsGroupCard extends StatelessWidget {
   const SettingsGroupCard({
@@ -159,10 +160,10 @@ class SettingsGroupCard extends StatelessWidget {
   });
 
   /// 设置卡片的唯一圆角。
-  static const double radius = 20;
+  static const double radius = 16;
 
   /// 行间分隔线的左侧缩进。
-  static const double dividerIndent = 68;
+  static const double dividerIndent = 56;
 
   final List<Widget> children;
   final bool showDividers;
@@ -177,7 +178,12 @@ class SettingsGroupCard extends StatelessWidget {
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0 && showDividers)
-              Divider(height: 1, indent: dividerIndent, color: palette.line),
+              Divider(
+                height: palette.eink ? 1 : 0.5,
+                thickness: palette.eink ? 1 : 0.5,
+                indent: dividerIndent,
+                color: palette.line,
+              ),
             children[i],
           ],
         ],
@@ -283,20 +289,33 @@ class SettingsRow extends StatelessWidget {
   Widget _icon(HomePalette palette) {
     final icon = this.icon!;
     if (!iconTile) return Icon(icon, size: 19, color: palette.muted);
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
+    if (palette.eink) {
+      return SizedBox(
+        width: 28,
+        height: 28,
+        child: Center(child: Icon(icon, size: 19, color: Colors.black)),
+      );
+    }
+    return DecoratedBox(
+      decoration: ShapeDecoration(
         color: palette.soft,
-        borderRadius: BorderRadius.circular(10),
+        shape: AppleBooksShape.superellipse(8),
       ),
-      child: Icon(icon, size: 20, color: palette.accentText),
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Center(child: Icon(icon, size: 16, color: palette.accentText)),
+      ),
     );
   }
 
   Widget? _defaultTrailing(HomePalette palette) {
     final chevron = (showChevron ?? onTap != null)
-        ? Icon(LucideIcons.chevron_right, size: 18, color: palette.muted)
+        ? Icon(
+            CupertinoIcons.chevron_right,
+            size: 14,
+            color: palette.eink ? Colors.black : palette.muted,
+          )
         : null;
     if (value == null && chevron == null) return null;
     return Row(
@@ -351,32 +370,35 @@ class SettingsSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final eink = palette.eink;
+    if (!eink) {
+      return Semantics(
+        label: semanticLabel,
+        child: CupertinoSwitch(
+          value: value,
+          onChanged: onChanged,
+          activeTrackColor: palette.dark
+              ? AppleBooksPalette.accentDark
+              : AppleBooksPalette.accentLight,
+          inactiveTrackColor: palette.line,
+        ),
+      );
+    }
     return Semantics(
       label: semanticLabel,
       child: Switch(
         value: value,
         onChanged: onChanged,
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => eink
-              ? (states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : Colors.black)
-              : (states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : (palette.dark ? palette.muted : Colors.white)),
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : Colors.black,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => eink
-              ? (states.contains(WidgetState.selected)
-                    ? Colors.black
-                    : Colors.white)
-              : (states.contains(WidgetState.selected)
-                    ? palette.accentText
-                    : palette.line),
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.black
+              : Colors.white,
         ),
-        trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) => eink ? Colors.black : Colors.transparent,
-        ),
+        trackOutlineColor: WidgetStateProperty.all(Colors.black),
       ),
     );
   }

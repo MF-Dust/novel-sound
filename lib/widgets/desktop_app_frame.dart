@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../pages/settings_page.dart';
 import '../services/desktop_platform.dart';
 import 'adaptive_nav_rail.dart';
+import 'apple_books/apple_books_design.dart';
 import 'desktop_shell_scope.dart';
 import 'desktop_window_bar.dart';
-import 'home/home_design.dart';
 
 final desktopTab = ValueNotifier<int>(0);
 
@@ -45,15 +45,16 @@ class DesktopAppFrame extends StatelessWidget {
       valueListenable: DesktopPlatform.fullscreen,
       builder: (context, full, _) {
         if (full) return child;
-        final palette = HomePalette.of(context);
+        final palette = AppleBooksPalette.of(context);
         return DesktopShellScope(
           hasFrame: true,
           child: ValueListenableBuilder<DesktopReaderChrome?>(
             valueListenable: DesktopShellState.readerChrome,
             builder: (context, readerChrome, _) {
               final hideNavPane = readerChrome != null;
-              final frameCanvas = readerChrome?.barBackground ?? palette.canvas;
-              final frameLine = readerChrome?.border ?? palette.line;
+              final frameCanvas =
+                  readerChrome?.barBackground ?? palette.sidebar;
+              final frameLine = readerChrome?.border ?? palette.separator;
               return Material(
                 color: frameCanvas,
                 child: LayoutBuilder(
@@ -61,7 +62,7 @@ class DesktopAppFrame extends StatelessWidget {
                     final canExpand = constraints.maxWidth >= 1040;
                     final compactRail = constraints.maxWidth < 680;
                     final collapsedWidth = compactRail ? 56.0 : 68.0;
-                    const expandedWidth = 200.0;
+                    const expandedWidth = 220.0;
                     return ValueListenableBuilder<bool>(
                       valueListenable: DesktopShellState.sidebarExpanded,
                       builder: (context, userExpanded, _) {
@@ -79,7 +80,12 @@ class DesktopAppFrame extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         color: frameCanvas,
                                         border: Border(
-                                          top: BorderSide(color: frameLine),
+                                          top: BorderSide(
+                                            color: frameLine,
+                                            width: readerChrome.isEink
+                                                ? 1.0
+                                                : 0.5,
+                                          ),
                                         ),
                                       ),
                                       child: child,
@@ -108,25 +114,27 @@ class DesktopAppFrame extends StatelessWidget {
                                                 onOpenSettings: _openSettings,
                                               ),
                                       content: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: palette.canvas,
-                                          border: Border(
-                                            top: BorderSide(
-                                              color: palette.line,
+                                        position: DecorationPosition.foreground,
+                                        decoration: ShapeDecoration(
+                                          shape: RoundedSuperellipseBorder(
+                                            borderRadius:
+                                                const BorderRadius.only(
+                                                  topLeft: Radius.circular(12),
+                                                ),
+                                            side: BorderSide(
+                                              color: palette.separator,
+                                              width: palette.eink ? 1.0 : 0.5,
                                             ),
-                                            left: BorderSide(
-                                              color: palette.line,
-                                            ),
-                                          ),
-                                          borderRadius: const BorderRadius.only(
-                                            topLeft: Radius.circular(10),
                                           ),
                                         ),
-                                        child: ClipRRect(
+                                        child: ClipRSuperellipse(
                                           borderRadius: const BorderRadius.only(
-                                            topLeft: Radius.circular(10),
+                                            topLeft: Radius.circular(12),
                                           ),
-                                          child: child,
+                                          child: ColoredBox(
+                                            color: palette.canvas,
+                                            child: child,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -162,7 +170,7 @@ class _DesktopNavPane extends StatelessWidget {
   final double progress;
   final double collapsedWidth;
   final double expandedWidth;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onOpenSettings;
 
@@ -174,7 +182,7 @@ class _DesktopNavPane extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: palette.canvas),
+        decoration: BoxDecoration(color: palette.sidebar),
         child: ClipRect(
           child: OverflowBox(
             alignment: Alignment.centerLeft,
@@ -222,9 +230,9 @@ class _DesktopNavPane extends StatelessWidget {
                           child: SizedBox(
                             width: math.max(0.0, visualWidth - 24),
                             child: Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: palette.line,
+                              height: palette.eink ? 1 : 0.5,
+                              thickness: palette.eink ? 1 : 0.5,
+                              color: palette.separator,
                             ),
                           ),
                         ),

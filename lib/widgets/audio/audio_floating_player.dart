@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/app_theme.dart';
 import '../../services/audio_page_theme.dart';
 import '../../services/poster_cache.dart';
+import '../apple_books/apple_books_design.dart';
 import 'audio_floating_glyphs.dart';
 
-/// The expanded dk5/hm.xml player; experimental edge folding stays disabled.
+/// Apple Books style floating audio capsule; experimental edge folding stays
+/// disabled and layout insets respect [AudioFloatingRoutes].
 class AudioFloatingPlayer extends StatefulWidget {
   const AudioFloatingPlayer({
     super.key,
@@ -68,15 +71,11 @@ class AudioFloatingPlayer extends StatefulWidget {
   State<AudioFloatingPlayer> createState() => _AudioFloatingPlayerState();
 }
 
-class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const _width = 162.0;
+class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
+  static const _readerMenuWidth = 162.0;
+  static const _floatingWidth = 228.0;
   static const _height = 50.0;
-  late final _rotation = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 10),
-  );
-  Color _background = const Color(0xFC666666);
+  double? _coverHue;
   bool _right = false;
   double _vertical = 1;
   Offset? _drag;
@@ -85,33 +84,24 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
   bool _systemReducedMotion = false;
   bool get _eink => widget.monochrome || einkModeNotifier.value;
   bool get _reducedMotion => _systemReducedMotion || _eink;
-  bool _active =
-      WidgetsBinding.instance.lifecycleState == null ||
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     einkModeNotifier.addListener(_motionChanged);
     unawaited(_loadColor());
   }
 
   void _motionChanged() {
     setState(() {});
-    _syncRotation();
   }
 
   Future<void> _loadColor() async {
     final cover = widget.cover;
-    // 官方 GlobalPlayerView 取 Palette swatch 的色相，再套固定的饱和度/明度。
+    if (cover.isEmpty) return;
     final hue = await fetchCoverPaletteHue(cover);
     if (!mounted || widget.cover != cover) return;
-    setState(() {
-      _background = hue == null
-          ? const Color(0xFC666666)
-          : HSVColor.fromAHSV(252 / 255, hue, 0.23, 0.54).toColor();
-    });
+    setState(() => _coverHue = hue);
   }
 
   @override
@@ -120,35 +110,14 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
     final media = MediaQuery.of(context);
     _systemReducedMotion =
         media.disableAnimations || media.accessibleNavigation;
-    _syncRotation();
   }
 
   @override
   void didUpdateWidget(AudioFloatingPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cover != widget.cover) {
-      _background = const Color(0xFC666666);
+      _coverHue = null;
       unawaited(_loadColor());
-    }
-    _syncRotation();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _active = state == AppLifecycleState.resumed;
-    _syncRotation();
-  }
-
-  void _syncRotation() {
-    if (_active &&
-        widget.visible &&
-        widget.playing &&
-        !widget.loading &&
-        !_reducedMotion &&
-        !_closing) {
-      if (!_rotation.isAnimating) _rotation.repeat();
-    } else {
-      _rotation.stop();
     }
   }
 
@@ -159,7 +128,6 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
       return;
     }
     setState(() => _closing = true);
-    _syncRotation();
     // A route may hide/mute the widget during the dismissal animation.
     _closeTimer = Timer(const Duration(milliseconds: 300), () {
       _closeTimer = null;
@@ -169,22 +137,20 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     einkModeNotifier.removeListener(_motionChanged);
     if (_closeTimer != null) {
       _closeTimer!.cancel();
       // Returning the menu's borrowed view must not cancel a requested stop.
       widget.onClose();
     }
-    _rotation.dispose();
     super.dispose();
   }
 
-  // Officially plain click targets: no ripple, no tooltip.
+  // Plain click targets: no Material ripple, no tooltip.
   Widget _button({
     required Key key,
     required String label,
-    required double width,
+    double? width,
     required VoidCallback? onTap,
     required Widget child,
   }) => Semantics(
@@ -207,8 +173,11 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
   );
 
   Widget _capsule(BuildContext context, {double closeProgress = 0}) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final eink = _eink;
+    final basePalette = AppleBooksPalette.of(context);
+    final palette = eink
+        ? const AppleBooksPalette(false, eink: true)
+        : basePalette;
     final more = widget.inReaderMenu ? widget.onMore : null;
     // Background and cover fade linearly across the 300ms dismissal; the
     // play/close icons finish their 200ms fade earlier.
@@ -222,71 +191,160 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
                   1,
                 ).transform((closeProgress * 1.5).clamp(0.0, 1.0)))
             .clamp(0.0, 1.0);
-    final background = eink
-        ? Colors.white
-        : dark
-        ? const Color(0xFB4A4A4A)
-        : _background;
-    final ink = eink
-        ? Colors.black
-        : const Color(0xFFF6F6F6).withValues(alpha: dark ? 0.8 : 1);
-    // Official skin_loading_book_cover_light: a flat grey cover, no glyph.
-    final placeholder = ColoredBox(
-      color: dark ? const Color(0xFF3A3A3A) : const Color(0xFFE8E8E8),
+
+    final Color background;
+    if (eink) {
+      background = Colors.white;
+    } else if (palette.dark) {
+      background = palette.secondarySurface;
+    } else if (_coverHue case final hue?) {
+      background = Color.lerp(
+        Colors.white,
+        HSLColor.fromAHSL(1, hue, 0.36, 0.48).toColor(),
+        0.06,
+      )!;
+    } else {
+      background = Colors.white;
+    }
+
+    final ink = palette.ink;
+    final secondaryInk = palette.secondaryInk;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(24),
+      side: eink
+          ? const BorderSide(color: Colors.black, width: 1)
+          : BorderSide(color: palette.separator, width: 0.5),
     );
-    final cover = ClipOval(
-      child: SizedBox.square(
-        dimension: 42,
-        child: RotationTransition(
-          turns: _rotation,
-          child: widget.cover.isEmpty
-              ? placeholder
-              : CachedNetworkImage(
-                  imageUrl: widget.cover,
-                  cacheManager: PosterCache.instance,
-                  fit: BoxFit.cover,
-                  memCacheWidth: (42 * MediaQuery.devicePixelRatioOf(context))
-                      .ceil(),
-                  fadeInDuration: Duration.zero,
-                  placeholder: (_, _) => placeholder,
-                  errorWidget: (_, _, _) => placeholder,
-                  color: dark ? const Color(0x33000000) : null,
-                  colorBlendMode: BlendMode.darken,
-                ),
+    final shadows = eink || fade < 0.05
+        ? null
+        : palette.dark
+        ? [
+            BoxShadow(
+              color: const Color(0x52000000).withValues(alpha: 0.32 * fade),
+              offset: const Offset(0, 4),
+              blurRadius: 14,
+            ),
+          ]
+        : [
+            BoxShadow(
+              color: const Color(0x14000000).withValues(alpha: 0.08 * fade),
+              offset: const Offset(0, 2),
+              blurRadius: 6,
+            ),
+            BoxShadow(
+              color: const Color(0x1F000000).withValues(alpha: 0.12 * fade),
+              offset: const Offset(0, 8),
+              blurRadius: 18,
+              spreadRadius: -2,
+            ),
+          ];
+
+    final placeholder = ColoredBox(color: palette.secondarySurface);
+    final coverArt = widget.cover.isEmpty
+        ? placeholder
+        : CachedNetworkImage(
+            imageUrl: widget.cover,
+            cacheManager: PosterCache.instance,
+            fit: BoxFit.cover,
+            memCacheWidth: (38 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+            fadeInDuration: Duration.zero,
+            placeholder: (_, _) => placeholder,
+            errorWidget: (_, _, _) => placeholder,
+            color: palette.dark && !eink ? const Color(0x1A000000) : null,
+            colorBlendMode: BlendMode.darken,
+          );
+    final cover = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.coverRadius,
+          side: eink
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide(color: palette.separator, width: 0.5),
+        ),
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(AppleBooksShape.coverRadius),
+        child: SizedBox.square(
+          dimension: 38,
+          child: eink
+              ? ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    0.2126, 0.7152, 0.0722, 0, 0, //
+                    0.2126, 0.7152, 0.0722, 0, 0, //
+                    0.2126, 0.7152, 0.0722, 0, 0, //
+                    0, 0, 0, 1, 0, //
+                  ]),
+                  child: coverArt,
+                )
+              : coverArt,
         ),
       ),
     );
+
+    final openContent = widget.inReaderMenu
+        ? Opacity(opacity: fade, child: cover)
+        : Opacity(
+            opacity: fade,
+            child: Row(
+              children: [
+                cover,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.title.isEmpty ? '正在收听' : widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      height: 1.25,
+                      color: ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    final openButton = _button(
+      key: ValueKey('${widget.keyPrefix}-open'),
+      label: '\u6253\u5f00\u542c\u4e66\uff1a${widget.title}',
+      width: widget.inReaderMenu ? 42 : null,
+      onTap: widget.onOpen,
+      child: openContent,
+    );
+
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: background),
-      // 官方用 TransitionDrawable 做 300ms 交叉淡入；夜间/墨水屏保持瞬切。
-      duration: eink || dark
+      duration: _reducedMotion || palette.dark
           ? Duration.zero
           : const Duration(milliseconds: 300),
       builder: (context, color, child) {
         final tint = color ?? background;
-        return Material(
-          color: tint.withValues(alpha: tint.a * fade),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: eink ? const BorderSide() : BorderSide.none,
+        return DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            shadows: shadows,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: child,
+          child: Material(
+            color: tint.withValues(alpha: tint.a * fade),
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
         );
       },
       child: Row(
         children: [
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
+          if (widget.inReaderMenu) openButton else Expanded(child: openButton),
+          SizedBox(width: more == null ? 6 : 4),
           _button(
-            key: ValueKey("${widget.keyPrefix}-open"),
-            label: '\u6253\u5f00\u542c\u4e66\uff1a${widget.title}',
-            width: 42,
-            onTap: widget.onOpen,
-            child: Opacity(opacity: fade, child: cover),
-          ),
-          SizedBox(width: more == null ? 14 : 2),
-          _button(
-            key: ValueKey("${widget.keyPrefix}-toggle"),
+            key: ValueKey('${widget.keyPrefix}-toggle'),
             label: widget.loading
                 ? '\u6b63\u5728\u52a0\u8f7d'
                 : widget.playing
@@ -300,9 +358,6 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // Official LOADING keeps the icon and swaps the ring for a
-                  // rotating white sweep (`fa3/a.java:48-58`). The ring frame
-                  // is not faded on close (`pn2/b0.java:288-314`).
                   if (widget.loading)
                     LoadingRing(color: ink, animate: !_reducedMotion)
                   else
@@ -323,12 +378,12 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
                     ),
                   Opacity(
                     opacity: controlFade,
-                    child: CustomPaint(
-                      // 官方 `pn2/b0.java:819-823` 把播放图形覆盖为 16dp。
-                      size: const Size.square(16),
-                      painter: widget.playing
-                          ? PauseGlyph(ink)
-                          : PlayGlyph(ink),
+                    child: Icon(
+                      widget.playing
+                          ? CupertinoIcons.pause_fill
+                          : CupertinoIcons.play_fill,
+                      size: 14,
+                      color: ink,
                     ),
                   ),
                 ],
@@ -338,36 +393,33 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
           if (more != null) ...[
             const SizedBox(width: 2),
             _button(
-              key: ValueKey("${widget.keyPrefix}-more"),
+              key: ValueKey('${widget.keyPrefix}-more'),
               label: '更多选项',
               width: 26,
               onTap: widget.canMore ? more : null,
               child: Opacity(
                 opacity: controlFade * (widget.canMore ? 1 : 0.45),
-                child: CustomPaint(
-                  size: const Size.square(16),
-                  painter: MoreGlyph(ink),
+                child: Icon(
+                  CupertinoIcons.ellipsis,
+                  size: 16,
+                  color: secondaryInk,
                 ),
               ),
             ),
             const SizedBox(width: 2),
           ] else
-            const SizedBox(width: 10),
+            const SizedBox(width: 4),
           _button(
-            key: ValueKey("${widget.keyPrefix}-close"),
+            key: ValueKey('${widget.keyPrefix}-close'),
             label: '\u5173\u95ed\u64ad\u653e',
             width: 26,
             onTap: _close,
-            // Official swaps `cav` for the 16dp `alh` cross in code.
             child: Opacity(
               opacity: controlFade,
-              child: CustomPaint(
-                size: const Size.square(16),
-                painter: CloseGlyph(ink),
-              ),
+              child: Icon(CupertinoIcons.xmark, size: 14, color: secondaryInk),
             ),
           ),
-          SizedBox(width: more == null ? 10 : 2),
+          SizedBox(width: more == null ? 6 : 2),
         ],
       ),
     );
@@ -381,11 +433,16 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
+        final capsuleWidth = math.min(
+          _floatingWidth,
+          math.max(162.0, width - 24.0),
+        );
         // Rest rect: 1dp inset on each side (still respecting safe areas),
         // 142dp from the top, bottom margin = 18 + bottom safe area / IME.
         final left = math.max(1.0, media.viewPadding.left);
-        final right = width - math.max(1.0, media.viewPadding.right) - _width;
-        final top = 142.0;
+        final right =
+            width - math.max(1.0, media.viewPadding.right) - capsuleWidth;
+        const top = 142.0;
         final bottom =
             height -
             _height -
@@ -401,8 +458,8 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
         );
         // While dragging the capsule may leave the rest rect: horizontally
         // -12dp..width+12dp (folding is off) and vertically the whole container.
-        final dragLeft = -12.0;
-        final dragRight = math.max(dragLeft, width + 12 - _width);
+        const dragLeft = -12.0;
+        final dragRight = math.max(dragLeft, width + 12 - capsuleWidth);
         final dragBottom = math.max(0.0, height - _height);
         Offset dragBounded(Offset value) => Offset(
           value.dx.clamp(dragLeft, dragRight),
@@ -412,7 +469,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
         void snap() {
           final released = _drag ?? position;
           setState(() {
-            _right = released.dx + _width / 2 >= width / 2;
+            _right = released.dx + capsuleWidth / 2 >= width / 2;
             _vertical = bottom == top
                 ? 1
                 : ((released.dy - top) / (bottom - top)).clamp(0.0, 1.0);
@@ -432,7 +489,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
                 curve: const Cubic(0.445, 0.05, 0.55, 0.95),
                 left: position.dx,
                 top: position.dy,
-                width: _width,
+                width: capsuleWidth,
                 height: _height,
                 child: IgnorePointer(
                   ignoring: _closing,
@@ -443,7 +500,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
                     }),
                     onPanEnd: (_) => snap(),
                     onPanCancel: snap,
-                    child: _dismissal(),
+                    child: _dismissal(capsuleWidth),
                   ),
                 ),
               ),
@@ -460,17 +517,21 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
     maintainSize: true,
     maintainAnimation: true,
     child: SizedBox(
-      width: _width,
+      width: _readerMenuWidth,
       height: _height,
-      child: IgnorePointer(ignoring: _closing, child: _dismissal()),
+      child: IgnorePointer(
+        ignoring: _closing,
+        child: _dismissal(_readerMenuWidth),
+      ),
     ),
   );
 
-  /// Official close (`pn2/b0.java:288-314`): 162→74dp over 300ms, always
-  /// anchored to the left; the capsule fades its own parts inside.
-  Widget _dismissal() => TweenAnimationBuilder<double>(
+  /// Shrinks horizontally toward the left edge on dismissal over 300ms.
+  Widget _dismissal(double capsuleWidth) => TweenAnimationBuilder<double>(
     tween: Tween(end: _closing ? 1 : 0),
-    duration: const Duration(milliseconds: 300),
+    duration: _reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 300),
     builder: (context, value, child) {
       final shrink = const Cubic(0.25, 0.1, 0.25, 1.0).transform(value);
       return Align(
@@ -478,12 +539,10 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer>
         child: ClipRect(
           child: Align(
             alignment: Alignment.centerLeft,
-            widthFactor: 1 - shrink * (_width - 74) / _width,
+            widthFactor: 1 - shrink * (capsuleWidth - 74) / capsuleWidth,
             child: RepaintBoundary(
               child: Padding(
-                // The four-control reader variant keeps the official 138dp
-                // content footprint instead of growing toward the right-hand
-                // f7s listen button.
+                // Keeps the outer 12dp horizontal padding around the capsule.
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: _capsule(context, closeProgress: value),
               ),

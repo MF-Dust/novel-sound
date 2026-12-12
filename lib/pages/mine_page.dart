@@ -18,8 +18,8 @@ import '../services/reader_bookmark_store.dart';
 import '../services/reader_underline_store.dart';
 import '../services/reading_goal_preferences.dart';
 import '../services/shelf_store.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_shell_scope.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/mine/mine_entries.dart';
 import '../widgets/mine/mine_recent_reading.dart';
 import '../widgets/mine/reading_goal_sheet.dart';
@@ -219,6 +219,7 @@ class _MinePageState extends State<MinePage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     final usesSideNav =
@@ -280,10 +281,7 @@ class _MinePageState extends State<MinePage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (inDesktopFrame) ...[
-                          const ArchiveMasthead(
-                            title: '我的',
-                            code: '04 / PERSONAL ARCHIVE',
-                          ),
+                          const AppleBooksLargeTitle(title: '我的'),
                           const SizedBox(height: 16),
                         ],
                         Row(
@@ -328,10 +326,7 @@ class _MinePageState extends State<MinePage> {
                 padding: bodyPadding,
                 children: [
                   if (inDesktopFrame) ...[
-                    const ArchiveMasthead(
-                      title: '我的',
-                      code: '04 / PERSONAL ARCHIVE',
-                    ),
+                    const AppleBooksLargeTitle(title: '我的'),
                     const SizedBox(height: 16),
                   ],
                   identityPanel,
@@ -356,16 +351,16 @@ class _MinePageState extends State<MinePage> {
 
     if (inDesktopFrame) {
       return Scaffold(
-        backgroundColor: HomePalette.of(context).canvas,
+        backgroundColor: palette.groupedCanvas,
         body: buildBody(),
       );
     }
     return WenkuPage(
       header: const Align(
         alignment: Alignment.centerLeft,
-        child: ArchiveMasthead(title: '我的', code: '04 / PERSONAL ARCHIVE'),
+        child: AppleBooksLargeTitle(title: '我的'),
       ),
-      child: buildBody(),
+      child: ColoredBox(color: palette.groupedCanvas, child: buildBody()),
     );
   }
 
@@ -394,10 +389,12 @@ class _LocalIdentityPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final todayMinutes = stats.minutesOn(today);
     final streak = stats.streakDays(today);
+    final borderSide = palette.eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : BorderSide(color: palette.separator, width: 0.5);
 
     return ListenableBuilder(
       listenable: FanqieAccountService.instance,
@@ -406,159 +403,179 @@ class _LocalIdentityPanel extends StatelessWidget {
         final loggedIn = account.available && account.loggedIn;
         final identity = loggedIn ? account.identity : null;
         // 顶部身份区：已登录且有番茄身份时展示真实头像与昵称，否则回退到
-        // 本地品牌。下面四个指标与目标条不受影响。
+        // 本地品牌。下面四个指标与每日阅读目标圆环不受影响。
         final displayName = identity?.name.isNotEmpty == true
             ? identity!.name
             : '什锦铺';
         final subtitle = identity != null ? '番茄账号 · 本地阅读档案' : '本地阅读档案 · 小说与听书';
-        return ContentPanel(
+        return Material(
           key: const ValueKey('mine-local-identity'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  _IdentityAvatar(
-                    avatarUrl: identity?.avatarUrl,
-                    loading: account.identityLoading,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (loggedIn)
-                              GestureDetector(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const FanqieAccountPage(),
-                                  ),
+          color: palette.surface,
+          shape: AppleBooksShape.superellipse(
+            AppleBooksShape.cardRadius,
+            side: borderSide,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _IdentityAvatar(
+                      avatarUrl: identity?.avatarUrl,
+                      loading: account.identityLoading,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
+                                  color: palette.ink,
                                 ),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: palette.eink
-                                        ? Colors.transparent
-                                        : scheme.primaryContainer,
-                                    border: palette.eink
-                                        ? Border.all(
-                                            color: Colors.black,
-                                            width: 0.7,
-                                          )
-                                        : null,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
+                              ),
+                              if (loggedIn)
+                                GestureDetector(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const FanqieAccountPage(),
                                     ),
-                                    child: Text(
-                                      '番茄已登录',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                        color: palette.eink
-                                            ? Colors.black
-                                            : scheme.onPrimaryContainer,
+                                  ),
+                                  child: DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: palette.eink
+                                          ? Colors.transparent
+                                          : palette.accent.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                      shape: AppleBooksShape.superellipse(
+                                        6,
+                                        side: palette.eink
+                                            ? const BorderSide(
+                                                color: Colors.black,
+                                                width: 0.8,
+                                              )
+                                            : BorderSide.none,
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        '番茄已登录',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: palette.eink
+                                              ? Colors.black
+                                              : palette.accentText,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: scheme.onSurfaceVariant,
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.35,
+                              color: palette.secondaryInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    _DailyGoalRing(
+                      todayMinutes: todayMinutes,
+                      goalMinutes: goalMinutes,
+                      onTap: onTapGoal,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Divider(
+                  height: palette.eink ? 1 : 0.5,
+                  thickness: palette.eink ? 1 : 0.5,
+                  color: palette.separator,
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 420 ? 4 : 2;
+                    const gap = 10.0;
+                    final cellWidth = math.max(
+                      0.0,
+                      (constraints.maxWidth - gap * (columns - 1)) / columns,
+                    );
+                    final metrics = [
+                      (
+                        label: '今日阅读',
+                        value: todayMinutes > 0
+                            ? formatReadingDuration(todayMinutes)
+                            : '未开始',
+                        key: const ValueKey('mine-identity-today'),
+                      ),
+                      (
+                        label: '连续阅读',
+                        value: '$streak天',
+                        key: const ValueKey('mine-identity-streak'),
+                      ),
+                      (
+                        label: '累计时长',
+                        value: stats.totalMinutes > 0
+                            ? formatReadingDuration(stats.totalMinutes)
+                            : '0分钟',
+                        key: const ValueKey('mine-identity-total'),
+                      ),
+                      (
+                        label: '本地藏书',
+                        value: '$shelfCount本',
+                        key: const ValueKey('mine-identity-shelf'),
+                      ),
+                    ];
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: 10,
+                      children: [
+                        for (final metric in metrics)
+                          SizedBox(
+                            width: cellWidth,
+                            child: _IdentityMetric(
+                              key: metric.key,
+                              label: metric.label,
+                              value: metric.value,
+                            ),
+                          ),
                       ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Divider(height: 1, thickness: 0.6, color: palette.line),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns = constraints.maxWidth >= 420 ? 4 : 2;
-                  const gap = 10.0;
-                  final cellWidth = math.max(
-                    0.0,
-                    (constraints.maxWidth - gap * (columns - 1)) / columns,
-                  );
-                  final metrics = [
-                    (
-                      label: '今日阅读',
-                      value: todayMinutes > 0
-                          ? formatReadingDuration(todayMinutes)
-                          : '未开始',
-                      key: const ValueKey('mine-identity-today'),
-                    ),
-                    (
-                      label: '连续阅读',
-                      value: '$streak天',
-                      key: const ValueKey('mine-identity-streak'),
-                    ),
-                    (
-                      label: '累计时长',
-                      value: stats.totalMinutes > 0
-                          ? formatReadingDuration(stats.totalMinutes)
-                          : '0分钟',
-                      key: const ValueKey('mine-identity-total'),
-                    ),
-                    (
-                      label: '本地藏书',
-                      value: '$shelfCount本',
-                      key: const ValueKey('mine-identity-shelf'),
-                    ),
-                  ];
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: 10,
-                    children: [
-                      for (final metric in metrics)
-                        SizedBox(
-                          width: cellWidth,
-                          child: _IdentityMetric(
-                            key: metric.key,
-                            label: metric.label,
-                            value: metric.value,
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              _ArchiveGoalStrip(
-                todayMinutes: todayMinutes,
-                goalMinutes: goalMinutes,
-                onTap: onTapGoal,
-              ),
-            ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -576,7 +593,7 @@ class _IdentityAvatar extends StatelessWidget {
   final String? avatarUrl;
   final bool loading;
 
-  static const double _size = 48;
+  static const double _size = 50;
 
   @override
   Widget build(BuildContext context) {
@@ -591,7 +608,7 @@ class _IdentityAvatar extends StatelessWidget {
       cacheHeight: (_size * dpr).ceil(),
       excludeFromSemantics: true,
     );
-    return ClipRRect(
+    return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         width: _size,
@@ -624,7 +641,7 @@ class _IdentityMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     return Semantics(
       label: '$label $value',
       excludeSemantics: true,
@@ -636,7 +653,7 @@ class _IdentityMetric extends StatelessWidget {
             style: TextStyle(
               fontSize: 11.5,
               height: 1.3,
-              color: scheme.onSurfaceVariant,
+              color: palette.secondaryInk,
             ),
           ),
           const SizedBox(height: 4),
@@ -644,11 +661,12 @@ class _IdentityMetric extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               height: 1.25,
               fontWeight: FontWeight.w600,
-              fontFeatures: [ui.FontFeature.tabularFigures()],
+              color: palette.ink,
+              fontFeatures: const [ui.FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -657,8 +675,9 @@ class _IdentityMetric extends StatelessWidget {
   }
 }
 
-class _ArchiveGoalStrip extends StatelessWidget {
-  const _ArchiveGoalStrip({
+/// Apple Books style Daily Reading Goal circular progress ring.
+class _DailyGoalRing extends StatelessWidget {
+  const _DailyGoalRing({
     required this.todayMinutes,
     required this.goalMinutes,
     required this.onTap,
@@ -670,91 +689,160 @@ class _ArchiveGoalStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final active = goalMinutes > 0;
     final ratio = active ? (todayMinutes / goalMinutes).clamp(0.0, 1.0) : 0.0;
     final reached = active && todayMinutes >= goalMinutes;
-    final label = !active
+    final semanticLabel = !active
         ? '设定每日阅读目标'
         : reached
         ? '已达成今日目标（$goalMinutes 分钟）'
         : '今日目标 ${todayMinutes.round()} / $goalMinutes 分钟';
+    final reduceMotion =
+        palette.eink || MediaQuery.disableAnimationsOf(context);
 
-    return InkWell(
-      key: const ValueKey('archive-mine-goal-strip'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.eink
-              ? Colors.white
-              : scheme.primary.withValues(alpha: 0.055),
-          borderRadius: BorderRadius.circular(8),
-          border: palette.eink
-              ? Border.all(color: Colors.black, width: 0.7)
-              : null,
-        ),
+    final trackColor = palette.eink
+        ? Colors.black.withValues(alpha: 0.16)
+        : palette.ink.withValues(alpha: 0.10);
+    final ringColor = palette.eink ? Colors.black : palette.accent;
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('archive-mine-goal-strip'),
+        onTap: onTap,
+        customBorder: AppleBooksShape.superellipse(12),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: palette.eink
+            ? Colors.transparent
+            : palette.ink.withValues(alpha: 0.04),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    reached ? LucideIcons.circle_check : LucideIcons.target,
-                    size: 14,
-                    color: palette.eink
-                        ? Colors.black
-                        : (reached ? scheme.primary : scheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: AppText(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: reached
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
-                        fontFeatures: const [ui.FontFeature.tabularFigures()],
-                      ),
+              SizedBox.square(
+                dimension: 54,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: ratio),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 420),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, animatedRatio, _) => CustomPaint(
+                    painter: _GoalRingPainter(
+                      ratio: animatedRatio,
+                      ringColor: ringColor,
+                      trackColor: trackColor,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  AppText(
-                    active ? '调整' : '开启',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: palette.eink ? Colors.black : scheme.primary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              if (active) ...[
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 3,
-                    backgroundColor: palette.eink
-                        ? Colors.black.withValues(alpha: 0.14)
-                        : scheme.onSurface.withValues(alpha: 0.10),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      palette.eink ? Colors.black : scheme.primary,
+                    child: Center(
+                      child: active
+                          ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (reached)
+                                  Icon(
+                                    LucideIcons.check,
+                                    size: 16,
+                                    color: ringColor,
+                                  )
+                                else
+                                  Text(
+                                    '${todayMinutes.round()}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1.05,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.ink,
+                                      fontFeatures: const [
+                                        ui.FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                Text(
+                                  '/${goalMinutes}m',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    height: 1.1,
+                                    color: palette.secondaryInk,
+                                    fontFeatures: const [
+                                      ui.FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Icon(
+                              LucideIcons.target,
+                              size: 18,
+                              color: palette.secondaryInk,
+                            ),
                     ),
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                !active
+                    ? '设目标'
+                    : reached
+                    ? '已达标'
+                    : '今日目标',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  color: reached ? ringColor : palette.secondaryInk,
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _GoalRingPainter extends CustomPainter {
+  const _GoalRingPainter({
+    required this.ratio,
+    required this.ringColor,
+    required this.trackColor,
+  });
+
+  final double ratio;
+  final Color ringColor;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 4.5;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2 + 1);
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawArc(rect, -math.pi / 2, math.pi * 2, false, trackPaint);
+
+    if (ratio <= 0) return;
+    final progressPaint = Paint()
+      ..color = ringColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      math.pi * 2 * ratio.clamp(0.0, 1.0),
+      false,
+      progressPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GoalRingPainter old) =>
+      ratio != old.ratio ||
+      ringColor != old.ringColor ||
+      trackColor != old.trackColor;
 }

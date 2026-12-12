@@ -27,10 +27,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/shelf_view_state.dart';
+import '../apple_books/apple_books_design.dart';
 import '../shelf/shelf_feedback.dart';
 import 'book_collection_layout.dart';
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_icons.dart';
 import 'wenku_reveal.dart';
@@ -75,13 +75,13 @@ class ShelfViewOptions extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      ArchiveSection(
+      AppleBooksSectionHeader(
         title: switch (target) {
           ShelfViewTarget.all => '整体布局',
           ShelfViewTarget.shelf => '立体书架视图',
           ShelfViewTarget.collection => '列表与宫格',
         },
-        code: 'COLLECTION / VIEW',
+        padding: const EdgeInsets.only(bottom: 6),
       ),
       if (target == ShelfViewTarget.all)
         GlassChoiceGroup<BookCollectionMode>(
@@ -234,7 +234,10 @@ class ShelfFilterOptions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const ArchiveSection(title: '筛选', code: 'LIBRARY / FILTER'),
+        const AppleBooksSectionHeader(
+          title: '筛选',
+          padding: EdgeInsets.only(bottom: 6),
+        ),
         GlassChoiceGroup<ShelfReadingFilter>(
           name: 'shelf-filter-reading',
           label: '阅读状态',
@@ -391,54 +394,81 @@ class _ShelfCountSettingState extends State<ShelfCountSetting> {
   }
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: AppText(widget.label, style: const TextStyle(fontSize: 13)),
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    return Material(
+      color: palette.eink ? Colors.white : palette.secondarySurface,
+      shape: AppleBooksShape.superellipse(
+        12,
+        side: palette.eink
+            ? const BorderSide(color: Colors.black, width: 1)
+            : BorderSide(color: palette.separator, width: 0.5),
       ),
-      const SizedBox(width: 8),
-      GlassIconButton(
-        icon: CupertinoIcons.minus,
-        label: '减少${widget.label}',
-        onPressed: widget.value > 1 ? () => _step(-1) : null,
-      ),
-      SizedBox(
-        width: 54,
-        child: CupertinoTextField(
-          key: widget.inputKey,
-          controller: _text,
-          focusNode: _focus,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.done,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(3),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppText(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: palette.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GlassIconButton(
+              icon: CupertinoIcons.minus,
+              label: '减少${widget.label}',
+              onPressed: widget.value > 1 ? () => _step(-1) : null,
+            ),
+            SizedBox(
+              width: 54,
+              child: CupertinoTextField(
+                key: widget.inputKey,
+                controller: _text,
+                focusNode: _focus,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(3),
+                ],
+                textAlign: TextAlign.center,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 2,
+                ),
+                style: TextStyle(
+                  color: palette.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                decoration: const BoxDecoration(),
+                onTap: () => _text.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: _text.text.length,
+                ),
+                onTapOutside: (_) => _focus.unfocus(),
+                onSubmitted: (_) => _focus.unfocus(),
+              ),
+            ),
+            GlassIconButton(
+              icon: CupertinoIcons.plus,
+              label: '增加${widget.label}',
+              onPressed: widget.value < BookShelfPreferences.maximum
+                  ? () => _step(1)
+                  : null,
+            ),
           ],
-          textAlign: TextAlign.center,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-          decoration: const BoxDecoration(),
-          onTap: () => _text.selection = TextSelection(
-            baseOffset: 0,
-            extentOffset: _text.text.length,
-          ),
-          onTapOutside: (_) => _focus.unfocus(),
-          onSubmitted: (_) => _focus.unfocus(),
         ),
       ),
-      GlassIconButton(
-        icon: CupertinoIcons.plus,
-        label: '增加${widget.label}',
-        onPressed: widget.value < BookShelfPreferences.maximum
-            ? () => _step(1)
-            : null,
-      ),
-    ],
-  );
+    );
+  }
 }
 
 /// A label with the archive glass switch on the trailing edge.
@@ -454,11 +484,36 @@ class ShelfToggle extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: AppText(label, style: const TextStyle(fontSize: 13))),
-      const SizedBox(width: 12),
-      WenkuControls.toggle(context, value: value, onChanged: onChanged),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    return Material(
+      color: palette.eink ? Colors.white : palette.secondarySurface,
+      shape: AppleBooksShape.superellipse(
+        12,
+        side: palette.eink
+            ? const BorderSide(color: Colors.black, width: 1)
+            : BorderSide(color: palette.separator, width: 0.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppText(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: palette.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            WenkuControls.toggle(context, value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
 }

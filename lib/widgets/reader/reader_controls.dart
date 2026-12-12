@@ -108,7 +108,7 @@ class ReaderControls extends StatelessWidget {
                     clip: false,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: DockLayout.widthFor(5) - 32,
+                        maxWidth: DockLayout.widthFor(5) - 24,
                       ),
                       child: progressChild,
                     ),
@@ -244,6 +244,9 @@ class _DockAction extends StatelessWidget {
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: DockLayout.labelFontSize,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.1,
+                        height: 1.15,
                         color: onPressed == null
                             ? Theme.of(context).disabledColor
                             : null,

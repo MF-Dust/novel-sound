@@ -24,13 +24,19 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
+import '../apple_books/apple_books_design.dart';
 import 'src/app_text.dart';
-import 'wenku_glass.dart';
-import 'wenku_icons.dart';
 import 'wenku_loading.dart';
 import 'wenku_theme.dart';
+
+AppleBooksPalette _resolveToolbarPalette(BuildContext context) {
+  final palette = AppleBooksPalette.of(context);
+  final eink = palette.eink || WenkuTheme.isEinkOf(context);
+  return eink == palette.eink
+      ? palette
+      : AppleBooksPalette(palette.dark, eink: true, oled: false);
+}
 
 /// A single quiet line shared by the shelf, history and collection tabs.
 ///
@@ -65,6 +71,7 @@ class ShelfToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _resolveToolbarPalette(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final countLabel = loading
         ? const InlineSkeleton(width: 38, height: 18)
@@ -72,149 +79,249 @@ class ShelfToolbar extends StatelessWidget {
             '${activeFilters == 0 ? '' : '筛选 · '}$count 本',
             style: TextStyle(
               fontSize: 12,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+              color: palette.secondaryInk,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           );
-    // These clear controls occupy separate lanes over the same completed row
-    // background. Share its input while keeping each original outline clip.
-    // The group is local: pushed sheets keep their own backdrop and sizing.
-    return easy.LiquidGlassBatch(
-      enabled: const bool.fromEnvironment('GLASS_BATCH', defaultValue: true),
-      preserveMemberClip: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final separateCount =
-              constraints.maxWidth < 340 && textScaler.scale(14) > 17;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final separateCount =
+            constraints.maxWidth < 340 && textScaler.scale(14) > 17;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 10)],
+                if (showCategory)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _ToolbarCategoryPill(
+                        key: categoryKey,
+                        category: category,
+                        palette: palette,
+                        onPressed: onCategory,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                if (!separateCount) ...[const SizedBox(width: 12), countLabel],
+                if (showFilter) ...[
+                  const SizedBox(width: 8),
+                  Semantics(
+                    value: activeFilters == 0 ? '未筛选' : '$activeFilters 项筛选',
+                    child: _ToolbarIconPill(
+                      key: filterKey,
+                      icon: CupertinoIcons.line_horizontal_3_decrease,
+                      label: '筛选',
+                      palette: palette,
+                      active: activeFilters > 0,
+                      onPressed: onFilter,
+                    ),
+                  ),
+                ],
+                if (showView) ...[
+                  const SizedBox(width: 6),
+                  _ToolbarIconPill(
+                    key: viewKey,
+                    icon: CupertinoIcons.rectangle_grid_1x2,
+                    label: '视图',
+                    palette: palette,
+                    onPressed: onView,
+                  ),
+                ],
+              ],
+            ),
+            if (separateCount)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: countLabel,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ToolbarCategoryPill extends StatelessWidget {
+  const _ToolbarCategoryPill({
+    super.key,
+    required this.category,
+    required this.palette,
+    required this.onPressed,
+  });
+
+  final String category;
+  final AppleBooksPalette palette;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = AppleBooksShape.superellipse(
+      AppleBooksShape.pillRadius,
+      side: palette.eink
+          ? const BorderSide(color: Colors.black, width: 1)
+          : BorderSide.none,
+    );
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        color: palette.eink ? Colors.white : palette.secondarySurface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: shape,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: palette.eink
+              ? Colors.transparent
+              : palette.ink.withValues(alpha: 0.06),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 34, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (leading != null) ...[leading!, const SizedBox(width: 10)],
-                  if (showCategory)
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: GlassTextButton(
-                          key: categoryKey,
-                          compact: true,
-                          onPressed: onCategory,
-                          // fqapp has no compact main-page scope, so the
-                          // upstream `!compact || width >= 100` guard is
-                          // always true: the folder glyph stays visible.
-                          child: Row(
-                            children: [
-                              const ArchiveIcon(
-                                CupertinoIcons.folder,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: AppText(
-                                  category,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    height: 1.4,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const ArchiveIcon(
-                                CupertinoIcons.chevron_down,
-                                size: 11,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                  if (!separateCount) ...[
-                    const SizedBox(width: 12),
-                    countLabel,
-                  ],
-                  if (showFilter) ...[
-                    const SizedBox(width: 8),
-                    Semantics(
-                      value: activeFilters == 0 ? '未筛选' : '$activeFilters 项筛选',
-                      child: GlassIconButton(
-                        key: filterKey,
-                        icon: CupertinoIcons.line_horizontal_3_decrease,
-                        label: '筛选',
-                        onPressed: onFilter,
+                  Icon(CupertinoIcons.folder, size: 15, color: palette.ink),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: AppText(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: palette.ink,
                       ),
                     ),
-                  ],
-                  if (showView) ...[
-                    const SizedBox(width: 4),
-                    GlassIconButton(
-                      key: viewKey,
-                      icon: CupertinoIcons.rectangle_grid_1x2,
-                      label: '视图',
-                      onPressed: onView,
-                    ),
-                  ],
+                  ),
+                  const SizedBox(width: 5),
+                  Icon(
+                    CupertinoIcons.chevron_down,
+                    size: 11,
+                    color: palette.secondaryInk,
+                  ),
                 ],
               ),
-              if (separateCount)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 4),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: countLabel,
-                  ),
-                ),
-            ],
-          );
-        },
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The archive-styled "今日已读 N 分钟" pill.
+class _ToolbarIconPill extends StatelessWidget {
+  const _ToolbarIconPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.palette,
+    required this.onPressed,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final AppleBooksPalette palette;
+  final VoidCallback? onPressed;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = AppleBooksShape.superellipse(
+      AppleBooksShape.pillRadius,
+      side: palette.eink
+          ? const BorderSide(color: Colors.black, width: 1)
+          : BorderSide.none,
+    );
+    final fill = palette.eink
+        ? (active ? Colors.black : Colors.white)
+        : palette.secondarySurface;
+    final iconColor = palette.eink
+        ? (active ? Colors.white : Colors.black)
+        : (active ? palette.accent : palette.ink);
+    return Semantics(
+      label: label,
+      button: true,
+      enabled: onPressed != null,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: fill,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: shape,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: palette.eink
+                ? Colors.transparent
+                : palette.ink.withValues(alpha: 0.06),
+            child: SizedBox(
+              width: 38,
+              height: 34,
+              child: Icon(icon, size: 17, color: iconColor),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Apple Books styled "今日已读 N 分钟" pill.
 ///
-/// The text is unchanged from the old HomeChip pill. Regular appearance has no
-/// outline; e-ink draws a black hairline so the white capsule stays visible on
-/// the white canvas.
+/// Regular appearance uses a subtle `secondarySurface` superellipse pill;
+/// e-ink draws a 1px black outline so the white capsule stays visible on the
+/// white canvas.
 class ShelfTodayReadingPill extends StatelessWidget {
   const ShelfTodayReadingPill({super.key, required this.minutes});
   final int minutes;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: eink ? Border.all(color: Colors.black) : null,
+    final palette = _resolveToolbarPalette(context);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: palette.eink ? Colors.white : palette.secondarySurface,
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.pillRadius,
+          side: palette.eink
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide.none,
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ArchiveIcon(
-            CupertinoIcons.clock,
-            size: 13,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 5),
-          AppText(
-            '今日已读$minutes分钟',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: scheme.onSurface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(CupertinoIcons.clock, size: 13, color: palette.secondaryInk),
+            const SizedBox(width: 5),
+            AppText(
+              '今日已读$minutes分钟',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: palette.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

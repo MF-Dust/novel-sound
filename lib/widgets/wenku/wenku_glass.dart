@@ -180,10 +180,13 @@ class FrostedHeader extends StatelessWidget {
     final appearance = GlassAppearance.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final eink = WenkuTheme.isEinkOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final performance = PerformanceScope.of(context);
-    // The black edge falloff is upstream chrome, not part of the blur pass.
     final showShade = !highContrast && !eink && appearance.blur > 0;
     final showBlur = showShade && performance.edgeBlur;
+    final edgeColor = dark
+        ? Colors.black.withValues(alpha: DockLayout.topEdgeShadeOpacity)
+        : Colors.white.withValues(alpha: 0.72);
     return SizedBox(
       key: const ValueKey('frosted-navigation-plane'),
       height:
@@ -214,12 +217,8 @@ class FrostedHeader extends StatelessWidget {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                Colors.black.withValues(
-                                  alpha: DockLayout.topEdgeShadeOpacity,
-                                ),
-                                Colors.black.withValues(
-                                  alpha: DockLayout.topEdgeShadeOpacity,
-                                ),
+                                edgeColor,
+                                edgeColor,
                                 Colors.transparent,
                               ],
                               stops: [
@@ -441,7 +440,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
         color: highContrast || eink
             ? surface
             : tint.withValues(alpha: tintOpacity),
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(widget.radius),
           side: highContrast || eink
               ? BorderSide(color: Theme.of(context).colorScheme.outline)
@@ -946,6 +945,10 @@ class _ContentPanelState extends State<ContentPanel> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final eink = WenkuTheme.isEinkOf(context);
+    final borderSide = eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : BorderSide(color: Theme.of(context).dividerColor, width: 0.5);
     return AnimatedScale(
       scale: _pressed && !reduceMotion ? .975 : 1,
       duration: reduceMotion
@@ -956,11 +959,11 @@ class _ContentPanelState extends State<ContentPanel> {
       curve: WenkuMotion.settle,
       child: Material(
         color: widget.backgroundColor ?? Theme.of(context).colorScheme.surface,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(
             widget._radius ?? ArchiveDesign.panelRadius,
           ),
-          side: BorderSide(color: Theme.of(context).dividerColor, width: .7),
+          side: borderSide,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -980,11 +983,9 @@ class _ContentPanelState extends State<ContentPanel> {
           child: ArchiveIconContact(
             pressed: _pressed,
             activation: _iconActivation,
-            child: ArchiveRegistration(
-              child: Padding(
-                padding: widget._padding ?? const EdgeInsets.all(16),
-                child: widget.child,
-              ),
+            child: Padding(
+              padding: widget._padding ?? const EdgeInsets.all(16),
+              child: widget.child,
             ),
           ),
         ),

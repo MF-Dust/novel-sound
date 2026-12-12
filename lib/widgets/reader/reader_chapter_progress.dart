@@ -4,8 +4,10 @@
 // remain owned by ReaderPage. The source's hint, semantics and drag lifecycle
 // are retained through ReaderValueSlider.
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
+import '../apple_books/apple_books_design.dart';
 import '../wenku/wenku_ui.dart';
 import 'reader_theme.dart';
 import 'reader_value_slider.dart';
@@ -66,21 +68,57 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
               valueListenable: _preview,
               builder: (context, value, _) => LiquidGlass(
                 key: const ValueKey('reader-progress-drag-hint'),
-                radius: 24,
+                radius: 20,
                 tintColor: widget.preset.panelColor,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
+                  horizontal: 14,
+                  vertical: 9,
                 ),
-                child: Text(
-                  '${widget.chapterLabel} · ${(value * 100).round()}%',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: widget.preset.textColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.chapterLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.preset.textColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: widget.preset.isEink
+                            ? Colors.black
+                            : widget.preset.accentColor.withValues(alpha: 0.14),
+                        shape: AppleBooksShape.superellipse(
+                          AppleBooksShape.pillRadius,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          '${(value * 100).round()}%',
+                          style: TextStyle(
+                            color: widget.preset.isEink
+                                ? Colors.white
+                                : widget.preset.accentColor,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -98,9 +136,9 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
       link: _hintLink,
       child: LiquidGlass(
         key: const ValueKey('reader-progress-capsule'),
-        radius: 24,
+        radius: 22,
         tintColor: widget.preset.panelColor,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Row(
           children: [
             GlassIconButton(

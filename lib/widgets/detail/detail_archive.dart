@@ -28,12 +28,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/book_detail.dart';
 import '../../models/media_item.dart';
+import '../apple_books/apple_books_design.dart';
 import '../copyable_text.dart';
+import '../home/home_design.dart';
 import '../home/home_media_card.dart';
 import '../wenku/src/easy_glass.dart';
 import '../wenku/wenku_ui.dart';
 import 'detail_cover_tile.dart' show showDetailCover;
-import 'detail_style.dart' show detailNumericFeatures;
+import 'detail_style.dart'
+    show
+        detailNumericFeatures,
+        detailProgressFill,
+        detailProgressTrack,
+        detailRankFill,
+        detailStarColor;
 
 /// `WK-00123` — upstream `ArchiveDesign.fileCode`, kept string-safe because
 /// fqapp book ids are longer than a 32-bit int.
@@ -43,8 +51,9 @@ String detailArchiveFileCode(String id) {
   return 'WK-${digits.padLeft(5, '0')}';
 }
 
-/// Upstream `_identity`: a 118 (150 from 650dp) wide cover with the title,
-/// author, meta, rating/rank lines and the archive code beside it.
+/// Editorial book hero: cover in an [AppleBooksCoverFrame] beside the title,
+/// author, category/source meta, update line, rank pill, and an aligned
+/// Apple Books metadata metric bar beneath.
 class DetailArchiveIdentity extends StatelessWidget {
   const DetailArchiveIdentity({
     super.key,
@@ -53,6 +62,7 @@ class DetailArchiveIdentity extends StatelessWidget {
     this.onOpenAuthor,
     this.lastChapterTitle,
     this.sourceLabel,
+    this.chapterCount,
   });
 
   final MediaItem item;
@@ -68,38 +78,47 @@ class DetailArchiveIdentity extends StatelessWidget {
   /// null hides the segment instead of guessing a source.
   final String? sourceLabel;
 
+  /// Total chapter count from the loaded catalogue when available.
+  final int? chapterCount;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final wide = constraints.maxWidth >= 650;
-        final coverWidth = wide ? 150.0 : 118.0;
+        final coverWidth = wide ? 148.0 : 114.0;
         final cover = _cover(context, coverWidth);
         final metadata = _metadata(context, wide: wide);
-        if (scale >= 1.45 && !wide) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [cover, const SizedBox(height: 22), metadata],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            cover,
-            SizedBox(width: wide ? 28 : 20),
-            Expanded(child: metadata),
-          ],
+        final metricBar = _metricBar(context, stackedScale: scale >= 1.45);
+        final top = (scale >= 1.45 && !wide)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [cover, const SizedBox(height: 20), metadata],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  cover,
+                  SizedBox(width: wide ? 28 : 18),
+                  Expanded(child: metadata),
+                ],
+              );
+        if (metricBar == null) return top;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [top, const SizedBox(height: 20), metricBar],
         );
       },
     );
   }
 
   Widget _cover(BuildContext context, double width) {
+    final applePalette = AppleBooksPalette.of(context);
     final height = width * 1.4;
     final fallback = ColoredBox(
       key: const ValueKey('detail-cover-placeholder'),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: applePalette.secondarySurface,
     );
     return Semantics(
       button: true,
@@ -109,8 +128,9 @@ class DetailArchiveIdentity extends StatelessWidget {
         // fqapp's viewer also shows the generated fallback artwork, so the
         // cover stays tappable even when the payload has no image URL.
         onTap: () => showDetailCover(context, item),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
+        child: AppleBooksCoverFrame(
+          radius: AppleBooksShape.largeCoverRadius,
+          elevated: !applePalette.eink,
           child: SizedBox(
             width: width,
             height: height,
@@ -127,7 +147,7 @@ class DetailArchiveIdentity extends StatelessWidget {
   }
 
   Widget _metadata(BuildContext context, {required bool wide}) {
-    final scheme = Theme.of(context).colorScheme;
+    final applePalette = AppleBooksPalette.of(context);
     final title = detail?.title.isNotEmpty == true ? detail!.title : item.title;
     final author = detail?.author.name.isNotEmpty == true
         ? detail!.author.name
@@ -136,7 +156,6 @@ class DetailArchiveIdentity extends StatelessWidget {
     final canOpenAuthor = author.isNotEmpty && authorId.isNotEmpty;
     final meta = _metaParts();
     final updated = _updateLabel;
-    final rating = _ratingLine(context);
     final rank = detail?.rankLabel ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,13 +165,14 @@ class DetailArchiveIdentity extends StatelessWidget {
           title,
           textKey: const Key('detail_book_title'),
           style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: wide ? 28 : 24,
-            height: 1.25,
-            letterSpacing: -.5,
+            color: applePalette.ink,
+            fontWeight: FontWeight.w700,
+            fontSize: wide ? 28 : 23,
+            height: 1.22,
+            letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         if (author.isNotEmpty)
           Semantics(
             button: canOpenAuthor && onOpenAuthor != null,
@@ -171,9 +191,12 @@ class DetailArchiveIdentity extends StatelessWidget {
                       child: CopyableText(
                         author,
                         textKey: const Key('detail_author_name'),
-                        style: const TextStyle(
+                        style: TextStyle(
+                          color: canOpenAuthor
+                              ? applePalette.ink
+                              : applePalette.secondaryInk,
                           fontSize: 15,
-                          height: 1.4,
+                          height: 1.35,
                           fontWeight: FontWeight.w600,
                         ),
                         onTap: canOpenAuthor ? onOpenAuthor : null,
@@ -181,59 +204,66 @@ class DetailArchiveIdentity extends StatelessWidget {
                       ),
                     ),
                     if (canOpenAuthor) ...[
-                      const SizedBox(width: 5),
-                      const ArchiveIcon(CupertinoIcons.chevron_right, size: 12),
+                      const SizedBox(width: 4),
+                      ArchiveIcon(
+                        CupertinoIcons.chevron_right,
+                        size: 12,
+                        color: applePalette.secondaryInk,
+                      ),
                     ],
                   ],
                 ),
               ),
             ),
           ),
-        const SizedBox(height: 13),
-        if (meta.isNotEmpty)
+        if (meta.isNotEmpty) ...[
+          const SizedBox(height: 8),
           AppText(
             meta,
             key: const Key('detail_meta_line'),
             style: TextStyle(
-              color: scheme.onSurfaceVariant,
+              color: applePalette.secondaryInk,
               fontSize: 13,
-              height: 1.55,
+              height: 1.45,
             ),
           ),
+        ],
         if (updated != null) ...[
           const SizedBox(height: 4),
           AppText(
             updated,
             key: const Key('detail_update_line'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: scheme.onSurfaceVariant,
+              fontSize: 12.5,
+              height: 1.45,
+              color: applePalette.secondaryInk,
             ),
           ),
         ],
-        if (rating != null) ...[const SizedBox(height: 10), rating],
         if (rank.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _RankLabel(label: rank),
         ],
-        const SizedBox(height: 12),
-        ArchiveCode(detailArchiveFileCode(item.id), inverse: true),
       ],
     );
   }
 
-  /// `分类 · 连载中 · 128万字 · 番茄小说`, each part only when present.
+  /// `分类 · 番茄小说` (or full fallback parts if category and source are absent).
   String _metaParts() {
     final info = detail;
     final source = sourceLabel?.trim() ?? '';
-    final parts = <String>[
+    final primary = <String>[
       if (info != null && info.category.isNotEmpty) info.category,
-      if (info != null && info.statusLabel.isNotEmpty) info.statusLabel,
-      if (info != null && info.wordLabel.isNotEmpty) info.wordLabel,
       if (source.isNotEmpty) source,
     ];
-    return parts.join(' · ');
+    if (primary.isNotEmpty) return primary.join(' · ');
+    final fallback = <String>[
+      if (info != null && info.statusLabel.isNotEmpty) info.statusLabel,
+      if (info != null && info.wordLabel.isNotEmpty) info.wordLabel,
+    ];
+    return fallback.join(' · ');
   }
 
   String? get _updateLabel {
@@ -246,60 +276,185 @@ class DetailArchiveIdentity extends StatelessWidget {
     return null;
   }
 
-  /// `★ 8.7 · 12.4万人在读`; the star follows the archive ink on e-ink.
-  Widget? _ratingLine(BuildContext context) {
+  /// Apple Books style aligned metadata metric bar separated by 0.5dp hairlines.
+  Widget? _metricBar(BuildContext context, {required bool stackedScale}) {
     final info = detail;
-    if (info == null) return null;
-    final score = info.score.trim();
-    final readers = info.readLabel.trim();
-    if (score.isEmpty && readers.isEmpty) return null;
-    final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
+    final applePalette = AppleBooksPalette.of(context);
+    final homePalette = HomePalette.of(context);
+    final score = info?.score.trim() ?? '';
+    final readers = info?.readLabel.trim() ?? '';
     final readLabel = readers.isEmpty
         ? ''
         : (readers.endsWith('在读') ? readers : '$readers人在读');
-    return Row(
-      key: const Key('detail_rating_line'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (score.isNotEmpty) ...[
-          Text(
-            '★',
-            style: TextStyle(
-              color: eink ? Colors.black : const Color(0xFFF2A93B),
-              fontSize: 12,
-              height: 1.5,
-            ),
+    final wordLabel = info?.wordLabel.trim() ?? '';
+    final statusLabel = info?.statusLabel.trim() ?? '';
+    final effectiveChapters =
+        chapterCount ?? ((info?.serialCount ?? 0) > 0 ? info!.serialCount : 0);
+
+    final segments = <Widget>[
+      if (score.isNotEmpty || readLabel.isNotEmpty)
+        _MetricSegment(
+          key: const Key('detail_rating_line'),
+          palette: applePalette,
+          primary: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (score.isNotEmpty) ...[
+                Text(
+                  '★',
+                  style: TextStyle(
+                    color: detailStarColor(homePalette),
+                    fontSize: 13,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  score,
+                  style: TextStyle(
+                    color: applePalette.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    fontFeatures: detailNumericFeatures,
+                  ),
+                ),
+              ] else
+                Flexible(
+                  child: Text(
+                    readLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: applePalette.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(width: 4),
-          Text(
-            score,
+          caption: score.isNotEmpty
+              ? (readLabel.isNotEmpty ? readLabel : '评分')
+              : '在读',
+        ),
+      if (wordLabel.isNotEmpty || effectiveChapters > 0)
+        _MetricSegment(
+          palette: applePalette,
+          primary: Text(
+            wordLabel.isNotEmpty ? wordLabel : '$effectiveChapters章',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: scheme.onSurface,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              height: 1.5,
+              color: applePalette.ink,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
               fontFeatures: detailNumericFeatures,
             ),
           ),
-        ],
-        if (score.isNotEmpty && readLabel.isNotEmpty)
-          Text(' · ', style: TextStyle(color: scheme.onSurfaceVariant)),
-        if (readLabel.isNotEmpty)
-          Flexible(
-            child: Text(
-              readLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+          caption: wordLabel.isNotEmpty && effectiveChapters > 0
+              ? '共$effectiveChapters章'
+              : (wordLabel.isNotEmpty ? '总字数' : '章节'),
+        ),
+      if (statusLabel.isNotEmpty)
+        _MetricSegment(
+          palette: applePalette,
+          primary: Text(
+            statusLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: applePalette.ink,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
             ),
           ),
+          caption: '状态',
+        ),
+    ];
+
+    if (segments.isEmpty) return null;
+
+    final hairlineThickness = applePalette.eink ? 1.0 : 0.5;
+    final hairline = Divider(
+      height: hairlineThickness,
+      thickness: hairlineThickness,
+      color: applePalette.separator,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hairline,
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: stackedScale
+              ? Wrap(spacing: 18, runSpacing: 12, children: segments)
+              : IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < segments.length; i++) ...[
+                        if (i > 0)
+                          Container(
+                            width: hairlineThickness,
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 2,
+                            ),
+                            color: applePalette.separator,
+                          ),
+                        Expanded(child: segments[i]),
+                      ],
+                    ],
+                  ),
+                ),
+        ),
+        hairline,
       ],
     );
   }
 }
 
-/// Upstream `_tags`: hairline outlined archive tags, not filled pills.
+class _MetricSegment extends StatelessWidget {
+  const _MetricSegment({
+    super.key,
+    required this.palette,
+    required this.primary,
+    required this.caption,
+  });
+
+  final AppleBooksPalette palette;
+  final Widget primary;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        primary,
+        const SizedBox(height: 3),
+        Text(
+          caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: palette.secondaryInk,
+            fontSize: 11.5,
+            height: 1.3,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Apple Books soft superellipse tag pills.
 class DetailArchiveTags extends StatelessWidget {
   const DetailArchiveTags({super.key, required this.tags});
 
@@ -307,29 +462,32 @@ class DetailArchiveTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     return Wrap(
       key: const Key('detail_hero_tags'),
-      spacing: 7,
-      runSpacing: 7,
+      spacing: 8,
+      runSpacing: 8,
       children: [
         for (final tag in tags)
           DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: .7),
-                width: .7,
+            decoration: ShapeDecoration(
+              color: palette.eink ? Colors.white : palette.secondarySurface,
+              shape: AppleBooksShape.superellipse(
+                AppleBooksShape.pillRadius,
+                side: palette.eink
+                    ? const BorderSide(color: Colors.black, width: 1)
+                    : BorderSide.none,
               ),
-              borderRadius: BorderRadius.circular(3),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
               child: AppText(
                 tag,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   height: 1.25,
-                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                  color: palette.eink ? Colors.black : palette.secondaryInk,
                 ),
               ),
             ),
@@ -339,8 +497,7 @@ class DetailArchiveTags extends StatelessWidget {
   }
 }
 
-/// Upstream `_synopsis`: `01 / SYNOPSIS`, three clamped lines and the
-/// `展开全部` toggle. Keeps fqapp's `detail_description_*` keys.
+/// Synopsis block with [AppleBooksSectionHeader] and a 16dp superellipse card.
 class DetailArchiveSynopsis extends StatefulWidget {
   const DetailArchiveSynopsis({
     super.key,
@@ -382,10 +539,23 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    const style = TextStyle(fontSize: 15, height: 1.8);
+    const style = TextStyle(fontSize: 15, height: 1.75);
+    final cardColor = palette.eink
+        ? Colors.white
+        : (palette.dark ? palette.surface : palette.secondarySurface);
+    final borderSide = palette.eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : (palette.dark
+              ? BorderSide(color: palette.separator, width: 0.5)
+              : BorderSide.none);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final contentWidth = (constraints.maxWidth - 32).clamp(
+          1.0,
+          double.infinity,
+        );
         final painter = TextPainter(
           text: TextSpan(
             text: appText(context, widget.text),
@@ -395,64 +565,86 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
           ellipsis: '…',
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
+        )..layout(maxWidth: contentWidth);
         final expandable = painter.didExceedMaxLines;
         painter.dispose();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            sectionHeader(context, '简介', ''),
-            const SizedBox(height: 14),
-            AnimatedSize(
-              duration: reduceMotion ? Duration.zero : WenkuMotion.enter,
-              reverseDuration: reduceMotion ? Duration.zero : WenkuMotion.exit,
-              alignment: Alignment.topLeft,
-              curve: WenkuMotion.ease,
-              child: CopyableText(
-                widget.text,
-                textKey: const Key('detail_description_text'),
-                maxLines: _isExpanded ? null : 3,
-                overflow: _isExpanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-                style: style,
+            const AppleBooksSectionHeader(title: '简介'),
+            const SizedBox(height: 12),
+            Material(
+              color: cardColor,
+              shape: AppleBooksShape.superellipse(
+                AppleBooksShape.cardRadius,
+                side: borderSide,
               ),
-            ),
-            if (expandable)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: JellyTapSurface(
-                  key: const Key('detail_description_toggle'),
-                  onTap: _toggle,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppText(
-                          _isExpanded ? '收起' : '展开全部',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        AnimatedRotation(
-                          turns: _isExpanded ? .5 : 0,
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : WenkuMotion.enter,
-                          curve: WenkuMotion.ease,
-                          child: const ArchiveIcon(
-                            CupertinoIcons.chevron_down,
-                            size: 12,
-                          ),
-                        ),
-                      ],
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSize(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : WenkuMotion.enter,
+                      reverseDuration: reduceMotion
+                          ? Duration.zero
+                          : WenkuMotion.exit,
+                      alignment: Alignment.topLeft,
+                      curve: WenkuMotion.ease,
+                      child: CopyableText(
+                        widget.text,
+                        textKey: const Key('detail_description_text'),
+                        maxLines: _isExpanded ? null : 3,
+                        overflow: _isExpanded
+                            ? TextOverflow.visible
+                            : TextOverflow.ellipsis,
+                        style: style.copyWith(color: palette.ink),
+                      ),
                     ),
-                  ),
+                    if (expandable)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: JellyTapSurface(
+                          key: const Key('detail_description_toggle'),
+                          onTap: _toggle,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppText(
+                                  _isExpanded ? '收起' : '展开全部',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.accentText,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                AnimatedRotation(
+                                  turns: _isExpanded ? .5 : 0,
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : WenkuMotion.enter,
+                                  curve: WenkuMotion.ease,
+                                  child: ArchiveIcon(
+                                    CupertinoIcons.chevron_down,
+                                    size: 12,
+                                    color: palette.accentText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
+            ),
           ],
         );
       },
@@ -549,7 +741,7 @@ DetailVolumeGroup? detailArchiveVolumeFor(
   return null;
 }
 
-/// Upstream `_directoryHeading`: the archive section plus the order toggle.
+/// Directory heading with [AppleBooksSectionHeader] and order/sheet actions.
 class DetailArchiveContentsHeading extends StatelessWidget {
   const DetailArchiveContentsHeading({
     super.key,
@@ -577,31 +769,30 @@ class DetailArchiveContentsHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: ArchiveSection(
-                title: '目录',
-                code: '02 / CONTENTS',
-                subtitle: countLabel,
-              ),
-            ),
-            if (onOpenSheet != null)
+        AppleBooksSectionHeader(
+          title: '目录',
+          subtitle: countLabel,
+          showTopDivider: true,
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onOpenSheet != null)
+                GlassTextButton(
+                  key: const Key('detail_directory_button'),
+                  compact: true,
+                  onPressed: onOpenSheet,
+                  child: const AppText('全部'),
+                ),
+              const SizedBox(width: 4),
               GlassTextButton(
-                key: const Key('detail_directory_button'),
+                key: const Key('detail-catalogue-order'),
                 compact: true,
-                onPressed: onOpenSheet,
-                child: const AppText('全部'),
+                selected: reversed,
+                onPressed: orderSaving ? null : onToggleOrder,
+                child: AppText(reversed ? '倒序' : '正序'),
               ),
-            const SizedBox(width: 4),
-            GlassTextButton(
-              key: const Key('detail-catalogue-order'),
-              compact: true,
-              selected: reversed,
-              onPressed: orderSaving ? null : onToggleOrder,
-              child: AppText(reversed ? '倒序' : '正序'),
-            ),
-          ],
+            ],
+          ),
         ),
         if (progress != null) ...[const SizedBox(height: 12), progress!],
         const SizedBox(height: 8),
@@ -629,7 +820,7 @@ class DetailArchiveVolumeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       expanded: expanded,
@@ -638,12 +829,12 @@ class DetailArchiveVolumeRow extends StatelessWidget {
         key: ValueKey('detail-volume-${volume.key}'),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 18),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: Theme.of(context).dividerColor,
-                width: .7,
+                color: palette.separator,
+                width: palette.eink ? 1 : 0.5,
               ),
             ),
           ),
@@ -655,19 +846,20 @@ class DetailArchiveVolumeRow extends StatelessWidget {
                   children: [
                     AppText(
                       volume.title,
-                      style: const TextStyle(
+                      style: TextStyle(
+                        color: palette.ink,
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
                         height: 1.45,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     AppText(
                       '$chapterCount 章${cacheLabel == null ? '' : ' · $cacheLabel'}',
                       style: TextStyle(
                         fontSize: 13,
-                        height: 1.5,
-                        color: scheme.onSurfaceVariant,
+                        height: 1.45,
+                        color: palette.secondaryInk,
                       ),
                     ),
                   ],
@@ -678,8 +870,8 @@ class DetailArchiveVolumeRow extends StatelessWidget {
                 ArchiveIcon(
                   CupertinoIcons.check_mark,
                   key: ValueKey('detail-volume-cached-${volume.key}'),
-                  size: 17,
-                  color: scheme.onSurfaceVariant,
+                  size: 16,
+                  color: palette.secondaryInk,
                 ),
               ],
               const SizedBox(width: 14),
@@ -690,7 +882,7 @@ class DetailArchiveVolumeRow extends StatelessWidget {
                 child: ArchiveIcon(
                   CupertinoIcons.chevron_right,
                   size: 13,
-                  color: scheme.onSurfaceVariant,
+                  color: palette.secondaryInk,
                 ),
               ),
             ],
@@ -721,16 +913,16 @@ class DetailArchiveChapterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     return JellyTapSurface(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 15),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: Theme.of(context).dividerColor,
-              width: .7,
+              color: palette.separator,
+              width: palette.eink ? 1 : 0.5,
             ),
           ),
         ),
@@ -741,7 +933,11 @@ class DetailArchiveChapterRow extends StatelessWidget {
               width: 36,
               child: AppText(
                 index == null ? '--' : (index! + 1).toString().padLeft(2, '0'),
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: palette.secondaryInk,
+                  fontFeatures: detailNumericFeatures,
+                ),
               ),
             ),
             Expanded(
@@ -750,19 +946,21 @@ class DetailArchiveChapterRow extends StatelessWidget {
                 children: [
                   AppText(
                     title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 14,
-                      height: 1.5,
+                    style: TextStyle(
+                      color: current ? palette.accentText : palette.ink,
+                      fontWeight: current ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 14.5,
+                      height: 1.45,
                     ),
                   ),
                   if (current) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     AppText(
                       '上次阅读',
                       style: TextStyle(
                         fontSize: 12,
-                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                        color: palette.accentText,
                       ),
                     ),
                   ],
@@ -775,11 +973,15 @@ class DetailArchiveChapterRow extends StatelessWidget {
                 CupertinoIcons.check_mark,
                 key: ValueKey('detail-chapter-cached-$index'),
                 size: 16,
-                color: scheme.onSurfaceVariant,
+                color: palette.secondaryInk,
               ),
             ],
             const SizedBox(width: 12),
-            const ArchiveIcon(CupertinoIcons.chevron_right, size: 13),
+            ArchiveIcon(
+              CupertinoIcons.chevron_right,
+              size: 13,
+              color: palette.tertiaryInk,
+            ),
           ],
         ),
       ),
@@ -805,17 +1007,16 @@ class DetailArchiveProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
+    final homePalette = HomePalette.of(context);
+    final applePalette = AppleBooksPalette.of(context);
     final style = TextStyle(
-      color: scheme.onSurfaceVariant,
+      color: applePalette.secondaryInk,
       fontSize: 12,
       height: 1.5,
       fontFeatures: detailNumericFeatures,
     );
-    final radius = BorderRadius.circular(99);
-    final track = scheme.onSurface.withValues(alpha: .12);
-    final fill = scheme.onSurface;
+    final track = detailProgressTrack(homePalette);
+    final fill = detailProgressFill(homePalette);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -842,14 +1043,18 @@ class DetailArchiveProgress extends StatelessWidget {
         const SizedBox(height: 6),
         Container(
           key: const Key('detail_progress_bar'),
-          height: eink ? 5 : 4,
-          decoration: BoxDecoration(
+          height: homePalette.eink ? 5 : 4,
+          decoration: ShapeDecoration(
             color: track,
-            borderRadius: radius,
-            border: eink ? Border.all(color: scheme.onSurface) : null,
+            shape: AppleBooksShape.superellipse(
+              AppleBooksShape.pillRadius,
+              side: homePalette.eink
+                  ? const BorderSide(color: Colors.black)
+                  : BorderSide.none,
+            ),
           ),
-          child: ClipRRect(
-            borderRadius: radius,
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
             child: Align(
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
@@ -1013,21 +1218,19 @@ class _RankLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
+    final palette = HomePalette.of(context);
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         key: const Key('detail_rank_pill'),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: eink
-              ? Colors.transparent
-              : scheme.onSurface.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: .7),
-            width: .7,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: ShapeDecoration(
+          color: detailRankFill(palette),
+          shape: AppleBooksShape.superellipse(
+            AppleBooksShape.pillRadius,
+            side: palette.eink
+                ? BorderSide(color: palette.ink, width: 1)
+                : BorderSide.none,
           ),
         ),
         child: Text(
@@ -1035,7 +1238,7 @@ class _RankLabel extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: scheme.onSurface,
+            color: palette.accentText,
             fontSize: 11,
             fontWeight: FontWeight.w500,
             height: 1.5,

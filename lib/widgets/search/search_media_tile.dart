@@ -1,25 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
 import '../../models/shuqi_book.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
 import '../media_card.dart';
-import '../wenku/wenku_archive.dart';
 import '../wenku/wenku_glass.dart';
-import '../wenku/wenku_icons.dart';
-
-String _fileCode(MediaItem item) {
-  final prefix = isShuqiItem(item) ? 'SQ' : 'FQ';
-  final numeric = int.tryParse(item.id);
-  if (numeric != null) {
-    return '$prefix-${numeric.toString().padLeft(5, '0')}';
-  }
-  final id = item.id.trim();
-  return id.isEmpty ? '$prefix-UNFILED' : '$prefix-$id';
-}
 
 String searchMediaMeta(MediaItem item) => joinMetaSegments([
   if (item.author.isNotEmpty) item.author,
@@ -31,7 +19,7 @@ String searchMediaMeta(MediaItem item) => joinMetaSegments([
     '暂无评分',
 ]);
 
-/// MediaItem adapter for the upstream `NovelRow` result grammar.
+/// MediaItem adapter for the Apple Books search result row.
 class SearchNovelRow extends StatelessWidget {
   const SearchNovelRow({super.key, required this.item, required this.onTap});
 
@@ -40,7 +28,7 @@ class SearchNovelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     return Semantics(
       button: true,
@@ -51,16 +39,20 @@ class SearchNovelRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: Theme.of(context).dividerColor),
+              bottom: BorderSide(
+                color: palette.separator,
+                width: palette.eink ? 1 : 0.5,
+              ),
             ),
           ),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
-                child: SizedBox(
-                  width: 56,
-                  height: 76,
+              SizedBox(
+                width: 56,
+                height: 78,
+                child: AppleBooksCoverFrame(
+                  radius: 8,
+                  elevated: !palette.eink,
                   child: StoryCover(
                     item: item,
                     cacheWidth: math.max(1, (56 * pixelRatio).ceil()),
@@ -72,33 +64,37 @@ class SearchNovelRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ArchiveCode(_fileCode(item)),
-                    const SizedBox(height: 4),
                     Text(
                       item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        height: 1.4,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        height: 1.35,
                         fontWeight: FontWeight.w600,
+                        color: palette.ink,
                       ),
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 5),
                     Text(
                       searchMediaMeta(item),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: scheme.onSurfaceVariant,
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: palette.secondaryInk,
                       ),
                     ),
                   ],
                 ),
               ),
-              const ArchiveIcon(CupertinoIcons.chevron_right, size: 15),
+              const SizedBox(width: 8),
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 15,
+                color: palette.tertiaryInk,
+              ),
             ],
           ),
         ),
@@ -107,7 +103,7 @@ class SearchNovelRow extends StatelessWidget {
   }
 }
 
-/// MediaItem adapter for the upstream `BookGridTile` result grammar.
+/// MediaItem adapter for the Apple Books search result grid tile.
 class SearchBookGridTile extends StatelessWidget {
   const SearchBookGridTile({
     super.key,
@@ -120,7 +116,7 @@ class SearchBookGridTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     return Semantics(
       button: true,
       label: item.title,
@@ -135,10 +131,11 @@ class SearchBookGridTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
-                  child: SizedBox(
-                    height: coverHeight,
+                SizedBox(
+                  height: coverHeight,
+                  child: AppleBooksCoverFrame(
+                    radius: 8,
+                    elevated: !palette.eink,
                     child: StoryCover(
                       item: item,
                       cacheWidth: math.max(1, (width * pixelRatio).ceil()),
@@ -150,10 +147,11 @@ class SearchBookGridTile extends StatelessWidget {
                   item.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.4,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    height: 1.35,
                     fontWeight: FontWeight.w600,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -163,8 +161,8 @@ class SearchBookGridTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    height: 1.4,
-                    color: scheme.onSurfaceVariant,
+                    height: 1.35,
+                    color: palette.secondaryInk,
                   ),
                 ),
               ],

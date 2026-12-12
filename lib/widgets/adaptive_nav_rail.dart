@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'home/home_design.dart';
+import 'apple_books/apple_books_design.dart';
 
 /// 零重排侧边栏动画壳层：动画期间保持内容区约束不变，仅在展开彻底结束后
 /// 才一次性更新内容区宽度，消除侧边栏展开/收起时的逐帧重排卡顿。
@@ -178,7 +178,7 @@ class AdaptiveNavRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final visualWidth = ui.lerpDouble(collapsedWidth, expandedWidth, progress)!;
 
     return MediaQuery.withClampedTextScaling(
@@ -186,8 +186,13 @@ class AdaptiveNavRail extends StatelessWidget {
       child: DecoratedBox(
         key: const Key('adaptive-nav-rail'),
         decoration: BoxDecoration(
-          color: palette.canvas,
-          border: Border(right: BorderSide(color: palette.line)),
+          color: palette.sidebar,
+          border: Border(
+            right: BorderSide(
+              color: palette.separator,
+              width: palette.eink ? 1 : 0.5,
+            ),
+          ),
         ),
         child: SafeArea(
           right: false,
@@ -214,6 +219,27 @@ class AdaptiveNavRail extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (progress > 0.55)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 6, 16, 4),
+                              child: Opacity(
+                                opacity: ((progress - 0.55) / 0.45).clamp(
+                                  0.0,
+                                  1.0,
+                                ),
+                                child: Text(
+                                  '阅读与书库',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.2,
+                                    color: palette.secondaryInk,
+                                  ),
+                                ),
+                              ),
+                            ),
                           for (var i = 0; i < _destinations.length; i++)
                             RailNavItem(
                               key: ValueKey('adaptive-rail-tab-$i'),
@@ -235,9 +261,9 @@ class AdaptiveNavRail extends StatelessWidget {
                     child: SizedBox(
                       width: math.max(0.0, visualWidth - 24),
                       child: Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: palette.line,
+                        height: palette.eink ? 1 : 0.5,
+                        thickness: palette.eink ? 1 : 0.5,
+                        color: palette.separator,
                       ),
                     ),
                   ),
@@ -280,12 +306,12 @@ class _RailHeader extends StatelessWidget {
   final double progress;
   final double collapsedWidth;
   final double expandedWidth;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final VoidCallback onToggleExpanded;
 
   @override
   Widget build(BuildContext context) {
-    final logo = ClipRRect(
+    final logo = ClipRSuperellipse(
       borderRadius: BorderRadius.circular(6),
       child: Image.asset(
         'assets/images/app_logo.webp',
@@ -346,8 +372,9 @@ class _RailHeader extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.3,
                               color: palette.ink,
                             ),
                           ),
@@ -388,7 +415,7 @@ class _RailIconButton extends StatefulWidget {
 
   final String tooltip;
   final IconData icon;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final VoidCallback onTap;
 
   @override
@@ -401,6 +428,11 @@ class _RailIconButtonState extends State<_RailIconButton> {
   @override
   Widget build(BuildContext context) {
     final palette = widget.palette;
+    final hoverFill = palette.eink
+        ? Colors.white
+        : (palette.dark
+              ? palette.secondarySurface
+              : Colors.black.withValues(alpha: 0.05));
     return Tooltip(
       message: widget.tooltip,
       child: Semantics(
@@ -419,9 +451,14 @@ class _RailIconButtonState extends State<_RailIconButton> {
                   : const Duration(milliseconds: 100),
               width: 34,
               height: 34,
-              decoration: BoxDecoration(
-                color: _hovered ? palette.soft : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
+              decoration: ShapeDecoration(
+                color: _hovered ? hoverFill : Colors.transparent,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: (palette.eink && _hovered)
+                      ? const BorderSide(color: Colors.black, width: 1)
+                      : BorderSide.none,
+                ),
               ),
               alignment: Alignment.center,
               child: Icon(widget.icon, size: 17, color: palette.ink),
@@ -454,7 +491,7 @@ class RailNavItem extends StatefulWidget {
   final double collapsedWidth;
   final double expandedWidth;
   final bool showCompactLabel;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final VoidCallback onTap;
 
   @override
@@ -467,11 +504,25 @@ class _RailNavItemState extends State<RailNavItem> {
   @override
   Widget build(BuildContext context) {
     final palette = widget.palette;
-    final accent = palette.eink ? palette.ink : HomePalette.accent;
+    final selectedBg = palette.eink
+        ? Colors.black
+        : (palette.dark
+              ? palette.secondarySurface
+              : Colors.black.withValues(alpha: 0.06));
+    final hoverBg = palette.eink
+        ? Colors.white
+        : (palette.dark
+              ? palette.secondarySurface.withValues(alpha: 0.5)
+              : Colors.black.withValues(alpha: 0.035));
     final bg = widget.selected
-        ? palette.surface
-        : (_hovered ? palette.soft : Colors.transparent);
-    final fg = widget.selected ? palette.ink : palette.muted;
+        ? selectedBg
+        : (_hovered ? hoverBg : Colors.transparent);
+    final iconColor = widget.selected
+        ? (palette.eink ? Colors.white : palette.accent)
+        : palette.secondaryInk;
+    final labelColor = widget.selected
+        ? (palette.eink ? Colors.white : palette.ink)
+        : palette.secondaryInk;
 
     final visualWidth = ui.lerpDouble(
       widget.collapsedWidth,
@@ -494,6 +545,7 @@ class _RailNavItemState extends State<RailNavItem> {
       widget.expandedWidth - 16 - expandedLabelLeft - 12,
     );
 
+    final pillBorderRadius = BorderRadius.circular(10);
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Align(
@@ -516,30 +568,20 @@ class _RailNavItemState extends State<RailNavItem> {
                   duration: palette.eink
                       ? Duration.zero
                       : const Duration(milliseconds: 110),
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: bg,
-                    borderRadius: BorderRadius.circular(8),
-                    border: widget.selected
-                        ? Border.all(color: palette.line)
-                        : null,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: pillBorderRadius,
+                      side: (palette.eink && _hovered && !widget.selected)
+                          ? const BorderSide(color: Colors.black, width: 1)
+                          : BorderSide.none,
+                    ),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                  child: ClipRSuperellipse(
+                    borderRadius: pillBorderRadius,
                     child: Stack(
                       alignment: Alignment.centerLeft,
                       children: [
-                        if (widget.selected)
-                          Positioned(
-                            left: 0,
-                            child: Container(
-                              width: 3,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: accent,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ),
                         Positioned(
                           left: 0,
                           top: 0,
@@ -551,7 +593,7 @@ class _RailNavItemState extends State<RailNavItem> {
                               child: Icon(
                                 widget.icon,
                                 size: 18,
-                                color: widget.selected ? accent : fg,
+                                color: iconColor,
                               ),
                             ),
                           ),
@@ -574,7 +616,7 @@ class _RailNavItemState extends State<RailNavItem> {
                                     fontWeight: widget.selected
                                         ? FontWeight.w600
                                         : FontWeight.w500,
-                                    color: fg,
+                                    color: labelColor,
                                   ),
                                 ),
                               ),
@@ -600,7 +642,7 @@ class _RailNavItemState extends State<RailNavItem> {
                                       fontWeight: widget.selected
                                           ? FontWeight.w600
                                           : FontWeight.w500,
-                                      color: palette.ink,
+                                      color: labelColor,
                                     ),
                                   ),
                                 ),

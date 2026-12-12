@@ -1,6 +1,7 @@
 // Wenku8_Flutter ebcd7f1 ReaderTools category navigation and adjustment preview.
 // fqapp remains authoritative for preferences, reading engines and device I/O.
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../services/linux_platform.dart';
 import '../../services/reader_device.dart';
 import '../../services/reader_preferences.dart';
+import '../apple_books/apple_books_design.dart';
 import '../wenku/wenku_ui.dart';
 import 'reader_theme.dart';
 import 'reader_value_slider.dart';
@@ -440,6 +442,12 @@ class _ReaderAppearanceSheetState
           onTap: _openFontPicker,
         ),
       ),
+      const SizedBox(height: 6),
+      _adjustment(
+        _fontSizeStepper(_displayPreset),
+        const ValueKey('reader-font-stepper'),
+      ),
+      const SizedBox(height: 4),
       _typography(ReaderTypographyCategory.font),
     ],
     'paragraph' => [
@@ -518,40 +526,62 @@ class _ReaderAppearanceSheetState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _adjustment(
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                      child: Row(
-                        children: [
-                          if (_nested)
-                            GlassIconButton(
-                              key: const ValueKey('reader-settings-back'),
-                              icon: CupertinoIcons.chevron_back,
-                              label:
-                                  widget.initialSection ==
-                                      ReaderSettingsSection.appearance
-                                  ? '返回外观分类'
-                                  : '返回阅读设置分类',
-                              onPressed: _returnCategories,
-                            )
-                          else
-                            const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _title,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 2),
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: ShapeDecoration(
+                              color: preset.isEink
+                                  ? Colors.black
+                                  : preset.mutedTextColor.withValues(
+                                      alpha: 0.35,
+                                    ),
+                              shape: AppleBooksShape.superellipse(
+                                AppleBooksShape.pillRadius,
                               ),
                             ),
                           ),
-                          GlassIconButton(
-                            key: const ValueKey('reader-settings-close'),
-                            icon: CupertinoIcons.xmark,
-                            label: '关闭$_title',
-                            onPressed: _close,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                          child: Row(
+                            children: [
+                              if (_nested)
+                                GlassIconButton(
+                                  key: const ValueKey('reader-settings-back'),
+                                  icon: CupertinoIcons.chevron_back,
+                                  label:
+                                      widget.initialSection ==
+                                          ReaderSettingsSection.appearance
+                                      ? '返回外观分类'
+                                      : '返回阅读设置分类',
+                                  onPressed: _returnCategories,
+                                )
+                              else
+                                const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _title,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              GlassIconButton(
+                                key: const ValueKey('reader-settings-close'),
+                                icon: CupertinoIcons.xmark,
+                                label: '关闭$_title',
+                                onPressed: _close,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   Flexible(
@@ -588,40 +618,61 @@ class _ReaderAppearanceSheetState
                 key: _contentsKey,
                 child: contents,
               );
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  color: _activeAdjustment == null
-                      ? preset.sheetColor
-                      : Colors.transparent,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
+              final sheetBody = ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: media.size.height * .82),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: media.padding.bottom + media.viewInsets.bottom,
+                    ),
+                    // A zero-duration RenderAnimatedSize notifies from its
+                    // own layout on this SDK. Bypass it for reduced motion;
+                    // a GlobalKey retains active slider state if that policy
+                    // changes at runtime. Preview preserves every layout slot
+                    // and therefore does not need a new size transition.
+                    child: noMotion
+                        ? retainedContents
+                        : AnimatedSize(
+                            duration: const Duration(milliseconds: 320),
+                            alignment: Alignment.topCenter,
+                            curve: Curves.easeOutCubic,
+                            child: retainedContents,
+                          ),
                   ),
                 ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: media.size.height * .82,
+              );
+              final frosted =
+                  _activeAdjustment == null && !preset.isEink && !noMotion;
+              final sheetBorder = _activeAdjustment != null
+                  ? BorderSide.none
+                  : preset.isEink
+                  ? const BorderSide(color: Colors.black, width: 1)
+                  : preset.isDark
+                  ? BorderSide(color: preset.borderColor, width: 0.5)
+                  : BorderSide(color: preset.borderColor, width: 0.5);
+              final decoratedSheet = DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: _activeAdjustment == null
+                      ? (preset.isEink
+                            ? Colors.white
+                            : preset.sheetColor.withValues(alpha: 0.92))
+                      : Colors.transparent,
+                  shape: AppleBooksShape.topSuperellipse(
+                    AppleBooksShape.sheetRadius,
+                    side: sheetBorder,
                   ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: media.padding.bottom + media.viewInsets.bottom,
-                      ),
-                      // A zero-duration RenderAnimatedSize notifies from its
-                      // own layout on this SDK. Bypass it for reduced motion;
-                      // a GlobalKey retains active slider state if that policy
-                      // changes at runtime. Preview preserves every layout slot
-                      // and therefore does not need a new size transition.
-                      child: noMotion
-                          ? retainedContents
-                          : AnimatedSize(
-                              duration: const Duration(milliseconds: 320),
-                              alignment: Alignment.topCenter,
-                              curve: Curves.easeOutCubic,
-                              child: retainedContents,
-                            ),
-                    ),
-                  ),
+                ),
+                child: sheetBody,
+              );
+              if (!frosted) return decoratedSheet;
+              return ClipRSuperellipse(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppleBooksShape.sheetRadius),
+                ),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: decoratedSheet,
                 ),
               );
             },
@@ -758,51 +809,247 @@ class _ReaderAppearanceSheetState
     ),
   );
 
-  Widget _backgroundChoices() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final choice in ReaderThemePreset.values)
-          Semantics(
-            selected:
-                choice == _displayPreset &&
-                (_backgroundLocked || value.customBackgroundColor == null),
-            button: true,
-            label: '${choice.label}阅读背景',
-            child: GlassTextButton(
-              key: ValueKey('reader-theme-${choice.name}'),
-              selected:
-                  choice == _displayPreset &&
-                  (_backgroundLocked || value.customBackgroundColor == null),
-              onPressed: _backgroundLocked
-                  ? null
-                  : () => _apply(
-                      value.copyWith(
-                        themePreset: choice,
-                        clearCustomBackground: true,
+  Widget _fontSizeStepper(ReaderThemePreset preset) {
+    final idx = ReaderPreferences.fontSizeIndex(value.fontSize);
+    final canDecrease = idx > 0;
+    final canIncrease = idx < ReaderPreferences.fontSizes.length - 1;
+    final eink = preset.isEink;
+    final dividerColor = eink ? Colors.black : preset.borderColor;
+    final borderSide = BorderSide(color: dividerColor, width: eink ? 1 : 0.6);
+
+    void step(int delta) {
+      final nextIndex = (idx + delta).clamp(
+        0,
+        ReaderPreferences.fontSizes.length - 1,
+      );
+      _apply(value.copyWith(fontSize: ReaderPreferences.fontSizeAt(nextIndex)));
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Material(
+        color: eink ? Colors.white : preset.fieldColor,
+        shape: AppleBooksShape.superellipse(12, side: borderSide),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  enabled: canDecrease,
+                  label: '减小字号',
+                  child: InkWell(
+                    key: const ValueKey('reader-font-decrease'),
+                    onTap: canDecrease ? () => step(-1) : null,
+                    child: Center(
+                      child: Text(
+                        'A−',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: canDecrease
+                              ? preset.textColor
+                              : preset.mutedTextColor.withValues(alpha: 0.4),
+                        ),
                       ),
                     ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: choice.backgroundColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: _displayPreset.borderColor),
+                  ),
+                ),
+              ),
+              VerticalDivider(
+                width: eink ? 1 : 0.6,
+                thickness: eink ? 1 : 0.6,
+                color: dividerColor,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  '${value.fontSize.round()} pt',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: preset.textColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              VerticalDivider(
+                width: eink ? 1 : 0.6,
+                thickness: eink ? 1 : 0.6,
+                color: dividerColor,
+              ),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  enabled: canIncrease,
+                  label: '增大字号',
+                  child: InkWell(
+                    key: const ValueKey('reader-font-increase'),
+                    onTap: canIncrease ? () => step(1) : null,
+                    child: Center(
+                      child: Text(
+                        'A+',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: canIncrease
+                              ? preset.textColor
+                              : preset.mutedTextColor.withValues(alpha: 0.4),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(choice.label),
-                ],
+                ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _backgroundChoices() {
+    final preset = _displayPreset;
+    final eink = preset.isEink;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const spacing = 10.0;
+          final columns = constraints.maxWidth >= 440 ? 6 : 3;
+          final cardWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          return Wrap(
+            spacing: spacing,
+            runSpacing: 12,
+            children: [
+              for (final choice in ReaderThemePreset.values)
+                _buildThemeCard(
+                  choice: choice,
+                  preset: preset,
+                  eink: eink,
+                  width: cardWidth,
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildThemeCard({
+    required ReaderThemePreset choice,
+    required ReaderThemePreset preset,
+    required bool eink,
+    required double width,
+  }) {
+    final selected =
+        choice == _displayPreset &&
+        (_backgroundLocked || value.customBackgroundColor == null);
+    final ringColor = eink ? Colors.black : preset.accentColor;
+    final borderSide = selected
+        ? BorderSide(color: ringColor, width: 2.2)
+        : BorderSide(
+            color: eink ? Colors.black : choice.borderColor,
+            width: eink ? 1.0 : 0.8,
+          );
+    final card = SizedBox(
+      width: width,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        enabled: !_backgroundLocked,
+        label: '${choice.label}阅读背景',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('reader-theme-${choice.name}'),
+            customBorder: AppleBooksShape.superellipse(14),
+            onTap: _backgroundLocked
+                ? null
+                : () => _apply(
+                    value.copyWith(
+                      themePreset: choice,
+                      clearCustomBackground: true,
+                    ),
+                  ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 56,
+                  width: double.infinity,
+                  decoration: ShapeDecoration(
+                    color: choice.backgroundColor,
+                    shape: AppleBooksShape.superellipse(14, side: borderSide),
+                  ),
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Text(
+                          'Aa',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.4,
+                            color: choice.textColor,
+                          ),
+                        ),
+                      ),
+                      if (selected)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: ringColor,
+                              shape: AppleBooksShape.superellipse(
+                                AppleBooksShape.pillRadius,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2.5),
+                              child: Icon(
+                                _backgroundLocked
+                                    ? CupertinoIcons.lock_fill
+                                    : CupertinoIcons.checkmark,
+                                size: 10,
+                                color: eink
+                                    ? Colors.white
+                                    : preset.isDark
+                                    ? Colors.black
+                                    : Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  choice.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? (eink ? Colors.black : preset.accentColor)
+                        : preset.mutedTextColor,
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+    if (_backgroundLocked && !selected && !eink) {
+      return Opacity(opacity: 0.48, child: card);
+    }
+    return card;
+  }
 }

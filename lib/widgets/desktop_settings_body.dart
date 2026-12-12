@@ -2,8 +2,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../pages/settings_category_page.dart';
-import 'home/home_design.dart';
-import 'settings/settings_widgets.dart';
+import 'apple_books/apple_books_design.dart';
 
 class DesktopSettingsBody extends StatefulWidget {
   const DesktopSettingsBody({super.key, required this.categories});
@@ -17,8 +16,9 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final category = widget.categories[_selected];
+    final dividerWidth = palette.eink ? 1.0 : 0.5;
     return LayoutBuilder(
       builder: (context, constraints) {
         final railWidth = constraints.maxWidth >= 960 ? 264.0 : 232.0;
@@ -27,7 +27,7 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
             SizedBox(
               width: railWidth,
               child: ColoredBox(
-                color: palette.canvas,
+                color: palette.sidebar,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -36,8 +36,9 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
                       child: Text(
                         '设置',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 22,
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
                           color: palette.ink,
                         ),
                       ),
@@ -58,10 +59,14 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
                 ),
               ),
             ),
-            VerticalDivider(width: 1, thickness: 1, color: palette.line),
+            VerticalDivider(
+              width: dividerWidth,
+              thickness: dividerWidth,
+              color: palette.separator,
+            ),
             Expanded(
               child: ColoredBox(
-                color: palette.canvas,
+                color: palette.groupedCanvas,
                 child: KeyedSubtree(
                   key: ValueKey(_selected),
                   child: Navigator(
@@ -84,62 +89,103 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
     );
   }
 
-  /// Keeps the selected check and the category's current value on the same
-  /// trailing edge, matching the phone rows instead of hiding the value in
-  /// the subtitle on desktop only.
-  Widget _categoryRow(int index, HomePalette palette) {
+  /// macOS System Settings / `books-plus` style 10dp superellipse pill selection
+  /// with clean trailing value and check indicator.
+  Widget _categoryRow(int index, AppleBooksPalette palette) {
     final category = widget.categories[index];
     final selected = _selected == index;
     final value = category.value;
-    final accent = palette.eink ? palette.ink : HomePalette.accent;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: selected ? palette.surface : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        border: selected ? Border.all(color: palette.line) : null,
-      ),
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        children: [
-          if (selected)
-            Positioned(
-              left: 0,
-              child: Container(
-                width: 3,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: BorderRadius.circular(2),
+    final einkSelected = palette.eink && selected;
+    final pillColor = !selected
+        ? Colors.transparent
+        : palette.eink
+        ? Colors.black
+        : palette.dark
+        ? palette.secondarySurface
+        : Colors.black.withValues(alpha: 0.06);
+    final titleColor = einkSelected ? Colors.white : palette.ink;
+    final subtitleColor = einkSelected ? Colors.white : palette.secondaryInk;
+    final iconColor = einkSelected
+        ? Colors.white
+        : (selected ? palette.accentText : palette.secondaryInk);
+
+    return Material(
+      color: pillColor,
+      shape: AppleBooksShape.superellipse(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _selected = index),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: palette.eink
+            ? Colors.transparent
+            : palette.ink.withValues(alpha: 0.04),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(category.icon, size: 18, color: iconColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.25,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: titleColor,
+                      ),
+                    ),
+                    if (category.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        category.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.3,
+                          color: subtitleColor,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-          SettingsRow(
-            icon: category.icon,
-            title: category.title,
-            subtitle: category.subtitle,
-            showChevron: false,
-            trailing: value == null && !selected
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (value != null)
-                        Text(
-                          value,
-                          style: TextStyle(fontSize: 13, color: palette.muted),
+              if (value != null || selected) ...[
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (value != null)
+                      Text(
+                        value,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: subtitleColor,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
-                      if (value != null && selected) const SizedBox(width: 6),
-                      if (selected)
-                        Icon(
-                          LucideIcons.check,
-                          size: 16,
-                          color: palette.accentText,
-                        ),
-                    ],
-                  ),
-            onTap: () => setState(() => _selected = index),
+                      ),
+                    if (value != null && selected) const SizedBox(width: 6),
+                    if (selected)
+                      Icon(
+                        LucideIcons.check,
+                        size: 15,
+                        color: einkSelected ? Colors.white : palette.accentText,
+                      ),
+                  ],
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

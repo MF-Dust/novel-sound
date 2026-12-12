@@ -1,11 +1,13 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
 import '../../services/library_store.dart';
 import '../../services/media_history_store.dart';
+import '../apple_books/apple_books_design.dart';
 import 'home_archive.dart';
 import 'home_design.dart';
+import 'home_media_card.dart';
 
 // 「继续阅读」——推荐页顶上的一张档案条，不是卡片。
 //
@@ -83,8 +85,8 @@ ReadingNow? latestReadingNow() {
   return entry == null ? null : ReadingNow.fromHistory(entry);
 }
 
-/// 一张档案条：编号行（`CONTINUE / 读到 第32章`）、书名 + 作者、进度线、
-/// 右端百分比与关闭。
+/// Apple Books 「在读」浮卡：封面缩略图 + 状态行 + 书名作者 + 圆角进度条，
+/// 右端百分比与关闭按钮。
 ///
 /// 右端的关闭只关掉「这一本」：点它不再显示这一条，换书后重新出现。
 class HomeContinueRow extends StatelessWidget {
@@ -106,15 +108,28 @@ class HomeContinueRow extends StatelessWidget {
     final palette = HomePalette.of(context);
     final panelRadius = BorderRadius.circular(homePanelRadius);
     final percent = (now.progress * 100).round();
+    final cardShape = AppleBooksShape.superellipse(
+      homePanelRadius,
+      side: palette.eink
+          ? const BorderSide(color: Colors.black, width: 1)
+          : BorderSide(color: palette.line, width: 0.5),
+    );
     return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
-      child: Container(
-        decoration: BoxDecoration(
+      padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
           color: palette.surface,
-          borderRadius: panelRadius,
-          border: palette.eink
-              ? Border.all(color: palette.ink, width: 1)
-              : null,
+          shape: cardShape,
+          shadows: palette.eink
+              ? null
+              : [
+                  BoxShadow(
+                    color: Color(palette.dark ? 0x33000000 : 0x12000000),
+                    offset: const Offset(0, 4),
+                    blurRadius: 14,
+                    spreadRadius: -2,
+                  ),
+                ],
         ),
         child: Row(
           children: [
@@ -124,55 +139,78 @@ class HomeContinueRow extends StatelessWidget {
                 borderRadius: panelRadius,
                 semanticLabel: '${now.verb} ${now.item.title}',
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                  padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                  child: Row(
                     children: [
-                      HomeCode('CONTINUE / ${now.detail}'),
-                      const SizedBox(height: 5),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              now.item.title,
+                      SizedBox(
+                        width: 48,
+                        height: 68,
+                        child: AppleBooksCoverFrame(
+                          radius: 6,
+                          showSpineCrease: true,
+                          elevated: false,
+                          child: StoryCover(item: now.item, cacheWidth: 144),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${now.verb} · ${now.detail}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 11.5,
                                 height: 1.25,
-                                fontWeight: FontWeight.w700,
-                                color: palette.ink,
+                                fontWeight: FontWeight.w600,
+                                color: palette.accentText,
                               ),
                             ),
-                          ),
-                          if (now.item.author.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                now.item.author,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  height: 1.25,
-                                  color: palette.muted,
+                            const SizedBox(height: 4),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    now.item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      height: 1.25,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.2,
+                                      color: palette.ink,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                if (now.item.author.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      now.item.author,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.25,
+                                        color: palette.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            _ProgressBar(
+                              progress: now.progress,
+                              palette: palette,
                             ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(1),
-                        child: LinearProgressIndicator(
-                          value: now.progress,
-                          minHeight: 2,
-                          backgroundColor: palette.line,
-                          valueColor: AlwaysStoppedAnimation(palette.mark),
                         ),
                       ),
                     ],
@@ -182,33 +220,101 @@ class HomeContinueRow extends StatelessWidget {
             ),
             if (percent > 0)
               Padding(
-                padding: const EdgeInsets.only(left: 10),
+                padding: const EdgeInsets.only(left: 4),
                 child: Text(
                   '$percent%',
-                  style: homeCodeStyle(palette, size: 12, color: palette.ink)
-                      .copyWith(
-                        letterSpacing: 0,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: palette.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            // 32dp 命中区：图标只有 15dp，但点在图标周围也算。
             GestureDetector(
               onTap: onDismiss,
               behavior: HitTestBehavior.opaque,
               child: SizedBox(
-                width: 34,
-                height: 44,
-                child: Icon(
-                  LucideIcons.x,
-                  size: 15,
-                  color: palette.muted,
-                  semanticLabel: '隐藏继续阅读',
+                width: 40,
+                height: 48,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: palette.eink ? Colors.white : palette.soft,
+                      shape: AppleBooksShape.superellipse(
+                        AppleBooksShape.pillRadius,
+                        side: palette.eink
+                            ? const BorderSide(color: Colors.black, width: 1)
+                            : BorderSide.none,
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Icon(
+                        CupertinoIcons.xmark,
+                        size: 12,
+                        color: palette.muted,
+                        semanticLabel: '隐藏继续阅读',
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProgressBar extends StatelessWidget {
+  const _ProgressBar({required this.progress, required this.palette});
+
+  final double progress;
+  final HomePalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = progress.clamp(0.0, 1.0);
+    if (palette.eink) {
+      return SizedBox(
+        height: 4,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: Colors.white,
+            shape: AppleBooksShape.superellipse(
+              AppleBooksShape.pillRadius,
+              side: const BorderSide(color: Colors.black, width: 1),
+            ),
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: value,
+              heightFactor: 1,
+              child: const DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: Colors.black,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(999)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return ClipRSuperellipse(
+      borderRadius: BorderRadius.circular(999),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: 4,
+        backgroundColor: palette.soft,
+        valueColor: AlwaysStoppedAnimation(palette.accentText),
       ),
     );
   }

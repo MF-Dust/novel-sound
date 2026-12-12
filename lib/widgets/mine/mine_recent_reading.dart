@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/media_history_store.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
 import '../home/home_sheet.dart';
 import '../wenku/wenku_ui.dart';
@@ -30,33 +31,28 @@ class MineRecentReading extends StatelessWidget {
       key: const ValueKey('mine-recent-reading'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: ArchiveSection(
-                title: '最近阅读',
-                code: 'RECENT / RESUME',
-                subtitle: '共 ${history.length} 条记录',
-              ),
-            ),
-            if (history.length > previewCount) ...[
-              const SizedBox(width: 8),
-              GlassTextButton(
-                key: const ValueKey('mine-recent-show-all'),
-                compact: true,
-                onPressed: () =>
-                    showMineRecentReadingSheet(context, history, onOpen),
-                child: const AppText('全部'),
-              ),
-            ],
-          ],
+        AppleBooksSectionHeader(
+          title: '最近阅读',
+          subtitle: '共 ${history.length} 条记录',
+          action: history.length > previewCount
+              ? GlassTextButton(
+                  key: const ValueKey('mine-recent-show-all'),
+                  compact: true,
+                  onPressed: () =>
+                      showMineRecentReadingSheet(context, history, onOpen),
+                  child: const AppText('全部'),
+                )
+              : null,
         ),
         const SizedBox(height: 12),
-        for (var i = 0; i < preview.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          _RecentReadingRow(entry: preview[i], onTap: () => onOpen(preview[i])),
-        ],
+        AppleBooksGroupedCard(
+          radius: 16,
+          dividerIndent: 64,
+          children: [
+            for (final entry in preview)
+              _RecentReadingRow(entry: entry, onTap: () => onOpen(entry)),
+          ],
+        ),
       ],
     );
   }
@@ -72,16 +68,20 @@ Future<void> showMineRecentReadingSheet(
     title: '最近阅读 (${history.length})',
     contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
     children: [
-      for (var i = 0; i < history.length; i++) ...[
-        if (i > 0) const SizedBox(height: 8),
-        _RecentReadingRow(
-          entry: history[i],
-          onTap: () {
-            Navigator.pop(context);
-            onOpen(history[i]);
-          },
-        ),
-      ],
+      AppleBooksGroupedCard(
+        radius: 16,
+        dividerIndent: 64,
+        children: [
+          for (final entry in history)
+            _RecentReadingRow(
+              entry: entry,
+              onTap: () {
+                Navigator.pop(context);
+                onOpen(entry);
+              },
+            ),
+        ],
+      ),
     ],
   );
 }
@@ -94,54 +94,74 @@ class _RecentReadingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
     final title = '${entry['title'] ?? ''}'.trim();
     final item = mediaItemFromHistory(
       entry,
       title: title.isEmpty ? '未知作品' : title,
     );
-    return ContentPanel(
-      onTap: onTap,
-      child: Row(
-        children: [
-          ShelfCoverImage(
-            item: item,
-            width: 36,
-            height: 48,
-            radius: ArchiveDesign.coverRadius,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                AppText(
-                  _metaText(entry),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+    return InkWell(
+      onTap: () {
+        AppHaptics.play(context, HapticCue.action);
+        onTap();
+      },
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: palette.eink
+          ? Colors.transparent
+          : palette.ink.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            AppleBooksCoverFrame(
+              radius: 7,
+              elevated: false,
+              child: ShelfCoverImage(
+                item: item,
+                width: 36,
+                height: 48,
+                radius: 7,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          const ArchiveIcon(CupertinoIcons.chevron_right, size: 14),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      color: palette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  AppText(
+                    _metaText(entry),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.3,
+                      color: palette.secondaryInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ArchiveIcon(
+              CupertinoIcons.chevron_right,
+              size: 14,
+              color: palette.eink ? Colors.black : palette.tertiaryInk,
+            ),
+          ],
+        ),
       ),
     );
   }

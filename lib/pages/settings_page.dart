@@ -34,9 +34,9 @@ import '../services/book_open_preferences.dart';
 import '../services/boss_key_preferences.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_settings_body.dart';
 import '../widgets/desktop_shell_scope.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
@@ -229,39 +229,59 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ];
 
+    final palette = AppleBooksPalette.of(context);
     if (isWindowsDesktop) {
-      final palette = HomePalette.of(context);
       return Scaffold(
         backgroundColor: palette.canvas,
         body: DesktopSettingsBody(categories: categories),
       );
     }
 
+    final primaryCount = isMediaDesktop ? 4 : 3;
+    final primaryGroup = categories.take(primaryCount).toList(growable: false);
+    final secondaryGroup = categories
+        .skip(primaryCount)
+        .toList(growable: false);
+
     return WenkuPage(
       header: _header(context),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            key: const PageStorageKey('settings'),
-            padding: featurePadding(context),
-            children: [
-              for (var index = 0; index < categories.length; index++) ...[
-                if (index > 0) const SizedBox(height: 14),
-                FeatureEntry(
-                  key: ValueKey('settings-entry-${categories[index].title}'),
-                  title: categories[index].title,
-                  subtitle: categories[index].subtitle,
-                  icon: categories[index].icon,
-                  // The current theme is a value, not a control: it belongs
-                  // next to the chevron, and the chevron has to land in the
-                  // same place as every other row's.
-                  trailingText: categories[index].value,
-                  onTap: () => _openCategory(context, categories[index]),
+      child: ColoredBox(
+        color: palette.groupedCanvas,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              key: const PageStorageKey('settings'),
+              padding: featurePadding(context),
+              children: [
+                AppleBooksGroupedCard(
+                  dividerIndent: 56,
+                  children: [
+                    for (final category in primaryGroup)
+                      _SettingsCategoryRow(
+                        key: ValueKey('settings-entry-${category.title}'),
+                        category: category,
+                        onTap: () => _openCategory(context, category),
+                      ),
+                  ],
                 ),
+                if (secondaryGroup.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  AppleBooksGroupedCard(
+                    dividerIndent: 56,
+                    children: [
+                      for (final category in secondaryGroup)
+                        _SettingsCategoryRow(
+                          key: ValueKey('settings-entry-${category.title}'),
+                          category: category,
+                          onTap: () => _openCategory(context, category),
+                        ),
+                    ],
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -269,13 +289,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   /// Settings is opened as a route (the “我的” entry and the Windows rail),
-  /// so the upstream tab-style [ArchiveMasthead] needs a way back. The
-  /// masthead stays untouched; the back button only appears when this page
+  /// so the Apple Books large title adds a back button when this page
   /// actually sits on top of another route.
   static Widget _header(BuildContext context) {
-    const masthead = ArchiveMasthead(title: '设置', code: '04 / SYSTEM PROFILE');
+    const title = AppleBooksLargeTitle(title: '设置');
     if (!Navigator.of(context).canPop()) {
-      return const Align(alignment: Alignment.centerLeft, child: masthead);
+      return const Align(alignment: Alignment.centerLeft, child: title);
     }
     return Row(
       children: [
@@ -285,7 +304,7 @@ class _SettingsPageState extends State<SettingsPage> {
           onPressed: () => Navigator.maybePop(context),
         ),
         const SizedBox(width: 8),
-        const Expanded(child: masthead),
+        const Expanded(child: title),
       ],
     );
   }
@@ -593,4 +612,124 @@ enum _AppearanceChoice {
   const _AppearanceChoice(this.label);
 
   final String label;
+}
+
+class _SettingsCategoryRow extends StatelessWidget {
+  const _SettingsCategoryRow({
+    super.key,
+    required this.category,
+    required this.onTap,
+  });
+
+  final SettingsCategory category;
+  final VoidCallback onTap;
+
+  Color _badgeColor(String title) => switch (title) {
+    '外观' => const Color(0xFF007AFF),
+    '阅读' => const Color(0xFFE85D04),
+    '听书' => const Color(0xFFAF52DE),
+    '老板键' => const Color(0xFF5856D6),
+    '数据' => const Color(0xFF34C759),
+    '服务' => const Color(0xFF00C7BE),
+    _ => const Color(0xFF8E8E93),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final badge = palette.eink
+        ? SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: ArchiveIcon(category.icon, size: 19, color: Colors.black),
+            ),
+          )
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color: _badgeColor(category.title),
+              shape: AppleBooksShape.superellipse(7),
+            ),
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Center(
+                child: ArchiveIcon(
+                  category.icon,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          );
+
+    return InkWell(
+      onTap: () {
+        AppHaptics.play(context, HapticCue.action);
+        onTap();
+      },
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: palette.eink
+          ? Colors.transparent
+          : palette.ink.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            badge,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    category.title,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.2,
+                      color: palette.ink,
+                    ),
+                  ),
+                  if (category.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    AppText(
+                      category.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: palette.secondaryInk,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (category.value != null) ...[
+              const SizedBox(width: 8),
+              AppText(
+                category.value!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: palette.secondaryInk,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+            const SizedBox(width: 6),
+            ArchiveIcon(
+              CupertinoIcons.chevron_right,
+              size: 14,
+              color: palette.eink ? Colors.black : palette.tertiaryInk,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

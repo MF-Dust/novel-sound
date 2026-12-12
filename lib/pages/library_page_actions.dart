@@ -159,36 +159,73 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     }
   }
 
-  Future<void> _openMoreMenu(BuildContext anchor) async {
-    final action = await showGlassMenu<_MenuAction>(
-      context: anchor,
-      reduceMotion: _reduceMotion,
-      builder: (menu) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final value in _MenuAction.values)
-            GlassMenuItem(
-              key: Key('library-menu-${value.name}'),
-              label: value.label,
-              icon: value.icon,
-              order: value.index,
-              enabled:
-                  value != _MenuAction.clearHistory ||
-                  _browseHistory.isNotEmpty,
-              onPressed: () => Navigator.pop(menu, value),
+  Future<void> _openEinkMoreSheet(BuildContext context) async {
+    final canClear = _tab == 1 && _browseHistory.isNotEmpty;
+    await showAppleBooksSheet<void>(
+      context: context,
+      title: '更多操作',
+      showGrabber: false,
+      builder: (sheetContext) {
+        final palette = AppleBooksPalette.of(sheetContext);
+        Widget row({
+          required Key key,
+          required IconData icon,
+          required String label,
+          required VoidCallback onTap,
+        }) => InkWell(
+          key: key,
+          onTap: () {
+            Navigator.of(sheetContext).pop();
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: palette.ink),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: palette.ink,
+                    ),
+                  ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+        );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: AppleBooksGroupedCard(
+            children: [
+              row(
+                key: const Key('library-menu-importBook'),
+                icon: CupertinoIcons.arrow_down_doc,
+                label: '导入图书',
+                onTap: () => unawaited(_importLocalBook()),
+              ),
+              row(
+                key: const Key('library-menu-cachedBooks'),
+                icon: CupertinoIcons.tray_arrow_down,
+                label: '离线缓存',
+                onTap: _openCachedBooks,
+              ),
+              if (canClear)
+                row(
+                  key: const Key('library-menu-clearHistory'),
+                  icon: CupertinoIcons.trash,
+                  label: '清空历史',
+                  onTap: () => unawaited(_confirmClear()),
+                ),
+            ],
+          ),
+        );
+      },
     );
-    if (!mounted || action == null) return;
-    switch (action) {
-      case _MenuAction.importBook:
-        await _importLocalBook();
-      case _MenuAction.cachedBooks:
-        _openCachedBooks();
-      case _MenuAction.clearHistory:
-        await _confirmClear();
-    }
   }
 
   Future<void> _importLocalBook() async {

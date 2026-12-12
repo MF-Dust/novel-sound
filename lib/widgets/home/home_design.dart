@@ -3,10 +3,10 @@ import 'package:flutter/physics.dart';
 
 import '../../services/app_theme.dart';
 
-/// Home colours follow the device modes (dark, e-ink, OLED).
+/// Home colours follow the device modes (dark, e-ink, OLED) in Apple Books style.
 class HomePalette {
-  static const accent = Color(0xFFEF5038);
-  static const accentStrong = Color(0xFFC73D29);
+  static const accent = Color(0xFFE85D04);
+  static const accentStrong = Color(0xFFC44D00);
   final bool dark;
 
   /// #15/#9：墨水屏时所有纸面 / 文字 / 线条退化为纯黑白。accent 静态常量
@@ -17,11 +17,7 @@ class HomePalette {
   /// 只在深色外观下生效（见 [oledActive]），这里的 `&& dark` 是二重保险。
   final bool oled;
 
-  const HomePalette(
-    this.dark, {
-    this.eink = false,
-    this.oled = false,
-  });
+  const HomePalette(this.dark, {this.eink = false, this.oled = false});
 
   factory HomePalette.of(BuildContext context) => HomePalette(
     Theme.of(context).brightness == Brightness.dark,
@@ -29,69 +25,75 @@ class HomePalette {
     oled: oledActive(),
   );
 
-  /// 档案纸：2026-11 首页重构后画布取奶白 #F4F3EF，卡面 #FDFCFA。
-  ///
-  /// OLED 纯黑只在深色下多出一档：画布给纯黑省电，卡片 / 弹层退回近黑。
-  /// 写成逐层判断而非嵌套三元，三个候选一眼能数清。
   Color get canvas {
     if (eink) return Colors.white;
     if (oled && dark) return Colors.black;
-    return dark ? const Color(0xFF191919) : const Color(0xFFF4F3EF);
+    return dark ? Colors.black : Colors.white;
+  }
+
+  Color get groupedCanvas {
+    if (eink) return Colors.white;
+    return dark ? Colors.black : const Color(0xFFF2F2F7);
+  }
+
+  Color get sidebar {
+    if (eink) return Colors.white;
+    if (oled && dark) return const Color(0xFF0C0C0E);
+    return dark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7);
   }
 
   Color get surface {
     if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF0C0C0E);
-    return dark ? const Color(0xFF242424) : const Color(0xFFFDFCFA);
+    if (oled && dark) return const Color(0xFF121214);
+    return dark ? const Color(0xFF1C1C1E) : Colors.white;
   }
 
   Color get ink => eink
       ? Colors.black
-      : (dark ? const Color(0xFFF2F2F2) : const Color(0xFF1C1C1B));
+      : (dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E));
   Color get muted => eink
       ? Colors.black
-      : (dark ? const Color(0xFFB7B7B7) : const Color(0xFF6E6D68));
-  Color get accentText => eink ? Colors.black : (dark ? accent : accentStrong);
+      : (dark ? const Color(0xFF98989D) : const Color(0xFF6E6E73));
+  Color get accentText =>
+      eink ? Colors.black : (dark ? const Color(0xFFFF8A3D) : accentStrong);
 
   Color get soft {
     if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF141417);
-    return dark ? const Color(0xFF2D2D2D) : const Color(0xFFECE9E2);
+    if (oled && dark) return const Color(0xFF1C1C1F);
+    return dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
   }
 
   Color get line {
     if (eink) return Colors.black;
-    if (oled && dark) return const Color(0xFF2E2E34);
-    return dark ? const Color(0xFF3C3C3C) : const Color(0xFFE1DFD8);
+    if (oled && dark) return const Color(0xFF2C2C2E);
+    return dark ? const Color(0x2E545458) : const Color(0x1F3C3C43);
   }
 
-  /// 书架背景的方格纸。浅色是极淡的黑格，深色是极淡的白格，墨水屏不画。
-  Color get grid => eink
-      ? Colors.transparent
-      : (dark ? const Color(0x06FFFFFF) : const Color(0x06000000));
+  /// Kept for caller compatibility; Apple Books canvas uses clean negative space.
+  Color get grid => Colors.transparent;
 
   /// 细线之上的定位方块：分区标签、选中态都用它。
   Color get mark => eink ? Colors.black : ink;
 
-  /// 官方搜索框底色 `skin_color_search_bar_bg_v2_light` = #FFFFFF
-  /// （res/values/colors.xml），暗色下用 surface。
-  Color get searchBar => eink
-      ? Colors.white
-      : (dark ? const Color(0xFF2A2A2E) : const Color(0xFFFFFFFF));
+  Color get searchBar {
+    if (eink) return Colors.white;
+    if (oled && dark) return const Color(0xFF1C1C1F);
+    return dark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
+  }
 
-  /// 官方搜索框提示字色 `skin_color_search_bar_text_v3_light` = #66000000。
   Color get searchBarText => eink
       ? Colors.black
-      : (dark ? const Color(0xFF8E8A85) : const Color(0x66000000));
+      : (dark ? const Color(0xFF98989D) : const Color(0xFF8E8E93));
 
-  /// 官方正文次级色 `skin_color_gray_40_light` = **#66000000**（60% 黑）。
-  ///
-  /// 官方信息层级是「纯黑标题 + 60% 黑正文」两档；此前实现用的是
-  /// `#262522` + `#706C66` 两档实色灰，整体偏灰，与官方观感不同。
-  /// 暗色下按同一「次级」语义给 60% 白。
   Color get body => eink
       ? Colors.black
-      : (dark ? const Color(0x99FFFFFF) : const Color(0x66000000));
+      : (dark ? const Color(0xFF98989D) : const Color(0xFF6E6E73));
+
+  Color get ctaFill =>
+      eink ? Colors.black : (dark ? Colors.white : const Color(0xFF1C1C1E));
+
+  Color get ctaOnFill =>
+      eink ? Colors.white : (dark ? const Color(0xFF1C1C1E) : Colors.white);
 }
 
 /// 底部弹层（bottom sheet）的底色。
@@ -111,13 +113,15 @@ Color homeSheetCardColor(HomePalette palette) =>
 ///
 /// 只给深色 / OLED：浅色弹层与奶白画布本来就靠 barrier 区分，多一圈线反而
 /// 突兀；墨水屏 `line` 是纯黑，下发了就会在弹层四周描出一圈黑边。
-RoundedRectangleBorder homeSheetShape(HomePalette palette, {double top = 24}) =>
-    RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(top)),
-      side: palette.dark
-          ? BorderSide(color: palette.line.withValues(alpha: 0.8), width: 0.8)
-          : BorderSide.none,
-    );
+RoundedSuperellipseBorder homeSheetShape(
+  HomePalette palette, {
+  double top = 26,
+}) => RoundedSuperellipseBorder(
+  borderRadius: BorderRadius.vertical(top: Radius.circular(top)),
+  side: palette.dark
+      ? BorderSide(color: palette.line.withValues(alpha: 0.8), width: 0.8)
+      : BorderSide.none,
+);
 
 /// Pointer, keyboard and accessibility activation share the same action.
 /// The spring settles after interaction; no idle animation is scheduled.
@@ -157,7 +161,7 @@ class _HomePressableState extends State<HomePressable>
       SpringSimulation(
         const SpringDescription(mass: 1, stiffness: 420, damping: 30),
         _scale.value,
-        pressed ? 0.972 : 1,
+        pressed ? 0.978 : 1,
         0,
       ),
     );
@@ -186,8 +190,14 @@ class _HomePressableState extends State<HomePressable>
           onTapUp: (_) => _press(false),
           onTapCancel: () => _press(false),
           borderRadius: widget.borderRadius,
-          splashColor: HomePalette.accent.withValues(alpha: 0.08),
-          highlightColor: Colors.transparent,
+          customBorder: RoundedSuperellipseBorder(
+            borderRadius: widget.borderRadius,
+          ),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: einkModeNotifier.value
+              ? Colors.transparent
+              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
           child: widget.child,
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
 import '../../services/poster_cache.dart';
+import '../apple_books/apple_books_design.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart' show mediaLengthLabel;
 import 'home_cover_gradient.dart';
@@ -96,12 +97,7 @@ class StoryCover extends StatelessWidget {
   }
 }
 
-/// 没有封面图时的档案兜底：按媒介取色的渐变 + 竖排衬线书名。
-///
-/// 旧版是「几何圆环 + 线条图标」，和档案版式的细线、编号不成体系；新版照
-/// 搬 mockup 的封面块——书名竖排在左上，底部压一道暗角收边。墨水屏不在这
-/// 里另画一套：外层 [einkCoverFilter] 统一转灰度，和 mockup 的
-/// `filter: grayscale(1)` 同一口径。
+/// 没有封面图时的 Apple Books 编排风布面/纸面兜底：渐变底色 + 细线 + 衬线书名 + 底部作者标。
 class _CoverArtwork extends CustomPainter {
   _CoverArtwork(this.item);
 
@@ -115,42 +111,60 @@ class _CoverArtwork extends CustomPainter {
       rect,
       Paint()
         ..shader = LinearGradient(
-          // mockup 的渐变角度是 160deg（略偏右下），不是对角 135deg。
-          begin: const Alignment(-0.34, -0.94),
-          end: const Alignment(0.34, 0.94),
+          begin: const Alignment(-0.4, -1.0),
+          end: const Alignment(0.4, 1.0),
           colors: colors,
         ).createShader(rect),
     );
 
-    // 竖排书名：左上起排，最多露出封面的 74%，超出的字截断。
-    final titleSize = (size.width * 0.13).clamp(12.0, 22.0);
-    final style = homeSerifStyle(
-      size: titleSize,
-      color: const Color(0xEBFFFFFF),
-      height: 1.2,
-    ).copyWith(letterSpacing: titleSize * 0.12);
-    final left = size.width * 0.11;
-    final top = size.height * 0.09;
-    final limit = top + size.height * 0.74;
-    var y = top;
-    final glyph = TextPainter(textDirection: TextDirection.ltr);
+    // Subtle cloth-book spine highlight near the left edge.
+    canvas.drawLine(
+      Offset(size.width * 0.055, 0),
+      Offset(size.width * 0.055, size.height),
+      Paint()
+        ..color = const Color(0x1CFFFFFF)
+        ..strokeWidth = 1,
+    );
+
+    final padX = size.width * 0.14;
+    final contentWidth = (size.width - padX * 2).clamp(16.0, size.width);
+
+    // Top editorial hairline rule.
+    final topRuleY = size.height * 0.13;
+    canvas.drawLine(
+      Offset(padX, topRuleY),
+      Offset(padX + contentWidth * 0.34, topRuleY),
+      Paint()
+        ..color = const Color(0x5CFFFFFF)
+        ..strokeWidth = 1,
+    );
+
+    // Top-aligned serif title.
+    final titleSize = (size.width * 0.125).clamp(11.0, 20.0);
+    final titlePainter = TextPainter(
+      text: TextSpan(
+        text: item.title,
+        style: homeSerifStyle(
+          size: titleSize,
+          color: const Color(0xF2FFFFFF),
+          height: 1.28,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 3,
+      ellipsis: '…',
+    )..layout(maxWidth: contentWidth);
     try {
-      for (final char in item.title.characters.take(8)) {
-        if (y + titleSize * 1.2 > limit) break;
-        glyph.text = TextSpan(text: char, style: style);
-        glyph.layout();
-        glyph.paint(canvas, Offset(left, y));
-        y += titleSize * 1.2;
-      }
+      titlePainter.paint(canvas, Offset(padX, size.height * 0.18));
     } finally {
-      glyph.dispose();
+      titlePainter.dispose();
     }
 
     final scrim = Rect.fromLTWH(
       0,
-      size.height * 0.78,
+      size.height * 0.72,
       size.width,
-      size.height * 0.22,
+      size.height * 0.28,
     );
     canvas.drawRect(
       scrim,
@@ -158,14 +172,48 @@ class _CoverArtwork extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x00000000), Color(0x2E000000)],
+          colors: [Color(0x00000000), Color(0x28000000)],
         ).createShader(scrim),
     );
+
+    // Subtle author mark at bottom.
+    final author = item.author.trim();
+    if (author.isNotEmpty) {
+      final authorSize = (size.width * 0.075).clamp(8.5, 11.5);
+      final authorPainter = TextPainter(
+        text: TextSpan(
+          text: author,
+          style: TextStyle(
+            fontSize: authorSize,
+            height: 1.2,
+            fontWeight: FontWeight.w500,
+            color: const Color(0xC7FFFFFF),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: contentWidth);
+      try {
+        final authorY = size.height * 0.88 - authorPainter.height;
+        canvas.drawLine(
+          Offset(padX, authorY - 6),
+          Offset(padX + contentWidth * 0.22, authorY - 6),
+          Paint()
+            ..color = const Color(0x40FFFFFF)
+            ..strokeWidth = 0.8,
+        );
+        authorPainter.paint(canvas, Offset(padX, authorY));
+      } finally {
+        authorPainter.dispose();
+      }
+    }
   }
 
   @override
   bool shouldRepaint(_CoverArtwork oldDelegate) =>
       oldDelegate.item.title != item.title ||
+      oldDelegate.item.author != item.author ||
       oldDelegate.item.kind != item.kind;
 }
 
@@ -195,7 +243,7 @@ class HomeMediaCard extends StatelessWidget {
   /// 书名字号。首页 14.5，其他页面保持原来的 15。
   final double titleSize;
 
-  /// 书名下面的一行等宽档案编号；null 或经典主题时连同间距一起移除。
+  /// 书名下面的一行等宽档案编号；已弃用（保留参数以兼容调用方）。
   final String? archiveCode;
 
   const HomeMediaCard({
@@ -204,7 +252,7 @@ class HomeMediaCard extends StatelessWidget {
     required this.onTap,
     this.coverWidth,
     this.showLength = false,
-    this.radius = 12,
+    this.radius = homeCoverRadius,
     this.titleSize = 15,
     this.archiveCode,
   });
@@ -227,8 +275,9 @@ class HomeMediaCard extends StatelessWidget {
             AspectRatio(
               aspectRatio: 5 / 7,
               child: RepaintBoundary(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
+                child: AppleBooksCoverFrame(
+                  radius: radius,
+                  elevated: !palette.eink,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -272,21 +321,8 @@ class HomeMediaCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (archiveCode case final code?) ...[
-              const SizedBox(height: 5),
-              Text(
-                code,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: homeCodeStyle(
-                  palette,
-                  size: homeCardCodeSize,
-                  color: palette.muted,
-                ),
-              ),
-            ],
             if (meta.isNotEmpty) ...[
-              SizedBox(height: archiveCode != null ? 2 : 4),
+              const SizedBox(height: 4),
               Text(
                 meta,
                 maxLines: 1,

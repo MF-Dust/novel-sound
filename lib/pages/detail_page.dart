@@ -13,6 +13,7 @@ import '../models/media_item.dart';
 import '../models/media_description.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
+import '../services/audio_page_theme.dart' show fetchCoverPaletteHue;
 import '../services/fanqie_account_service.dart';
 import '../services/audio_history.dart';
 import '../services/book_open_preferences.dart';
@@ -24,6 +25,7 @@ import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/detail/detail_archive.dart';
 import '../widgets/detail/detail_description.dart';
 import '../widgets/detail/detail_directory_sheet.dart';
@@ -147,6 +149,7 @@ class _DetailPageState extends State<DetailPage> {
   /// 简介 expand/collapse state. Reset only when a different synopsis actually arrives.
   bool _synopsisExpanded = false;
   String _synopsisOwner = '';
+  double? _ambientHue;
 
   bool get _supported => kindLabels.containsKey(widget.item.kind);
   bool get _isAudio => widget.item.kind == 'audio';
@@ -304,6 +307,7 @@ class _DetailPageState extends State<DetailPage> {
         _volumes = const [];
         _expandedVolumes.clear();
         _cachedChapterIds = const {};
+        _ambientHue = null;
       });
     }
 
@@ -311,6 +315,10 @@ class _DetailPageState extends State<DetailPage> {
       if (!mounted || generation != _loadGeneration) return;
       setState(() => _loading = false);
       return;
+    }
+
+    if (widget.item.cover.isNotEmpty) {
+      unawaited(_loadAmbientHue(generation, widget.item.cover));
     }
 
     // 离线时先摸清本地有没有整本缓存：详情页这条路离线必然失败，不该让用户
@@ -378,8 +386,53 @@ class _DetailPageState extends State<DetailPage> {
     unawaited(_loadCachedChapterIds(generation));
     unawaited(_refreshResume());
     unawaited(_maybeAutoOpenReader());
+    if (widget.item.cover.isEmpty && (nextBook?.cover.isNotEmpty ?? false)) {
+      unawaited(_loadAmbientHue(generation, nextBook!.cover));
+    }
 
     await _applyExtras(extrasFuture, generation);
+  }
+
+  Future<void> _loadAmbientHue(int generation, String coverUrl) async {
+    if (coverUrl.isEmpty || widget.directoryLoader != null) return;
+    final hue = await fetchCoverPaletteHue(coverUrl);
+    if (!mounted || generation != _loadGeneration || hue == null) return;
+    setState(() => _ambientHue = hue);
+  }
+
+  Widget _ambientWash(HomePalette palette, {required double height}) {
+    if (palette.eink || palette.oled) return const SizedBox.shrink();
+    final hue = _ambientHue;
+    final washColor = hue == null
+        ? palette.ink
+        : HSLColor.fromAHSL(
+            1,
+            hue,
+            palette.dark ? 0.38 : 0.42,
+            palette.dark ? 0.54 : 0.46,
+          ).toColor();
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: height,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                washColor.withValues(alpha: hue == null ? 0.08 : 0.10),
+                washColor.withValues(alpha: hue == null ? 0.03 : 0.045),
+                palette.canvas.withValues(alpha: 0),
+              ],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Applies the review payload or records its own section error.
@@ -643,6 +696,10 @@ class _DetailPageState extends State<DetailPage> {
         : const <DetailContentsEntry>[];
     return Stack(
       children: [
+        _ambientWash(
+          HomePalette.of(context),
+          height: safe.top + FrostedHeader.toolbarHeight + 280,
+        ),
         Positioned.fill(
           child: DefaultTextStyle.merge(
             style: const TextStyle(letterSpacing: 0),
@@ -746,6 +803,7 @@ class _DetailPageState extends State<DetailPage> {
           onOpenAuthor: _openAuthorAction,
           lastChapterTitle: _latestChapterTitle,
           sourceLabel: _sourceLabel,
+          chapterCount: _allChapters.isNotEmpty ? _allChapters.length : null,
         ),
         if (!_supported) ...[
           const SizedBox(height: 28),
@@ -787,12 +845,15 @@ class _DetailPageState extends State<DetailPage> {
             DetailInlineError(message: _detailError!, onRetry: _load),
           ],
           if (hasReviews || _reviewsError != null) ...[
-            const SizedBox(height: 30),
-            _reviewsSection(
-              HomePalette.of(context),
-              hasReviews: hasReviews,
-              showEmpty: false,
-              flush: true,
+            const SizedBox(height: 28),
+            _phoneCard(
+              context,
+              child: _reviewsSection(
+                HomePalette.of(context),
+                hasReviews: hasReviews,
+                showEmpty: false,
+                flush: true,
+              ),
             ),
           ],
           // Baseline order: 简介 → 目录预览 → 书评 → ID. The inline catalogue
@@ -873,6 +934,27 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
+  Widget _phoneCard(BuildContext context, {required Widget child}) {
+    final palette = AppleBooksPalette.of(context);
+    final cardColor = palette.eink
+        ? Colors.white
+        : (palette.dark ? palette.surface : palette.secondarySurface);
+    final borderSide = palette.eink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : (palette.dark
+              ? BorderSide(color: palette.separator, width: 0.5)
+              : BorderSide.none);
+    return Material(
+      color: cardColor,
+      shape: AppleBooksShape.superellipse(
+        AppleBooksShape.cardRadius,
+        side: borderSide,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    );
+  }
+
   Widget _desktopWorkspacePanel(
     HomePalette palette,
     Widget child, {
@@ -881,51 +963,11 @@ class _DetailPageState extends State<DetailPage> {
     key: key,
     color: palette.surface,
     clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: BorderSide(color: palette.line),
+    shape: AppleBooksShape.superellipse(
+      AppleBooksShape.cardRadius,
+      side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
     ),
     child: child,
-  );
-
-  Widget _desktopWorkspaceHeading(
-    HomePalette palette, {
-    required String title,
-    required String kicker,
-    Widget? trailing,
-  }) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: palette.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                kicker,
-                style: TextStyle(
-                  color: palette.muted,
-                  fontSize: 10,
-                  letterSpacing: 1.1,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-        ?trailing,
-      ],
-    ),
   );
 
   Widget _desktopWorkspaceHeader(HomePalette palette) => _desktopWorkspacePanel(
@@ -940,6 +982,7 @@ class _DetailPageState extends State<DetailPage> {
             detail: _bookDetail,
             onOpenAuthor: _openAuthorAction,
             lastChapterTitle: _latestChapterTitle,
+            chapterCount: _allChapters.isNotEmpty ? _allChapters.length : null,
             desktop: true,
             compactDesktop: MediaQuery.sizeOf(context).width < 1100,
             horizontalDesktop: true,
@@ -1128,8 +1171,15 @@ class _DetailPageState extends State<DetailPage> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _desktopWorkspaceHeading(palette, title: '作品简介', kicker: 'SYNOPSIS'),
-          Divider(height: 1, color: palette.line),
+          const AppleBooksSectionHeader(
+            title: '作品简介',
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
+          ),
+          Divider(
+            height: palette.eink ? 1 : 0.5,
+            thickness: palette.eink ? 1 : 0.5,
+            color: palette.line,
+          ),
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: _detailError == null
@@ -1151,7 +1201,11 @@ class _DetailPageState extends State<DetailPage> {
           const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Divider(height: 1, color: palette.line),
+            child: Divider(
+              height: palette.eink ? 1 : 0.5,
+              thickness: palette.eink ? 1 : 0.5,
+              color: palette.line,
+            ),
           ),
           if (_reviewsError != null)
             Padding(
@@ -1174,11 +1228,10 @@ class _DetailPageState extends State<DetailPage> {
               ),
             )
           else ...[
-            _desktopWorkspaceHeading(
-              palette,
+            AppleBooksSectionHeader(
               title: '读者书评',
-              kicker: 'REVIEWS',
-              trailing: Text(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              action: Text(
                 '暂无',
                 style: TextStyle(color: palette.muted, fontSize: 12),
               ),
@@ -1254,30 +1307,37 @@ class _DetailPageState extends State<DetailPage> {
               _desktopWorkspaceCards(palette, compact: compact),
             ],
           );
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1240),
-        child: RefreshIndicator(
-          onRefresh: _load,
-          color: palette.eink ? palette.ink : HomePalette.accent,
-          backgroundColor: palette.surface,
-          child: SingleChildScrollView(
-            key: Key(
-              compact ? 'desktop-detail-compact' : 'desktop-detail-workspace',
+    return Stack(
+      children: [
+        _ambientWash(palette, height: 320),
+        Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: RefreshIndicator(
+              onRefresh: _load,
+              color: palette.eink ? palette.ink : HomePalette.accent,
+              backgroundColor: palette.surface,
+              child: SingleChildScrollView(
+                key: Key(
+                  compact
+                      ? 'desktop-detail-compact'
+                      : 'desktop-detail-workspace',
+                ),
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 16 : 24,
+                  compact ? 16 : 24,
+                  compact ? 16 : 24,
+                  32,
+                ),
+                child: child,
+              ),
             ),
-            controller: _scroll,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              compact ? 16 : 24,
-              compact ? 16 : 24,
-              compact ? 16 : 24,
-              32,
-            ),
-            child: child,
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1287,9 +1347,9 @@ class _DetailPageState extends State<DetailPage> {
     return Material(
       color: palette.surface,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: palette.line),
+      shape: AppleBooksShape.superellipse(
+        AppleBooksShape.cardRadius,
+        side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1316,6 +1376,9 @@ class _DetailPageState extends State<DetailPage> {
               detail: _bookDetail,
               onOpenAuthor: _openAuthorAction,
               lastChapterTitle: _latestChapterTitle,
+              chapterCount: _allChapters.isNotEmpty
+                  ? _allChapters.length
+                  : null,
               desktop: true,
               compactDesktop: compact,
             ),
@@ -1392,9 +1455,9 @@ class _DetailPageState extends State<DetailPage> {
       key: const Key('desktop-detail-panel'),
       color: palette.surface,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: palette.line),
+      shape: AppleBooksShape.superellipse(
+        AppleBooksShape.cardRadius,
+        side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
       ),
       child: child,
     );
@@ -1434,57 +1497,69 @@ class _DetailPageState extends State<DetailPage> {
       ),
     );
     if (size.width < 1000) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        color: palette.eink ? palette.ink : HomePalette.accent,
-        backgroundColor: palette.surface,
-        child: SingleChildScrollView(
-          key: const Key('desktop-detail-compact'),
-          controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _desktopSideCard(palette, compact: true),
-              const SizedBox(height: 24),
-              body(),
-            ],
+      return Stack(
+        children: [
+          _ambientWash(palette, height: 320),
+          RefreshIndicator(
+            onRefresh: _load,
+            color: palette.eink ? palette.ink : HomePalette.accent,
+            backgroundColor: palette.surface,
+            child: SingleChildScrollView(
+              key: const Key('desktop-detail-compact'),
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _desktopSideCard(palette, compact: true),
+                  const SizedBox(height: 24),
+                  body(),
+                ],
+              ),
+            ),
           ),
-        ),
+        ],
       );
     }
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: sideWidth + 24 + contentMax + 48),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-          child: Row(
-            key: Key(wide ? 'desktop-detail-wide' : 'desktop-detail-two'),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: sideWidth,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 32),
-                  child: _desktopSideCard(palette),
-                ),
-              ),
-              const SizedBox(width: 24),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: contentMax),
-                    child: mainScroll(),
+    return Stack(
+      children: [
+        _ambientWash(palette, height: 320),
+        Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: sideWidth + 24 + contentMax + 48,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+              child: Row(
+                key: Key(wide ? 'desktop-detail-wide' : 'desktop-detail-two'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: sideWidth,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: 32),
+                      child: _desktopSideCard(palette),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: contentMax),
+                        child: mainScroll(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1608,7 +1683,7 @@ class _DetailPageState extends State<DetailPage> {
           if (!flush)
             const DetailSectionHeader(title: '书评')
           else
-            ArchiveSection(title: '书评', code: '03 / REVIEWS', subtitle: ''),
+            const AppleBooksSectionHeader(title: '书评'),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: flush ? 0 : homeGutter),
             child: DetailInlineError(
@@ -1639,13 +1714,15 @@ class _DetailPageState extends State<DetailPage> {
     double panelMinHeight,
   ) => [
     DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: palette.canvas,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.line),
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.cardRadius,
+          side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+        ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
+      child: AppleBooksClip(
+        radius: AppleBooksShape.cardRadius,
         child: SizedBox(
           height: panelMinHeight > 0
               ? (panelMinHeight - 100).clamp(260.0, 900.0)
@@ -1678,8 +1755,8 @@ class _DetailPageState extends State<DetailPage> {
               // surface encloses the whole row, hidden behind this opaque
               // pill. The shape and colours are unchanged.
               color: _desktopSection == i ? palette.ink : palette.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+              shape: AppleBooksShape.superellipse(
+                AppleBooksShape.pillRadius,
                 side: BorderSide(
                   color: _desktopSection == i ? palette.ink : palette.line,
                 ),
@@ -1687,7 +1764,9 @@ class _DetailPageState extends State<DetailPage> {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: Key('detail_section_$i'),
-                borderRadius: BorderRadius.circular(18),
+                customBorder: AppleBooksShape.superellipse(
+                  AppleBooksShape.pillRadius,
+                ),
                 onTap: () {
                   setState(() => _desktopSection = i);
                   if (_scroll.hasClients &&
@@ -1749,10 +1828,12 @@ class _DetailPageState extends State<DetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.line),
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.cardRadius,
+          side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+        ),
       ),
       child: Column(
         children: [
@@ -1812,8 +1893,12 @@ class _DetailPageState extends State<DetailPage> {
                 FanqieAccountService.instance.likeComment(id, liked: liked),
       replyHandlerFor: widget.directoryLoader != null
           ? null
-          : (commentId) => (text) => FanqieAccountService.instance
-                .addBookReply(_contentId, commentId, text: text),
+          : (commentId) =>
+                (text) => FanqieAccountService.instance.addBookReply(
+                  _contentId,
+                  commentId,
+                  text: text,
+                ),
     );
   }
 

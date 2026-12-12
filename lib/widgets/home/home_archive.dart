@@ -5,10 +5,10 @@ import '../../models/media_item.dart';
 import 'home_design.dart';
 
 /// 封面圆角。
-const double homeCoverRadius = 3;
+const double homeCoverRadius = 8.0;
 
 /// 面板（继续阅读条、空态块）的圆角。
-const double homePanelRadius = 4;
+const double homePanelRadius = 16.0;
 
 /// 网格卡片的字号。卡片和网格行高都从这里取，改一处两边同步。
 const double homeCardTitleSize = 14.5;
@@ -98,7 +98,7 @@ class HomeCode extends StatelessWidget {
   }
 }
 
-/// 分区标签：等宽编号 → 一条细线 → 一个 4dp 定位方块，下一行是标题。
+/// Apple Books 分区标题：可选顶部分隔细线 + 20sp 粗体标题 + 右侧操作。
 class HomeSectionLabel extends StatelessWidget {
   const HomeSectionLabel({
     super.key,
@@ -107,8 +107,10 @@ class HomeSectionLabel extends StatelessWidget {
     this.action,
     this.gutter = 16,
     this.topPadding = 16,
+    this.showTopDivider,
   });
 
+  /// Kept for caller compatibility; no longer rendered in Apple Books style.
   final String code;
   final String title;
   final Widget? action;
@@ -117,28 +119,29 @@ class HomeSectionLabel extends StatelessWidget {
   /// 与上一段内容的间距。默认 16；紧跟分类条的第一段传小值。
   final double topPadding;
 
+  /// 是否在标题上方显示发丝线；未指定时仅对非首段（`topPadding >= 12`）显示。
+  final bool? showTopDivider;
+
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
+    final showDivider = showTopDivider ?? topPadding >= 12;
     return Padding(
-      // 上边距同时是「与上一段内容」的间隔。首页分类条下面那第一段会把
-      // [topPadding] 传小一点：标签条本身已经留了白，再叠 16 就空了近 38dp。
-      padding: EdgeInsets.fromLTRB(gutter, topPadding, gutter, 8),
+      padding: EdgeInsets.fromLTRB(gutter, topPadding, gutter, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
+          if (showDivider) ...[
+            Divider(
+              height: palette.eink ? 1 : 0.5,
+              thickness: palette.eink ? 1 : 0.5,
+              color: palette.line,
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
-            children: [
-              HomeCode(code),
-              const SizedBox(width: 10),
-              Expanded(child: Container(height: 1, color: palette.line)),
-              const SizedBox(width: 8),
-              Container(width: 4, height: 4, color: palette.mark),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Text(
@@ -146,7 +149,7 @@ class HomeSectionLabel extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 20,
                     height: 1.25,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
@@ -163,7 +166,7 @@ class HomeSectionLabel extends StatelessWidget {
   }
 }
 
-/// 「完整榜单」这类次级动作：等宽编号的字重，加一个箭头。
+/// 「完整榜单」这类次级动作：Apple Books 强调色文案 + 尖角箭头。
 class HomeSectionAction extends StatelessWidget {
   const HomeSectionAction({
     super.key,
@@ -179,18 +182,27 @@ class HomeSectionAction extends StatelessWidget {
     final palette = HomePalette.of(context);
     return HomePressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(homePanelRadius),
+      borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
-              style: TextStyle(fontSize: 12, height: 1.2, color: palette.muted),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.2,
+                fontWeight: FontWeight.w500,
+                color: palette.accentText,
+              ),
             ),
             const SizedBox(width: 2),
-            Icon(LucideIcons.chevron_right, size: 13, color: palette.muted),
+            Icon(
+              LucideIcons.chevron_right,
+              size: 14,
+              color: palette.accentText,
+            ),
           ],
         ),
       ),

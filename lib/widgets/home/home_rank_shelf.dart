@@ -11,6 +11,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../models/book_detail.dart' show formatCounter;
 import '../../models/media_item.dart';
 import '../../services/poster_cache.dart';
+import '../apple_books/apple_books_design.dart';
 import 'home_archive.dart';
 import 'home_cover_gradient.dart';
 import 'home_design.dart';
@@ -90,7 +91,7 @@ class _ShelfGeometry {
       height: height,
       scale: scale,
       flatHeight: math.max(
-        flatCover * 1.4 + textScaler.scale(8) * 1.35 + 22,
+        flatCover * 1.4 + textScaler.scale(11) * 1.35 + 32,
         math.min(math.max(240.0, bodyHeight + 48), height),
       ),
     );
@@ -657,17 +658,13 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HomeCode(
-                      'NO.${(i + 1).toString().padLeft(3, '0')}',
-                      size: 8,
-                      color: palette.ink,
-                    ),
+                    _RankBadge(index: i, palette: palette),
                     const SizedBox(height: 6),
                     SizedBox(
                       width: geometry.flatCover,
                       child: AspectRatio(
                         aspectRatio: 5 / 7,
-                        child: ClipRRect(
+                        child: ClipRSuperellipse(
                           borderRadius: BorderRadius.circular(coverRadius),
                           child: StoryCover(
                             item: book,
@@ -782,9 +779,84 @@ String _readLabel(MediaItem book) {
   return text.endsWith('在读') ? text : '$text人在读';
 }
 
-String _rankCodeLabel(int index, String readLabel) {
-  final serial = (index + 1).toString().padLeft(3, '0');
-  return readLabel.isEmpty ? 'NO.$serial' : 'NO.$serial / $readLabel';
+class _RankBadge extends StatelessWidget {
+  const _RankBadge({required this.index, required this.palette});
+
+  final int index;
+  final HomePalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = index < 3;
+    final fill = palette.eink
+        ? Colors.white
+        : (top
+              ? HomePalette.accent.withValues(alpha: palette.dark ? 0.18 : 0.12)
+              : palette.soft);
+    final textColor = palette.eink
+        ? Colors.black
+        : (top ? palette.accentText : palette.ink);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: fill,
+        shape: AppleBooksShape.superellipse(
+          AppleBooksShape.pillRadius,
+          side: palette.eink
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide.none,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          '#${index + 1}',
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.15,
+            fontWeight: FontWeight.w700,
+            color: textColor,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RankBadgeRow extends StatelessWidget {
+  const _RankBadgeRow({
+    required this.index,
+    required this.readLabel,
+    required this.palette,
+  });
+
+  final int index;
+  final String readLabel;
+  final HomePalette palette;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _RankBadge(index: index, palette: palette),
+      if (readLabel.isNotEmpty) ...[
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            readLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.25,
+              fontWeight: FontWeight.w500,
+              color: palette.muted,
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
 }
 
 String _bookAuthorMeta(MediaItem book) {
@@ -829,16 +901,17 @@ class _WideRankInfoPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        HomeCode(_rankCodeLabel(index, readLabel)),
-        const SizedBox(height: 8),
+        _RankBadgeRow(index: index, readLabel: readLabel, palette: palette),
+        const SizedBox(height: 10),
         Text(
           book.title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 21,
-            height: 1.3,
+            fontSize: 22,
+            height: 1.25,
             fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
             color: palette.ink,
           ),
         ),
@@ -857,7 +930,7 @@ class _WideRankInfoPanel extends StatelessWidget {
             intro,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, height: 1.55, color: palette.body),
+            style: TextStyle(fontSize: 13.5, height: 1.55, color: palette.body),
           ),
         ],
         const SizedBox(height: 18),
@@ -881,9 +954,7 @@ class _WideRankInfoPanel extends StatelessWidget {
                   ),
                   minimumSize: const Size(0, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(homePanelRadius),
-                  ),
+                  shape: AppleBooksShape.superellipse(12),
                 ),
                 icon: Icon(
                   LucideIcons.arrow_up_right,
@@ -928,7 +999,7 @@ class _InfoRow extends StatelessWidget {
       child: HomePressable(
         onTap: onOpen,
         semanticLabel: '打开 ${book.title}',
-        borderRadius: BorderRadius.circular(homePanelRadius),
+        borderRadius: BorderRadius.circular(12),
         child: SizedBox(
           height: heightFor(MediaQuery.textScalerOf(context)),
           child: Padding(
@@ -947,6 +1018,7 @@ class _InfoRow extends StatelessWidget {
                           fontSize: 17,
                           height: 1.35,
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
                           color: palette.ink,
                         ),
                       ),
@@ -966,9 +1038,9 @@ class _InfoRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 ExcludeSemantics(
                   child: Icon(
-                    LucideIcons.arrow_up_right,
-                    size: 20,
-                    color: palette.ink,
+                    LucideIcons.chevron_right,
+                    size: 18,
+                    color: palette.muted,
                   ),
                 ),
               ],
@@ -997,17 +1069,24 @@ class _Pager extends StatelessWidget {
   final VoidCallback onNext;
 
   static double heightFor(TextScaler scaler) =>
-      6 + math.max(36, scaler.scale(9) * 1.35);
+      6 + math.max(38, scaler.scale(12) * 1.4 + 14);
 
   @override
   Widget build(BuildContext context) {
+    final palette = HomePalette.of(context);
     return SizedBox(
       height: heightFor(MediaQuery.textScalerOf(context)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 10, 2),
+        padding: const EdgeInsets.fromLTRB(16, 4, 12, 2),
         child: Row(
           children: [
-            Expanded(child: HomeCode(_rankCodeLabel(index, readLabel))),
+            Expanded(
+              child: _RankBadgeRow(
+                index: index,
+                readLabel: readLabel,
+                palette: palette,
+              ),
+            ),
             const SizedBox(width: 8),
             _PagerControls(
               index: index,
@@ -1053,10 +1132,18 @@ class _PagerControls extends StatelessWidget {
         Semantics(
           label: '第 ${index + 1} 本，共 $count 本',
           excludeSemantics: true,
-          child: HomeCode(
-            '${_pad(index + 1)} / ${_pad(count)}',
-            color: palette.ink,
-            align: TextAlign.center,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '${_pad(index + 1)} / ${_pad(count)}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ),
         _button(
@@ -1077,6 +1164,7 @@ class _PagerControls extends StatelessWidget {
     required VoidCallback? onTap,
     required HomePalette palette,
   }) {
+    final enabled = onTap != null;
     return IconButton(
       key: key,
       onPressed: onTap,
@@ -1084,8 +1172,17 @@ class _PagerControls extends StatelessWidget {
       style: IconButton.styleFrom(
         foregroundColor: palette.ink,
         disabledForegroundColor: palette.muted.withValues(alpha: 0.35),
-        fixedSize: const Size.square(36),
-        minimumSize: const Size.square(36),
+        backgroundColor: palette.eink
+            ? Colors.white
+            : (enabled ? palette.soft : Colors.transparent),
+        shape: AppleBooksShape.superellipse(
+          10,
+          side: palette.eink && enabled
+              ? const BorderSide(color: Colors.black, width: 1)
+              : BorderSide.none,
+        ),
+        fixedSize: const Size.square(32),
+        minimumSize: const Size.square(32),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),

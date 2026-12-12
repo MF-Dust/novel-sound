@@ -7,8 +7,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../models/media_item.dart';
 import '../../services/app_theme.dart';
 import '../../services/poster_cache.dart';
-import '../home/home_archive.dart' show einkCoverFilter;
-import '../wenku/wenku_archive.dart' show ArchiveDesign;
+import '../apple_books/apple_books_design.dart';
+import '../home/home_archive.dart' show einkCoverFilter, homeSerifStyle;
 import '../wenku/wenku_theme.dart' show WenkuTheme;
 
 /// The cover pipeline shared by the archive carousel and the shelf tiles.
@@ -102,13 +102,20 @@ bool _isSvgPath(String value) {
   return path.toLowerCase().endsWith('.svg');
 }
 
-/// Archive fallback face for books without a usable cover.
+const List<Color> _appleBooksCoverPalettes = [
+  Color(0xFF1F3552), // muted navy
+  Color(0xFF5D232E), // burgundy
+  Color(0xFF284B3C), // forest sage
+  Color(0xFF7D3F2A), // warm terracotta
+  Color(0xFF333942), // slate charcoal
+  Color(0xFF2F2D59), // indigo
+];
+
+/// Apple Books editorial fallback face for books without a usable cover.
 ///
-/// Matches upstream `NovelCover`'s fallback (`W/lib/app_ui.dart:1624-1662`
-/// with the `accent` container at `:1714-1733`): a flat `#202020` plate, the
-/// shared 3dp cover radius, `width * .11` padding, a white `width * .16` title
-/// and a `width * .085` author. No per-kind tint: decisions #10 asks for the
-/// upstream archive look on every shelf surface.
+/// Deterministically selects one of 6 muted editorial cover palettes from
+/// `item.title.hashCode`, with a subtle spine crease and `homeSerifStyle` title.
+/// In e-ink mode it renders as a white card with a 1px black border and black text.
 class ShelfCoverFallback extends StatelessWidget {
   const ShelfCoverFallback({
     super.key,
@@ -124,41 +131,85 @@ class ShelfCoverFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = item.title.trim();
+    final author = item.author.trim();
+    final eink = einkModeNotifier.value || WenkuTheme.isEinkOf(context);
+    final paletteColor =
+        _appleBooksCoverPalettes[(item.title.hashCode & 0x7fffffff) %
+            _appleBooksCoverPalettes.length];
+    final fg = eink ? Colors.black : Colors.white;
+    final authorColor = eink
+        ? Colors.black
+        : Colors.white.withValues(alpha: .78);
+
     return SizedBox(
       key: coverKey,
       width: width,
       height: height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(ArchiveDesign.coverRadius),
-        child: ColoredBox(
-          color: WenkuTheme.accent,
-          child: Padding(
-            padding: EdgeInsets.all(width * .11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  title.isEmpty ? '未命名作品' : title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: width * .16,
-                    height: 1.25,
-                  ),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: eink
+            ? ShapeDecoration(
+                shape: AppleBooksShape.superellipse(
+                  AppleBooksShape.coverRadius,
+                  side: const BorderSide(color: Colors.black, width: 1),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  item.author.trim(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .75),
-                    fontSize: width * .085,
+              )
+            : const BoxDecoration(),
+        child: AppleBooksClip(
+          radius: AppleBooksShape.coverRadius,
+          child: ColoredBox(
+            color: eink ? Colors.white : paletteColor,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (!eink)
+                  Positioned(
+                    left: (width * 0.085).clamp(4.0, 9.0),
+                    top: 0,
+                    bottom: 0,
+                    width: 1,
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    width * .14,
+                    width * .11,
+                    width * .11,
+                    width * .11,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        title.isEmpty ? '未命名作品' : title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: TextScaler.noScaling,
+                        style: homeSerifStyle(
+                          size: width * .15,
+                          color: fg,
+                          weight: FontWeight.w700,
+                          height: 1.25,
+                        ),
+                      ),
+                      if (author.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            color: authorColor,
+                            fontSize: width * .085,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -233,15 +284,25 @@ class ShelfCoverImage extends StatelessWidget {
         );
       }
     }
+    final eink = einkModeNotifier.value || WenkuTheme.isEinkOf(context);
     Widget result = SizedBox(width: width, height: height, child: art);
-    if (einkModeNotifier.value) {
+    if (eink) {
       result = ColorFiltered(colorFilter: einkCoverFilter, child: result);
     }
     if (radius > 0) {
-      result = ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: result,
-      );
+      result = AppleBooksClip(radius: radius, child: result);
+      if (eink) {
+        result = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(
+            shape: AppleBooksShape.superellipse(
+              radius,
+              side: const BorderSide(color: Colors.black, width: 1),
+            ),
+          ),
+          child: result,
+        );
+      }
     }
     return result;
   }

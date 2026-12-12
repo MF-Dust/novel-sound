@@ -23,14 +23,16 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pull_down_button/pull_down_button.dart';
 
 import '../../models/media_item.dart';
 import '../../models/shuqi_book.dart';
+import '../../services/app_theme.dart' show einkModeNotifier;
+import '../apple_books/apple_books_design.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart';
 import '../wenku/book_collection_layout.dart';
 import '../wenku/src/app_text.dart';
-import '../wenku/wenku_archive.dart';
 import '../wenku/wenku_glass.dart';
 import '../wenku/wenku_icons.dart';
 import 'shelf_cover_image.dart';
@@ -122,6 +124,8 @@ class ShelfNovelRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = AppleBooksPalette.of(context);
+    final eink = palette.eink;
     final metaText = joinMetaSegments([
       if (cached) '缓存',
       if (meta != null && meta!.isNotEmpty) meta!,
@@ -135,10 +139,13 @@ class ShelfNovelRow extends StatelessWidget {
         child: JellyTapSurface(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 13),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: Theme.of(context).dividerColor),
+                bottom: BorderSide(
+                  color: palette.separator,
+                  width: eink ? 1 : 0.5,
+                ),
               ),
             ),
             child: Row(
@@ -148,14 +155,18 @@ class ShelfNovelRow extends StatelessWidget {
                     Semantics(
                       label: item.title,
                       image: true,
-                      child: ShelfCoverImage(
-                        item: item,
-                        width: 56,
-                        height: 76,
-                        radius: ArchiveDesign.coverRadius,
-                        decodeWidth: shelfCoverDecodeWidth(
-                          56,
-                          MediaQuery.devicePixelRatioOf(context),
+                      child: AppleBooksCoverFrame(
+                        radius: 7,
+                        elevated: !eink,
+                        child: ShelfCoverImage(
+                          item: item,
+                          width: 56,
+                          height: 76,
+                          radius: 0,
+                          decodeWidth: shelfCoverDecodeWidth(
+                            56,
+                            MediaQuery.devicePixelRatioOf(context),
+                          ),
                         ),
                       ),
                     ),
@@ -176,28 +187,29 @@ class ShelfNovelRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ArchiveCode(archiveFileCode(item)),
-                      const SizedBox(height: 4),
                       AppText(
                         item.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                          height: 1.4,
+                          fontSize: 15.5,
+                          height: 1.35,
+                          color: palette.ink,
                         ),
                       ),
                       if (metaText.isNotEmpty) ...[
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 5),
                         AppText(
                           metaText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             height: 1.4,
-                            color: scheme.onSurfaceVariant,
+                            color: eink
+                                ? Colors.black
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -208,9 +220,9 @@ class ShelfNovelRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 12.5,
                             height: 1.4,
-                            color: scheme.primary,
+                            color: eink ? Colors.black : scheme.primary,
                           ),
                         ),
                       ],
@@ -218,7 +230,11 @@ class ShelfNovelRow extends StatelessWidget {
                   ),
                 ),
                 trailing ??
-                    const ArchiveIcon(CupertinoIcons.chevron_right, size: 15),
+                    ArchiveIcon(
+                      CupertinoIcons.chevron_right,
+                      size: 15,
+                      color: palette.tertiaryInk,
+                    ),
               ],
             ),
           ),
@@ -251,41 +267,170 @@ class ShelfBookGridTile extends StatelessWidget {
   final String? badge, progress, meta;
   final bool cached, fanqieImported, editing, selected;
 
-  Widget _cover(BuildContext context, double width, double height) => SizedBox(
-    height: height,
-    child: Center(
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Semantics(
-              label: item.title,
-              image: true,
-              child: ShelfCoverImage(
-                item: item,
-                width: width,
-                height: height,
-                radius: ArchiveDesign.coverRadius,
-                decodeWidth: shelfCoverDecodeWidth(
-                  width,
-                  MediaQuery.devicePixelRatioOf(context),
+  String? _progressBadgeLabel() {
+    final raw = progress?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    final pct = RegExp(r'\d+%').firstMatch(raw);
+    if (pct != null) return pct.group(0)!;
+    if (raw.contains('完')) return '已读完';
+    final chapter = RegExp(r'第\d+章').firstMatch(raw);
+    if (chapter != null) return chapter.group(0)!;
+    return raw.length <= 6 ? raw : '${raw.substring(0, 6)}…';
+  }
+
+  Widget _cover(BuildContext context, double width, double height) {
+    final eink = einkModeNotifier.value;
+    final badgeLabel = !editing ? _progressBadgeLabel() : null;
+    return SizedBox(
+      height: height,
+      child: Center(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Semantics(
+                label: item.title,
+                image: true,
+                child: AppleBooksCoverFrame(
+                  radius: AppleBooksShape.coverRadius,
+                  elevated: !eink,
+                  child: ShelfCoverImage(
+                    item: item,
+                    width: width,
+                    height: height,
+                    radius: 0,
+                    decodeWidth: shelfCoverDecodeWidth(
+                      width,
+                      MediaQuery.devicePixelRatioOf(context),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            if (!editing && badge != null && badge!.isNotEmpty)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: ShelfCoverBadge(text: badge!),
-              ),
-            if (editing) ShelfSelectionMark(selected: selected),
-          ],
+              if (!editing && badge != null && badge!.isNotEmpty)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: ShelfCoverBadge(text: badge!),
+                ),
+              if (badgeLabel != null)
+                Positioned(
+                  right: 5,
+                  bottom: 5,
+                  child: AppleBooksProgressBadge(label: badgeLabel),
+                ),
+              if (editing) ShelfSelectionMark(selected: selected),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Future<void> _openEinkActions(BuildContext context) async {
+    await showAppleBooksSheet<void>(
+      context: context,
+      title: item.title,
+      showGrabber: false,
+      builder: (sheetContext) {
+        final palette = AppleBooksPalette.of(sheetContext);
+        Widget row({
+          required IconData icon,
+          required String label,
+          required VoidCallback action,
+        }) => InkWell(
+          onTap: () {
+            Navigator.of(sheetContext).pop();
+            action();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: palette.ink),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: palette.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: AppleBooksGroupedCard(
+            children: [
+              row(icon: CupertinoIcons.book, label: '打开详情', action: onTap),
+              if (onLongPress != null)
+                row(
+                  icon: CupertinoIcons.checkmark_circle,
+                  label: '多选整理',
+                  action: onLongPress!,
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tileMoreButton(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final icon = SizedBox(
+      width: 24,
+      height: 24,
+      child: Center(
+        child: Icon(
+          CupertinoIcons.ellipsis,
+          size: 15,
+          color: palette.secondaryInk,
+        ),
+      ),
+    );
+    if (palette.eink) {
+      return Semantics(
+        label: '更多操作',
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _openEinkActions(context),
+          child: icon,
+        ),
+      );
+    }
+    return PullDownButton(
+      itemBuilder: (context) => [
+        PullDownMenuItem(
+          title: '打开详情',
+          icon: CupertinoIcons.book,
+          onTap: onTap,
+        ),
+        if (onLongPress != null)
+          PullDownMenuItem(
+            title: '多选整理',
+            icon: CupertinoIcons.checkmark_circle,
+            onTap: onLongPress,
+          ),
+      ],
+      buttonBuilder: (context, showMenu) => Semantics(
+        label: '更多操作',
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: showMenu,
+          child: icon,
+        ),
+      ),
+    );
+  }
 
   Widget _metadata(BuildContext context, {double? height}) {
     // The grid footer carries the same facts as the list row's meta line, so
@@ -345,7 +490,8 @@ class ShelfBookGridTile extends StatelessWidget {
             ),
           ),
           // This sibling is never inside the cover's open-book gesture target.
-          trailing ?? const SizedBox.shrink(),
+          trailing ??
+              (!editing ? _tileMoreButton(context) : const SizedBox.shrink()),
         ],
       ),
     );

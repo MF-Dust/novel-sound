@@ -160,9 +160,7 @@ Future<T?> showGlassMenu<T>({
     return null;
   }
   final appearance = GlassAppearance.of(context);
-  final source = captureSource
-      ? _captureGlassSource(context, navigator)
-      : null;
+  final source = captureSource ? _captureGlassSource(context, navigator) : null;
   final sourceBox = source?.box ?? box;
   // The page's performance/e-ink/reduce-motion choice lives below the root
   // Navigator (`WenkuScope` is inside the page), so the route must carry it
@@ -266,11 +264,13 @@ class GlassOverlaySurface extends StatefulWidget {
     this.preserveOptics = false,
     this.morph,
     this.transparent = false,
+    this.radius = GlassOverlayRadii.menu,
   });
   final Widget child;
   final bool preserveOptics;
   final WenkuGlassMorph? morph;
   final bool transparent;
+  final double radius;
 
   @override
   State<GlassOverlaySurface> createState() => _GlassOverlaySurfaceState();
@@ -284,13 +284,15 @@ class GlassOverlaySurface extends StatefulWidget {
 class GlassOverlayRadii {
   const GlassOverlayRadii._();
 
-  /// The menu's frame.
-  static const double menu = 28;
+  /// The menu's frame (Apple Books continuous card corner).
+  static const double menu = 16;
 
-  /// A row inside the menu: the frame's radius less the 8dp the menu insets
-  /// its content by, so a selected row that fills a corner stays concentric
-  /// with the frame instead of reading as a square block.
-  static const double menuItem = 20;
+  /// The sheet's frame (Apple Books modal sheet corner).
+  static const double sheet = 26;
+
+  /// A row inside the menu: the frame's radius less the inset so a selected
+  /// row stays concentric with the 16dp frame.
+  static const double menuItem = 10;
 }
 
 class _GlassOverlaySurfaceState extends State<GlassOverlaySurface> {
@@ -300,20 +302,47 @@ class _GlassOverlaySurfaceState extends State<GlassOverlaySurface> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final eink = WenkuTheme.isEinkOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final dark = theme.brightness == Brightness.dark;
+    final surfaceTint = eink
+        ? Colors.white
+        : dark
+        ? const Color(0xFF1C1C1E)
+        : Colors.white;
     final content = KeyedSubtree(key: _contentKey, child: widget.child);
-    return LiquidGlass(
+    final glass = LiquidGlass(
       transparent: widget.transparent,
-      radius: GlassOverlayRadii.menu,
+      radius: widget.radius,
       thickness: 20,
       elevated: false,
       preserveOptics: widget.preserveOptics,
       morph: widget.morph,
+      tintColor: surfaceTint,
       // Panels contain several labels: soften the underlying text/controls so
       // they do not read as a second, stationary set of foreground glyphs.
       // The shared tint/opacity stays untouched; navigation keeps its clear
       // core.
       blur: math.min(12, GlassAppearance.of(context).blur),
       child: content,
+    );
+    if (widget.transparent) return glass;
+    final borderSide = eink || highContrast
+        ? BorderSide.none
+        : BorderSide(color: theme.dividerColor, width: 0.5);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(widget.radius),
+          side: borderSide,
+        ),
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: glass,
+      ),
     );
   }
 }
@@ -353,6 +382,7 @@ class GlassMenuSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduced = reduceMotion || MediaQuery.disableAnimationsOf(context);
     return GlassOverlaySurface(
+      radius: GlassOverlayRadii.menu,
       preserveOptics: true,
       morph: reduced
           ? null
@@ -465,71 +495,66 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
         onTap: widget.enabled ? _activate : null,
         haptic: HapticCue.selection,
         child: ArchivePart(
-            start: .06 + widget.order.clamp(0, 8) * .025,
-            end: .62 + widget.order.clamp(0, 8) * .025,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: selected
-                    ? scheme.onSurface.withValues(alpha: .9)
-                    : Colors.transparent,
-                // The selected row is a block *inside* the menu, so it takes
-                // the menu's own corner radius less the 8dp the menu pads its
-                // content by. It used to use `panelRadius` (4dp) against a
-                // 28dp frame, which put a small square block in a large round
-                // sheet - the one control that carried two shapes.
+          start: .06 + widget.order.clamp(0, 8) * .025,
+          end: .62 + widget.order.clamp(0, 8) * .025,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: ShapeDecoration(
+              color: selected
+                  ? scheme.onSurface.withValues(alpha: .9)
+                  : Colors.transparent,
+              shape: RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.circular(GlassOverlayRadii.menuItem),
-                border: _focused && widget.enabled
+                side: _focused && widget.enabled
                     // Invert against the fill so the ring stays visible on the
                     // selected row, whose fill is `onSurface`.
-                    ? Border.all(
+                    ? BorderSide(
                         color: selected ? scheme.surface : scheme.onSurface,
                         width: 1.6,
                       )
-                    : null,
+                    : BorderSide.none,
               ),
-              child: Row(
-                children: [
-                  if (widget.icon != null)
-                    ArchiveIcon(widget.icon, size: 20)
-                  else
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        width: 3,
-                        height: 3,
-                        child: ColoredBox(
-                          color: selected
-                              ? scheme.surface
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  SizedBox(width: widget.icon == null ? 10 : 14),
-                  Expanded(
-                    child: AppText(
-                      widget.label,
-                      style: TextStyle(
-                        color: selected ? scheme.surface : null,
-                        fontSize: 14,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+            ),
+            child: Row(
+              children: [
+                if (widget.icon != null)
+                  ArchiveIcon(widget.icon, size: 20)
+                else
+                  ExcludeSemantics(
+                    child: SizedBox(
+                      width: 3,
+                      height: 3,
+                      child: ColoredBox(
+                        color: selected
+                            ? scheme.surface
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  if (selected)
-                    ArchiveIcon(
-                      CupertinoIcons.check_mark,
-                      size: 17,
-                      color: scheme.surface,
+                SizedBox(width: widget.icon == null ? 10 : 14),
+                Expanded(
+                  child: AppText(
+                    widget.label,
+                    style: TextStyle(
+                      color: selected ? scheme.surface : null,
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
-                ],
-              ),
+                  ),
+                ),
+                if (selected)
+                  ArchiveIcon(
+                    CupertinoIcons.check_mark,
+                    size: 17,
+                    color: scheme.surface,
+                  ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -694,11 +719,7 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
                   );
                   if (kind == GlassOverlayKind.menu) {
                     return CustomSingleChildLayout(
-                      delegate: _GlassMenuPlacement(
-                        origin!,
-                        safe,
-                        preferBelow,
-                      ),
+                      delegate: _GlassMenuPlacement(origin!, safe, preferBelow),
                       child: surface,
                     );
                   }
@@ -779,11 +800,7 @@ Rect _popupSafeRect(RenderBox overlay, Size size, MediaQueryData media) {
 }
 
 class _GlassMenuPlacement extends SingleChildLayoutDelegate {
-  _GlassMenuPlacement(
-    this.anchor,
-    this.safe,
-    this.preferBelow,
-  );
+  _GlassMenuPlacement(this.anchor, this.safe, this.preferBelow);
   final Rect anchor;
   final Rect safe;
   final bool preferBelow;
@@ -911,6 +928,7 @@ class _GlassSheetState extends State<_GlassSheet>
             builder: (context, previewing, child) {
               return GlassOverlaySurface(
                 key: _surfaceKey,
+                radius: GlassOverlayRadii.sheet,
                 transparent: previewing,
                 preserveOptics: widget.source != null,
                 morph:
@@ -950,13 +968,15 @@ class _GlassSheetState extends State<_GlassSheet>
           builder: (context, previewing, child) =>
               Opacity(opacity: previewing ? 0 : 1, child: child),
           child: Container(
-            width: 32,
-            height: 3,
-            decoration: BoxDecoration(
+            width: 36,
+            height: 4,
+            decoration: ShapeDecoration(
               color: Theme.of(
                 context,
-              ).colorScheme.onSurface.withValues(alpha: .18),
-              borderRadius: BorderRadius.circular(2),
+              ).colorScheme.onSurface.withValues(alpha: .22),
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
             ),
           ),
         ),

@@ -2,15 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../home/home_design.dart';
 
-/// The one accent fill the detail page uses for primary actions.
-///
-/// E-ink has no brand orange; the primary pill becomes solid black there.
-Color detailAccentFill(HomePalette palette) =>
-    palette.eink ? palette.ink : HomePalette.accent;
+/// The one accent fill the detail page uses for primary actions:
+/// high-contrast Apple Books black CTA in light mode, white CTA in dark mode,
+/// and solid black in e-ink.
+Color detailAccentFill(HomePalette palette) => palette.ctaFill;
 
 /// Text/icon colour that sits on [detailAccentFill].
-Color detailOnAccent(HomePalette palette) =>
-    palette.eink ? palette.surface : Colors.white;
+Color detailOnAccent(HomePalette palette) => palette.ctaOnFill;
 
 /// Mockup star gold (`--m-star`), which e-ink replaces with ink.
 Color detailStarColor(HomePalette palette) =>
@@ -23,7 +21,7 @@ const List<FontFeature> detailNumericFeatures = [FontFeature.tabularFigures()];
 /// Rank pill fill (`--m-cur`): the current-chapter tint, black/white on e-ink.
 Color detailRankFill(HomePalette palette) {
   if (palette.eink) return palette.surface;
-  return palette.dark ? const Color(0xFF3A2420) : const Color(0xFFFDECE8);
+  return palette.dark ? const Color(0xFF2C221C) : const Color(0xFFFFF1E8);
 }
 
 /// Progress track fill (`--m-soft`).
@@ -33,8 +31,7 @@ Color detailProgressTrack(HomePalette palette) => palette.soft;
 Color detailProgressFill(HomePalette palette) =>
     palette.eink ? palette.ink : HomePalette.accent;
 
-/// Primary action: a solid accent pill. This is the only filled style on the
-/// detail page.
+/// Primary action: high-contrast Apple Books pill CTA.
 ButtonStyle detailPrimaryButtonStyle(
   HomePalette palette, {
   Size minimumSize = const Size(110, 46),
@@ -43,19 +40,23 @@ ButtonStyle detailPrimaryButtonStyle(
   foregroundColor: detailOnAccent(palette),
   disabledBackgroundColor: palette.soft,
   disabledForegroundColor: palette.muted,
+  elevation: 0,
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
-  shape: const StadiumBorder(),
+  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(999)),
 );
 
-/// Secondary action: a hairline outline on the page surface.
+/// Secondary action: soft pill on light/dark, 1px hairline outline on e-ink.
 ButtonStyle detailOutlineButtonStyle(
   HomePalette palette, {
   Size minimumSize = const Size(110, 46),
 }) => OutlinedButton.styleFrom(
+  backgroundColor: palette.eink ? palette.surface : palette.soft,
   foregroundColor: palette.ink,
-  side: BorderSide(color: palette.line),
+  disabledForegroundColor: palette.muted,
+  elevation: 0,
+  side: palette.eink ? BorderSide(color: palette.ink) : BorderSide.none,
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
-  shape: const StadiumBorder(),
+  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(999)),
 );

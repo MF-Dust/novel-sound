@@ -1,19 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import 'home_archive.dart';
 import 'home_design.dart';
 
-/// 书城顶栏：店名、档案编号、右端两个轻量入口（搜索 / 分类）。
+/// 书城顶栏：Apple Books 大标题 + 右端两个轻量胶囊入口（搜索 / 分类）。
 ///
-/// 2026-11 首页重做后不再有搜索胶囊和热搜轮换：顶栏只留身份和两个动作，
-/// 热搜词仍在搜索页里。高度固定，不随内容滚动。
+/// 高度固定，不随内容滚动。
 class HomeMasthead extends StatelessWidget {
   /// 应用名（`android:label` 同值）。
   static const String brand = '什锦铺';
-
-  /// 店名下面的档案编号，纯装饰性的识别行。
-  static const String brandCode = 'SHIJINPU / STORY ARCHIVE';
 
   static const double actionSize = 36;
 
@@ -36,29 +31,22 @@ class HomeMasthead extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 4),
+      padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  brand,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 20,
-                    height: 1.18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: palette.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                const HomeCode(brandCode, size: 8),
-              ],
+            child: Text(
+              brand,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 30,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.7,
+                color: palette.ink,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -101,16 +89,28 @@ class _HeaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const radius = HomeMasthead.actionSize / 2;
     return Tooltip(
       message: label,
       excludeFromSemantics: true,
-      child: HomePressable(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(HomeMasthead.actionSize / 2),
-        semanticLabel: label,
-        child: SizedBox.square(
-          dimension: HomeMasthead.actionSize,
-          child: Icon(icon, size: 19, color: palette.ink),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: palette.eink ? Colors.white : palette.soft,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(radius),
+            side: palette.eink
+                ? const BorderSide(color: Colors.black, width: 1)
+                : BorderSide.none,
+          ),
+        ),
+        child: HomePressable(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(radius),
+          semanticLabel: label,
+          child: SizedBox.square(
+            dimension: HomeMasthead.actionSize,
+            child: Icon(icon, size: 18, color: palette.ink),
+          ),
         ),
       ),
     );

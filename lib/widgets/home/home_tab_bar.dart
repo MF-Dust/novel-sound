@@ -15,16 +15,18 @@ const homeCategories = [
   HomeCategory('短篇'),
 ];
 
-/// 首页分类固定在顶部；保留名称和下划线，不再重复分区的编号层级。
+/// 首页分类固定在顶部：Apple Books 胶囊切换条。
 class HomeTabBar extends StatelessWidget {
   static const double sidePadding = 16;
-  static const double tabSpacing = 22;
-  static const double selectedSize = 15;
-  static const double unselectedSize = 15;
+  static const double tabSpacing = 8;
+  static const double selectedSize = 14;
+  static const double unselectedSize = 14;
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final List<HomeCategory> categories;
+
+  /// Kept for caller compatibility; Apple Books pill tabs do not draw a bottom border.
   final bool showBottomBorder;
   final double horizontalPadding;
 
@@ -43,18 +45,18 @@ class HomeTabBar extends StatelessWidget {
     final duration = palette.eink || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.canvas,
-        border: showBottomBorder
-            ? Border(bottom: BorderSide(color: palette.line, width: 1))
-            : null,
-      ),
+    return ColoredBox(
+      color: palette.canvas,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          6,
+          horizontalPadding,
+          10,
+        ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             for (var index = 0; index < categories.length; index++) ...[
               if (index > 0) const SizedBox(width: tabSpacing),
@@ -74,36 +76,33 @@ class HomeTabBar extends StatelessWidget {
       child: HomePressable(
         key: ValueKey('home_category_$index'),
         onTap: () => onSelect(index),
-        borderRadius: BorderRadius.zero,
-        // Stack follows the label width inside the horizontal scroll view.
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: AnimatedDefaultTextStyle(
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                style: TextStyle(
-                  fontSize: selected ? selectedSize : unselectedSize,
-                  height: 1.1,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? palette.ink : palette.muted,
-                ),
-                child: Text(category.label, maxLines: 1),
-              ),
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+          decoration: ShapeDecoration(
+            color: selected
+                ? palette.ctaFill
+                : (palette.eink ? Colors.white : palette.soft),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(999),
+              side: palette.eink && !selected
+                  ? const BorderSide(color: Colors.black, width: 1)
+                  : BorderSide.none,
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 2,
-              child: AnimatedContainer(
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                color: selected ? palette.mark : Colors.transparent,
-              ),
+          ),
+          child: AnimatedDefaultTextStyle(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            style: TextStyle(
+              fontSize: selected ? selectedSize : unselectedSize,
+              height: 1.2,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? palette.ctaOnFill : palette.muted,
             ),
-          ],
+            child: Text(category.label, maxLines: 1),
+          ),
         ),
       ),
     );

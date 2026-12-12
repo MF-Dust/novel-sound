@@ -69,6 +69,8 @@ dependencies:
   ffi: ^2.1.4
   material_ui: ^1.11.0
   cupertino_ui: ^1.1.6
+  pull_down_button: ^0.10.2
+  smooth_sheets: ^1.4.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
