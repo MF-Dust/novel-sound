@@ -716,6 +716,65 @@ mod tests {
     }
 
     #[test]
+    fn chapter_cache_evicts_each_victim_once_and_prefers_active_book() {
+        let dir = TempDir::new("chapter-cross-book");
+        let store = open_store(&dir.db(), &TEST_KEY, false);
+        let write = |book, chapter, body, now| {
+            store
+                .chapter_cache_write_with_limits(book, chapter, "", body, false, 3, 10, now)
+                .unwrap();
+        };
+        write("active", "a", "aaa", 1);
+        write("other", "b", "bbb", 2);
+        write("active", "c", "ccc", 3);
+        write("active", "d", "d", 4);
+        assert!(store.chapter_cache_ids("other").unwrap().is_empty());
+        assert_eq!(store.chapter_cache_ids("active").unwrap(), ["a", "c", "d"]);
+
+        // The oldest victim is from another book. Counting it twice would leave 11 bytes.
+        write("old", "e", "ee", 0);
+        write("active", "f", "fffffff", 5);
+        assert_eq!(store.chapter_cache_stats().unwrap().byte_count, 8);
+        assert_eq!(store.chapter_cache_ids("active").unwrap(), ["d", "f"]);
+        assert!(store.chapter_cache_ids("old").unwrap().is_empty());
+        store
+            .chapter_cache_write_with_limits("active", "g", "", "g", false, 0, 10, 6)
+            .unwrap();
+        assert_eq!(store.chapter_cache_stats().unwrap().chapter_count, 0);
+    }
+
+    #[test]
+    fn chapter_cache_stale_touch_cannot_undo_download() {
+        let dir = TempDir::new("chapter-touch");
+        let store = open_store(&dir.db(), &TEST_KEY, false);
+        store
+            .chapter_cache_write("b", "c", "old", "x", false, 1)
+            .unwrap();
+        let key = chapter_cache_key("b", "c");
+        let old = store.chapter_cache_meta("b", "c").unwrap().unwrap();
+        let blob = store
+            .begin_read()
+            .unwrap()
+            .open_table(CHAPTER_CACHE_META)
+            .unwrap()
+            .get(key.as_str())
+            .unwrap()
+            .unwrap()
+            .value()
+            .to_vec();
+        store
+            .chapter_cache_write("b", "c", "new", "updated", true, 2)
+            .unwrap();
+        store
+            .chapter_cache_touch(&key, &blob, &old, CHAPTER_CACHE_ACCESS_REFRESH_US + 1)
+            .unwrap();
+        let latest = store.chapter_cache_meta("b", "c").unwrap().unwrap();
+        assert!(latest.pinned);
+        assert_eq!(latest.title, "new");
+        assert_eq!(latest.bytes, 7);
+    }
+
+    #[test]
     fn chapter_cache_pinned_exemption_stats_and_clear() {
         let dir = TempDir::new("chapter-cache-pinned");
         let path = dir.db();

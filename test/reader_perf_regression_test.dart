@@ -490,6 +490,17 @@ void main() {
       expect(await store.read(bookId: 'book-1', chapterId: 'ch-3'), isNotNull);
       expect(await store.read(bookId: 'book-1', chapterId: 'ch-4'), isNotNull);
 
+      // Switching back keeps the active book even when its chapters are older.
+      await store.write(bookId: 'other', chapterId: 'x', title: 'x', text: 'x');
+      await store.write(
+        bookId: 'book-1',
+        chapterId: 'new',
+        title: 'new',
+        text: 'new',
+      );
+      expect(await store.read(bookId: 'other', chapterId: 'x'), isNull);
+      expect((await store.stats(bookId: 'book-1')).chapterCount, 3);
+
       // Pinned chapters live outside the automatic budget and stay intact.
       await store.write(
         bookId: 'book-1',

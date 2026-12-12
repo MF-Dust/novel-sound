@@ -65,6 +65,11 @@ class _RankPageState extends State<RankPage> {
       _loading = true;
       _error = null;
     });
+    final snapshot = RankCache.instance.loadCatalog();
+    if (snapshot != null && RankCache.isFresh(snapshot.savedAt)) {
+      setState(() => _catalog = snapshot.catalog);
+      return _loadFirst(generation);
+    }
     var catalog = RankCatalog.empty;
     try {
       catalog = await ApiClient.instance.rankCatalog();
@@ -75,7 +80,6 @@ class _RankPageState extends State<RankPage> {
     if (catalog.isEmpty) {
       // A failed refresh falls back to the stored catalogue instead of an
       // error page; the board below keeps its own cached content too.
-      final snapshot = RankCache.instance.loadCatalog();
       if (snapshot == null) {
         setState(() {
           _loading = false;
@@ -125,11 +129,13 @@ class _RankPageState extends State<RankPage> {
         _empty = snapshot.board.isEmpty;
         _error = null;
       });
-      if (DateTime.now().difference(snapshot.savedAt) < RankCache.freshTtl) {
+      if (RankCache.isFresh(snapshot.savedAt)) {
         return;
       }
     } else {
       setState(() {
+        // A failed request must not show the previous category under this tab.
+        _page = RankBoard.empty;
         _loading = true;
         _loadingMore = false;
         _loadMoreError = null;
@@ -242,8 +248,7 @@ class _RankPageState extends State<RankPage> {
                   selectedIndex: _rankIndex,
                   onSelect: _selectRank,
                 ),
-              if (_catalog.categories.isNotEmpty)
-                _categoryChips(palette),
+              if (_catalog.categories.isNotEmpty) _categoryChips(palette),
               Expanded(child: _body()),
             ],
           ),

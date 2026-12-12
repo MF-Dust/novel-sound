@@ -38,6 +38,11 @@ class RankCache {
   /// A snapshot younger than this is served without a network round trip.
   static const freshTtl = Duration(minutes: 5);
 
+  static bool isFresh(DateTime savedAt) {
+    final age = DateTime.now().difference(savedAt);
+    return !age.isNegative && age < freshTtl;
+  }
+
   /// A snapshot older than this is not restored at all; between [freshTtl]
   /// and here the cached list renders while the refresh runs.
   static const staleTtl = Duration(hours: 24);
@@ -134,26 +139,31 @@ class RankCache {
   /// here cannot change what a load returns; the cap only bounds the box as
   /// the user browses more rank/category combinations.
   Future<void> _prune(Box<dynamic> box, {required String keep}) async {
-    final now = DateTime.now();
+    final now = DateTime.now().millisecondsSinceEpoch;
     final expired = <dynamic>[];
     final boards = <({dynamic key, DateTime savedAt})>[];
     for (final key in box.keys.toList(growable: false)) {
       if (key == keep) continue;
       final raw = box.get(key);
-      if (raw is! Map) continue;
-      final savedAt = _savedAt(raw);
-      if (now.difference(savedAt) > staleTtl) {
+      if (raw is! Map || !_validTimestamp(raw, now)) {
         expired.add(key);
       } else if (key != 'catalog') {
-        boards.add((key: key, savedAt: savedAt));
+        boards.add((key: key, savedAt: _savedAt(raw)));
       }
     }
+    final capacity = keep == 'catalog' ? maxBoards : maxBoards - 1;
+    if (boards.length > capacity) {
+      boards.sort((a, b) => a.savedAt.compareTo(b.savedAt));
+      expired.addAll(boards.take(boards.length - capacity).map((b) => b.key));
+    }
     if (expired.isNotEmpty) await box.deleteAll(expired);
-    // [keep] 不在 boards 里：留出它自己的一格后，其余榜单最多 maxBoards - 1 条。
-    final excess = boards.length - (maxBoards - 1);
-    if (excess <= 0) return;
-    boards.sort((a, b) => a.savedAt.compareTo(b.savedAt));
-    await box.deleteAll([for (final board in boards.take(excess)) board.key]);
+  }
+
+  bool _validTimestamp(Map<dynamic, dynamic> raw, int now) {
+    final savedAt = raw['savedAt'];
+    return savedAt is int &&
+        savedAt <= now &&
+        savedAt >= now - staleTtl.inMilliseconds;
   }
 
   T? _read<T>(String key, T? Function(Map<String, dynamic> raw) parse) {
@@ -166,7 +176,7 @@ class RankCache {
       return null;
     }
     if (raw is! Map) return null;
-    if (DateTime.now().difference(_savedAt(raw)) > staleTtl) {
+    if (!_validTimestamp(raw, DateTime.now().millisecondsSinceEpoch)) {
       return null;
     }
     try {
@@ -176,12 +186,8 @@ class RankCache {
     }
   }
 
-  DateTime _savedAt(Map<dynamic, dynamic> raw) {
-    final savedAt = raw['savedAt'];
-    return savedAt is int
-        ? DateTime.fromMillisecondsSinceEpoch(savedAt)
-        : DateTime.fromMillisecondsSinceEpoch(0);
-  }
+  DateTime _savedAt(Map<dynamic, dynamic> raw) =>
+      DateTime.fromMillisecondsSinceEpoch(raw['savedAt'] as int);
 
   /// Test seam: closes the memoized box so later saves reload fresh storage.
   Future<void> close() async {

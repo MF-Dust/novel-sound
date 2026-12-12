@@ -461,7 +461,13 @@ class ChapterCacheStore implements ChapterCache {
   }) async {
     if (_unpinned.length <= maxEntries && _unpinnedBytes <= maxBytes) return;
     final oldest = _unpinned.values.toList()
-      ..sort((a, b) => a.accessedAt.compareTo(b.accessedAt));
+      ..sort((a, b) {
+        if (a.bookId != b.bookId) {
+          if (a.bookId == keepBook) return 1;
+          if (b.bookId == keepBook) return -1;
+        }
+        return a.accessedAt.compareTo(b.accessedAt);
+      });
     final removed = <_CachedChapter>[];
     var count = _unpinned.length;
     var bytes = _unpinnedBytes;

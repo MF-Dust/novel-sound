@@ -176,7 +176,7 @@ impl EncryptedStore {
                     .map_err(|e| format!("写入章节缓存正文失败：{e}"))?;
             }
             // 2. metadata (pinned is sticky)
-            {
+            let is_pinned = {
                 let mut metas = tx
                     .open_table(CHAPTER_CACHE_META)
                     .map_err(|e| format!("打开 chapter_cache_meta 表失败：{e}"))?;
@@ -217,6 +217,12 @@ impl EncryptedStore {
                 metas
                     .insert(storage_key.as_str(), blob.as_slice())
                     .map_err(|e| format!("写入章节缓存元数据失败：{e}"))?;
+                meta.pinned
+            };
+            // Downloads cannot grow the automatic budget. Avoid decrypting every
+            // cached row for each chapter of a bulk download.
+            if is_pinned {
+                return self.commit(tx);
             }
 
             // 3. eviction: only unpinned chapters of books without pinned
@@ -239,37 +245,26 @@ impl EncryptedStore {
                 .iter()
                 .filter(|(_, meta)| !pinned_books.contains(&meta.book_id))
                 .collect();
-            budget.sort_by(|a, b| {
-                a.1.accessed_at_us
-                    .cmp(&b.1.accessed_at_us)
-                    .then_with(|| a.0.cmp(&b.0))
-            });
-
-            let mut count = budget.len() as u64;
+            let mut count = budget.len();
             let mut total_bytes: u64 = budget.iter().map(|(_, meta)| meta.bytes).sum();
-            let over_budget = count > max_entries as u64 || total_bytes > max_bytes;
-            let mut victims: Vec<String> = Vec::new();
-            if over_budget {
-                // Pass 1: everything except the book we just wrote.
-                // Pass 2: the just-written book too, if still over budget.
-                for include_keep_book in [false, true] {
-                    for (key, meta) in budget.iter() {
-                        if count <= max_entries as u64 && total_bytes <= max_bytes {
-                            break;
-                        }
-                        if key == &storage_key {
-                            continue;
-                        }
-                        if !include_keep_book && meta.book_id == book_id {
-                            continue;
-                        }
-                        victims.push(key.clone());
-                        count = count.saturating_sub(1);
-                        total_bytes = total_bytes.saturating_sub(meta.bytes);
-                    }
-                    if count <= max_entries as u64 && total_bytes <= max_bytes {
+            let mut victims = Vec::new();
+            if count > max_entries || total_bytes > max_bytes {
+                // Visit each entry once, keeping the active book and finally the new chapter.
+                budget.sort_unstable_by_key(|(key, meta)| {
+                    (
+                        key == &storage_key,
+                        meta.book_id == book_id,
+                        meta.accessed_at_us,
+                        key,
+                    )
+                });
+                for (key, meta) in budget {
+                    if count <= max_entries && total_bytes <= max_bytes {
                         break;
                     }
+                    victims.push(key.clone());
+                    count -= 1;
+                    total_bytes -= meta.bytes;
                 }
             }
             if !victims.is_empty() {
@@ -341,7 +336,7 @@ impl EncryptedStore {
                         && now_us.saturating_sub(meta.accessed_at_us)
                             >= CHAPTER_CACHE_ACCESS_REFRESH_US
                     {
-                        self.chapter_cache_touch(&storage_key, &meta, now_us)?;
+                        self.chapter_cache_touch(&storage_key, &meta_blob, &meta, now_us)?;
                     }
                 }
             }
@@ -350,9 +345,10 @@ impl EncryptedStore {
     }
 
     /// Rewrites only `accessed_at_us` of one unpinned metadata row.
-    fn chapter_cache_touch(
+    pub(super) fn chapter_cache_touch(
         &self,
         storage_key: &str,
+        expected_blob: &[u8],
         meta: &CachedChapterMeta,
         now_us: i64,
     ) -> Result<(), String> {
@@ -371,10 +367,11 @@ impl EncryptedStore {
             let mut metas = tx
                 .open_table(CHAPTER_CACHE_META)
                 .map_err(|e| format!("打开 chapter_cache_meta 表失败：{e}"))?;
+            // A concurrent download or rewrite must win over this stale read.
             if metas
                 .get(storage_key)
                 .map_err(|e| format!("读取章节缓存元数据失败：{e}"))?
-                .is_some()
+                .is_some_and(|row| row.value() == expected_blob)
             {
                 metas
                     .insert(storage_key, blob.as_slice())
