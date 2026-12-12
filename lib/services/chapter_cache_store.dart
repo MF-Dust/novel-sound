@@ -5,8 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 
 import '../models/media_item.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'chapter_cache_bytes.dart';
 import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 import 'secure_key_provider.dart';
 
 abstract interface class ChapterCache {
@@ -156,9 +159,86 @@ class ChapterCacheStore implements ChapterCache {
   @override
   int get chapterCapacity => maxEntries;
 
-  bool get isCatalogReady => EncryptedHive.isBoxOpen(_hive, _catalogBoxName);
+  bool get isCatalogReady =>
+      (RustStorageBridge.isReady && identical(_hive, Hive) && _keys == null) ||
+      EncryptedHive.isBoxOpen(_hive, _catalogBoxName);
+
+  Future<bool> _ensureNative() async {
+    if (!identical(_hive, Hive) ||
+        _keys != null ||
+        !RustLib.instance.initialized) {
+      return false;
+    }
+    final ok = await RustStorageBridge.ensureInitialized();
+    if (!ok) return false;
+    await RustStorageBridge.runCustomMigration(_boxName, _migrateLegacyToRust);
+    return true;
+  }
+
+  Future<void> _migrateLegacyToRust() async {
+    final hasCatalog =
+        await _hive.boxExists(
+          EncryptedHive.encryptedBoxName(_catalogBoxName),
+        ) ||
+        await _hive.boxExists(_catalogBoxName);
+    final hasBody =
+        await _hive.boxExists(EncryptedHive.encryptedBoxName(_boxName)) ||
+        await _hive.boxExists(_boxName);
+    if (!hasCatalog && !hasBody) return;
+
+    final catalog = await _catalogBox();
+    final body = await _bodyBox();
+    final catalogMap = catalog.toMap();
+    for (final entry in catalogMap.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      if (key is! String) continue;
+      if (key.startsWith('book:')) {
+        final parsed = CachedBook.fromMap(value);
+        if (parsed == null) continue;
+        await rust.chapterCacheSaveBookNative(
+          bookId: parsed.id,
+          catalogJson: jsonEncode(value),
+        );
+        continue;
+      }
+      final chapter = _CachedChapter.fromMap(value);
+      if (chapter == null) continue;
+      final rawBody = await body.get(chapter.key);
+      if (rawBody is! Map || rawBody['text'] is! String) continue;
+      final text = rawBody['text'] as String;
+      if (text.trim().isEmpty) continue;
+      await rust.chapterCacheWriteNative(
+        bookId: chapter.bookId,
+        chapterId: chapter.chapterId,
+        title: chapter.title,
+        text: text,
+        pinned: chapter.pinned,
+        maxEntries: maxEntries,
+        maxBytes: BigInt.from(maxBytes),
+        nowUs: chapter.accessedAt,
+      );
+    }
+  }
+
+  static CachedBook _fallbackBookFromMetaRows(
+    String bookId,
+    List<Map<String, dynamic>> metas,
+  ) => CachedBook(
+    id: bookId,
+    title: bookId,
+    chapters: [
+      for (final meta in metas)
+        Chapter(
+          itemId: meta['chapter_id'] as String? ?? '',
+          title: meta['title'] as String? ?? '',
+          volumeName: '',
+        ),
+    ],
+  );
 
   Future<void> warmUp() async {
+    if (await _ensureNative()) return;
     try {
       await _catalogBox();
     } catch (_) {
@@ -264,6 +344,15 @@ class ChapterCacheStore implements ChapterCache {
     required String bookId,
     required String chapterId,
   }) async {
+    if (await _ensureNative()) {
+      final text = await rust.chapterCacheReadNative(
+        bookId: bookId,
+        chapterId: chapterId,
+        nowUs: _nextAccessTime(),
+      );
+      if (text == null || text.trim().isEmpty) return null;
+      return text;
+    }
     await _catalogBox();
     final key = _key(bookId, chapterId);
     final box = await _bodyBox();
@@ -307,40 +396,59 @@ class ChapterCacheStore implements ChapterCache {
     required String title,
     required String text,
     bool pinned = false,
-  }) => _enqueue((catalog) async {
-    if (bookId.isEmpty || chapterId.isEmpty || text.trim().isEmpty) return;
-    final bytes = utf8.encode(text).length;
-    if (bytes > maxBytes) throw StateError('该章节超过缓存容量上限');
-    final previous = _books[bookId]?.chapters[chapterId];
-    final chapter = _CachedChapter(
-      bookId: bookId,
-      chapterId: chapterId,
-      title: title,
-      bytes: bytes,
-      accessedAt: _nextAccessTime(),
-      pinned: pinned || previous?.pinned == true,
-    );
-    final key = chapter.key;
-    final body = await _bodyBox();
-    // Recover an interrupted body/metadata update by reading this key only.
-    await catalog.put(_pendingKey, [key]);
-    await body.put(key, {...chapter.toMap(), 'text': text});
-    await catalog.putAll({key: chapter.toMap(), _pendingKey: null});
-    final book = _books[bookId] ??= _BookCacheIndex();
-    final wasPinned = book.pinnedCount > 0;
-    book.put(chapter);
-    if (!wasPinned && chapter.pinned) {
-      for (final item in book.chapters.values) {
-        _removeFromBudget(item.key);
-      }
-    } else if (book.pinnedCount == 0) {
-      _removeFromBudget(key);
-      _unpinned[key] = chapter;
-      _unpinnedBytes += bytes;
-      await _trim(body, catalog, keepBook: bookId);
+  }) async {
+    if (await _ensureNative()) {
+      if (bookId.isEmpty || chapterId.isEmpty || text.trim().isEmpty) return;
+      final bytes = utf8.encode(text).length;
+      if (bytes > maxBytes) throw StateError('该章节超过缓存容量上限');
+      await rust.chapterCacheWriteNative(
+        bookId: bookId,
+        chapterId: chapterId,
+        title: title,
+        text: text,
+        pinned: pinned,
+        maxEntries: maxEntries,
+        maxBytes: BigInt.from(maxBytes),
+        nowUs: _nextAccessTime(),
+      );
+      changes.value++;
+      return;
     }
-    changes.value++;
-  });
+    return _enqueue((catalog) async {
+      if (bookId.isEmpty || chapterId.isEmpty || text.trim().isEmpty) return;
+      final bytes = utf8.encode(text).length;
+      if (bytes > maxBytes) throw StateError('该章节超过缓存容量上限');
+      final previous = _books[bookId]?.chapters[chapterId];
+      final chapter = _CachedChapter(
+        bookId: bookId,
+        chapterId: chapterId,
+        title: title,
+        bytes: bytes,
+        accessedAt: _nextAccessTime(),
+        pinned: pinned || previous?.pinned == true,
+      );
+      final key = chapter.key;
+      final body = await _bodyBox();
+      // Recover an interrupted body/metadata update by reading this key only.
+      await catalog.put(_pendingKey, [key]);
+      await body.put(key, {...chapter.toMap(), 'text': text});
+      await catalog.putAll({key: chapter.toMap(), _pendingKey: null});
+      final book = _books[bookId] ??= _BookCacheIndex();
+      final wasPinned = book.pinnedCount > 0;
+      book.put(chapter);
+      if (!wasPinned && chapter.pinned) {
+        for (final item in book.chapters.values) {
+          _removeFromBudget(item.key);
+        }
+      } else if (book.pinnedCount == 0) {
+        _removeFromBudget(key);
+        _unpinned[key] = chapter;
+        _unpinnedBytes += bytes;
+        await _trim(body, catalog, keepBook: bookId);
+      }
+      changes.value++;
+    });
+  }
 
   void _removeFromBudget(String key) {
     _unpinnedBytes -= _unpinned.remove(key)?.bytes ?? 0;
@@ -389,38 +497,67 @@ class ChapterCacheStore implements ChapterCache {
   }
 
   @override
-  Future<void> saveBook(CachedBook book) => _enqueue((box) async {
-    if (book.id.isEmpty || book.chapters.isEmpty) return;
-    await box.put('book:${book.id}', {
-      ...book.toMap(),
-      'cachedAt': DateTime.now().millisecondsSinceEpoch,
+  Future<void> saveBook(CachedBook book) async {
+    if (await _ensureNative()) {
+      if (book.id.isEmpty || book.chapters.isEmpty) return;
+      await rust.chapterCacheSaveBookNative(
+        bookId: book.id,
+        catalogJson: jsonEncode({
+          ...book.toMap(),
+          'cachedAt': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
+      return;
+    }
+    return _enqueue((box) async {
+      if (book.id.isEmpty || book.chapters.isEmpty) return;
+      await box.put('book:${book.id}', {
+        ...book.toMap(),
+        'cachedAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      _savedBookKeys.add('book:${book.id}');
+      await _sweepCatalogues(box, keepBook: book.id);
     });
-    _savedBookKeys.add('book:${book.id}');
-    await _sweepCatalogues(box, keepBook: book.id);
-  });
+  }
 
   @override
-  Future<Set<String>> cachedChapterIds(String bookId) => _enqueue(
-    (_) async => _books[bookId]?.chapters.keys.toSet() ?? <String>{},
-  );
-
-  Future<ChapterCacheStats> stats({String? bookId}) => _enqueue((_) async {
-    if (bookId != null) {
-      return _books[bookId]?.stats ??
-          const ChapterCacheStats(chapterCount: 0, byteCount: 0);
+  Future<Set<String>> cachedChapterIds(String bookId) async {
+    if (await _ensureNative()) {
+      final ids = await rust.chapterCacheIdsNative(bookId: bookId);
+      return ids.toSet();
     }
-    var chapters = 0;
-    var bytes = 0;
-    for (final book in _books.values) {
-      chapters += book.chapters.length;
-      bytes += book.bytes;
-    }
-    return ChapterCacheStats(
-      chapterCount: chapters,
-      byteCount: bytes,
-      bookCount: _books.length,
+    return _enqueue(
+      (_) async => _books[bookId]?.chapters.keys.toSet() ?? <String>{},
     );
-  });
+  }
+
+  Future<ChapterCacheStats> stats({String? bookId}) async {
+    if (await _ensureNative()) {
+      final dto = await rust.chapterCacheStatsNative(bookId: bookId);
+      return ChapterCacheStats(
+        chapterCount: dto.chapterCount.toInt(),
+        byteCount: dto.byteCount.toInt(),
+        bookCount: dto.bookCount.toInt(),
+      );
+    }
+    return _enqueue((_) async {
+      if (bookId != null) {
+        return _books[bookId]?.stats ??
+            const ChapterCacheStats(chapterCount: 0, byteCount: 0);
+      }
+      var chapters = 0;
+      var bytes = 0;
+      for (final book in _books.values) {
+        chapters += book.chapters.length;
+        bytes += book.bytes;
+      }
+      return ChapterCacheStats(
+        chapterCount: chapters,
+        byteCount: bytes,
+        bookCount: _books.length,
+      );
+    });
+  }
 
   CachedBook? _catalogue(Box<dynamic> box, String id) {
     final saved = CachedBook.fromMap(box.get('book:$id'));
@@ -441,55 +578,148 @@ class ChapterCacheStore implements ChapterCache {
     );
   }
 
-  Future<List<CachedBookSummary>> books() => _enqueue((box) async {
-    final ids = _books.keys.toList()
-      ..sort((a, b) => _books[b]!.lastWrite.compareTo(_books[a]!.lastWrite));
-    return [
-      for (final id in ids)
-        CachedBookSummary(_catalogue(box, id)!, _books[id]!.stats),
-    ];
-  });
-
-  @override
-  Future<CachedBook?> cachedBook(String bookId) => _enqueue(
-    (box) async => _books.containsKey(bookId) ? _catalogue(box, bookId) : null,
-  );
-
-  @override
-  Future<CachedBook?> savedCatalogue(String bookId) =>
-      _enqueue((box) async => _catalogue(box, bookId));
-
-  Future<void> clear({String? bookId}) => _enqueue((catalog) async {
-    final body = await _bodyBox();
-    final chapters = bookId == null
-        ? _books.values.expand((book) => book.chapters.values).toList()
-        : _books[bookId]?.chapters.values.toList() ?? const <_CachedChapter>[];
-    final legacyKeys = body.keys
-        .whereType<String>()
-        .where(
-          (key) =>
-              key.startsWith('book:') &&
-              (bookId == null || key == 'book:$bookId'),
-        )
-        .toList();
-    await _deleteChapters(body, catalog, chapters, [
-      ...legacyKeys,
-      for (final chapter in chapters) chapter.key,
-    ]);
-    if (bookId == null) {
-      await body.clear();
-      await catalog.deleteAll(
-        catalog.keys.where((key) => key != _indexVersion).toList(),
+  Future<List<CachedBookSummary>> books() async {
+    if (await _ensureNative()) {
+      final metaRows = await rust.storeKvListPrefixNative(
+        table: 'chapter_cache_meta',
+        prefix: '',
       );
-      _savedBookKeys.clear();
-    } else {
-      await catalog.delete('book:$bookId');
-      _savedBookKeys.remove('book:$bookId');
+      final bookRows = await rust.storeKvListPrefixNative(
+        table: 'chapter_cache_books',
+        prefix: '',
+      );
+      final catalogs = <String, CachedBook>{};
+      for (final row in bookRows) {
+        try {
+          final parsed = CachedBook.fromMap(jsonDecode(utf8.decode(row.value)));
+          if (parsed != null) catalogs[parsed.id] = parsed;
+        } catch (_) {}
+      }
+      final metasByBook = <String, List<Map<String, dynamic>>>{};
+      final bytesByBook = <String, int>{};
+      final lastWriteByBook = <String, int>{};
+      for (final row in metaRows) {
+        try {
+          final meta = jsonDecode(utf8.decode(row.value));
+          if (meta is! Map<String, dynamic>) continue;
+          final bookId = meta['book_id'] as String?;
+          if (bookId == null || bookId.isEmpty) continue;
+          (metasByBook[bookId] ??= <Map<String, dynamic>>[]).add(meta);
+          final bytes = (meta['bytes'] as num?)?.toInt() ?? 0;
+          bytesByBook[bookId] = (bytesByBook[bookId] ?? 0) + bytes;
+          final accessedAt = (meta['accessed_at_us'] as num?)?.toInt() ?? 0;
+          final prev = lastWriteByBook[bookId] ?? 0;
+          if (accessedAt > prev) lastWriteByBook[bookId] = accessedAt;
+        } catch (_) {}
+      }
+      final ids = metasByBook.keys.toList()
+        ..sort(
+          (a, b) =>
+              (lastWriteByBook[b] ?? 0).compareTo(lastWriteByBook[a] ?? 0),
+        );
+      return [
+        for (final id in ids)
+          CachedBookSummary(
+            catalogs[id] ?? _fallbackBookFromMetaRows(id, metasByBook[id]!),
+            ChapterCacheStats(
+              chapterCount: metasByBook[id]!.length,
+              byteCount: bytesByBook[id] ?? 0,
+            ),
+          ),
+      ];
     }
-    await body.compact();
-    await catalog.compact();
-    changes.value++;
-  });
+    return _enqueue((box) async {
+      final ids = _books.keys.toList()
+        ..sort((a, b) => _books[b]!.lastWrite.compareTo(_books[a]!.lastWrite));
+      return [
+        for (final id in ids)
+          CachedBookSummary(_catalogue(box, id)!, _books[id]!.stats),
+      ];
+    });
+  }
+
+  @override
+  Future<CachedBook?> cachedBook(String bookId) async {
+    if (await _ensureNative()) {
+      final metaRows = await rust.storeKvListPrefixNative(
+        table: 'chapter_cache_meta',
+        prefix: '$bookId\x00',
+      );
+      if (metaRows.isEmpty) return null;
+      final saved = await savedCatalogue(bookId);
+      if (saved != null) return saved;
+      final metas = <Map<String, dynamic>>[];
+      for (final row in metaRows) {
+        try {
+          final meta = jsonDecode(utf8.decode(row.value));
+          if (meta is Map<String, dynamic>) metas.add(meta);
+        } catch (_) {}
+      }
+      return metas.isEmpty ? null : _fallbackBookFromMetaRows(bookId, metas);
+    }
+    return _enqueue(
+      (box) async =>
+          _books.containsKey(bookId) ? _catalogue(box, bookId) : null,
+    );
+  }
+
+  @override
+  Future<CachedBook?> savedCatalogue(String bookId) async {
+    if (await _ensureNative()) {
+      final raw = await rust.chapterCacheLoadBookNative(bookId: bookId);
+      if (raw == null) return null;
+      try {
+        return CachedBook.fromMap(jsonDecode(raw));
+      } catch (_) {
+        return null;
+      }
+    }
+    return _enqueue((box) async => _catalogue(box, bookId));
+  }
+
+  Future<void> clear({String? bookId}) async {
+    if (await _ensureNative()) {
+      if (bookId != null) {
+        await rust.chapterCacheDeleteBookNative(bookId: bookId);
+      } else {
+        await rust.chapterCacheClearNative(includePinned: true);
+      }
+      changes.value++;
+      return;
+    }
+    return _enqueue((catalog) async {
+      final body = await _bodyBox();
+      final chapters = bookId == null
+          ? _books.values.expand((book) => book.chapters.values).toList()
+          : _books[bookId]?.chapters.values.toList() ??
+                const <_CachedChapter>[];
+      final legacyKeys = body.keys
+          .whereType<String>()
+          .where(
+            (key) =>
+                key.startsWith('book:') &&
+                (bookId == null || key == 'book:$bookId'),
+          )
+          .toList();
+      await _deleteChapters(body, catalog, chapters, [
+        ...legacyKeys,
+        for (final chapter in chapters) chapter.key,
+      ]);
+      if (bookId == null) {
+        await body.clear();
+        await catalog.deleteAll(
+          catalog.keys.where((key) => key != _indexVersion).toList(),
+        );
+        _savedBookKeys.clear();
+      } else {
+        await catalog.delete('book:$bookId');
+        _savedBookKeys.remove('book:$bookId');
+      }
+      await body.compact();
+      await catalog.compact();
+      changes.value++;
+    });
+  }
 
   Future<void> _sweepCatalogues(
     Box<dynamic> box, {

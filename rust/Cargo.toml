@@ -6,6 +6,8 @@ members = [
     "crates/fqapi-upstream",
     "crates/fqapi-endpoints",
     "crates/fqapi-book-io",
+    "crates/fqapi-storage",
+    "crates/fqapi-audio",
 ]
 resolver = "2"
 
@@ -26,6 +28,8 @@ fqapi-reader = { path = "crates/fqapi-reader" }
 fqapi-upstream = { path = "crates/fqapi-upstream" }
 fqapi-endpoints = { path = "crates/fqapi-endpoints" }
 fqapi-book-io = { path = "crates/fqapi-book-io" }
+fqapi-storage = { path = "crates/fqapi-storage" }
+fqapi-audio = { path = "crates/fqapi-audio" }
 flutter_rust_bridge = "=2.13.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

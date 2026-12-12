@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/storage_audio_dto.dart';
 import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 
 /// One locally saved 划线: a paragraph the reader marked, kept on the device.
 @immutable
@@ -207,9 +210,122 @@ class ReaderUnderlineStore {
   Future<Box<dynamic>>? _opening;
   Future<void>? _writes;
 
-  bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
+  bool get isReady =>
+      RustStorageBridge.isReady || EncryptedHive.isBoxOpen(_hive, _boxName);
+
+  Future<bool> _ensureNative() async {
+    if (!identical(_hive, Hive)) return false;
+    final ok = await RustStorageBridge.ensureInitialized();
+    if (!ok) return false;
+    await RustStorageBridge.ensureStoreMigrated(
+      _boxName,
+      _collectLegacyEntries,
+      table: 'reader_underlines',
+    );
+    return true;
+  }
+
+  Future<List<StoreKvEntryDto>> _collectLegacyEntries() async {
+    if (!hiveReady) return const <StoreKvEntryDto>[];
+    final encName = EncryptedHive.encryptedBoxName(_boxName);
+    if (!await _hive.boxExists(encName) && !await _hive.boxExists(_boxName)) {
+      return const <StoreKvEntryDto>[];
+    }
+    final box = await _box();
+    if (box == null) return const <StoreKvEntryDto>[];
+    final entries = <StoreKvEntryDto>[];
+    for (final raw in box.values) {
+      final p = ReaderUnderline.fromMap(raw);
+      if (p != null) {
+        final key = '${p.bookId}\x00${p.chapterId}\x00p\x00${p.id}';
+        final payload = utf8.encode(
+          jsonEncode({
+            'book_id': p.bookId,
+            'chapter_id': p.chapterId,
+            'kind': 'p',
+            'para_index': p.paraIndex,
+            'block_index': p.blockIndex,
+            'start': 0,
+            'end': 0,
+            'text': p.text,
+            'created_at': p.createdAt,
+          }),
+        );
+        entries.add(
+          StoreKvEntryDto(key: key, value: Uint8List.fromList(payload)),
+        );
+        continue;
+      }
+      final r = ReaderRangeUnderline.fromMap(raw);
+      if (r != null) {
+        final key =
+            '${r.bookId}\x00${r.chapterId}\x00r\x00${r.start.toString().padLeft(10, '0')}\x00${r.end.toString().padLeft(10, '0')}';
+        final payload = utf8.encode(
+          jsonEncode({
+            'book_id': r.bookId,
+            'chapter_id': r.chapterId,
+            'kind': 'r',
+            'para_index': null,
+            'block_index': 0,
+            'start': r.start,
+            'end': r.end,
+            'text': r.text,
+            'created_at': r.createdAt,
+          }),
+        );
+        entries.add(
+          StoreKvEntryDto(key: key, value: Uint8List.fromList(payload)),
+        );
+      }
+    }
+    return entries;
+  }
+
+  static ReaderUnderline _toParagraph(UnderlineRecordDto dto) =>
+      ReaderUnderline(
+        bookId: dto.bookId,
+        chapterId: dto.chapterId,
+        paraIndex: dto.paraIndex,
+        blockIndex: dto.blockIndex,
+        text: dto.text,
+        createdAt: dto.createdAt,
+      );
+
+  static ReaderRangeUnderline _toRange(UnderlineRecordDto dto) =>
+      ReaderRangeUnderline(
+        bookId: dto.bookId,
+        chapterId: dto.chapterId,
+        start: dto.start,
+        end: dto.end,
+        text: dto.text,
+        createdAt: dto.createdAt,
+      );
+
+  static String? _rustKeyFromDartKey(String dartKey) {
+    try {
+      final decoded = jsonDecode(dartKey);
+      if (decoded is! List) return null;
+      if (decoded.length == 5 && decoded[0] == 'r') {
+        final bookId = decoded[1] as String;
+        final chapterId = decoded[2] as String;
+        final start = decoded[3] as int;
+        final end = decoded[4] as int;
+        return '$bookId\x00$chapterId\x00r\x00${start.toString().padLeft(10, '0')}\x00${end.toString().padLeft(10, '0')}';
+      }
+      if (decoded.length == 4) {
+        final bookId = decoded[0] as String;
+        final chapterId = decoded[1] as String;
+        final paraOrNeg1 = decoded[2] as int;
+        final blockOrNeg1 = decoded[3] as int;
+        final id = paraOrNeg1 != -1 ? paraOrNeg1 : -(blockOrNeg1 + 1);
+        return '$bookId\x00$chapterId\x00p\x00$id';
+      }
+    } catch (_) {}
+    return null;
+  }
 
   Future<void> warmUp() async {
+    if (await _ensureNative()) return;
     if (!hiveReady) return;
     try {
       await _box();
@@ -298,107 +414,197 @@ class ReaderUnderlineStore {
   }
 
   /// Every saved underline of one chapter, keyed by [ReaderUnderline.key].
-  Future<Map<String, ReaderUnderline>> load(String bookId, String chapterId) =>
-      _serialize((box) async {
-        final out = <String, ReaderUnderline>{};
-        for (final raw in box.values) {
-          final entry = ReaderUnderline.fromMap(raw);
-          if (entry == null) continue;
-          if (entry.bookId != bookId || entry.chapterId != chapterId) continue;
-          out[entry.key] = entry;
-        }
-        return out;
-      }, onUnavailable: const {});
+  Future<Map<String, ReaderUnderline>> load(
+    String bookId,
+    String chapterId,
+  ) async {
+    if (await _ensureNative()) {
+      final rows = await rust.underlineLoadChapterNative(
+        bookId: bookId,
+        chapterId: chapterId,
+      );
+      final out = <String, ReaderUnderline>{};
+      for (final row in rows) {
+        if (row.isRange) continue;
+        final entry = _toParagraph(row);
+        out[entry.key] = entry;
+      }
+      return out;
+    }
+    return _serialize((box) async {
+      final out = <String, ReaderUnderline>{};
+      for (final raw in box.values) {
+        final entry = ReaderUnderline.fromMap(raw);
+        if (entry == null) continue;
+        if (entry.bookId != bookId || entry.chapterId != chapterId) continue;
+        out[entry.key] = entry;
+      }
+      return out;
+    }, onUnavailable: const {});
+  }
 
   /// Book-wide reads for the notes panel. Unlike the chapter paint path,
   /// unavailable storage is an error, so it is never presented as no notes.
-  Future<List<ReaderUnderline>> loadBook(String bookId) => _serialize(
-    (box) async {
-      final out = <ReaderUnderline>[];
-      for (final raw in box.values) {
-        final entry = ReaderUnderline.fromMap(raw);
-        final range = ReaderRangeUnderline.fromMap(raw);
-        if (entry == null && range == null) {
-          throw const FormatException('划线记录无法读取');
-        }
-        if (entry?.bookId == bookId) out.add(entry!);
-      }
-      return out;
-    },
-    onUnavailable: const [],
-    failWhenUnavailable: true,
-  );
-
-  Future<List<ReaderRangeUnderline>> loadBookRanges(String bookId) =>
-      _serialize(
-        (box) async {
-          final out = <ReaderRangeUnderline>[];
-          for (final raw in box.values) {
-            final entry = ReaderRangeUnderline.fromMap(raw);
-            if (entry == null && ReaderUnderline.fromMap(raw) == null) {
-              throw const FormatException('划线记录无法读取');
-            }
-            if (entry?.bookId == bookId) out.add(entry!);
+  Future<List<ReaderUnderline>> loadBook(String bookId) async {
+    if (await _ensureNative()) {
+      final rows = await rust.underlineLoadBookNative(bookId: bookId);
+      return [
+        for (final row in rows)
+          if (!row.isRange) _toParagraph(row),
+      ];
+    }
+    return _serialize(
+      (box) async {
+        final out = <ReaderUnderline>[];
+        for (final raw in box.values) {
+          final entry = ReaderUnderline.fromMap(raw);
+          final range = ReaderRangeUnderline.fromMap(raw);
+          if (entry == null && range == null) {
+            throw const FormatException('划线记录无法读取');
           }
-          return out;
-        },
-        onUnavailable: const [],
-        failWhenUnavailable: true,
-      );
+          if (entry?.bookId == bookId) out.add(entry!);
+        }
+        return out;
+      },
+      onUnavailable: const [],
+      failWhenUnavailable: true,
+    );
+  }
+
+  Future<List<ReaderRangeUnderline>> loadBookRanges(String bookId) async {
+    if (await _ensureNative()) {
+      final rows = await rust.underlineLoadBookNative(bookId: bookId);
+      return [
+        for (final row in rows)
+          if (row.isRange) _toRange(row),
+      ];
+    }
+    return _serialize(
+      (box) async {
+        final out = <ReaderRangeUnderline>[];
+        for (final raw in box.values) {
+          final entry = ReaderRangeUnderline.fromMap(raw);
+          if (entry == null && ReaderUnderline.fromMap(raw) == null) {
+            throw const FormatException('划线记录无法读取');
+          }
+          if (entry?.bookId == bookId) out.add(entry!);
+        }
+        return out;
+      },
+      onUnavailable: const [],
+      failWhenUnavailable: true,
+    );
+  }
 
   Future<
     ({List<ReaderUnderline> paragraphs, List<ReaderRangeUnderline> ranges})
   >
-  loadAll({bool failWhenUnavailable = true}) => _serialize(
-    (box) async {
+  loadAll({bool failWhenUnavailable = true}) async {
+    if (await _ensureNative()) {
+      final rows = await rust.underlineLoadAllNative();
       final paragraphs = <ReaderUnderline>[];
       final ranges = <ReaderRangeUnderline>[];
-      for (final raw in box.values) {
-        final paragraph = ReaderUnderline.fromMap(raw);
-        if (paragraph != null) {
-          paragraphs.add(paragraph);
-          continue;
+      for (final row in rows) {
+        if (row.isRange) {
+          ranges.add(_toRange(row));
+        } else {
+          paragraphs.add(_toParagraph(row));
         }
-        final range = ReaderRangeUnderline.fromMap(raw);
-        if (range != null) {
-          ranges.add(range);
-          continue;
-        }
-        throw const FormatException('划线记录无法读取');
       }
-      paragraphs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      ranges.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return (
         paragraphs: List<ReaderUnderline>.unmodifiable(paragraphs),
         ranges: List<ReaderRangeUnderline>.unmodifiable(ranges),
       );
-    },
-    onUnavailable: (
-      paragraphs: const <ReaderUnderline>[],
-      ranges: const <ReaderRangeUnderline>[],
-    ),
-    failWhenUnavailable: failWhenUnavailable,
-  );
+    }
+    return _serialize(
+      (box) async {
+        final paragraphs = <ReaderUnderline>[];
+        final ranges = <ReaderRangeUnderline>[];
+        for (final raw in box.values) {
+          final paragraph = ReaderUnderline.fromMap(raw);
+          if (paragraph != null) {
+            paragraphs.add(paragraph);
+            continue;
+          }
+          final range = ReaderRangeUnderline.fromMap(raw);
+          if (range != null) {
+            ranges.add(range);
+            continue;
+          }
+          throw const FormatException('划线记录无法读取');
+        }
+        paragraphs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        ranges.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return (
+          paragraphs: List<ReaderUnderline>.unmodifiable(paragraphs),
+          ranges: List<ReaderRangeUnderline>.unmodifiable(ranges),
+        );
+      },
+      onUnavailable: (
+        paragraphs: const <ReaderUnderline>[],
+        ranges: const <ReaderRangeUnderline>[],
+      ),
+      failWhenUnavailable: failWhenUnavailable,
+    );
+  }
 
-  Future<void> add(ReaderUnderline underline) => _serialize(
-    (box) async {
-      await box.put(underline.key, underline.toMap());
-      await _evictBeyondMax(box);
+  Future<void> add(ReaderUnderline underline) async {
+    if (await _ensureNative()) {
+      await rust.underlineSaveNative(
+        record: UnderlineRecordDto(
+          bookId: underline.bookId,
+          chapterId: underline.chapterId,
+          isRange: false,
+          paraIndex: underline.paraIndex,
+          blockIndex: underline.blockIndex,
+          start: 0,
+          end: 0,
+          text: underline.text,
+          createdAt: underline.createdAt,
+        ),
+      );
       changes.value++;
-    },
-    onUnavailable: null,
-    failWhenUnavailable: true,
-  );
+      return;
+    }
+    return _serialize(
+      (box) async {
+        await box.put(underline.key, underline.toMap());
+        await _evictBeyondMax(box);
+        changes.value++;
+      },
+      onUnavailable: null,
+      failWhenUnavailable: true,
+    );
+  }
 
-  Future<void> addRange(ReaderRangeUnderline underline) => _serialize(
-    (box) async {
-      await box.put(underline.key, underline.toMap());
-      await _evictBeyondMax(box);
+  Future<void> addRange(ReaderRangeUnderline underline) async {
+    if (await _ensureNative()) {
+      await rust.underlineSaveNative(
+        record: UnderlineRecordDto(
+          bookId: underline.bookId,
+          chapterId: underline.chapterId,
+          isRange: true,
+          paraIndex: null,
+          blockIndex: 0,
+          start: underline.start,
+          end: underline.end,
+          text: underline.text,
+          createdAt: underline.createdAt,
+        ),
+      );
       changes.value++;
-    },
-    onUnavailable: null,
-    failWhenUnavailable: true,
-  );
+      return;
+    }
+    return _serialize(
+      (box) async {
+        await box.put(underline.key, underline.toMap());
+        await _evictBeyondMax(box);
+        changes.value++;
+      },
+      onUnavailable: null,
+      failWhenUnavailable: true,
+    );
+  }
 
   /// A failed eviction must surface through the surrounding [_serialize]
   /// chain — a fire-and-forget [Box.deleteAll] escaped it as an unhandled
@@ -416,37 +622,66 @@ class ReaderUnderlineStore {
   Future<List<ReaderRangeUnderline>> loadRanges(
     String bookId,
     String chapterId,
-  ) => _serialize((box) async {
-    final out = <ReaderRangeUnderline>[];
-    for (final raw in box.values) {
-      final entry = ReaderRangeUnderline.fromMap(raw);
-      if (entry == null) continue;
-      if (entry.bookId != bookId || entry.chapterId != chapterId) continue;
-      out.add(entry);
+  ) async {
+    if (await _ensureNative()) {
+      final rows = await rust.underlineLoadChapterNative(
+        bookId: bookId,
+        chapterId: chapterId,
+      );
+      return [
+        for (final row in rows)
+          if (row.isRange) _toRange(row),
+      ];
     }
-    out.sort((a, b) => a.start.compareTo(b.start));
-    return out;
-  }, onUnavailable: const []);
+    return _serialize((box) async {
+      final out = <ReaderRangeUnderline>[];
+      for (final raw in box.values) {
+        final entry = ReaderRangeUnderline.fromMap(raw);
+        if (entry == null) continue;
+        if (entry.bookId != bookId || entry.chapterId != chapterId) continue;
+        out.add(entry);
+      }
+      out.sort((a, b) => a.start.compareTo(b.start));
+      return out;
+    }, onUnavailable: const []);
+  }
 
-  Future<void> remove(String key) => _serialize(
-    (box) async {
-      await box.delete(key);
+  Future<void> remove(String key) async {
+    if (await _ensureNative()) {
+      final storageKey = _rustKeyFromDartKey(key);
+      if (storageKey != null) {
+        await rust.underlineDeleteNative(storageKey: storageKey);
+      }
       changes.value++;
-    },
-    onUnavailable: null,
-    failWhenUnavailable: true,
-  );
-
-  Future<void> clearBook(String bookId) => _serialize((box) async {
-    final doomed = <dynamic>[];
-    for (final key in box.keys) {
-      final raw = box.get(key);
-      final book =
-          ReaderUnderline.fromMap(raw)?.bookId ??
-          ReaderRangeUnderline.fromMap(raw)?.bookId;
-      if (book == bookId) doomed.add(key);
+      return;
     }
-    if (doomed.isNotEmpty) await box.deleteAll(doomed);
-    changes.value++;
-  }, onUnavailable: null);
+    return _serialize(
+      (box) async {
+        await box.delete(key);
+        changes.value++;
+      },
+      onUnavailable: null,
+      failWhenUnavailable: true,
+    );
+  }
+
+  Future<void> clearBook(String bookId) async {
+    if (await _ensureNative()) {
+      await rust.underlineClearBookNative(bookId: bookId);
+      changes.value++;
+      return;
+    }
+    return _serialize((box) async {
+      final doomed = <dynamic>[];
+      for (final key in box.keys) {
+        final raw = box.get(key);
+        final book =
+            ReaderUnderline.fromMap(raw)?.bookId ??
+            ReaderRangeUnderline.fromMap(raw)?.bookId;
+        if (book == bookId) doomed.add(key);
+      }
+      if (doomed.isNotEmpty) await box.deleteAll(doomed);
+      changes.value++;
+    }, onUnavailable: null);
+  }
 }

@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/storage_audio_dto.dart';
 import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 
 /// A local reading location, independent of underlines and shelf membership.
 @immutable
@@ -87,9 +90,62 @@ class ReaderBookmarkStore {
   Future<Box<dynamic>>? _opening;
   Future<void>? _writes;
 
-  bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
+  bool get isReady =>
+      RustStorageBridge.isReady || EncryptedHive.isBoxOpen(_hive, _boxName);
+
+  Future<bool> _ensureNative() async {
+    if (!identical(_hive, Hive)) return false;
+    final ok = await RustStorageBridge.ensureInitialized();
+    if (!ok) return false;
+    await RustStorageBridge.ensureStoreMigrated(
+      _boxName,
+      _collectLegacyEntries,
+      table: 'reader_bookmarks',
+    );
+    return true;
+  }
+
+  Future<List<StoreKvEntryDto>> _collectLegacyEntries() async {
+    if (!hiveReady) return const <StoreKvEntryDto>[];
+    final encName = EncryptedHive.encryptedBoxName(_boxName);
+    if (!await _hive.boxExists(encName) && !await _hive.boxExists(_boxName)) {
+      return const <StoreKvEntryDto>[];
+    }
+    final box = await _box();
+    final entries = <StoreKvEntryDto>[];
+    for (final raw in box.values) {
+      final record = ReaderBookmark.fromMap(raw);
+      if (record == null) continue;
+      final key =
+          '${record.bookId}\x00${record.chapterId}\x00${record.sourceOffset.toString().padLeft(10, '0')}';
+      final payload = utf8.encode(
+        jsonEncode({
+          'book_id': record.bookId,
+          'chapter_id': record.chapterId,
+          'title': record.title,
+          'text': record.text,
+          'source_offset': record.sourceOffset,
+          'created_at': record.createdAt,
+        }),
+      );
+      entries.add(
+        StoreKvEntryDto(key: key, value: Uint8List.fromList(payload)),
+      );
+    }
+    return entries;
+  }
+
+  static ReaderBookmark _fromDto(BookmarkRecordDto dto) => ReaderBookmark(
+    bookId: dto.bookId,
+    chapterId: dto.chapterId,
+    title: dto.title,
+    text: dto.text,
+    sourceOffset: dto.sourceOffset,
+    createdAt: dto.createdAt,
+  );
 
   Future<void> warmUp() async {
+    if (await _ensureNative()) return;
     if (!hiveReady) return;
     try {
       await _box();
@@ -137,27 +193,37 @@ class ReaderBookmarkStore {
     return operation;
   }
 
-  Future<List<ReaderBookmark>> loadBook(String bookId) => _serialize((
-    box,
-  ) async {
-    final records = <ReaderBookmark>[];
-    for (final raw in box.values) {
-      final record = ReaderBookmark.fromMap(raw);
-      if (record == null) {
-        // Preserve corrupt data for recovery; do not present it as an empty box.
-        throw const FormatException('书签记录无法读取');
-      }
-      if (record.bookId == bookId) records.add(record);
+  Future<List<ReaderBookmark>> loadBook(String bookId) async {
+    if (await _ensureNative()) {
+      final rows = await rust.bookmarkLoadBookNative(bookId: bookId);
+      return List<ReaderBookmark>.unmodifiable(rows.map(_fromDto));
     }
-    records.sort((a, b) {
-      final order = b.createdAt.compareTo(a.createdAt);
-      return order == 0 ? a.key.compareTo(b.key) : order;
+    return _serialize((box) async {
+      final records = <ReaderBookmark>[];
+      for (final raw in box.values) {
+        final record = ReaderBookmark.fromMap(raw);
+        if (record == null) {
+          // Preserve corrupt data for recovery; do not present it as an empty box.
+          throw const FormatException('书签记录无法读取');
+        }
+        if (record.bookId == bookId) records.add(record);
+      }
+      records.sort((a, b) {
+        final order = b.createdAt.compareTo(a.createdAt);
+        return order == 0 ? a.key.compareTo(b.key) : order;
+      });
+      return List.unmodifiable(records);
     });
-    return List.unmodifiable(records);
-  });
+  }
 
-  Future<List<ReaderBookmark>> loadAll({bool failWhenUnavailable = true}) {
-    if (!failWhenUnavailable && !hiveReady) return Future.value(const []);
+  Future<List<ReaderBookmark>> loadAll({
+    bool failWhenUnavailable = true,
+  }) async {
+    if (await _ensureNative()) {
+      final rows = await rust.bookmarkLoadAllNative();
+      return List<ReaderBookmark>.unmodifiable(rows.map(_fromDto));
+    }
+    if (!failWhenUnavailable && !hiveReady) return const [];
     return _serialize((box) async {
       final records = <ReaderBookmark>[];
       for (final raw in box.values) {
@@ -175,20 +241,52 @@ class ReaderBookmarkStore {
     });
   }
 
-  Future<void> add(ReaderBookmark record) => _serialize((box) async {
+  Future<void> add(ReaderBookmark record) async {
     if (ReaderBookmark.fromMap(record.toMap()) == null) {
       throw const FormatException('书签位置无效');
     }
-    if (!box.containsKey(record.key) && box.length >= maxEntries) {
-      throw StateError('书签已达 $maxEntries 条上限，请先删除不需要的书签');
+    if (await _ensureNative()) {
+      await rust.bookmarkSaveNative(
+        record: BookmarkRecordDto(
+          bookId: record.bookId,
+          chapterId: record.chapterId,
+          title: record.title,
+          text: record.text,
+          sourceOffset: record.sourceOffset,
+          createdAt: record.createdAt,
+        ),
+      );
+      changes.value++;
+      return;
     }
-    await box.put(record.key, record.toMap());
-    changes.value++;
-  });
+    return _serialize((box) async {
+      if (!box.containsKey(record.key) && box.length >= maxEntries) {
+        throw StateError('书签已达 $maxEntries 条上限，请先删除不需要的书签');
+      }
+      await box.put(record.key, record.toMap());
+      changes.value++;
+    });
+  }
 
-  Future<void> remove(String key) => _serialize((box) async {
-    if (!box.containsKey(key)) return;
-    await box.delete(key);
-    changes.value++;
-  });
+  Future<void> remove(String key) async {
+    if (await _ensureNative()) {
+      try {
+        final decoded = jsonDecode(key);
+        if (decoded is List && decoded.length == 3) {
+          final deleted = await rust.bookmarkDeleteNative(
+            bookId: decoded[0] as String,
+            chapterId: decoded[1] as String,
+            sourceOffset: decoded[2] as int,
+          );
+          if (deleted) changes.value++;
+        }
+      } catch (_) {}
+      return;
+    }
+    return _serialize((box) async {
+      if (!box.containsKey(key)) return;
+      await box.delete(key);
+      changes.value++;
+    });
+  }
 }

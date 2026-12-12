@@ -10,6 +10,7 @@ import 'dart:ffi' as ffi;
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 import 'reader.dart';
+import 'storage_audio_dto.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustLibApiImplPlatform({
@@ -20,10 +21,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
+  RustStreamSink<AudioTransferProgressDto>
+  dco_decode_StreamSink_audio_transfer_progress_dto_Sse(dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
   AiSnapshotDto dco_decode_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  AudioTransferParamsDto dco_decode_audio_transfer_params_dto(dynamic raw);
+
+  @protected
+  AudioTransferProgressDto dco_decode_audio_transfer_progress_dto(dynamic raw);
+
+  @protected
+  AudioTransferResultDto dco_decode_audio_transfer_result_dto(dynamic raw);
 
   @protected
   BlockDialogueRangesDto dco_decode_block_dialogue_ranges_dto(dynamic raw);
@@ -32,10 +49,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockReplacementDto dco_decode_block_replacement_dto(dynamic raw);
 
   @protected
+  BookmarkRecordDto dco_decode_bookmark_record_dto(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
   AiSnapshotDto dco_decode_box_autoadd_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  AudioTransferParamsDto dco_decode_box_autoadd_audio_transfer_params_dto(
+    dynamic raw,
+  );
+
+  @protected
+  AudioTransferResultDto dco_decode_box_autoadd_audio_transfer_result_dto(
+    dynamic raw,
+  );
+
+  @protected
+  BookmarkRecordDto dco_decode_box_autoadd_bookmark_record_dto(dynamic raw);
 
   @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
@@ -44,13 +77,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
   ImportedBookDto dco_decode_box_autoadd_imported_book_dto(dynamic raw);
 
   @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
+  UnderlineRecordDto dco_decode_box_autoadd_underline_record_dto(dynamic raw);
+
+  @protected
   BridgeResponse dco_decode_bridge_response(dynamic raw);
+
+  @protected
+  ChapterCacheStatsDto dco_decode_chapter_cache_stats_dto(dynamic raw);
 
   @protected
   DialogueRangeDto dco_decode_dialogue_range_dto(dynamic raw);
@@ -82,6 +124,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockReplacementDto> dco_decode_list_block_replacement_dto(dynamic raw);
 
   @protected
+  List<BookmarkRecordDto> dco_decode_list_bookmark_record_dto(dynamic raw);
+
+  @protected
   List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw);
 
   @protected
@@ -111,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StoreKvEntryDto> dco_decode_list_store_kv_entry_dto(dynamic raw);
+
+  @protected
   List<SubtitleAnchorInput> dco_decode_list_subtitle_anchor_input(dynamic raw);
 
   @protected
@@ -128,10 +176,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UnderlineRecordDto> dco_decode_list_underline_record_dto(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
   AiSnapshotDto? dco_decode_opt_box_autoadd_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  AudioTransferResultDto? dco_decode_opt_box_autoadd_audio_transfer_result_dto(
+    dynamic raw,
+  );
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
@@ -140,10 +196,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
   ImportedBookDto? dco_decode_opt_box_autoadd_imported_book_dto(dynamic raw);
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
   ParsedBlkSpan dco_decode_parsed_blk_span(dynamic raw);
@@ -162,6 +224,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RuleValidationOutcome dco_decode_rule_validation_outcome(dynamic raw);
+
+  @protected
+  StoreKvEntryDto dco_decode_store_kv_entry_dto(dynamic raw);
 
   @protected
   SubtitleAnchorInput dco_decode_subtitle_anchor_input(dynamic raw);
@@ -194,13 +259,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_8(dynamic raw);
 
   @protected
+  UnderlineRecordDto dco_decode_underline_record_dto(dynamic raw);
+
+  @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<AudioTransferProgressDto>
+  sse_decode_StreamSink_audio_transfer_progress_dto_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
   AiSnapshotDto sse_decode_ai_snapshot_dto(SseDeserializer deserializer);
+
+  @protected
+  AudioTransferParamsDto sse_decode_audio_transfer_params_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AudioTransferProgressDto sse_decode_audio_transfer_progress_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AudioTransferResultDto sse_decode_audio_transfer_result_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BlockDialogueRangesDto sse_decode_block_dialogue_ranges_dto(
@@ -213,10 +305,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BookmarkRecordDto sse_decode_bookmark_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
   AiSnapshotDto sse_decode_box_autoadd_ai_snapshot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AudioTransferParamsDto sse_decode_box_autoadd_audio_transfer_params_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AudioTransferResultDto sse_decode_box_autoadd_audio_transfer_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BookmarkRecordDto sse_decode_box_autoadd_bookmark_record_dto(
     SseDeserializer deserializer,
   );
 
@@ -227,6 +339,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   ImportedBookDto sse_decode_box_autoadd_imported_book_dto(
     SseDeserializer deserializer,
   );
@@ -235,7 +350,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
+  UnderlineRecordDto sse_decode_box_autoadd_underline_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeResponse sse_decode_bridge_response(SseDeserializer deserializer);
+
+  @protected
+  ChapterCacheStatsDto sse_decode_chapter_cache_stats_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DialogueRangeDto sse_decode_dialogue_range_dto(SseDeserializer deserializer);
@@ -267,6 +392,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BlockReplacementDto> sse_decode_list_block_replacement_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BookmarkRecordDto> sse_decode_list_bookmark_record_dto(
     SseDeserializer deserializer,
   );
 
@@ -310,6 +440,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StoreKvEntryDto> sse_decode_list_store_kv_entry_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SubtitleAnchorInput> sse_decode_list_subtitle_anchor_input(
     SseDeserializer deserializer,
   );
@@ -333,10 +468,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UnderlineRecordDto> sse_decode_list_underline_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
   AiSnapshotDto? sse_decode_opt_box_autoadd_ai_snapshot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AudioTransferResultDto? sse_decode_opt_box_autoadd_audio_transfer_result_dto(
     SseDeserializer deserializer,
   );
 
@@ -347,12 +492,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   ImportedBookDto? sse_decode_opt_box_autoadd_imported_book_dto(
     SseDeserializer deserializer,
   );
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
   ParsedBlkSpan sse_decode_parsed_blk_span(SseDeserializer deserializer);
@@ -379,6 +530,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RuleValidationOutcome sse_decode_rule_validation_outcome(
     SseDeserializer deserializer,
   );
+
+  @protected
+  StoreKvEntryDto sse_decode_store_kv_entry_dto(SseDeserializer deserializer);
 
   @protected
   SubtitleAnchorInput sse_decode_subtitle_anchor_input(
@@ -419,13 +573,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
+  UnderlineRecordDto sse_decode_underline_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_audio_transfer_progress_dto_Sse(
+    RustStreamSink<AudioTransferProgressDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
   void sse_encode_ai_snapshot_dto(AiSnapshotDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_audio_transfer_params_dto(
+    AudioTransferParamsDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_audio_transfer_progress_dto(
+    AudioTransferProgressDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_audio_transfer_result_dto(
+    AudioTransferResultDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_block_dialogue_ranges_dto(
@@ -440,6 +629,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bookmark_record_dto(
+    BookmarkRecordDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -449,10 +644,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_audio_transfer_params_dto(
+    AudioTransferParamsDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_audio_transfer_result_dto(
+    AudioTransferResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bookmark_record_dto(
+    BookmarkRecordDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_imported_book_dto(
@@ -464,8 +683,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_underline_record_dto(
+    UnderlineRecordDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_response(
     BridgeResponse self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_chapter_cache_stats_dto(
+    ChapterCacheStatsDto self,
     SseSerializer serializer,
   );
 
@@ -508,6 +739,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_block_replacement_dto(
     List<BlockReplacementDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bookmark_record_dto(
+    List<BookmarkRecordDto> self,
     SseSerializer serializer,
   );
 
@@ -563,6 +800,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_store_kv_entry_dto(
+    List<StoreKvEntryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_subtitle_anchor_input(
     List<SubtitleAnchorInput> self,
     SseSerializer serializer,
@@ -593,11 +836,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_underline_record_dto(
+    List<UnderlineRecordDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_ai_snapshot_dto(
     AiSnapshotDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_audio_transfer_result_dto(
+    AudioTransferResultDto? self,
     SseSerializer serializer,
   );
 
@@ -608,6 +863,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_imported_book_dto(
     ImportedBookDto? self,
     SseSerializer serializer,
@@ -615,6 +876,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_parsed_blk_span(ParsedBlkSpan self, SseSerializer serializer);
@@ -643,6 +910,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_rule_validation_outcome(
     RuleValidationOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_store_kv_entry_dto(
+    StoreKvEntryDto self,
     SseSerializer serializer,
   );
 
@@ -690,6 +963,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_underline_record_dto(
+    UnderlineRecordDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);

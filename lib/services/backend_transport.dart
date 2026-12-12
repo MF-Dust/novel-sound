@@ -8,6 +8,7 @@ import '../src/rust/frb_generated.dart';
 import '../src/rust/reader.dart' as rust_reader;
 import 'app_log.dart';
 import 'rust_bootstrap.dart';
+import 'rust_storage_bridge.dart';
 import 'secure_key_provider.dart';
 
 /// One backend response.
@@ -354,6 +355,8 @@ class RustBackendTransport implements BackendTransport {
                 if (result != 'running') {
                   throw StateError('Rust core failed: $result');
                 }
+                await RustStorageBridge.ensureInitialized();
+                checkCurrent();
                 session.baseUrl = await rust.baseUrl();
                 checkCurrent();
                 session.capability = await rust.sessionCapability();

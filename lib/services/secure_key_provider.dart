@@ -36,6 +36,9 @@ class SecureKeyProvider {
   /// Rust device-pool file encryption key (base64 of 32 random bytes).
   static const devicePoolKeyName = 'fqapp_device_pool_key_v1';
 
+  /// Rust redb encrypted store key (base64 of 32 random bytes).
+  static const rustStoreKeyName = 'fqapp_rust_store_key_v1';
+
   /// How long a single secure-storage read/write may take before it is
   /// treated as unavailable. The platform channel normally answers in
   /// milliseconds; without a bound, a wedged Keystore — or, in widget tests,
@@ -117,4 +120,8 @@ class SecureKeyProvider {
   /// Device-pool file key for the P1-2 FRB handoff. Same infrastructure as
   /// the Hive key, separate key material.
   Future<Uint8List?> devicePoolKey() => getOrCreateKey(name: devicePoolKeyName);
+
+  /// Encrypted redb storage key. Same infrastructure as the Hive and
+  /// device-pool keys, separate key material.
+  Future<Uint8List?> rustStoreKey() => getOrCreateKey(name: rustStoreKeyName);
 }

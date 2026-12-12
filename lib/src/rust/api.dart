@@ -6,8 +6,9 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'reader.dart';
+import 'storage_audio_dto.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `init_core`, `new`, `race_dispatch`, `release_inflight`, `take_pre_cancelled`, `timeout_response`
+// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `get_storage`, `init_core`, `new`, `parse_table_id`, `race_dispatch`, `release_inflight`, `take_pre_cancelled`, `timeout_response`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `RaceOutcome`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `drop`, `fmt`, `fmt`
 
@@ -171,6 +172,167 @@ Future<ParsedChapter> fetchAndParseChapterNative({
   itemId: itemId,
   baseUrl: baseUrl,
   timeoutMs: timeoutMs,
+);
+
+/// Initializes the unified encrypted `redb` store. Idempotent once opened.
+Future<bool> initEncryptedStoreNative({
+  required String dbPath,
+  required List<int> key,
+  required bool allowQuarantine,
+}) => RustLib.instance.api.crateApiInitEncryptedStoreNative(
+  dbPath: dbPath,
+  key: key,
+  allowQuarantine: allowQuarantine,
+);
+
+Future<bool> storeIsMigratedNative({required String storeName}) =>
+    RustLib.instance.api.crateApiStoreIsMigratedNative(storeName: storeName);
+
+Future<int> storeCommitMigrationNative({
+  required String storeName,
+  required String table,
+  required List<StoreKvEntryDto> entries,
+}) => RustLib.instance.api.crateApiStoreCommitMigrationNative(
+  storeName: storeName,
+  table: table,
+  entries: entries,
+);
+
+Future<Uint8List?> storeKvGetNative({
+  required String table,
+  required String key,
+}) => RustLib.instance.api.crateApiStoreKvGetNative(table: table, key: key);
+
+Future<void> storeKvPutNative({
+  required String table,
+  required String key,
+  required List<int> value,
+}) => RustLib.instance.api.crateApiStoreKvPutNative(
+  table: table,
+  key: key,
+  value: value,
+);
+
+Future<bool> storeKvDeleteNative({
+  required String table,
+  required String key,
+}) => RustLib.instance.api.crateApiStoreKvDeleteNative(table: table, key: key);
+
+Future<List<StoreKvEntryDto>> storeKvListPrefixNative({
+  required String table,
+  required String prefix,
+}) => RustLib.instance.api.crateApiStoreKvListPrefixNative(
+  table: table,
+  prefix: prefix,
+);
+
+Future<List<UnderlineRecordDto>> underlineLoadChapterNative({
+  required String bookId,
+  required String chapterId,
+}) => RustLib.instance.api.crateApiUnderlineLoadChapterNative(
+  bookId: bookId,
+  chapterId: chapterId,
+);
+
+Future<List<UnderlineRecordDto>> underlineLoadBookNative({
+  required String bookId,
+}) => RustLib.instance.api.crateApiUnderlineLoadBookNative(bookId: bookId);
+
+Future<List<UnderlineRecordDto>> underlineLoadAllNative() =>
+    RustLib.instance.api.crateApiUnderlineLoadAllNative();
+
+Future<void> underlineSaveNative({required UnderlineRecordDto record}) =>
+    RustLib.instance.api.crateApiUnderlineSaveNative(record: record);
+
+Future<bool> underlineDeleteNative({required String storageKey}) =>
+    RustLib.instance.api.crateApiUnderlineDeleteNative(storageKey: storageKey);
+
+Future<int> underlineClearBookNative({required String bookId}) =>
+    RustLib.instance.api.crateApiUnderlineClearBookNative(bookId: bookId);
+
+Future<List<BookmarkRecordDto>> bookmarkLoadBookNative({
+  required String bookId,
+}) => RustLib.instance.api.crateApiBookmarkLoadBookNative(bookId: bookId);
+
+Future<List<BookmarkRecordDto>> bookmarkLoadAllNative() =>
+    RustLib.instance.api.crateApiBookmarkLoadAllNative();
+
+Future<void> bookmarkSaveNative({required BookmarkRecordDto record}) =>
+    RustLib.instance.api.crateApiBookmarkSaveNative(record: record);
+
+Future<bool> bookmarkDeleteNative({
+  required String bookId,
+  required String chapterId,
+  required PlatformInt64 sourceOffset,
+}) => RustLib.instance.api.crateApiBookmarkDeleteNative(
+  bookId: bookId,
+  chapterId: chapterId,
+  sourceOffset: sourceOffset,
+);
+
+Future<String?> chapterCacheReadNative({
+  required String bookId,
+  required String chapterId,
+  required PlatformInt64 nowUs,
+}) => RustLib.instance.api.crateApiChapterCacheReadNative(
+  bookId: bookId,
+  chapterId: chapterId,
+  nowUs: nowUs,
+);
+
+Future<void> chapterCacheWriteNative({
+  required String bookId,
+  required String chapterId,
+  required String title,
+  required String text,
+  required bool pinned,
+  required int maxEntries,
+  required BigInt maxBytes,
+  required PlatformInt64 nowUs,
+}) => RustLib.instance.api.crateApiChapterCacheWriteNative(
+  bookId: bookId,
+  chapterId: chapterId,
+  title: title,
+  text: text,
+  pinned: pinned,
+  maxEntries: maxEntries,
+  maxBytes: maxBytes,
+  nowUs: nowUs,
+);
+
+Future<List<String>> chapterCacheIdsNative({required String bookId}) =>
+    RustLib.instance.api.crateApiChapterCacheIdsNative(bookId: bookId);
+
+Future<void> chapterCacheSaveBookNative({
+  required String bookId,
+  required String catalogJson,
+}) => RustLib.instance.api.crateApiChapterCacheSaveBookNative(
+  bookId: bookId,
+  catalogJson: catalogJson,
+);
+
+Future<String?> chapterCacheLoadBookNative({required String bookId}) =>
+    RustLib.instance.api.crateApiChapterCacheLoadBookNative(bookId: bookId);
+
+Future<int> chapterCacheDeleteBookNative({required String bookId}) =>
+    RustLib.instance.api.crateApiChapterCacheDeleteBookNative(bookId: bookId);
+
+Future<ChapterCacheStatsDto> chapterCacheStatsNative({String? bookId}) =>
+    RustLib.instance.api.crateApiChapterCacheStatsNative(bookId: bookId);
+
+Future<int> chapterCacheClearNative({required bool includePinned}) => RustLib
+    .instance
+    .api
+    .crateApiChapterCacheClearNative(includePinned: includePinned);
+
+/// Streams a resumable audio download in Rust, bridging `cancel(request_id)` and
+/// sending throttled progress snapshots over FRB `StreamSink`.
+Stream<AudioTransferProgressDto> audioTransferDownloadNative({
+  required String requestId,
+  required AudioTransferParamsDto params,
+}) => RustLib.instance.api.crateApiAudioTransferDownloadNative(
+  requestId: requestId,
+  params: params,
 );
 
 /// Idempotent initialization. A second call while running returns `"running"`.

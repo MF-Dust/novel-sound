@@ -36,6 +36,10 @@ pub use crate::reader::{
     ReplacementRuleInput, RuleValidationOutcome, SubtitleAnchorInput, SubtitleCue,
     TextOffsetEditDto, TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
 };
+pub use crate::storage_audio_dto::{
+    AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
+    ChapterCacheStatsDto, StoreKvEntryDto, UnderlineRecordDto,
+};
 
 #[derive(Debug, Clone)]
 pub struct BridgeResponse {
@@ -53,6 +57,10 @@ struct Core {
 }
 
 static CORE: LazyLock<RwLock<Option<Arc<Core>>>> = LazyLock::new(|| RwLock::new(None));
+static STORAGE: LazyLock<RwLock<Option<Arc<fqapi_storage::EncryptedStore>>>> =
+    LazyLock::new(|| RwLock::new(None));
+static STORAGE_LOCK: LazyLock<tokio::sync::Mutex<()>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(()));
 /// Serializes the whole initialization and shutdown state machine. Concurrent
 /// `init` callers therefore share one startup and all observe `"running"`
 /// instead of racing for the listening port.
@@ -343,6 +351,402 @@ pub async fn fetch_and_parse_chapter_native(
         RaceOutcome::Cancelled => Err("cancelled".to_string()),
         RaceOutcome::TimedOut => Err("timeout".to_string()),
         RaceOutcome::Done(result) => result.map(Into::into),
+    }
+}
+
+async fn get_storage() -> Result<Arc<fqapi_storage::EncryptedStore>, String> {
+    let guard = STORAGE.read().await;
+    guard
+        .as_ref()
+        .cloned()
+        .ok_or_else(|| "encrypted storage not initialized".to_string())
+}
+
+fn parse_table_id(name: &str) -> Result<fqapi_storage::TableId, String> {
+    fqapi_storage::TableId::from_name(name).ok_or_else(|| format!("unknown storage table: {name}"))
+}
+
+/// Initializes the unified encrypted `redb` store. Idempotent once opened.
+pub async fn init_encrypted_store_native(
+    db_path: String,
+    key: Vec<u8>,
+    allow_quarantine: bool,
+) -> Result<bool, String> {
+    let _guard = STORAGE_LOCK.lock().await;
+    {
+        let existing = STORAGE.read().await;
+        if existing.is_some() {
+            return Ok(true);
+        }
+    }
+    let store = tokio::task::spawn_blocking(move || {
+        fqapi_storage::EncryptedStore::open(std::path::Path::new(&db_path), &key, allow_quarantine)
+    })
+    .await
+    .map_err(|e| format!("init_encrypted_store task failed: {e}"))??;
+    let mut guard = STORAGE.write().await;
+    *guard = Some(Arc::new(store));
+    Ok(true)
+}
+
+pub async fn store_is_migrated_native(store_name: String) -> Result<bool, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.is_migrated(&store_name))
+        .await
+        .map_err(|e| format!("store_is_migrated task failed: {e}"))?
+}
+
+pub async fn store_commit_migration_native(
+    store_name: String,
+    table: String,
+    entries: Vec<StoreKvEntryDto>,
+) -> Result<u32, String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || {
+        let pairs: Vec<(String, Vec<u8>)> = entries.into_iter().map(|e| (e.key, e.value)).collect();
+        store.commit_migration_batch(&store_name, table_id, &pairs)
+    })
+    .await
+    .map_err(|e| format!("store_commit_migration task failed: {e}"))?
+}
+
+pub async fn store_kv_get_native(table: String, key: String) -> Result<Option<Vec<u8>>, String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || store.get(table_id, &key))
+        .await
+        .map_err(|e| format!("store_kv_get task failed: {e}"))?
+}
+
+pub async fn store_kv_put_native(table: String, key: String, value: Vec<u8>) -> Result<(), String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || store.put(table_id, &key, &value))
+        .await
+        .map_err(|e| format!("store_kv_put task failed: {e}"))?
+}
+
+pub async fn store_kv_delete_native(table: String, key: String) -> Result<bool, String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || store.delete(table_id, &key))
+        .await
+        .map_err(|e| format!("store_kv_delete task failed: {e}"))?
+}
+
+pub async fn store_kv_list_prefix_native(
+    table: String,
+    prefix: String,
+) -> Result<Vec<StoreKvEntryDto>, String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || {
+        store.list_prefix(table_id, &prefix).map(|rows| {
+            rows.into_iter()
+                .map(|(key, value)| StoreKvEntryDto { key, value })
+                .collect()
+        })
+    })
+    .await
+    .map_err(|e| format!("store_kv_list_prefix task failed: {e}"))?
+}
+
+pub async fn underline_load_chapter_native(
+    book_id: String,
+    chapter_id: String,
+) -> Result<Vec<UnderlineRecordDto>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store
+            .underline_load_chapter(&book_id, &chapter_id)
+            .map(|items| items.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("underline_load_chapter task failed: {e}"))?
+}
+
+pub async fn underline_load_book_native(
+    book_id: String,
+) -> Result<Vec<UnderlineRecordDto>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store
+            .underline_load_book(&book_id)
+            .map(|items| items.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("underline_load_book task failed: {e}"))?
+}
+
+pub async fn underline_load_all_native() -> Result<Vec<UnderlineRecordDto>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store
+            .underline_load_all()
+            .map(|items| items.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("underline_load_all task failed: {e}"))?
+}
+
+pub async fn underline_save_native(record: UnderlineRecordDto) -> Result<(), String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        let rec: fqapi_storage::UnderlineRecord = record.into();
+        store.underline_save(&rec)
+    })
+    .await
+    .map_err(|e| format!("underline_save task failed: {e}"))?
+}
+
+pub async fn underline_delete_native(storage_key: String) -> Result<bool, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.underline_delete_by_key(&storage_key))
+        .await
+        .map_err(|e| format!("underline_delete task failed: {e}"))?
+}
+
+pub async fn underline_clear_book_native(book_id: String) -> Result<u32, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        let prefix = format!("{book_id}\0");
+        store.delete_prefix(fqapi_storage::TableId::ReaderUnderlines, &prefix)
+    })
+    .await
+    .map_err(|e| format!("underline_clear_book task failed: {e}"))?
+}
+
+pub async fn bookmark_load_book_native(book_id: String) -> Result<Vec<BookmarkRecordDto>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store
+            .bookmark_load_book(&book_id)
+            .map(|items| items.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("bookmark_load_book task failed: {e}"))?
+}
+
+pub async fn bookmark_load_all_native() -> Result<Vec<BookmarkRecordDto>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store
+            .bookmark_load_all()
+            .map(|items| items.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("bookmark_load_all task failed: {e}"))?
+}
+
+pub async fn bookmark_save_native(record: BookmarkRecordDto) -> Result<(), String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        let rec: fqapi_storage::BookmarkRecord = record.into();
+        store.bookmark_save(&rec)
+    })
+    .await
+    .map_err(|e| format!("bookmark_save task failed: {e}"))?
+}
+
+pub async fn bookmark_delete_native(
+    book_id: String,
+    chapter_id: String,
+    source_offset: i64,
+) -> Result<bool, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.bookmark_delete(&book_id, &chapter_id, source_offset))
+        .await
+        .map_err(|e| format!("bookmark_delete task failed: {e}"))?
+}
+
+pub async fn chapter_cache_read_native(
+    book_id: String,
+    chapter_id: String,
+    now_us: i64,
+) -> Result<Option<String>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.chapter_cache_read(&book_id, &chapter_id, now_us))
+        .await
+        .map_err(|e| format!("chapter_cache_read task failed: {e}"))?
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn chapter_cache_write_native(
+    book_id: String,
+    chapter_id: String,
+    title: String,
+    text: String,
+    pinned: bool,
+    max_entries: u32,
+    max_bytes: u64,
+    now_us: i64,
+) -> Result<(), String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store.chapter_cache_write_with_limits(
+            &book_id,
+            &chapter_id,
+            &title,
+            &text,
+            pinned,
+            max_entries as usize,
+            max_bytes,
+            now_us,
+        )
+    })
+    .await
+    .map_err(|e| format!("chapter_cache_write task failed: {e}"))?
+}
+
+pub async fn chapter_cache_ids_native(book_id: String) -> Result<Vec<String>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.chapter_cache_ids(&book_id))
+        .await
+        .map_err(|e| format!("chapter_cache_ids task failed: {e}"))?
+}
+
+pub async fn chapter_cache_save_book_native(
+    book_id: String,
+    catalog_json: String,
+) -> Result<(), String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.chapter_cache_save_book(&book_id, &catalog_json))
+        .await
+        .map_err(|e| format!("chapter_cache_save_book task failed: {e}"))?
+}
+
+pub async fn chapter_cache_load_book_native(book_id: String) -> Result<Option<String>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.chapter_cache_load_book(&book_id))
+        .await
+        .map_err(|e| format!("chapter_cache_load_book task failed: {e}"))?
+}
+
+pub async fn chapter_cache_delete_book_native(book_id: String) -> Result<u32, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.chapter_cache_delete_book(&book_id))
+        .await
+        .map_err(|e| format!("chapter_cache_delete_book task failed: {e}"))?
+}
+
+pub async fn chapter_cache_stats_native(
+    book_id: Option<String>,
+) -> Result<ChapterCacheStatsDto, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || match book_id.as_deref() {
+        None => store.chapter_cache_stats().map(Into::into),
+        Some(id) => {
+            let prefix = format!("{id}\0");
+            let entries = store.list_prefix(fqapi_storage::TableId::ChapterCacheMeta, &prefix)?;
+            let chapter_count = entries.len() as u64;
+            let mut byte_count = 0u64;
+            for (_, raw) in entries {
+                if let Ok(meta) = serde_json::from_slice::<fqapi_storage::CachedChapterMeta>(&raw) {
+                    byte_count = byte_count.saturating_add(meta.bytes);
+                }
+            }
+            Ok(ChapterCacheStatsDto {
+                chapter_count,
+                byte_count,
+                book_count: u64::from(chapter_count > 0),
+            })
+        }
+    })
+    .await
+    .map_err(|e| format!("chapter_cache_stats task failed: {e}"))?
+}
+
+pub async fn chapter_cache_clear_native(include_pinned: bool) -> Result<u32, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || store.chapter_cache_clear(include_pinned))
+        .await
+        .map_err(|e| format!("chapter_cache_clear task failed: {e}"))?
+}
+
+/// Streams a resumable audio download in Rust, bridging `cancel(request_id)` and
+/// sending throttled progress snapshots over FRB `StreamSink`.
+pub async fn audio_transfer_download_native(
+    request_id: String,
+    params: AudioTransferParamsDto,
+    progress_sink: crate::frb_generated::StreamSink<AudioTransferProgressDto>,
+) -> Result<(), String> {
+    if !request_id.is_empty() && take_pre_cancelled(&request_id) {
+        return Err("cancelled".to_string());
+    }
+
+    let key = fqapi_audio::DownloadKey::audio(&params.item_id, &params.tone_id)
+        .map_err(|e| e.to_string())?;
+    let parsed_url =
+        url::Url::parse(&params.url).map_err(|_| "该章没有可下载的音频地址".to_string())?;
+    let source = fqapi_audio::AudioSource::new(parsed_url, params.container_id, params.key_hex)
+        .with_stream(params.rendition, params.height, params.quality_height);
+    let stored_identity = params
+        .stored_identity_json
+        .as_deref()
+        .and_then(fqapi_audio::DownloadIdentity::from_json);
+    let transfer_params = fqapi_audio::AudioTransferParams::new(key, source, params.offline_dir)
+        .with_stored_identity(stored_identity)
+        .with_timeouts(
+            Duration::from_millis(params.connect_timeout_ms.max(1000)),
+            Duration::from_millis(params.read_timeout_ms.max(1000)),
+        )
+        .with_promote(params.promote);
+
+    let generation = GENERATION.load(Ordering::SeqCst);
+    let token = CancelToken::new();
+    if !request_id.is_empty() {
+        if let Ok(mut m) = INFLIGHT.lock() {
+            m.insert(request_id.clone(), (generation, token.clone()));
+        }
+        if take_pre_cancelled(&request_id) {
+            token.cancel();
+        }
+    }
+    let _inflight = InflightRegistration::new(&request_id, generation);
+
+    let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(token.is_cancelled());
+    let watcher_token = token.clone();
+    let watcher = tokio::spawn(async move {
+        watcher_token.cancelled().await;
+        let _ = cancel_tx.send(true);
+    });
+
+    let done_sink = progress_sink.clone();
+    let result = fqapi_audio::transfer_audio_file(transfer_params, cancel_rx, move |event| {
+        let _ = progress_sink.add(AudioTransferProgressDto {
+            received: event.received,
+            total: event.total,
+            result: None,
+        });
+    })
+    .await;
+
+    watcher.abort();
+    if !request_id.is_empty() {
+        release_inflight(&request_id, generation);
+    }
+
+    match result {
+        Ok(res) => {
+            let dto = AudioTransferResultDto {
+                final_path: res.final_path.to_string_lossy().into_owned(),
+                bytes: res.bytes,
+                strong_etag: res.strong_etag,
+                requested_digest: res.requested_digest,
+                effective_digest: res.effective_digest,
+            };
+            let _ = done_sink.add(AudioTransferProgressDto {
+                received: dto.bytes,
+                total: Some(dto.bytes),
+                result: Some(dto),
+            });
+            Ok(())
+        }
+        Err(fqapi_audio::TransferError::Cancelled) => Err("cancelled".to_string()),
+        Err(fqapi_audio::TransferError::StaleUrl) => Err("stale-url".to_string()),
+        Err(fqapi_audio::TransferError::Timeout) => Err("下载超时".to_string()),
+        Err(err) => Err(err.to_string()),
     }
 }
 

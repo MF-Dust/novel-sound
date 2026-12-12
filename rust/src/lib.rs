@@ -17,6 +17,7 @@ pub mod api;
 mod core_log;
 pub(crate) mod reader;
 mod server;
+pub(crate) mod storage_audio_dto;
 
 mod frb_generated;
 

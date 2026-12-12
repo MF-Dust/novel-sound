@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
+import '../src/rust/storage_audio_dto.dart';
 import 'download_resume_store.dart';
 
 const audioDownloadConnectTimeout = Duration(seconds: 10);
@@ -75,6 +79,7 @@ class DownloadRun {
   RandomAccessFile? sink;
   RandomAccessFile? prefixReader;
   bool ownsFinal = false;
+  String? nativeRequestId;
 
   bool pause() {
     if (stage == DownloadRunStage.committing) return false;
@@ -87,6 +92,7 @@ class DownloadRun {
     discardRequested = true;
     if (stage == DownloadRunStage.transferring) {
       _cancelled ??= 'discarded';
+      closeClient();
     }
   }
 
@@ -98,6 +104,10 @@ class DownloadRun {
     final owned = client;
     client = null;
     owned?.close(force: true);
+    final nativeId = nativeRequestId;
+    if (nativeId != null) {
+      unawaited(rust.cancel(requestId: nativeId).catchError((_) => false));
+    }
   }
 
   Future<void> closeIO() async {
@@ -221,6 +231,20 @@ Future<int> transferDownload({
   // written. In that case there is no identity to verify, but a Range request
   // is still safe as long as the server confirms the returned start offset.
   final canResume = oldLength > 0 && (verified || run.entry == null);
+
+  if (RustLib.instance.initialized &&
+      identical(clientFactory, HttpClient.new)) {
+    return _transferDownloadNative(
+      run: run,
+      journal: journal,
+      source: source,
+      record: record,
+      old: old,
+      connectTimeout: connectTimeout,
+      readTimeout: readTimeout,
+      progress: progress,
+    );
+  }
 
   try {
     while (true) {
@@ -435,6 +459,105 @@ Future<int> transferDownload({
     } catch (error) {
       run.cleanupError = error;
       rethrow;
+    }
+  }
+}
+
+String _unwrapRustTransferError(Object error) {
+  final text = '$error';
+  const prefix = 'AnyhowException(';
+  if (text.startsWith(prefix) && text.endsWith(')')) {
+    return text.substring(prefix.length, text.length - 1);
+  }
+  return text;
+}
+
+Future<int> _transferDownloadNative({
+  required DownloadRun run,
+  required DownloadResumeStore journal,
+  required DownloadSource source,
+  required DownloadRecord record,
+  required DownloadIdentity? old,
+  required Duration connectTimeout,
+  required Duration readTimeout,
+  required void Function(int received, int? total) progress,
+}) async {
+  final files = run.files!;
+  final requestId =
+      'audio-${run.key.itemId}-${run.key.toneId}-${run.generation}-${DateTime.now().microsecondsSinceEpoch}';
+  run.nativeRequestId = requestId;
+  AudioTransferResultDto? finalResult;
+  try {
+    final stream = rust.audioTransferDownloadNative(
+      requestId: requestId,
+      params: AudioTransferParamsDto(
+        itemId: run.key.itemId,
+        toneId: run.key.toneId,
+        url: source.uri.toString(),
+        containerId: source.containerId,
+        keyHex: source.keyHex,
+        rendition: source.rendition,
+        height: source.height,
+        qualityHeight: source.qualityHeight,
+        offlineDir: files.part.parent.path,
+        storedIdentityJson: old == null ? null : jsonEncode(old.toMap()),
+        connectTimeoutMs: BigInt.from(connectTimeout.inMilliseconds),
+        readTimeoutMs: BigInt.from(readTimeout.inMilliseconds),
+        promote: false,
+      ),
+    );
+    await for (final event in stream) {
+      run.check();
+      progress(event.received.toInt(), event.total?.toInt());
+      if (event.result != null) {
+        finalResult = event.result;
+      }
+    }
+    run.check();
+    final done = finalResult;
+    if (done == null) {
+      throw const DownloadTransferFailure('下载未返回完整结果');
+    }
+    final total = done.bytes.toInt();
+    final identity = DownloadIdentity(
+      containerId: source.containerId,
+      keyHex: source.keyHex,
+      rendition: source.rendition,
+      height: source.height,
+      qualityHeight: source.qualityHeight,
+      total: total,
+      requestedDigest: done.requestedDigest,
+      effectiveDigest: done.effectiveDigest,
+      strongETag: done.strongEtag,
+    );
+    final nextEntry = DownloadResumeEntry(
+      run.key,
+      DownloadResumeStage.receiving,
+      identity: identity,
+      record: record,
+    );
+    await journal.write(nextEntry);
+    run.entry = nextEntry;
+    run.check();
+    return total;
+  } on DownloadCancelled {
+    rethrow;
+  } catch (error) {
+    run.check();
+    final message = _unwrapRustTransferError(error);
+    if (message == 'cancelled' || message.contains('cancelled')) {
+      throw DownloadCancelled();
+    }
+    if (message == 'stale-url' || message.contains('stale-url')) {
+      throw const DownloadTransferFailure('stale-url');
+    }
+    if (message == '下载超时' || message.contains('下载超时')) {
+      throw TimeoutException('read');
+    }
+    throw DownloadTransferFailure(message);
+  } finally {
+    if (run.nativeRequestId == requestId) {
+      run.nativeRequestId = null;
     }
   }
 }
