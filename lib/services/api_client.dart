@@ -167,6 +167,63 @@ class ApiClient {
     return _decodeAsync(response);
   }
 
+  /// 登录态评论互动（点赞/发表书评段评/回复/删除）。
+  ///
+  /// 和书架一样走 POST：登录 cookie 只进请求体，不进 URL。返回上游原样
+  /// 透传；业务拒绝（未授权等）由后端以 401/502 抛出，UI 层翻成人话提示。
+  Future<Map<String, dynamic>> fanqieCommentAction({
+    required String cookie,
+    required String action,
+    String? deviceId,
+    String objectId = '',
+    bool? liked,
+    String groupId = '',
+    int groupType = 0,
+    int commentSource = 0,
+    int commentType = 0,
+    int score = 0,
+    String text = '',
+    String bookId = '',
+    String itemId = '',
+    String itemVersion = '',
+    int paraIndex = 0,
+    String replyToCommentId = '',
+    String replyToReplyId = '',
+    String parentReplyId = '',
+    String replyToUserId = '',
+  }) async {
+    final response = await _get(
+      '$_base/api/v1/account/fanqie/comment',
+      method: 'POST',
+      body: Uint8List.fromList(
+        utf8.encode(
+          jsonEncode({
+            'cookie': cookie,
+            'action': action,
+            'device_id': ?deviceId,
+            if (objectId.isNotEmpty) 'object_id': objectId,
+            'liked': ?liked,
+            if (groupId.isNotEmpty) 'group_id': groupId,
+            if (groupType != 0) 'group_type': groupType,
+            if (commentSource != 0) 'comment_source': commentSource,
+            if (commentType != 0) 'comment_type': commentType,
+            if (score != 0) 'score': score,
+            if (text.isNotEmpty) 'text': text,
+            if (bookId.isNotEmpty) 'book_id': bookId,
+            if (itemId.isNotEmpty) 'item_id': itemId,
+            if (itemVersion.isNotEmpty) 'item_version': itemVersion,
+            if (paraIndex != 0) 'para_index': paraIndex,
+            if (replyToCommentId.isNotEmpty) 'reply_to_comment_id': replyToCommentId,
+            if (replyToReplyId.isNotEmpty) 'reply_to_reply_id': replyToReplyId,
+            if (parentReplyId.isNotEmpty) 'parent_reply_id': parentReplyId,
+            if (replyToUserId.isNotEmpty) 'reply_to_user_id': replyToUserId,
+          }),
+        ),
+      ),
+    );
+    return _decodeAsync(response);
+  }
+
   /// 官方字体包列表（阅读设置里的「更多字体」）。
   ///
   /// 返回体原样透传：`data[]` 的每一项带 `readerFontId`/`fontTitle`/

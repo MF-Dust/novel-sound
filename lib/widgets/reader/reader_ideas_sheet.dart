@@ -36,6 +36,11 @@ class ReaderIdeasSheet extends StatefulWidget {
   /// backend exposes counts but no reaction writes (issue #95).
   final Future<CommentReplyPage> Function(String commentId)? replyLoader;
 
+  /// 点赞/发表段评/回复段评的登录态写入回调；null 时保持只读（离线注入）。
+  final Future<bool> Function(String objectId, {required bool liked})? likeHandler;
+  final Future<bool> Function(String text, String commentId)? paragraphReplyHandler;
+  final Future<bool> Function(String text)? publishHandler;
+
   const ReaderIdeasSheet({
     super.key,
     required this.ideas,
@@ -43,6 +48,9 @@ class ReaderIdeasSheet extends StatefulWidget {
     required this.preset,
     this.initialParaIndex,
     this.replyLoader,
+    this.likeHandler,
+    this.paragraphReplyHandler,
+    this.publishHandler,
   });
 
   @override
@@ -204,6 +212,48 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
     );
   }
 
+  Future<void> _askPublish() async {
+    final handler = widget.publishHandler;
+    if (handler == null || _paragraph == null) return;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('发表段评'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 2000,
+            maxLines: 4,
+            decoration: const InputDecoration(hintText: '写下这段的想法'),
+            onSubmitted: (value) => Navigator.pop(context, value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('发表'),
+            ),
+          ],
+        );
+      },
+    );
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    final ok = await handler(text.trim());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? '段评已发表' : '发表失败，请确认已登录番茄账号'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    if (ok) unawaited(_load());
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = (_page?.totalCount ?? 0) > 0
@@ -232,6 +282,21 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
                     ),
                   ),
                 ),
+                if (widget.publishHandler != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: TextButton(
+                        key: const Key('reader-ideas-publish'),
+                        onPressed: () => unawaited(_askPublish()),
+                        child: Text(
+                          '发表段评',
+                          style: TextStyle(color: _textColor, fontSize: 14),
+                        ),
+                      ),
+                    ),
+                  ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
@@ -308,6 +373,8 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
             textColor: _textColor,
             mutedColor: _mutedColor,
             replyLoader: widget.replyLoader,
+            likeHandler: widget.likeHandler,
+            replyHandler: widget.paragraphReplyHandler,
           );
         },
       ),
@@ -357,6 +424,8 @@ class _CommentRow extends StatefulWidget {
   final Color textColor;
   final Color mutedColor;
   final Future<CommentReplyPage> Function(String commentId)? replyLoader;
+  final Future<bool> Function(String objectId, {required bool liked})? likeHandler;
+  final Future<bool> Function(String text, String commentId)? replyHandler;
 
   const _CommentRow({
     super.key,
@@ -364,6 +433,8 @@ class _CommentRow extends StatefulWidget {
     required this.textColor,
     required this.mutedColor,
     this.replyLoader,
+    this.likeHandler,
+    this.replyHandler,
   });
 
   @override
@@ -375,6 +446,64 @@ class _CommentRowState extends State<_CommentRow> {
   bool _loading = false;
   bool _failed = false;
   bool _empty = false;
+  bool _liked = false;
+  bool _liking = false;
+
+  Future<void> _toggleLike() async {
+    final handler = widget.likeHandler;
+    if (handler == null || _liking || comment.id.isEmpty) return;
+    setState(() => _liking = true);
+    final ok = await handler(comment.id, liked: !_liked);
+    if (!mounted) return;
+    setState(() {
+      _liking = false;
+      if (ok) _liked = !_liked;
+    });
+    if (!ok) _toast('点赞失败，请确认已登录番茄账号');
+  }
+
+  Future<void> _askReply() async {
+    final handler = widget.replyHandler;
+    if (handler == null) return;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('回复这条段评'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 2000,
+            maxLines: 4,
+            decoration: const InputDecoration(hintText: '写下你的回复'),
+            onSubmitted: (value) => Navigator.pop(context, value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('发表'),
+            ),
+          ],
+        );
+      },
+    );
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    final ok = await handler(text.trim(), comment.id);
+    if (!mounted) return;
+    _toast(ok ? '回复已发表' : '发表失败，请确认已登录番茄账号');
+    if (ok && _replies != null) setState(() => _replies = null);
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
 
   BookComment get comment => widget.comment;
   Color get textColor => widget.textColor;
@@ -393,6 +522,7 @@ class _CommentRowState extends State<_CommentRow> {
       _loading = false;
       _failed = false;
       _empty = false;
+      _liked = false;
     }
   }
 
@@ -579,24 +709,52 @@ class _CommentRowState extends State<_CommentRow> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    // The backend exposes counts but no reaction writes. Keep
-                    // these as read-only indicators, without fake tap handlers.
-                    Semantics(
-                      label: '${comment.diggCount}人点赞',
-                      excludeSemantics: true,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.heart, size: 20, color: mutedColor),
-                          const SizedBox(width: 5),
-                          Text(
-                            comment.diggCount > 0
-                                ? formatCount(comment.diggCount)
-                                : '点赞',
-                            style: metaStyle,
-                          ),
-                        ],
+                    if (widget.replyHandler != null) ...[
+                      GestureDetector(
+                        key: ValueKey('reader_reply_write_${comment.id}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => unawaited(_askReply()),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.reply, size: 18, color: mutedColor),
+                            const SizedBox(width: 4),
+                            Text('回复', style: metaStyle),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                    ],
+                    GestureDetector(
+                      key: ValueKey('reader_like_${comment.id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: widget.likeHandler == null
+                          ? null
+                          : () => unawaited(_toggleLike()),
+                      child: Semantics(
+                        label: '${comment.diggCount + (_liked ? 1 : 0)}人点赞',
+                        excludeSemantics: true,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.heart,
+                              size: 20,
+                              color: _liked
+                                  ? HomePalette.accent
+                                  : mutedColor,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              (comment.diggCount + (_liked ? 1 : 0)) > 0
+                                  ? formatCount(
+                                      comment.diggCount + (_liked ? 1 : 0),
+                                    )
+                                  : '点赞',
+                              style: metaStyle,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 24),

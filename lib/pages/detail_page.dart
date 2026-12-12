@@ -13,6 +13,7 @@ import '../models/media_item.dart';
 import '../models/media_description.dart';
 import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
+import '../services/fanqie_account_service.dart';
 import '../services/audio_history.dart';
 import '../services/book_open_preferences.dart';
 import '../services/catalogue_order_preferences.dart';
@@ -1805,6 +1806,14 @@ class _DetailPageState extends State<DetailPage> {
       initialComments: _comments,
       replyLoader: _replyLoader(_contentId),
       loader: _commentsLoader(),
+      likeHandler: widget.directoryLoader != null
+          ? null
+          : (id, {required liked}) =>
+                FanqieAccountService.instance.likeComment(id, liked: liked),
+      replyHandlerFor: widget.directoryLoader != null
+          ? null
+          : (commentId) => (text) => FanqieAccountService.instance
+                .addBookReply(_contentId, commentId, text: text),
     );
   }
 

@@ -668,6 +668,157 @@ class FanqieAccountService extends ChangeNotifier {
     return ok;
   }
 
+  /// 评论互动结果：成功与否，外加给用户看的一句话。
+  Future<bool> _commentAct(
+    Future<Map<String, dynamic>> Function(String cookie) send,
+  ) async {
+    if (!available) return false;
+    final cookie = _cookie ?? await _collector.session();
+    if (cookie == null) return false;
+    _cookie = cookie;
+    try {
+      final payload = await send(cookie);
+      _rememberDevice(payload);
+      return true;
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '评论互动失败', error: error, stack: stack);
+      return false;
+    }
+  }
+
+  /// 点赞/取消点赞一条书评或段评（[objectId] 为评论 id）。
+  Future<bool> likeComment(String objectId, {required bool liked}) =>
+      _commentAct(
+        (cookie) => ApiClient.instance.fanqieCommentAction(
+          cookie: cookie,
+          action: 'like_comment',
+          deviceId: _deviceId,
+          objectId: objectId,
+          liked: liked,
+        ),
+      );
+
+  /// 点赞/取消点赞一条回复。
+  Future<bool> likeReply(String objectId, {required bool liked}) =>
+      _commentAct(
+        (cookie) => ApiClient.instance.fanqieCommentAction(
+          cookie: cookie,
+          action: 'like_reply',
+          deviceId: _deviceId,
+          objectId: objectId,
+          liked: liked,
+        ),
+      );
+
+  /// 发表书评（[groupId] 为书籍 id，[score] 0-10）。
+  Future<bool> addBookComment(
+    String bookId, {
+    required String text,
+    int score = 0,
+  }) => _commentAct(
+    (cookie) => ApiClient.instance.fanqieCommentAction(
+      cookie: cookie,
+      action: 'add_comment',
+      deviceId: _deviceId,
+      groupId: bookId,
+      groupType: 1,
+      commentSource: 1,
+      commentType: 2,
+      score: score,
+      text: text,
+      bookId: bookId,
+    ),
+  );
+
+  /// 发表段评（[itemId]/[itemVersion]/[paraIndex] 为段落上下文，缺一不可）。
+  Future<bool> addParagraphComment({
+    required String bookId,
+    required String itemId,
+    required String itemVersion,
+    required int paraIndex,
+    required String text,
+  }) => _commentAct(
+    (cookie) => ApiClient.instance.fanqieCommentAction(
+      cookie: cookie,
+      action: 'add_comment',
+      deviceId: _deviceId,
+      groupId: itemId,
+      groupType: 15,
+      commentSource: 2,
+      commentType: 1,
+      text: text,
+      bookId: bookId,
+      itemId: itemId,
+      itemVersion: itemVersion,
+      paraIndex: paraIndex,
+    ),
+  );
+
+  /// 回复一条书评（[commentId] 为被回复的评论 id）。
+  Future<bool> addBookReply(
+    String bookId,
+    String commentId, {
+    required String text,
+    String replyToReplyId = '',
+    String parentReplyId = '',
+    String replyToUserId = '',
+  }) => _commentAct(
+    (cookie) => ApiClient.instance.fanqieCommentAction(
+      cookie: cookie,
+      action: 'add_reply',
+      deviceId: _deviceId,
+      groupId: bookId,
+      groupType: 1,
+      commentSource: 501,
+      commentType: 2,
+      text: text,
+      bookId: bookId,
+      replyToCommentId: commentId,
+      replyToReplyId: replyToReplyId,
+      parentReplyId: parentReplyId,
+      replyToUserId: replyToUserId,
+    ),
+  );
+
+  /// 回复一条段评。
+  Future<bool> addParagraphReply({
+    required String bookId,
+    required String itemId,
+    required String itemVersion,
+    required int paraIndex,
+    required String commentId,
+    required String text,
+  }) => _commentAct(
+    (cookie) => ApiClient.instance.fanqieCommentAction(
+      cookie: cookie,
+      action: 'add_reply',
+      deviceId: _deviceId,
+      groupId: itemId,
+      groupType: 1,
+      commentSource: 503,
+      commentType: 1,
+      text: text,
+      bookId: bookId,
+      itemId: itemId,
+      itemVersion: itemVersion,
+      paraIndex: paraIndex,
+      replyToCommentId: commentId,
+    ),
+  );
+
+  /// 删除自己发表的评论。
+  Future<bool> deleteComment(String commentId, {int serviceId = 1}) =>
+      _commentAct(
+        (cookie) => ApiClient.instance.fanqieCommentAction(
+          cookie: cookie,
+          action: 'del_comment',
+          deviceId: _deviceId,
+          objectId: commentId,
+          commentSource: serviceId,
+          groupType: 1,
+        ),
+      );
+
   static Iterable<List<T>> _chunks<T>(List<T> values, int size) sync* {
     for (var i = 0; i < values.length; i += size) {
       yield values.sublist(

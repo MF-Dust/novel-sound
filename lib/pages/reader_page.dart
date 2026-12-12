@@ -25,6 +25,7 @@ import '../models/shuqi_book.dart';
 import '../services/backend_transport.dart' show BackendRequest;
 import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
+import '../services/fanqie_account_service.dart';
 import '../services/app_theme.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_request_tracker.dart';

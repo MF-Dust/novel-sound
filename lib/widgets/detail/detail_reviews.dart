@@ -9,7 +9,7 @@ import '../heif_image_provider.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
 
-export 'detail_comment_tile.dart' show DetailCommentTile, ReviewReplyLoader;
+export 'detail_comment_tile.dart' show DetailCommentTile, ReviewReplyLoader, CommentLikeHandler, CommentReplyHandler;
 
 /// Review block: the `书评` section heading with the single 「全部」 entry, then
 /// the newest three reviews, each clamped to four lines.

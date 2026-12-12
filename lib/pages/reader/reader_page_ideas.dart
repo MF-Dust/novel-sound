@@ -127,6 +127,38 @@ extension _ReaderPageIdeas on _ReaderPageState {
               paraIndex: focusParaIndex,
               ideaVersion: ideaSnapshot.itemVersion,
             ),
+            // 登录态互动：未注入缓存（在线）时才接；离线调用方保持只读。
+            likeHandler: widget.chapterCache != null
+                ? null
+                : (id, {required liked}) =>
+                      FanqieAccountService.instance.likeComment(
+                        id,
+                        liked: liked,
+                      ),
+            paragraphReplyHandler: widget.chapterCache != null
+                ? null
+                : (text, commentId) =>
+                      FanqieAccountService.instance.addParagraphReply(
+                        bookId: widget.bookId,
+                        itemId: chapter.itemId,
+                        itemVersion: chapter.version.isNotEmpty
+                            ? chapter.version
+                            : ideaSnapshot.itemVersion,
+                        paraIndex: focusParaIndex ?? 0,
+                        commentId: commentId,
+                        text: text,
+                      ),
+            publishHandler: widget.chapterCache != null
+                ? null
+                : (text) => FanqieAccountService.instance.addParagraphComment(
+                    bookId: widget.bookId,
+                    itemId: chapter.itemId,
+                    itemVersion: chapter.version.isNotEmpty
+                        ? chapter.version
+                        : ideaSnapshot.itemVersion,
+                    paraIndex: focusParaIndex ?? 0,
+                    text: text,
+                  ),
           ),
         ),
       );

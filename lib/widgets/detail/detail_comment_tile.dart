@@ -18,14 +18,25 @@ import 'detail_sections.dart';
 /// .agents/notes/implemented/feature/2026-09-11-discovery-pages.md
 typedef ReviewReplyLoader = Future<CommentReplyPage> Function(String commentId);
 
+/// 点赞回调：返回是否提交成功。null 时点赞只显示计数（离线/测试注入）。
+typedef CommentLikeHandler =
+    Future<bool> Function(String objectId, {required bool liked});
+
+/// 回复发表回调：返回是否提交成功。
+typedef CommentReplyHandler = Future<bool> Function(String text);
+
 class DetailCommentTile extends StatefulWidget {
   final BookComment comment;
   final ReviewReplyLoader? replyLoader;
+  final CommentLikeHandler? likeHandler;
+  final CommentReplyHandler? replyHandler;
 
   const DetailCommentTile({
     super.key,
     required this.comment,
     this.replyLoader,
+    this.likeHandler,
+    this.replyHandler,
   });
 
   @override
@@ -36,6 +47,67 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
   CommentReplyPage? _replies;
   bool _loading = false;
   bool _failed = false;
+  bool _liked = false;
+  bool _liking = false;
+
+  Future<void> _toggleLike() async {
+    final handler = widget.likeHandler;
+    if (handler == null || _liking || widget.comment.id.isEmpty) return;
+    setState(() => _liking = true);
+    final ok = await handler(widget.comment.id, liked: !_liked);
+    if (!mounted) return;
+    setState(() {
+      _liking = false;
+      if (ok) _liked = !_liked;
+    });
+    if (!ok) _toast('点赞失败，请确认已登录番茄账号');
+  }
+
+  Future<void> _askReply() async {
+    final handler = widget.replyHandler;
+    if (handler == null) return;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('回复这条书评'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 2000,
+            maxLines: 4,
+            decoration: const InputDecoration(hintText: '写下你的回复'),
+            onSubmitted: (value) => Navigator.pop(context, value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('发表'),
+            ),
+          ],
+        );
+      },
+    );
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    final ok = await handler(text.trim());
+    if (!mounted) return;
+    _toast(ok ? '回复已发表' : '发表失败，请确认已登录番茄账号');
+    if (ok) {
+      setState(() => _replies = null);
+      await _toggle();
+    }
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
 
   /// Replies load on first tap: a review list is long, and most reviews are
   /// never expanded.
@@ -153,21 +225,47 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
             if (comment.text.isNotEmpty) const SizedBox(height: 8),
             CommentImages(imageUrls: comment.imageUrls),
           ],
-          if (comment.diggCount > 0 || comment.replyCount > 0) ...[
+          if (comment.diggCount > 0 ||
+              comment.replyCount > 0 ||
+              widget.likeHandler != null ||
+              widget.replyHandler != null) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                if (comment.diggCount > 0) ...[
-                  Icon(LucideIcons.thumbs_up, size: 13, color: palette.muted),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${comment.diggCount}',
-                    style: TextStyle(color: palette.muted, fontSize: 11.5),
-                  ),
-                ],
+                _likeButton(palette, comment),
                 if (comment.diggCount > 0 && comment.replyCount > 0)
                   const SizedBox(width: 16),
                 if (comment.replyCount > 0) _replyToggle(palette, comment),
+                if (widget.replyHandler != null) ...[
+                  const SizedBox(width: 16),
+                  HomePressable(
+                    key: ValueKey('detail_reply_write_${comment.id}'),
+                    semanticLabel: '回复这条书评',
+                    onTap: () => unawaited(_askReply()),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.reply,
+                            size: 13,
+                            color: palette.muted,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '回复',
+                            style: TextStyle(
+                              color: palette.muted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],
@@ -185,6 +283,47 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
               page: loaded,
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _likeButton(HomePalette palette, BookComment comment) {
+    final canLike = widget.likeHandler != null && comment.id.isNotEmpty;
+    final count = comment.diggCount + (_liked ? 1 : 0);
+    final color = _liked ? palette.accentText : palette.muted;
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          LucideIcons.thumbs_up,
+          size: 13,
+          color: color,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          count > 0 ? '$count' : '点赞',
+          style: TextStyle(color: color, fontSize: 11.5),
+        ),
+      ],
+    );
+    if (!canLike && comment.diggCount == 0) return const SizedBox.shrink();
+    if (!canLike) return row;
+    return HomePressable(
+      key: ValueKey('detail_like_${comment.id}'),
+      semanticLabel: _liked ? '取消点赞' : '点赞',
+      onTap: () => unawaited(_toggleLike()),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: _liking
+            ? SizedBox.square(
+                dimension: 13,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: palette.muted,
+                ),
+              )
+            : row,
       ),
     );
   }

@@ -18,6 +18,8 @@ Future<void> showDetailReviewsSheet(
   required BookCommentPage initialComments,
   ReviewReplyLoader? replyLoader,
   Future<BookCommentPage> Function(int offset)? loader,
+  CommentLikeHandler? likeHandler,
+  CommentReplyHandler Function(String commentId)? replyHandlerFor,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -40,6 +42,8 @@ Future<void> showDetailReviewsSheet(
     initialComments: initialComments,
     replyLoader: replyLoader,
     loader: loader,
+    likeHandler: likeHandler,
+    replyHandlerFor: replyHandlerFor,
   ),
 );
 
@@ -49,6 +53,8 @@ class DetailReviewsSheet extends StatefulWidget {
   final BookCommentPage initialComments;
   final ReviewReplyLoader? replyLoader;
   final Future<BookCommentPage> Function(int offset)? loader;
+  final CommentLikeHandler? likeHandler;
+  final CommentReplyHandler Function(String commentId)? replyHandlerFor;
 
   const DetailReviewsSheet({
     super.key,
@@ -57,6 +63,8 @@ class DetailReviewsSheet extends StatefulWidget {
     required this.initialComments,
     this.replyLoader,
     this.loader,
+    this.likeHandler,
+    this.replyHandlerFor,
   });
 
   @override
@@ -213,10 +221,13 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                         Divider(height: 1, color: palette.line),
                     itemBuilder: (context, index) {
                       if (index >= _comments.length) return _footer(palette);
+                      final comment = _comments[index];
                       return DetailCommentTile(
-                        key: ValueKey('sheet_review_${_comments[index].id}'),
-                        comment: _comments[index],
+                        key: ValueKey('sheet_review_${comment.id}'),
+                        comment: comment,
                         replyLoader: widget.replyLoader,
+                        likeHandler: widget.likeHandler,
+                        replyHandler: widget.replyHandlerFor?.call(comment.id),
                       );
                     },
                   ),
