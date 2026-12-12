@@ -15,22 +15,27 @@
 //! them; device-bound writes still require the per-launch capability. See
 //! .agents/notes/implemented/bug-fix/2026-10-07-loopback-session.md.
 
+use std::convert::Infallible;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
-use axum::body::Body;
-use axum::extract::State;
-use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
-use axum::response::{IntoResponse, Response};
-use axum::Router;
+use bytes::Bytes;
+use fqapi_endpoints::dispatch::{dispatch, request_body_limit, Request};
+use fqapi_endpoints::endpoints::Server;
+use fqapi_upstream::upstream::budget::HTTP_REQUEST_TIMEOUT;
+use http::{header, HeaderMap, HeaderValue, StatusCode};
+use http_body_util::{BodyExt, Full};
+use hyper::body::Incoming;
+use hyper::rt::{Read, ReadBufCursor, Write};
+use hyper::server::conn::http1;
+use hyper::service::service_fn;
 use rand::RngCore;
 use serde_json::json;
 
-use crate::dispatch::{dispatch, Request};
-use crate::endpoints::Server;
-
 /// Upper bound for any request body the adapter drains. Only the routes that
 /// read a body retain it, under the smaller per-route cap from
-/// [`crate::dispatch::request_body_limit`].
+/// [`fqapi_endpoints::dispatch::request_body_limit`].
 pub const MAX_REQUEST_BODY: usize = 64 * 1024 * 1024;
 
 pub struct LoopbackHandle {
@@ -59,6 +64,59 @@ struct AppState {
     port: u16,
     token: String,
     mode: ListenMode,
+}
+
+struct TokioIo<T>(T);
+
+impl<T: tokio::io::AsyncRead + Unpin> Read for TokioIo<T> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        mut buf: ReadBufCursor<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let n = unsafe {
+            let mut tbuf = tokio::io::ReadBuf::uninit(buf.as_mut());
+            match Pin::new(&mut self.0).poll_read(cx, &mut tbuf) {
+                Poll::Ready(Ok(())) => tbuf.filled().len(),
+                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+                Poll::Pending => return Poll::Pending,
+            }
+        };
+        unsafe {
+            buf.advance(n);
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl<T: tokio::io::AsyncWrite + Unpin> Write for TokioIo<T> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.0.is_write_vectored()
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write_vectored(cx, bufs)
+    }
 }
 
 /// Only a busy port warrants trying the next port.
@@ -126,9 +184,33 @@ pub async fn serve(
         token: token.clone(),
         mode,
     };
-    let app = Router::new().fallback(handler).with_state(state);
     let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, app).await;
+        loop {
+            let stream = tokio::select! {
+                _ = state.server.lifetime.cancelled() => break,
+                accepted = listener.accept() => match accepted {
+                    Ok((stream, _)) => stream,
+                    Err(_) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                        continue;
+                    }
+                }
+            };
+            let conn_state = state.clone();
+            tokio::spawn(async move {
+                let lifetime = conn_state.server.lifetime.clone();
+                let service = service_fn(move |req| handler(conn_state.clone(), req));
+                let conn = http1::Builder::new().serve_connection(TokioIo(stream), service);
+                tokio::pin!(conn);
+                tokio::select! {
+                    _ = conn.as_mut() => {}
+                    _ = lifetime.cancelled() => {
+                        conn.as_mut().graceful_shutdown();
+                        let _ = conn.await;
+                    }
+                }
+            });
+        }
     });
     Ok(LoopbackHandle {
         port: local.port(),
@@ -188,44 +270,52 @@ fn refusal(headers: &HeaderMap, port: u16, mode: ListenMode) -> Option<&'static 
     None
 }
 
-fn refuse(status: StatusCode, message: &str) -> Response {
+fn empty_status_response(status: StatusCode) -> http::Response<Full<Bytes>> {
+    let mut response = http::Response::new(Full::new(Bytes::new()));
+    *response.status_mut() = status;
+    response
+}
+
+fn refuse(status: StatusCode, message: &str) -> http::Response<Full<Bytes>> {
     let body =
         serde_json::to_vec(&json!({ "success": false, "error": message })).unwrap_or_default();
-    Response::builder()
+    http::Response::builder()
         .status(status)
         .header(
             header::CONTENT_TYPE,
             HeaderValue::from_static("application/json; charset=utf-8"),
         )
-        .body(Body::from(body))
-        .unwrap_or_else(|_| status.into_response())
+        .body(Full::new(Bytes::from(body)))
+        .unwrap_or_else(|_| empty_status_response(status))
 }
 
-async fn handler(State(state): State<AppState>, req: axum::extract::Request) -> Response {
+async fn handler(
+    state: AppState,
+    req: http::Request<Incoming>,
+) -> Result<http::Response<Full<Bytes>>, Infallible> {
     use crate::api::{race_dispatch, RaceOutcome};
-    use futures::StreamExt;
 
     let token = state.server.lifetime.child_token();
     // Body collection, dispatch, retries and file setup share this deadline.
     // The returned stream observes shutdown, not a whole-file time limit.
-    match race_dispatch(
+    let response = match race_dispatch(
         &token,
-        Some(crate::upstream::budget::HTTP_REQUEST_TIMEOUT),
+        Some(HTTP_REQUEST_TIMEOUT),
         handle_request(state, req),
     )
     .await
     {
         RaceOutcome::Cancelled => refuse(StatusCode::from_u16(499).unwrap(), "request cancelled"),
         RaceOutcome::TimedOut => refuse(StatusCode::GATEWAY_TIMEOUT, "request deadline exceeded"),
-        RaceOutcome::Done(response) => {
-            let (parts, body) = response.into_parts();
-            let stream = body.into_data_stream().take_until(token.cancelled_owned());
-            Response::from_parts(parts, Body::from_stream(stream))
-        }
-    }
+        RaceOutcome::Done(response) => response,
+    };
+    Ok(response)
 }
 
-async fn handle_request(state: AppState, req: axum::extract::Request) -> Response {
+async fn handle_request(
+    state: AppState,
+    req: http::Request<Incoming>,
+) -> http::Response<Full<Bytes>> {
     // Refuse before touching the body so a foreign page cannot make us read it.
     if let Some(reason) = refusal(req.headers(), state.port, state.mode) {
         return refuse(StatusCode::FORBIDDEN, reason);
@@ -250,7 +340,7 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
     // Only the account routes read a request body; every other route takes
     // its arguments from the URL, so those bodies are drained in bounded
     // frames without being retained.
-    let body = match crate::dispatch::request_body_limit(&request_path) {
+    let body = match request_body_limit(&request_path) {
         Some(limit) => match read_request_body(req.into_body(), limit).await {
             Ok(body) => body,
             Err(status) => return refuse(status, body_error_message(status)),
@@ -272,7 +362,7 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
     let resp = dispatch(&server, &request).await;
 
     let status = StatusCode::from_u16(resp.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    let mut builder = Response::builder()
+    let mut builder = http::Response::builder()
         .status(status)
         .header(header::REFERRER_POLICY, "no-referrer")
         .header(header::CACHE_CONTROL, "no-store")
@@ -291,8 +381,8 @@ async fn handle_request(state: AppState, req: axum::extract::Request) -> Respons
     }
 
     builder
-        .body(Body::from(resp.body))
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        .body(Full::new(Bytes::from(resp.body)))
+        .unwrap_or_else(|_| empty_status_response(StatusCode::INTERNAL_SERVER_ERROR))
 }
 
 fn body_error_message(status: StatusCode) -> &'static str {
@@ -304,9 +394,7 @@ fn body_error_message(status: StatusCode) -> &'static str {
 }
 
 /// Reads a request body into memory, refusing once it exceeds `limit`.
-async fn read_request_body(mut body: Body, limit: usize) -> Result<Vec<u8>, StatusCode> {
-    use http_body_util::BodyExt;
-
+async fn read_request_body(mut body: Incoming, limit: usize) -> Result<Vec<u8>, StatusCode> {
     let mut out = Vec::new();
     while let Some(frame) = body.frame().await {
         let frame = frame.map_err(|_| StatusCode::BAD_REQUEST)?;
@@ -320,9 +408,7 @@ async fn read_request_body(mut body: Body, limit: usize) -> Result<Vec<u8>, Stat
     Ok(out)
 }
 
-async fn discard_request_body(mut body: Body) -> Result<(), StatusCode> {
-    use http_body_util::BodyExt;
-
+async fn discard_request_body(mut body: Incoming) -> Result<(), StatusCode> {
     let mut consumed = 0usize;
     while let Some(frame) = body.frame().await {
         let frame = frame.map_err(|_| StatusCode::BAD_REQUEST)?;

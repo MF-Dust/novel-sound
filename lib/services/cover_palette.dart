@@ -3,6 +3,22 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
+
+/// Asynchronous Rust-offloaded cover hue extraction with Dart fallback when the
+/// native core is not yet initialized.
+Future<double?> coverPaletteHueFromRgbaAsync(Uint8List rgba, {int stride = 1}) {
+  if (rgba.isEmpty) return Future.value(null);
+  if (RustLib.instance.initialized) {
+    return rust.extractCoverPaletteHueNative(
+      rgba: rgba,
+      stride: stride < 1 ? 1 : stride,
+    );
+  }
+  return Future.value(coverPaletteHueFromRgba(rgba, stride: stride));
+}
+
 /// Cover hue for the official audio capsule, the colour
 /// `PaletteUtils.getColorHByPalette` picks (`com/dragon/read/base/ui/util`).
 ///

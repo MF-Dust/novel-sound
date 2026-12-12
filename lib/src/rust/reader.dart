@@ -120,6 +120,77 @@ class DialogueRangeDto {
           end == other.end;
 }
 
+class ImportedBookDto {
+  final String id;
+  final String title;
+  final String author;
+  final String format;
+  final PlatformInt64 addedAtMs;
+  final String directory;
+  final String? coverFile;
+  final List<ImportedChapterDto> chapters;
+
+  const ImportedBookDto({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.format,
+    required this.addedAtMs,
+    required this.directory,
+    this.coverFile,
+    required this.chapters,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      author.hashCode ^
+      format.hashCode ^
+      addedAtMs.hashCode ^
+      directory.hashCode ^
+      coverFile.hashCode ^
+      chapters.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImportedBookDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          author == other.author &&
+          format == other.format &&
+          addedAtMs == other.addedAtMs &&
+          directory == other.directory &&
+          coverFile == other.coverFile &&
+          chapters == other.chapters;
+}
+
+class ImportedChapterDto {
+  final String itemId;
+  final String title;
+  final String fileName;
+
+  const ImportedChapterDto({
+    required this.itemId,
+    required this.title,
+    required this.fileName,
+  });
+
+  @override
+  int get hashCode => itemId.hashCode ^ title.hashCode ^ fileName.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImportedChapterDto &&
+          runtimeType == other.runtimeType &&
+          itemId == other.itemId &&
+          title == other.title &&
+          fileName == other.fileName;
+}
+
 class ParsedBlkSpan {
   final int elementIndex;
   final int start;
@@ -343,6 +414,55 @@ class RuleValidationOutcome {
           error == other.error;
 }
 
+class SubtitleAnchorInput {
+  final int startPara;
+  final int startParaOff;
+  final int startTimeMs;
+  final bool isTitle;
+
+  const SubtitleAnchorInput({
+    required this.startPara,
+    required this.startParaOff,
+    required this.startTimeMs,
+    required this.isTitle,
+  });
+
+  @override
+  int get hashCode =>
+      startPara.hashCode ^
+      startParaOff.hashCode ^
+      startTimeMs.hashCode ^
+      isTitle.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SubtitleAnchorInput &&
+          runtimeType == other.runtimeType &&
+          startPara == other.startPara &&
+          startParaOff == other.startParaOff &&
+          startTimeMs == other.startTimeMs &&
+          isTitle == other.isTitle;
+}
+
+class SubtitleCue {
+  final int startMs;
+  final String text;
+
+  const SubtitleCue({required this.startMs, required this.text});
+
+  @override
+  int get hashCode => startMs.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SubtitleCue &&
+          runtimeType == other.runtimeType &&
+          startMs == other.startMs &&
+          text == other.text;
+}
+
 class TextOffsetEditDto {
   final int start;
   final int end;
@@ -385,4 +505,40 @@ class TextOffsetStageDto {
       other is TextOffsetStageDto &&
           runtimeType == other.runtimeType &&
           edits == other.edits;
+}
+
+class TxtExportChapterInput {
+  final String title;
+  final String rawText;
+
+  const TxtExportChapterInput({required this.title, required this.rawText});
+
+  @override
+  int get hashCode => title.hashCode ^ rawText.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TxtExportChapterInput &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          rawText == other.rawText;
+}
+
+class TxtExportSummary {
+  final int completed;
+  final int failed;
+
+  const TxtExportSummary({required this.completed, required this.failed});
+
+  @override
+  int get hashCode => completed.hashCode ^ failed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TxtExportSummary &&
+          runtimeType == other.runtimeType &&
+          completed == other.completed &&
+          failed == other.failed;
 }

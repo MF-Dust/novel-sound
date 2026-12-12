@@ -194,7 +194,7 @@ Future<Color?> coverDominantColor(Uint8List bytes) async {
 /// 把一张封面的字节解成官方播放胶囊要用的色相。失败返回 null。
 Future<double?> coverPaletteHue(Uint8List bytes) async {
   final rgba = await _decodeCoverRgba(bytes);
-  return rgba == null ? null : AudioPageTheme.paletteHueFromRgba(rgba);
+  return rgba == null ? null : coverPaletteHueFromRgbaAsync(rgba);
 }
 
 /// 共享的解码路径：缩到长边 64 再读 RGBA。风格与 [dominantFromRgba] 相同，

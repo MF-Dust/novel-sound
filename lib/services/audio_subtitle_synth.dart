@@ -2,6 +2,9 @@ import 'dart:isolate';
 
 import '../models/audio_extra.dart';
 import '../models/audio_time_track.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
+import '../src/rust/reader.dart' as rust_reader;
 
 /// 在没有服务端文稿时，用章节正文 + 已有时轴反推一条**近似**字幕轨。
 ///
@@ -76,19 +79,40 @@ class SubtitleSynthesis {
     anchors: anchors,
   );
 
-  /// [build] 的异步版本：长章节的切句、锚点映射与插值均在后台 isolate 完成，不阻塞 UI。
-  ///
-  /// 输出与 [build] 完全一致；播放链路用它。
+  /// [build] 的异步版本：优先调用 Rust 核心执行切句、锚点映射与插值（零 Isolate 开销），
+  /// 在测试环境未加载原生库时退回后台 isolate。
   static Future<SubtitleTrack> buildAsync({
     required String text,
     required Duration duration,
     AudioTimeTrack? anchors,
-  }) {
+  }) async {
+    if (text.isEmpty || duration <= Duration.zero) {
+      return SubtitleTrack.empty;
+    }
+    if (RustLib.instance.initialized) {
+      final cues = await rust.synthesizeSubtitlesNative(
+        text: text,
+        durationMs: duration.inMilliseconds,
+        anchors: [
+          if (anchors != null)
+            for (final p in anchors.points)
+              rust_reader.SubtitleAnchorInput(
+                startPara: p.startPara,
+                startParaOff: p.startParaOff,
+                startTimeMs: p.startTime,
+                isTitle: p.isTitle,
+              ),
+        ],
+      );
+      if (cues.isEmpty) return SubtitleTrack.empty;
+      return SubtitleTrack([
+        for (final cue in cues)
+          SubtitleCue(startMs: cue.startMs, text: cue.text),
+      ]);
+    }
     if (text.length < isolateThreshold &&
         (anchors == null || anchors.points.length < 512)) {
-      return Future.value(
-        build(text: text, duration: duration, anchors: anchors),
-      );
+      return build(text: text, duration: duration, anchors: anchors);
     }
     return Isolate.run(
       () => build(text: text, duration: duration, anchors: anchors),
@@ -209,10 +233,12 @@ class SubtitleSynthesis {
     return out;
   }
 
-  /// [splitSentences] 的异步版本：长章节放进 [Isolate.run] 切句。
-  ///
-  /// 输出与 [splitSentences] 完全一致；短文本仍走同步路径。
+  /// [splitSentences] 的异步版本：优先在 Rust 核心切句；测试环境退回 Dart isolate。
   static Future<List<String>> splitSentencesAsync(String text) {
+    if (text.isEmpty) return Future.value(const []);
+    if (RustLib.instance.initialized) {
+      return rust.splitSentencesNative(text: text);
+    }
     if (text.length < isolateThreshold) {
       return Future.value(splitSentences(text));
     }

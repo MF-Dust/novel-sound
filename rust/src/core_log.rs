@@ -198,5 +198,6 @@ fn level_token(level: log::Level) -> char {
 /// `YYYY-MM-DDTHH:MM:SS`（UTC）。`T` 分隔让 Dart 的 `DateTime.tryParse` 与
 /// 日志解析正则都能直接吃下（`timeutil` 默认用空格，这里换成 ISO 形态）。
 fn iso_utc_now() -> String {
-    crate::timeutil::format_unix(crate::timeutil::now_secs()).replacen(' ', "T", 1)
+    fqapi_upstream::timeutil::format_unix(fqapi_upstream::timeutil::now_secs())
+        .replacen(' ', "T", 1)
 }

@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' show parseFragment;
-
 import '../models/backend_resource_url.dart';
 import 'chapter_content_blocks.dart';
 
@@ -10,7 +7,7 @@ import 'chapter_content_blocks.dart';
 // every existing `import chapter_text_formatter.dart` keeps resolving them.
 export 'chapter_content_blocks.dart';
 
-const _paragraphTags = {
+final _paragraphTags = const {
   'address',
   'article',
   'aside',
@@ -39,7 +36,7 @@ const _paragraphTags = {
   'tr',
   'ul',
 };
-const _hiddenTags = {
+final _hiddenTags = const {
   'head',
   'script',
   'style',
@@ -47,6 +44,80 @@ const _hiddenTags = {
   'noscript',
   'title',
 };
+final _hiddenSectionPattern = RegExp(
+  r'<(head|script|style|template|noscript|title)\b[^>]*>[\s\S]*?</\1>',
+  caseSensitive: false,
+);
+final _htmlTagPattern = RegExp(r'<[^>]+>');
+final _htmlEntityPattern = RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);');
+
+/// Minimal HTML fallback used only when the Rust core is not initialized
+/// (e.g. HTTP-mocked tests); production chapter parsing runs in Rust.
+ChapterContent parseChapterContent(String source, {String? baseUrl}) {
+  final text = normalizeChapterText(source, baseUrl: baseUrl);
+  return ChapterContent.fromPlainText(text, illustrationsChecked: true);
+}
+
+String _decodeBasicEntities(String input) {
+  if (!input.contains('&')) return input;
+  return input.replaceAllMapped(_htmlEntityPattern, (match) {
+    final token = match.group(1)!;
+    if (token.startsWith('#x') || token.startsWith('#X')) {
+      final code = int.tryParse(token.substring(2), radix: 16);
+      if (code != null && code > 0 && code <= 0x10FFFF) {
+        return String.fromCharCode(code);
+      }
+      return match.group(0)!;
+    }
+    if (token.startsWith('#')) {
+      final code = int.tryParse(token.substring(1));
+      if (code != null && code > 0 && code <= 0x10FFFF) {
+        return String.fromCharCode(code);
+      }
+      return match.group(0)!;
+    }
+    return switch (token) {
+      'nbsp' => ' ',
+      'amp' => '&',
+      'lt' => '<',
+      'gt' => '>',
+      'quot' => '"',
+      'apos' => "'",
+      'mdash' => '—',
+      'ndash' => '–',
+      'hellip' => '…',
+      _ => match.group(0)!,
+    };
+  });
+}
+
+String normalizeChapterText(
+  String source, {
+  String? baseUrl,
+  bool includeImageAlt = false,
+}) {
+  var cleaned = source.replaceAll(_hiddenSectionPattern, ' ');
+  cleaned = cleaned.replaceAllMapped(_htmlTagPattern, (match) {
+    final tagContent = match.group(0)!;
+    final lower = tagContent
+        .substring(1, tagContent.length - 1)
+        .trimLeft()
+        .replaceFirst(RegExp(r'^/'), '')
+        .split(RegExp(r'[\s/>]'))
+        .first
+        .toLowerCase();
+    if (_hiddenTags.contains(lower)) return ' ';
+    if (_paragraphTags.contains(lower) || lower == 'br' || lower == 'hr') {
+      return '\n';
+    }
+    if (lower == 'td' || lower == 'th') return ' ';
+    return '';
+  });
+  return splitChapterParagraphs(
+    _stripContentMarkers(_decodeBasicEntities(cleaned)),
+  ).join('\n');
+}
+
 final _lineBreaks = RegExp(r'\r\n?|[\u0085\u2028\u2029]');
 final _edgeMarkers = RegExp(r'^[\u200B\uFEFF]+|[\u200B\uFEFF]+$');
 final _titleSpaces = RegExp(r'\s+');
@@ -122,43 +193,6 @@ List<ChapterBlkSpan> _blkSpansFromCache(Object? raw) {
         startOffsetInPara: entry['p'] is int ? entry['p'] as int : null,
       ),
     );
-  }
-  return spans;
-}
-
-/// Maps the `<blk>` elements collected from raw markup onto the paragraph that
-/// `flush()` actually emits.
-///
-/// The raw buffer is rewritten before it becomes a block — content markers are
-/// stripped and whitespace trimmed — so the offsets recorded while parsing do
-/// not survive. The element *text* does, so each span is located in the final
-/// paragraph by walking forward from the previous one. Spans that cannot be
-/// placed are dropped: the caller then falls back to paragraph-level offsets,
-/// which is correct but coarser, whereas a misplaced span would highlight the
-/// wrong characters.
-List<ChapterBlkSpan> _remapBlkSpans(
-  List<({int eIdx, int? startPos, String text})> raw,
-  String paragraph,
-) {
-  if (raw.isEmpty || paragraph.isEmpty) return const [];
-  final spans = <ChapterBlkSpan>[];
-  var cursor = 0;
-  for (final element in raw) {
-    // Normalisation trims paragraph edges, so search for the element's trimmed
-    // form — that is the part that survived.
-    final needle = element.text.trim();
-    if (needle.isEmpty) continue;
-    final at = paragraph.indexOf(needle, cursor);
-    if (at < 0) continue;
-    spans.add(
-      ChapterBlkSpan(
-        elementIndex: element.eIdx,
-        start: at,
-        length: needle.length,
-        startOffsetInPara: element.startPos,
-      ),
-    );
-    cursor = at + needle.length;
   }
   return spans;
 }
@@ -404,161 +438,6 @@ class ChapterContent {
   }
 }
 
-/// Parse upstream markup once. Cached text is decoded with fromCacheText so
-/// literal tags and entities inside a novel are never interpreted a second time.
-ChapterContent parseChapterContent(String source, {String? baseUrl}) {
-  final blocks = <ChapterBlock>[];
-  var pending = StringBuffer();
-  // Upstream paragraph id currently in scope, from `<p idx="N">`.
-  int? activeIndex;
-  // Start of the spoken audio for the paragraph in scope, from its first
-  // `<span start_time="N">`.
-  int? activeStartMs;
-  // Rendered length of [pending] so far, used to delimit `<blk>` elements.
-  int pendingLength = 0;
-  final List<({int eIdx, int? startPos, int start})> blkStack = [];
-  final List<({int eIdx, int? startPos, String text})> activeBlkSpans = [];
-
-  void writePending(String value) {
-    pending.write(value);
-    pendingLength += value.length;
-  }
-
-  /// Closes the innermost `<blk>`, recording the text it contributed.
-  ///
-  /// Raw offsets do not survive the rewrite that turns [pending] into a
-  /// paragraph, so the element text is kept instead and located afterwards.
-  void closeBlk() {
-    if (blkStack.isEmpty) return;
-    final open = blkStack.removeLast();
-    if (pendingLength <= open.start) return;
-    final text = pending.toString().substring(open.start);
-    activeBlkSpans.add((eIdx: open.eIdx, startPos: open.startPos, text: text));
-  }
-
-  void flush() {
-    final paragraphs = splitChapterParagraphs(
-      _stripContentMarkers(pending.toString()),
-    );
-    for (var i = 0; i < paragraphs.length; i++) {
-      // A single upstream paragraph can split into several display paragraphs;
-      // the id belongs to the first of them, but the spoken start is inherited
-      // by every piece (the audio for the whole paragraph begins there).
-      // `<blk>` spans were measured against the raw buffer; they only line up
-      // with the emitted text when the paragraph was not split. A split
-      // paragraph drops them rather than risk a misplaced highlight.
-      final spans = paragraphs.length == 1
-          ? _remapBlkSpans(activeBlkSpans, paragraphs[i])
-          : const <ChapterBlkSpan>[];
-      blocks.add(
-        ChapterParagraph(
-          paragraphs[i],
-          paraIndex: i == 0 ? activeIndex : null,
-          startMs: activeStartMs,
-          blkSpans: spans,
-        ),
-      );
-    }
-    pending = StringBuffer();
-    pendingLength = 0;
-    blkStack.clear();
-    activeBlkSpans.clear();
-    // A leading break/image can flush no text. Its paragraph id still belongs
-    // to the first body paragraph that is eventually emitted.
-    if (paragraphs.isNotEmpty) {
-      activeIndex = null;
-      activeStartMs = null;
-    }
-  }
-
-  void append(dom.Node node) {
-    if (node is dom.Text) {
-      writePending(node.data);
-    } else if (node is dom.Element) {
-      final tag = node.localName;
-      if (_hiddenTags.contains(tag)) return;
-      if (tag == 'img') {
-        flush();
-        String? url;
-        for (final key in ['data-src', 'data-original', 'src']) {
-          url = _chapterImageUrl(node.attributes[key], baseUrl: baseUrl);
-          if (url != null) break;
-        }
-        final alt = node.attributes['alt']?.trim() ?? '';
-        if (url != null) {
-          blocks.add(
-            ChapterImage(
-              url: url,
-              alt: alt,
-              width: _imageDimension(
-                node.attributes['img-width'] ??
-                    node.attributes['width'] ??
-                    node.attributes['data-width'],
-              ),
-              height: _imageDimension(
-                node.attributes['img-height'] ??
-                    node.attributes['height'] ??
-                    node.attributes['data-height'],
-              ),
-            ),
-          );
-        } else if (alt.isNotEmpty) {
-          blocks.add(ChapterParagraph(alt, isImageCaption: true));
-        }
-        return;
-      }
-      final paragraph = _paragraphTags.contains(tag);
-      if (paragraph || tag == 'br' || tag == 'hr') flush();
-      if (paragraph) {
-        // Note: Empty flushes preserve ids only inside their own paragraph; see
-        // .agents/notes/implemented/bug-fix/2026-09-17-persistent-data-and-web-cancellation.md.
-        activeIndex = int.tryParse(node.attributes['idx']?.trim() ?? '');
-        // Cleared per paragraph so nothing leaks into the next one.
-        activeStartMs = null;
-      }
-      if (tag == 'span' && activeStartMs == null) {
-        final raw = node.attributes['start_time']?.trim();
-        activeStartMs = raw == null || raw.isEmpty ? null : int.tryParse(raw);
-      }
-      // `<blk e_idx="N">` marks one spoken element; positionV2 addresses text
-      // by (element index, offset inside it).
-      final isBlk = tag == 'blk';
-      if (isBlk) {
-        final rawIdx = node.attributes['e_idx']?.trim();
-        final rawStart = node.attributes['e_start_position']?.trim();
-        blkStack.add((
-          eIdx: rawIdx == null ? -1 : (int.tryParse(rawIdx) ?? -1),
-          startPos: rawStart == null ? null : int.tryParse(rawStart),
-          start: pendingLength,
-        ));
-      }
-      for (final child in node.nodes) {
-        append(child);
-      }
-      if (isBlk) closeBlk();
-      if (paragraph) {
-        flush();
-        activeIndex = null;
-        activeStartMs = null;
-      }
-      if (tag == 'td' || tag == 'th') writePending(' ');
-    }
-  }
-
-  for (final node in parseFragment(source).nodes) {
-    append(node);
-  }
-  flush();
-  return ChapterContent(
-    blocks: blocks,
-    legacyText: normalizeChapterText(
-      source,
-      baseUrl: baseUrl,
-      includeImageAlt: true,
-    ),
-  );
-}
-
 String? _chapterImageUrl(String? value, {String? baseUrl}) {
   final raw = value?.trim();
   if (raw == null || raw.isEmpty) return null;
@@ -575,7 +454,6 @@ String? _chapterImageUrl(String? value, {String? baseUrl}) {
         resolved.userInfo.isNotEmpty) {
       return null;
     }
-    // Re-encoding an absolute signed CDN URL can invalidate its signature.
     return uri.hasScheme ? raw : resolved.toString();
   } on FormatException {
     return null;
@@ -592,9 +470,6 @@ double? _imageDimension(Object? value) {
       : null;
 }
 
-/// Converts an upstream chapter to plain text once, before it is cached.
-/// Block elements and explicit breaks carry paragraph boundaries; inline
-/// elements do not. Entity decoding belongs here, never in the reader.
 /// Removes the legacy paragraph that corresponds to the leading title block
 /// [candidate] from [text]. Image-alt captions and standalone images may precede
 /// it; counting the legacy paragraphs they contribute locates the title without
@@ -625,53 +500,6 @@ String _dropLeadingTitleParagraph(
   }
   paragraphs.removeAt(offset);
   return paragraphs.join('\n');
-}
-
-String normalizeChapterText(
-  String source, {
-  String? baseUrl,
-  bool includeImageAlt = false,
-}) {
-  final output = StringBuffer();
-
-  void append(dom.Node node) {
-    if (node is dom.Text) {
-      output.write(node.data);
-    } else if (node is dom.Element) {
-      final tag = node.localName;
-      if (_hiddenTags.contains(tag)) return;
-      if (tag == 'img') {
-        if (includeImageAlt) {
-          String? url;
-          for (final key in ['data-src', 'data-original', 'src']) {
-            url = _chapterImageUrl(node.attributes[key], baseUrl: baseUrl);
-            if (url != null) break;
-          }
-          final alt = node.attributes['alt']?.trim() ?? '';
-          if (url == null && alt.isNotEmpty) {
-            output.write('\n');
-            output.write(alt);
-            output.write('\n');
-          }
-        }
-        return;
-      }
-      final paragraph = _paragraphTags.contains(tag);
-      if (paragraph || tag == 'br' || tag == 'hr') output.write('\n');
-      for (final child in node.nodes) {
-        append(child);
-      }
-      if (paragraph) output.write('\n');
-      if (tag == 'td' || tag == 'th') output.write(' ');
-    }
-  }
-
-  for (final node in parseFragment(source).nodes) {
-    append(node);
-  }
-  return splitChapterParagraphs(
-    _stripContentMarkers(output.toString()),
-  ).join('\n');
 }
 
 /// Splits plain text from either the network or an existing offline cache.

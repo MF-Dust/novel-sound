@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
+import '../src/rust/reader.dart' as rust_reader;
 import 'app_log.dart';
 import 'rust_bootstrap.dart';
 import 'secure_key_provider.dart';
@@ -136,9 +137,7 @@ abstract class BackendTransport {
 class RustBackendTransport implements BackendTransport {
   RustBackendTransport({this.port = defaultPort})
     : _baseUrl = 'http://127.0.0.1:$port',
-      _httpFallback = HttpBackendTransport(
-        baseUrl: 'http://127.0.0.1:$port',
-      );
+      _httpFallback = HttpBackendTransport(baseUrl: 'http://127.0.0.1:$port');
 
   /// Listener port used when the caller does not supply one.
   ///
@@ -595,6 +594,77 @@ class RustBackendTransport implements BackendTransport {
         response.body,
         response.contentType,
       );
+    } finally {
+      request?.unregister(cancelInRust);
+    }
+  }
+
+  /// Fetches, decrypts, and parses a chapter directly in Rust without a Dart
+  /// JSON/HTML round-trip. Returns null when the core is stopped and should
+  /// fall back to HTTP.
+  Future<rust_reader.ParsedChapter?> fetchAndParseChapter(
+    String itemId, {
+    String? baseUrl,
+    Duration? timeout,
+    BackendRequest? request,
+  }) async {
+    if (request != null && request.isCancelled) {
+      throw BackendRequestAborted('请求已取消');
+    }
+    if (!_coreRunning) {
+      final round = _coreRound;
+      if (round == null || round.done.isCompleted) return null;
+      final clock = Stopwatch()..start();
+      final remaining = await awaitCoreReady(
+        ready: round.done.future,
+        request: request,
+        budget: timeout,
+        failureOf: () => round.failure,
+        clock: clock,
+      );
+      if (remaining != null) timeout = remaining;
+      if (!_coreRunning) return null;
+    }
+
+    final attempt = _attempt;
+    final requestId = nextRequestId();
+    void cancelInRust() {
+      unawaited(rust.cancel(requestId: requestId));
+    }
+
+    if (request != null && !request.register(cancelInRust)) {
+      throw BackendRequestAborted('请求已取消');
+    }
+
+    final pending = rust.fetchAndParseChapterNative(
+      requestId: requestId,
+      itemId: itemId,
+      baseUrl: baseUrl,
+      timeoutMs: timeout?.inMilliseconds ?? 0,
+    );
+
+    try {
+      final parsed = request == null
+          ? await pending
+          : await Future.any<rust_reader.ParsedChapter?>([
+              pending,
+              request.whenCancelled.then((_) => null),
+            ]);
+      if (parsed == null || !identical(attempt, _attempt) || !_coreRunning) {
+        cancelInRust();
+        throw BackendRequestAborted('请求已取消');
+      }
+      return parsed;
+    } on Object catch (error) {
+      if (request != null && request.isCancelled) {
+        throw BackendRequestAborted('请求已取消');
+      }
+      final text = error.toString();
+      if (text == 'cancelled') throw BackendRequestAborted('请求已取消');
+      if (text == 'timeout') {
+        throw BackendRequestAborted('请求超时', timedOut: true);
+      }
+      rethrow;
     } finally {
       request?.unregister(cancelInRust);
     }

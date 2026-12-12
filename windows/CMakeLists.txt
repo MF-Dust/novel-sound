@@ -64,12 +64,12 @@ include(flutter/generated_plugins.cmake)
 
 # The Rust core and its C streaming decoder are part of every desktop bundle.
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
-set(FQAPP_CORE_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../rust/target/release/fqapi_core.dll")
+set(FQAPP_CORE_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../rust/target/$<IF:$<CONFIG:Debug>,debug,release>/fqapi_core.dll")
 add_custom_target(fqapi_core_build ALL
-  COMMAND "${CARGO_EXECUTABLE}" build --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/../rust/Cargo.toml" --release --locked
-  BYPRODUCTS "${FQAPP_CORE_DLL}"
+  COMMAND "${CARGO_EXECUTABLE}" build --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/../rust/Cargo.toml" "$<$<NOT:$<CONFIG:Debug>>:--release>" --locked
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
-  VERBATIM)
+  VERBATIM
+  COMMAND_EXPAND_LISTS)
 add_dependencies(${BINARY_NAME} fqapi_core_build)
 
 

@@ -58,6 +58,121 @@ Future<RuleValidationOutcome> validateReplacementRulesNative({
   required List<ReplacementRuleInput> rules,
 }) => RustLib.instance.api.crateApiValidateReplacementRulesNative(rules: rules);
 
+/// Synthesizes a linear subtitle track from chapter text, duration and optional time anchors.
+Future<List<SubtitleCue>> synthesizeSubtitlesNative({
+  required String text,
+  required int durationMs,
+  required List<SubtitleAnchorInput> anchors,
+}) => RustLib.instance.api.crateApiSynthesizeSubtitlesNative(
+  text: text,
+  durationMs: durationMs,
+  anchors: anchors,
+);
+
+/// Splits text into display sentences off the Dart UI thread.
+Future<List<String>> splitSentencesNative({required String text}) =>
+    RustLib.instance.api.crateApiSplitSentencesNative(text: text);
+
+/// Extracts AndroidX Palette primary hue from raw RGBA bytes off the Dart UI thread.
+Future<double?> extractCoverPaletteHueNative({
+  required List<int> rgba,
+  required int stride,
+}) => RustLib.instance.api.crateApiExtractCoverPaletteHueNative(
+  rgba: rgba,
+  stride: stride,
+);
+
+/// Parses and stores an imported TXT/EPUB book from raw bytes off the Dart UI thread.
+Future<ImportedBookDto> importLocalBookFromBytesNative({
+  required String rootDir,
+  required String fileName,
+  required List<int> bytes,
+  String? decodedText,
+  BigInt? sourceByteLength,
+}) => RustLib.instance.api.crateApiImportLocalBookFromBytesNative(
+  rootDir: rootDir,
+  fileName: fileName,
+  bytes: bytes,
+  decodedText: decodedText,
+  sourceByteLength: sourceByteLength,
+);
+
+/// Parses and stores an imported TXT/EPUB book directly from a source file path.
+Future<ImportedBookDto> importLocalBookFromPathNative({
+  required String rootDir,
+  required String sourcePath,
+  String? originalName,
+}) => RustLib.instance.api.crateApiImportLocalBookFromPathNative(
+  rootDir: rootDir,
+  sourcePath: sourcePath,
+  originalName: originalName,
+);
+
+/// Lists imported local books under `root_dir`, newest first.
+Future<List<ImportedBookDto>> listImportedBooksNative({
+  required String rootDir,
+}) => RustLib.instance.api.crateApiListImportedBooksNative(rootDir: rootDir);
+
+/// Loads one imported local book manifest.
+Future<ImportedBookDto?> loadImportedBookNative({
+  required String rootDir,
+  required String bookId,
+}) => RustLib.instance.api.crateApiLoadImportedBookNative(
+  rootDir: rootDir,
+  bookId: bookId,
+);
+
+/// Reads the UTF-8 chapter body of an imported local book.
+Future<String> readImportedChapterNative({
+  required String rootDir,
+  required String bookId,
+  required String chapterId,
+}) => RustLib.instance.api.crateApiReadImportedChapterNative(
+  rootDir: rootDir,
+  bookId: bookId,
+  chapterId: chapterId,
+);
+
+/// Deletes an imported local book directory.
+Future<bool> deleteImportedBookNative({
+  required String rootDir,
+  required String bookId,
+}) => RustLib.instance.api.crateApiDeleteImportedBookNative(
+  rootDir: rootDir,
+  bookId: bookId,
+);
+
+/// Formats and strips leading title / invisible markers for one exported chapter body.
+Future<String?> exportChapterBodyNative({
+  required String rawText,
+  required String chapterTitle,
+}) => RustLib.instance.api.crateApiExportChapterBodyNative(
+  rawText: rawText,
+  chapterTitle: chapterTitle,
+);
+
+/// Assembles a whole-book TXT export directly into `output_path`.
+Future<TxtExportSummary> assembleTxtExportFileNative({
+  required List<TxtExportChapterInput> chapters,
+  required String outputPath,
+}) => RustLib.instance.api.crateApiAssembleTxtExportFileNative(
+  chapters: chapters,
+  outputPath: outputPath,
+);
+
+/// Fetches, decrypts, and parses a chapter directly in Rust without a Dart JSON/HTML round-trip.
+Future<ParsedChapter> fetchAndParseChapterNative({
+  required String requestId,
+  required String itemId,
+  String? baseUrl,
+  required PlatformInt64 timeoutMs,
+}) => RustLib.instance.api.crateApiFetchAndParseChapterNative(
+  requestId: requestId,
+  itemId: itemId,
+  baseUrl: baseUrl,
+  timeoutMs: timeoutMs,
+);
+
 /// Idempotent initialization. A second call while running returns `"running"`.
 Future<String> init({
   required String configPath,

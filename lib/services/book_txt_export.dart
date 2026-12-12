@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/media_item.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'chapter_text_formatter.dart';
 
 /// Where a finished export landed, as the platform reported it.
@@ -171,6 +173,12 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
       try {
         final text = await chapterLoader(chapter).timeout(timeout);
         if (!_alive(job)) return null;
+        if (RustLib.instance.initialized) {
+          return await rust.exportChapterBodyNative(
+            rawText: text,
+            chapterTitle: chapter.title,
+          );
+        }
         return exportChapterBody(text, chapterTitle: chapter.title);
       } catch (_) {
         // Prefetched failures may never be awaited after cancellation.

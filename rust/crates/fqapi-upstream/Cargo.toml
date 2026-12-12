@@ -1,0 +1,26 @@
+[package]
+name = "fqapi-upstream"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fqapi-crypto = { path = "../fqapi-crypto" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "fs"] }
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls-no-provider", "stream", "socks"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+webpki-roots = "1"
+rand = "0.8"
+sha2 = "0.10"
+num-bigint = "0.4"
+num-traits = "0.2"
+base64 = "0.22"
+hex = "0.4"
+percent-encoding = "2"
+zeroize = { version = "1", features = ["derive"] }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+url = "2"
+futures = { version = "0.3", default-features = false, features = ["std", "alloc"] }
+log = "0.4"

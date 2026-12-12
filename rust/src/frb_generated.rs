@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -439133110;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1431337984;
             
 
 // Section: executor
@@ -48,7 +48,17 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
-fn wire__crate__api__base_url_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+fn wire__crate__api__assemble_txt_export_file_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "assemble_txt_export_file_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_chapters = <Vec<crate::reader::TxtExportChapterInput>>::sse_decode(&mut deserializer);
+let api_output_path = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::assemble_txt_export_file_native(api_chapters, api_output_path).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__base_url_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "base_url", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
@@ -66,6 +76,72 @@ fn wire__crate__api__base_url_impl(port_: flutter_rust_bridge::for_generated::Me
                          let output_ok = Ok::<_, ()>(crate::api::cancel(api_request_id))?;   std::result::Result::Ok(output_ok)
                     })())
                 } })
+            }fn wire__crate__api__delete_imported_book_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "delete_imported_book_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root_dir = <String>::sse_decode(&mut deserializer);
+let api_book_id = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::delete_imported_book_native(api_root_dir, api_book_id).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__export_chapter_body_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "export_chapter_body_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_raw_text = <String>::sse_decode(&mut deserializer);
+let api_chapter_title = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::export_chapter_body_native(api_raw_text, api_chapter_title).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__extract_cover_palette_hue_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "extract_cover_palette_hue_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_rgba = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_stride = <u32>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::extract_cover_palette_hue_native(api_rgba, api_stride).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__fetch_and_parse_chapter_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "fetch_and_parse_chapter_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request_id = <String>::sse_decode(&mut deserializer);
+let api_item_id = <String>::sse_decode(&mut deserializer);
+let api_base_url = <Option<String>>::sse_decode(&mut deserializer);
+let api_timeout_ms = <i64>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::fetch_and_parse_chapter_native(api_request_id, api_item_id, api_base_url, api_timeout_ms).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__import_local_book_from_bytes_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "import_local_book_from_bytes_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root_dir = <String>::sse_decode(&mut deserializer);
+let api_file_name = <String>::sse_decode(&mut deserializer);
+let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+let api_decoded_text = <Option<String>>::sse_decode(&mut deserializer);
+let api_source_byte_length = <Option<u64>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::import_local_book_from_bytes_native(api_root_dir, api_file_name, api_bytes, api_decoded_text, api_source_byte_length).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__import_local_book_from_path_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "import_local_book_from_path_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root_dir = <String>::sse_decode(&mut deserializer);
+let api_source_path = <String>::sse_decode(&mut deserializer);
+let api_original_name = <Option<String>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::import_local_book_from_path_native(api_root_dir, api_source_path, api_original_name).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
             }fn wire__crate__api__init_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "init", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -79,6 +155,25 @@ let api_lan_share = <bool>::sse_decode(&mut deserializer);
 let api__mock_upstream_origin = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
                     transform_result_sse::<_, String>((move || async move {
                          let output_ok = crate::api::init(api_config_path, api_pool_path, api_filter_path, api_runtime_dir, api_port, api_lan_share, api__mock_upstream_origin).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__list_imported_books_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "list_imported_books_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root_dir = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::list_imported_books_native(api_root_dir).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__load_imported_book_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "load_imported_book_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root_dir = <String>::sse_decode(&mut deserializer);
+let api_book_id = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::load_imported_book_native(api_root_dir, api_book_id).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
             }fn wire__crate__api__parse_chapter_cache_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
@@ -112,6 +207,17 @@ let api_compute_ai_snapshot = <bool>::sse_decode(&mut deserializer);
 let api_compute_dialogue_ranges = <bool>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
                     transform_result_sse::<_, String>((move || async move {
                          let output_ok = crate::api::prepare_chapter_native(api_cache_text, api_chapter_title, api_replacement_enabled, api_replacement_rules, api_compute_ai_snapshot, api_compute_dialogue_ranges).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__read_imported_chapter_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "read_imported_chapter_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_root_dir = <String>::sse_decode(&mut deserializer);
+let api_book_id = <String>::sse_decode(&mut deserializer);
+let api_chapter_id = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::read_imported_chapter_native(api_root_dir, api_book_id, api_chapter_id).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
             }fn wire__crate__api__request_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
@@ -155,6 +261,15 @@ let api_timeout_ms = <i64>::sse_decode(&mut deserializer);deserializer.end(); mo
                          let output_ok = crate::api::shutdown().await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
+            }fn wire__crate__api__split_sentences_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "split_sentences_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_text = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::split_sentences_native(api_text).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
             }fn wire__crate__api__status_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "status", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -162,6 +277,17 @@ let api_timeout_ms = <i64>::sse_decode(&mut deserializer);deserializer.end(); mo
             deserializer.end(); move |context| async move {
                     transform_result_sse::<_, ()>((move || async move {
                          let output_ok = Ok::<_, ()>(crate::api::status().await)?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__synthesize_subtitles_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "synthesize_subtitles_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_text = <String>::sse_decode(&mut deserializer);
+let api_duration_ms = <i32>::sse_decode(&mut deserializer);
+let api_anchors = <Vec<crate::reader::SubtitleAnchorInput>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::synthesize_subtitles_native(api_text, api_duration_ms, api_anchors).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
             }fn wire__crate__api__validate_replacement_rules_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
@@ -256,6 +382,35 @@ return crate::reader::DialogueRangeDto{start: var_start, end: var_end};}
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_i64::<NativeEndian>().unwrap()}
                 }
                 
+                impl SseDecode for crate::reader::ImportedBookDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_id = <String>::sse_decode(deserializer);
+let mut var_title = <String>::sse_decode(deserializer);
+let mut var_author = <String>::sse_decode(deserializer);
+let mut var_format = <String>::sse_decode(deserializer);
+let mut var_addedAtMs = <i64>::sse_decode(deserializer);
+let mut var_directory = <String>::sse_decode(deserializer);
+let mut var_coverFile = <Option<String>>::sse_decode(deserializer);
+let mut var_chapters = <Vec<crate::reader::ImportedChapterDto>>::sse_decode(deserializer);
+return crate::reader::ImportedBookDto{id: var_id, title: var_title, author: var_author, format: var_format, added_at_ms: var_addedAtMs, directory: var_directory, cover_file: var_coverFile, chapters: var_chapters};}
+                }
+                
+                impl SseDecode for crate::reader::ImportedChapterDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_itemId = <String>::sse_decode(deserializer);
+let mut var_title = <String>::sse_decode(deserializer);
+let mut var_fileName = <String>::sse_decode(deserializer);
+return crate::reader::ImportedChapterDto{item_id: var_itemId, title: var_title, file_name: var_fileName};}
+                }
+                
+                impl SseDecode for Vec<String> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<String>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
                 impl SseDecode for Vec<crate::reader::BlockDialogueRangesDto> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
@@ -277,6 +432,22 @@ return crate::reader::DialogueRangeDto{start: var_start, end: var_end};}
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ { ans_.push(<crate::reader::DialogueRangeDto>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::reader::ImportedBookDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::reader::ImportedBookDto>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::reader::ImportedChapterDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::reader::ImportedChapterDto>::sse_decode(deserializer)); }
         return ans_;}
                 }
                 
@@ -320,6 +491,22 @@ return crate::reader::DialogueRangeDto{start: var_start, end: var_end};}
         return ans_;}
                 }
                 
+                impl SseDecode for Vec<crate::reader::SubtitleAnchorInput> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::reader::SubtitleAnchorInput>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::reader::SubtitleCue> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::reader::SubtitleCue>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
                 impl SseDecode for Vec<crate::reader::TextOffsetEditDto> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
@@ -333,6 +520,14 @@ return crate::reader::DialogueRangeDto{start: var_start, end: var_end};}
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ { ans_.push(<crate::reader::TextOffsetStageDto>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
+                impl SseDecode for Vec<crate::reader::TxtExportChapterInput> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::reader::TxtExportChapterInput>::sse_decode(deserializer)); }
         return ans_;}
                 }
                 
@@ -367,6 +562,24 @@ return crate::reader::DialogueRangeDto{start: var_start, end: var_end};}
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
                 return Some(<i32>::sse_decode(deserializer));
+            } else {
+                return None;
+            }}
+                }
+                
+                impl SseDecode for Option<crate::reader::ImportedBookDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
+                return Some(<crate::reader::ImportedBookDto>::sse_decode(deserializer));
+            } else {
+                return None;
+            }}
+                }
+                
+                impl SseDecode for Option<u64> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
+                return Some(<u64>::sse_decode(deserializer));
             } else {
                 return None;
             }}
@@ -436,6 +649,22 @@ let mut var_error = <Option<String>>::sse_decode(deserializer);
 return crate::reader::RuleValidationOutcome{ok: var_ok, fallback_to_dart: var_fallbackToDart, error: var_error};}
                 }
                 
+                impl SseDecode for crate::reader::SubtitleAnchorInput {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_startPara = <i32>::sse_decode(deserializer);
+let mut var_startParaOff = <i32>::sse_decode(deserializer);
+let mut var_startTimeMs = <i32>::sse_decode(deserializer);
+let mut var_isTitle = <bool>::sse_decode(deserializer);
+return crate::reader::SubtitleAnchorInput{start_para: var_startPara, start_para_off: var_startParaOff, start_time_ms: var_startTimeMs, is_title: var_isTitle};}
+                }
+                
+                impl SseDecode for crate::reader::SubtitleCue {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_startMs = <i32>::sse_decode(deserializer);
+let mut var_text = <String>::sse_decode(deserializer);
+return crate::reader::SubtitleCue{start_ms: var_startMs, text: var_text};}
+                }
+                
                 impl SseDecode for crate::reader::TextOffsetEditDto {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_start = <u32>::sse_decode(deserializer);
@@ -451,6 +680,20 @@ return crate::reader::TextOffsetEditDto{start: var_start, end: var_end, output_s
 return crate::reader::TextOffsetStageDto{edits: var_edits};}
                 }
                 
+                impl SseDecode for crate::reader::TxtExportChapterInput {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_title = <String>::sse_decode(deserializer);
+let mut var_rawText = <String>::sse_decode(deserializer);
+return crate::reader::TxtExportChapterInput{title: var_title, raw_text: var_rawText};}
+                }
+                
+                impl SseDecode for crate::reader::TxtExportSummary {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_completed = <u32>::sse_decode(deserializer);
+let mut var_failed = <u32>::sse_decode(deserializer);
+return crate::reader::TxtExportSummary{completed: var_completed, failed: var_failed};}
+                }
+                
                 impl SseDecode for u16 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u16::<NativeEndian>().unwrap()}
@@ -459,6 +702,11 @@ return crate::reader::TextOffsetStageDto{edits: var_edits};}
                 impl SseDecode for u32 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u32::<NativeEndian>().unwrap()}
+                }
+                
+                impl SseDecode for u64 {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u64::<NativeEndian>().unwrap()}
                 }
                 
                 impl SseDecode for u8 {
@@ -479,19 +727,31 @@ return crate::reader::TextOffsetStageDto{edits: var_edits};}
                 )  {
                     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
                     match func_id {
-                        1 => wire__crate__api__base_url_impl(port, ptr, rust_vec_len, data_len),
-2 => wire__crate__api__cancel_impl(port, ptr, rust_vec_len, data_len),
-3 => wire__crate__api__init_impl(port, ptr, rust_vec_len, data_len),
-4 => wire__crate__api__parse_chapter_cache_native_impl(port, ptr, rust_vec_len, data_len),
-5 => wire__crate__api__parse_chapter_html_native_impl(port, ptr, rust_vec_len, data_len),
-6 => wire__crate__api__prepare_chapter_native_impl(port, ptr, rust_vec_len, data_len),
-7 => wire__crate__api__request_impl(port, ptr, rust_vec_len, data_len),
-8 => wire__crate__api__session_capability_impl(port, ptr, rust_vec_len, data_len),
-9 => wire__crate__api__set_device_pool_key_impl(port, ptr, rust_vec_len, data_len),
-10 => wire__crate__api__shutdown_impl(port, ptr, rust_vec_len, data_len),
-11 => wire__crate__api__status_impl(port, ptr, rust_vec_len, data_len),
-12 => wire__crate__api__validate_replacement_rules_native_impl(port, ptr, rust_vec_len, data_len),
-13 => wire__crate__api__version_impl(port, ptr, rust_vec_len, data_len),
+                        1 => wire__crate__api__assemble_txt_export_file_native_impl(port, ptr, rust_vec_len, data_len),
+2 => wire__crate__api__base_url_impl(port, ptr, rust_vec_len, data_len),
+3 => wire__crate__api__cancel_impl(port, ptr, rust_vec_len, data_len),
+4 => wire__crate__api__delete_imported_book_native_impl(port, ptr, rust_vec_len, data_len),
+5 => wire__crate__api__export_chapter_body_native_impl(port, ptr, rust_vec_len, data_len),
+6 => wire__crate__api__extract_cover_palette_hue_native_impl(port, ptr, rust_vec_len, data_len),
+7 => wire__crate__api__fetch_and_parse_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+8 => wire__crate__api__import_local_book_from_bytes_native_impl(port, ptr, rust_vec_len, data_len),
+9 => wire__crate__api__import_local_book_from_path_native_impl(port, ptr, rust_vec_len, data_len),
+10 => wire__crate__api__init_impl(port, ptr, rust_vec_len, data_len),
+11 => wire__crate__api__list_imported_books_native_impl(port, ptr, rust_vec_len, data_len),
+12 => wire__crate__api__load_imported_book_native_impl(port, ptr, rust_vec_len, data_len),
+13 => wire__crate__api__parse_chapter_cache_native_impl(port, ptr, rust_vec_len, data_len),
+14 => wire__crate__api__parse_chapter_html_native_impl(port, ptr, rust_vec_len, data_len),
+15 => wire__crate__api__prepare_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+16 => wire__crate__api__read_imported_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+17 => wire__crate__api__request_impl(port, ptr, rust_vec_len, data_len),
+18 => wire__crate__api__session_capability_impl(port, ptr, rust_vec_len, data_len),
+19 => wire__crate__api__set_device_pool_key_impl(port, ptr, rust_vec_len, data_len),
+20 => wire__crate__api__shutdown_impl(port, ptr, rust_vec_len, data_len),
+21 => wire__crate__api__split_sentences_native_impl(port, ptr, rust_vec_len, data_len),
+22 => wire__crate__api__status_impl(port, ptr, rust_vec_len, data_len),
+23 => wire__crate__api__synthesize_subtitles_native_impl(port, ptr, rust_vec_len, data_len),
+24 => wire__crate__api__validate_replacement_rules_native_impl(port, ptr, rust_vec_len, data_len),
+25 => wire__crate__api__version_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -592,6 +852,43 @@ self.end.into_into_dart().into_dart()
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::DialogueRangeDto {}
 impl flutter_rust_bridge::IntoIntoDart<crate::reader::DialogueRangeDto> for crate::reader::DialogueRangeDto {
             fn into_into_dart(self) -> crate::reader::DialogueRangeDto {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::reader::ImportedBookDto {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.id.into_into_dart().into_dart(),
+self.title.into_into_dart().into_dart(),
+self.author.into_into_dart().into_dart(),
+self.format.into_into_dart().into_dart(),
+self.added_at_ms.into_into_dart().into_dart(),
+self.directory.into_into_dart().into_dart(),
+self.cover_file.into_into_dart().into_dart(),
+self.chapters.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::ImportedBookDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::reader::ImportedBookDto> for crate::reader::ImportedBookDto {
+            fn into_into_dart(self) -> crate::reader::ImportedBookDto {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::reader::ImportedChapterDto {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.item_id.into_into_dart().into_dart(),
+self.title.into_into_dart().into_dart(),
+self.file_name.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::ImportedChapterDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::reader::ImportedChapterDto> for crate::reader::ImportedChapterDto {
+            fn into_into_dart(self) -> crate::reader::ImportedChapterDto {
                 self
             }
         }
@@ -708,6 +1005,38 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::RuleValidationOutcome> for
             }
         }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::reader::SubtitleAnchorInput {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.start_para.into_into_dart().into_dart(),
+self.start_para_off.into_into_dart().into_dart(),
+self.start_time_ms.into_into_dart().into_dart(),
+self.is_title.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::SubtitleAnchorInput {}
+impl flutter_rust_bridge::IntoIntoDart<crate::reader::SubtitleAnchorInput> for crate::reader::SubtitleAnchorInput {
+            fn into_into_dart(self) -> crate::reader::SubtitleAnchorInput {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::reader::SubtitleCue {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.start_ms.into_into_dart().into_dart(),
+self.text.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::SubtitleCue {}
+impl flutter_rust_bridge::IntoIntoDart<crate::reader::SubtitleCue> for crate::reader::SubtitleCue {
+            fn into_into_dart(self) -> crate::reader::SubtitleCue {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
             impl flutter_rust_bridge::IntoDart for crate::reader::TextOffsetEditDto {
                 fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
                     [
@@ -735,6 +1064,36 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetEditDto> for cra
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::TextOffsetStageDto {}
 impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for crate::reader::TextOffsetStageDto {
             fn into_into_dart(self) -> crate::reader::TextOffsetStageDto {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::reader::TxtExportChapterInput {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.title.into_into_dart().into_dart(),
+self.raw_text.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::TxtExportChapterInput {}
+impl flutter_rust_bridge::IntoIntoDart<crate::reader::TxtExportChapterInput> for crate::reader::TxtExportChapterInput {
+            fn into_into_dart(self) -> crate::reader::TxtExportChapterInput {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::reader::TxtExportSummary {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.completed.into_into_dart().into_dart(),
+self.failed.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::reader::TxtExportSummary {}
+impl flutter_rust_bridge::IntoIntoDart<crate::reader::TxtExportSummary> for crate::reader::TxtExportSummary {
+            fn into_into_dart(self) -> crate::reader::TxtExportSummary {
                 self
             }
         }
@@ -802,6 +1161,31 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_i64::<NativeEndian>(self).unwrap();}
                 }
                 
+                impl SseEncode for crate::reader::ImportedBookDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.id, serializer);
+<String>::sse_encode(self.title, serializer);
+<String>::sse_encode(self.author, serializer);
+<String>::sse_encode(self.format, serializer);
+<i64>::sse_encode(self.added_at_ms, serializer);
+<String>::sse_encode(self.directory, serializer);
+<Option<String>>::sse_encode(self.cover_file, serializer);
+<Vec<crate::reader::ImportedChapterDto>>::sse_encode(self.chapters, serializer);}
+                }
+                
+                impl SseEncode for crate::reader::ImportedChapterDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.item_id, serializer);
+<String>::sse_encode(self.title, serializer);
+<String>::sse_encode(self.file_name, serializer);}
+                }
+                
+                impl SseEncode for Vec<String> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <String>::sse_encode(item, serializer); }}
+                }
+                
                 impl SseEncode for Vec<crate::reader::BlockDialogueRangesDto> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
@@ -818,6 +1202,18 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
         for item in self { <crate::reader::DialogueRangeDto>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::reader::ImportedBookDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::reader::ImportedBookDto>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::reader::ImportedChapterDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::reader::ImportedChapterDto>::sse_encode(item, serializer); }}
                 }
                 
                 impl SseEncode for Vec<crate::reader::ParsedBlkSpan> {
@@ -850,6 +1246,18 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
         for item in self { <crate::reader::ReplacementRuleInput>::sse_encode(item, serializer); }}
                 }
                 
+                impl SseEncode for Vec<crate::reader::SubtitleAnchorInput> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::reader::SubtitleAnchorInput>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::reader::SubtitleCue> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::reader::SubtitleCue>::sse_encode(item, serializer); }}
+                }
+                
                 impl SseEncode for Vec<crate::reader::TextOffsetEditDto> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
@@ -860,6 +1268,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
         for item in self { <crate::reader::TextOffsetStageDto>::sse_encode(item, serializer); }}
+                }
+                
+                impl SseEncode for Vec<crate::reader::TxtExportChapterInput> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::reader::TxtExportChapterInput>::sse_encode(item, serializer); }}
                 }
                 
                 impl SseEncode for Option<String> {
@@ -891,6 +1305,22 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
                 if let Some(value) = self {
                     <i32>::sse_encode(value, serializer);
+                }}
+                }
+                
+                impl SseEncode for Option<crate::reader::ImportedBookDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
+                if let Some(value) = self {
+                    <crate::reader::ImportedBookDto>::sse_encode(value, serializer);
+                }}
+                }
+                
+                impl SseEncode for Option<u64> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
+                if let Some(value) = self {
+                    <u64>::sse_encode(value, serializer);
                 }}
                 }
                 
@@ -952,6 +1382,20 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
 <Option<String>>::sse_encode(self.error, serializer);}
                 }
                 
+                impl SseEncode for crate::reader::SubtitleAnchorInput {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.start_para, serializer);
+<i32>::sse_encode(self.start_para_off, serializer);
+<i32>::sse_encode(self.start_time_ms, serializer);
+<bool>::sse_encode(self.is_title, serializer);}
+                }
+                
+                impl SseEncode for crate::reader::SubtitleCue {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.start_ms, serializer);
+<String>::sse_encode(self.text, serializer);}
+                }
+                
                 impl SseEncode for crate::reader::TextOffsetEditDto {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<u32>::sse_encode(self.start, serializer);
@@ -965,6 +1409,18 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<Vec<crate::reader::TextOffsetEditDto>>::sse_encode(self.edits, serializer);}
                 }
                 
+                impl SseEncode for crate::reader::TxtExportChapterInput {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.title, serializer);
+<String>::sse_encode(self.raw_text, serializer);}
+                }
+                
+                impl SseEncode for crate::reader::TxtExportSummary {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<u32>::sse_encode(self.completed, serializer);
+<u32>::sse_encode(self.failed, serializer);}
+                }
+                
                 impl SseEncode for u16 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u16::<NativeEndian>(self).unwrap();}
@@ -973,6 +1429,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::reader::TextOffsetStageDto> for cr
                 impl SseEncode for u32 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u32::<NativeEndian>(self).unwrap();}
+                }
+                
+                impl SseEncode for u64 {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u64::<NativeEndian>(self).unwrap();}
                 }
                 
                 impl SseEncode for u8 {

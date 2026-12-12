@@ -1,12 +1,14 @@
 // CDN range requests for desktop media sessions: one shared connection pool,
 // per-attempt timeouts and retries for transient failures.
-use reqwest::{blocking::Client, header};
-use std::{
-    io::Read,
-    sync::atomic::{AtomicBool, Ordering},
-    thread,
-    time::Duration,
+use std::future::Future;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    OnceLock,
 };
+use std::{thread, time::Duration};
+
+use fqapi_upstream::network::ClientCache;
+use reqwest::{header, Client};
 
 /// Why a CDN range request failed. Dart maps these onto the Media3 error codes
 /// the Android player already reports, so both platforms share one message.
@@ -74,15 +76,48 @@ pub(crate) const CHUNK_TIMEOUT: Duration = Duration::from_secs(12);
 const ATTEMPTS: usize = 3;
 const BACKOFF: [Duration; 2] = [Duration::from_millis(300), Duration::from_millis(800)];
 
+fn fallback_runtime() -> &'static tokio::runtime::Runtime {
+    static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RT.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .worker_threads(2)
+            .thread_name("media-fetch-rt")
+            .build()
+            .expect("build media fetch tokio runtime")
+    })
+}
+
+fn block_on<F>(fut: F) -> F::Output
+where
+    F: Future + Send,
+    F::Output: Send,
+{
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) => {
+            if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread {
+                tokio::task::block_in_place(|| handle.block_on(fut))
+            } else {
+                thread::scope(|s| {
+                    s.spawn(|| fallback_runtime().block_on(fut))
+                        .join()
+                        .expect("media fetch thread panicked")
+                })
+            }
+        }
+        Err(_) => fallback_runtime().block_on(fut),
+    }
+}
+
 /// One pool for every session: switching episodes reuses the CDN connection
 /// (and its TLS session) of the previous episode instead of a new handshake.
 pub(crate) fn shared_client() -> Option<Client> {
-    static CLIENT: crate::network::ClientCache<Client> = crate::network::ClientCache::new();
+    static CLIENT: ClientCache<Client> = ClientCache::new();
     CLIENT
         .get(|policy| {
             let _ = rustls::crypto::ring::default_provider().install_default();
             policy
-                .configure_blocking(Client::builder())
+                .configure(Client::builder())
                 .connect_timeout(Duration::from_secs(5))
                 .pool_idle_timeout(Duration::from_secs(120))
                 .build()
@@ -100,7 +135,7 @@ pub(crate) fn fetch_range(
     end: u64,
     timeout: Duration,
 ) -> Result<(Vec<u8>, u64), FetchError> {
-    fetch_range_checked(client, url, start, end, timeout, None)
+    block_on(fetch_range_checked(client, url, start, end, timeout, None))
 }
 
 pub(crate) fn fetch_known_range(
@@ -111,10 +146,18 @@ pub(crate) fn fetch_known_range(
     timeout: Duration,
     total: u64,
 ) -> Result<Vec<u8>, FetchError> {
-    fetch_range_checked(client, url, start, end, timeout, Some(total)).map(|(data, _)| data)
+    block_on(fetch_range_checked(
+        client,
+        url,
+        start,
+        end,
+        timeout,
+        Some(total),
+    ))
+    .map(|(data, _)| data)
 }
 
-fn fetch_range_checked(
+async fn fetch_range_checked(
     client: &Client,
     url: &str,
     start: u64,
@@ -125,12 +168,13 @@ fn fetch_range_checked(
     if start > end || known_total.is_some_and(|total| total == 0 || start >= total) {
         return Err(FetchError::Protocol);
     }
-    let response = client
+    let mut response = client
         .get(url)
         .header(header::RANGE, format!("bytes={start}-{end}"))
         .header(header::ACCEPT_ENCODING, "identity")
         .timeout(timeout)
         .send()
+        .await
         .map_err(|e| FetchError::from_reqwest(&e))?;
     let status = response.status().as_u16();
     if status != 206 {
@@ -161,11 +205,14 @@ fn fetch_range_checked(
     if usize::try_from(read_limit).is_err() || read_limit > isize::MAX as u64 {
         return Err(FetchError::Protocol);
     }
-    let mut data = Vec::new();
-    response
-        .take(read_limit)
-        .read_to_end(&mut data)
-        .map_err(|_| FetchError::Timeout)?;
+    let mut data = Vec::with_capacity(expected as usize);
+    while let Some(chunk) = response.chunk().await.map_err(|_| FetchError::Timeout)? {
+        let remaining = expected - data.len() as u64;
+        if chunk.len() as u64 > remaining {
+            return Err(FetchError::Protocol);
+        }
+        data.extend_from_slice(&chunk);
+    }
     if data.len() as u64 != expected {
         return Err(FetchError::Protocol);
     }

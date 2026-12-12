@@ -83,13 +83,38 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
-set(FQAPP_CARGO_TARGET_DIR "${CMAKE_BINARY_DIR}/cargo")
-set(FQAPP_CORE "${FQAPP_CARGO_TARGET_DIR}/x86_64-unknown-linux-gnu/release/libfqapi_core.so")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  set(FQAPP_CARGO_PROFILE_DIR "debug")
+  set(FQAPP_CARGO_PROFILE_ARGS "")
+else()
+  set(FQAPP_CARGO_PROFILE_DIR "release")
+  set(FQAPP_CARGO_PROFILE_ARGS "--release")
+endif()
+
+if(DEFINED ENV{CARGO_TARGET_DIR} AND NOT "$ENV{CARGO_TARGET_DIR}" STREQUAL "")
+  set(FQAPP_CARGO_TARGET_DIR "$ENV{CARGO_TARGET_DIR}")
+elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  set(FQAPP_CARGO_TARGET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust/target")
+else()
+  set(FQAPP_CARGO_TARGET_DIR "${CMAKE_BINARY_DIR}/cargo")
+endif()
+
+set(FQAPP_CARGO_ENV "CARGO_TARGET_DIR=${FQAPP_CARGO_TARGET_DIR}")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug"
+   AND NOT DEFINED ENV{CARGO_ENCODED_RUSTFLAGS}
+   AND NOT DEFINED ENV{RUSTFLAGS})
+  find_program(FQAPP_LLD lld)
+  if(FQAPP_LLD)
+    list(APPEND FQAPP_CARGO_ENV "RUSTFLAGS=-C link-arg=-fuse-ld=lld")
+  endif()
+endif()
+
+set(FQAPP_CORE "${FQAPP_CARGO_TARGET_DIR}/x86_64-unknown-linux-gnu/${FQAPP_CARGO_PROFILE_DIR}/libfqapi_core.so")
 add_custom_target(fqapi_core_build ALL
-  COMMAND "${CMAKE_COMMAND}" -E env "CARGO_TARGET_DIR=${FQAPP_CARGO_TARGET_DIR}"
+  COMMAND "${CMAKE_COMMAND}" -E env ${FQAPP_CARGO_ENV}
     "${CARGO_EXECUTABLE}" build
     --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/../rust/Cargo.toml"
-    --release --locked --target x86_64-unknown-linux-gnu
+    ${FQAPP_CARGO_PROFILE_ARGS} --locked --target x86_64-unknown-linux-gnu
   BYPRODUCTS "${FQAPP_CORE}"
   VERBATIM)
 add_dependencies(${BINARY_NAME} fqapi_core_build)

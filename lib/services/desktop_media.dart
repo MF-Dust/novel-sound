@@ -22,7 +22,11 @@ String desktopCoreLibraryPath() {
     '${File(Platform.resolvedExecutable).parent.path}/fqapi_core.dll',
   );
   if (bundled.existsSync()) return bundled.path;
-  return File('rust/target/release/fqapi_core.dll').absolute.path;
+  final releaseFallback = File('rust/target/release/fqapi_core.dll');
+  if (releaseFallback.existsSync()) return releaseFallback.absolute.path;
+  final debugFallback = File('rust/target/debug/fqapi_core.dll');
+  if (debugFallback.existsSync()) return debugFallback.absolute.path;
+  return releaseFallback.absolute.path;
 }
 
 /// 打开 Rust 核心所在的动态库。

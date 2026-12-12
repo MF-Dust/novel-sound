@@ -187,15 +187,26 @@ flutter {
 // library is compiled from native/ by externalNativeBuild. Keep this check at
 // packaging time so pure JVM tests can still run without the Rust artifact
 // (scripts/build_rust_backend.ps1 / .sh produce it).
-val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibraries") {
+fun registerNativeLibraryVerificationTask(
+    taskName: String,
+    taskDescription: String,
+    abis: List<String>,
+) = tasks.register(taskName) {
     group = "verification"
-    description = "Checks the external Android Rust core libraries (ARM64 + ARMv7) before packaging."
+    description = taskDescription
     // ABI directory -> (ELF class byte, e_machine). arm64-v8a is ELF64/AArch64
     // (class 2, machine 183); armeabi-v7a is ELF32/ARM (class 1, machine 40).
-    val nativeLibraries = listOf(
-        Triple("arm64-v8a", 2, 183),
-        Triple("armeabi-v7a", 1, 40),
+    val allNativeLibraries = mapOf(
+        "arm64-v8a" to Pair(2, 183),
+        "armeabi-v7a" to Pair(1, 40),
     )
+    val nativeLibraries = abis.map { abi ->
+        val elfSpec = allNativeLibraries[abi]
+            ?: throw GradleException(
+                "Unsupported fqappDevAbi/FQAPP_DEV_ABI '$abi' (expected arm64-v8a or armeabi-v7a)."
+            )
+        Triple(abi, elfSpec.first, elfSpec.second)
+    }
     val nativeFiles = nativeLibraries.map { (abi, _, _) ->
         layout.projectDirectory.file("src/main/jniLibs/$abi/libfqapi_core.so").asFile
     }
@@ -205,7 +216,7 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
     doLast {
         // The legacy prebuilt crypto library must not come back in either ABI
         // directory: native/ now builds it automatically for every ABI.
-        for ((abi, _, _) in nativeLibraries) {
+        for (abi in allNativeLibraries.keys) {
             val legacyCrypto = layout.projectDirectory.file(
                 "src/main/jniLibs/$abi/libshortplay_crypto.so"
             ).asFile
@@ -255,8 +266,27 @@ val verifyRequiredNativeLibraries = tasks.register("verifyRequiredNativeLibrarie
     }
 }
 
+val verifyRequiredNativeLibraries = registerNativeLibraryVerificationTask(
+    taskName = "verifyRequiredNativeLibraries",
+    taskDescription = "Checks the external Android Rust core libraries (ARM64 + ARMv7) before packaging.",
+    abis = listOf("arm64-v8a", "armeabi-v7a"),
+)
+
+val devAbi = providers.gradleProperty("fqappDevAbi")
+    .orElse(providers.environmentVariable("FQAPP_DEV_ABI"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() && it != "all" }
+val verifyDebugNativeLibraries = registerNativeLibraryVerificationTask(
+    taskName = "verifyDebugNativeLibraries",
+    taskDescription = "Checks the external Android Rust core libraries for debug packaging.",
+    abis = if (devAbi != null) listOf(devAbi) else listOf("arm64-v8a", "armeabi-v7a"),
+)
+
 tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("NativeLibs")) {
+    if (name == "mergeDebugNativeLibs") {
+        dependsOn(verifyDebugNativeLibraries)
+    } else if (name.startsWith("merge") && name.endsWith("NativeLibs")) {
         dependsOn(verifyRequiredNativeLibraries)
     }
 }

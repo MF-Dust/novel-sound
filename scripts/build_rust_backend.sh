@@ -16,13 +16,17 @@
 # Usage:
 #   ./scripts/build_rust_backend.sh
 #   ./scripts/build_rust_backend.sh --skip-codegen
+#   ./scripts/build_rust_backend.sh --force-codegen
 #   ./scripts/build_rust_backend.sh --host-lib
 #   ./scripts/build_rust_backend.sh --profile debug
 #   ./scripts/build_rust_backend.sh --profile=debug
+#   ./scripts/build_rust_backend.sh --abi arm64-v8a
+#   ./scripts/build_rust_backend.sh --abi=armeabi-v7a
 #
 # Unknown arguments are a hard error, never silently ignored: a typo such as
 # --skip-codege would otherwise build something different from what the caller
-# asked for. --profile only accepts release|debug. The NDK must be exactly
+# asked for. --profile only accepts release|debug, --abi only accepts
+# arm64-v8a|armeabi-v7a|all. The NDK must be exactly
 # the pinned revision below; any other revision is a hard error, never a
 # silent fallback to the newest installed NDK.
 set -euo pipefail
@@ -33,15 +37,18 @@ MANIFEST="$APP_DIR/rust/Cargo.toml"
 PINNED_NDK_VERSION="28.2.13676358"
 
 SKIP_CODEGEN=0
+FORCE_CODEGEN=0
 HOST_LIB=0
 PROFILE=release
+ABI=all
 usage() {
-  echo "Usage: $0 [--skip-codegen] [--host-lib] [--profile <release|debug>|--profile=<release|debug>]" >&2
+  echo "Usage: $0 [--skip-codegen] [--force-codegen] [--host-lib] [--profile <release|debug>|--profile=<release|debug>] [--abi <arm64-v8a|armeabi-v7a|all>|--abi=<arm64-v8a|armeabi-v7a|all>]" >&2
 }
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --skip-codegen) SKIP_CODEGEN=1 ;;
-    --host-lib)     HOST_LIB=1 ;;
+    --skip-codegen)  SKIP_CODEGEN=1 ;;
+    --force-codegen) FORCE_CODEGEN=1 ;;
+    --host-lib)      HOST_LIB=1 ;;
     --profile)
       if [ "$#" -lt 2 ]; then
         echo "错误：--profile 需要一个取值（release|debug）。" >&2
@@ -57,6 +64,22 @@ while [ "$#" -gt 0 ]; do
       case "${1#--profile=}" in
         release|debug) PROFILE="${1#--profile=}" ;;
         *) echo "错误：--profile 取值无效：${1#--profile=}（应为 release|debug）。" >&2; exit 2 ;;
+      esac ;;
+    --abi)
+      if [ "$#" -lt 2 ]; then
+        echo "错误：--abi 需要一个取值（arm64-v8a|armeabi-v7a|all）。" >&2
+        usage
+        exit 2
+      fi
+      case "$2" in
+        arm64-v8a|armeabi-v7a|all) ABI="$2" ;;
+        *) echo "错误：--abi 取值无效：$2（应为 arm64-v8a|armeabi-v7a|all）。" >&2; exit 2 ;;
+      esac
+      shift ;;
+    --abi=*)
+      case "${1#--abi=}" in
+        arm64-v8a|armeabi-v7a|all) ABI="${1#--abi=}" ;;
+        *) echo "错误：--abi 取值无效：${1#--abi=}（应为 arm64-v8a|armeabi-v7a|all）。" >&2; exit 2 ;;
       esac ;;
     -h|--help) usage; exit 0 ;;
     *) echo "错误：未知参数：$1" >&2; usage; exit 2 ;;
@@ -80,15 +103,71 @@ if [ ! -f "$MANIFEST" ]; then
   exit 1
 fi
 
-FRB_VERSION=2.13.0
-if [ "$SKIP_CODEGEN" -eq 0 ]; then
-  if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1; then
-    echo "错误：未找到 flutter_rust_bridge_codegen。" >&2
-    echo "安装：cargo install flutter_rust_bridge_codegen --version $FRB_VERSION --locked" >&2
-    exit 1
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d ' ' -f 1
+  else
+    shasum -a 256 "$1" | cut -d ' ' -f 1
   fi
-  echo "==> 生成 flutter_rust_bridge 绑定..."
-  ( cd "$APP_DIR" && flutter_rust_bridge_codegen generate --config-file flutter_rust_bridge.yaml )
+}
+
+sha256_stdin() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | cut -d ' ' -f 1
+  else
+    shasum -a 256 | cut -d ' ' -f 1
+  fi
+}
+
+compute_codegen_hash() {
+  local inputs=()
+  if [ -f "$APP_DIR/flutter_rust_bridge.yaml" ]; then
+    inputs+=("flutter_rust_bridge.yaml")
+  fi
+  if [ -d "$APP_DIR/rust/src/api" ]; then
+    while IFS= read -r rel; do
+      [ -n "$rel" ] && inputs+=("$rel")
+    done < <(cd "$APP_DIR" && find rust/src/api -type f -name '*.rs' | LC_ALL=C sort)
+  fi
+  local opt
+  for opt in rust/src/reader_dto.rs rust/src/reader/mod.rs rust/crates/fqapi-reader/src/lib.rs; do
+    if [ -f "$APP_DIR/$opt" ]; then
+      inputs+=("$opt")
+    fi
+  done
+  {
+    for rel in "${inputs[@]}"; do
+      printf '%s %s\n' "$(sha256_file "$APP_DIR/$rel")" "$rel"
+    done
+  } | LC_ALL=C sort -u | sha256_stdin
+}
+
+FRB_VERSION=2.13.0
+CODEGEN_HASH_FILE="$APP_DIR/rust/target/.frb-codegen.sha256"
+FRB_DART_OUT="$APP_DIR/lib/src/rust/frb_generated.dart"
+FRB_RUST_OUT="$APP_DIR/rust/src/frb_generated.rs"
+if [ "$SKIP_CODEGEN" -eq 0 ]; then
+  CURRENT_CODEGEN_HASH="$(compute_codegen_hash)"
+  CACHED_CODEGEN_HASH=""
+  if [ -f "$CODEGEN_HASH_FILE" ]; then
+    CACHED_CODEGEN_HASH="$(tr -d '[:space:]' < "$CODEGEN_HASH_FILE")"
+  fi
+  if [ "$FORCE_CODEGEN" -eq 0 ] \
+     && [ "$CACHED_CODEGEN_HASH" = "$CURRENT_CODEGEN_HASH" ] \
+     && [ -f "$FRB_DART_OUT" ] \
+     && [ -f "$FRB_RUST_OUT" ]; then
+    echo "==> flutter_rust_bridge 输入未变化，跳过 codegen（传入 --force-codegen 可强制重新生成）。"
+  else
+    if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1; then
+      echo "错误：未找到 flutter_rust_bridge_codegen。" >&2
+      echo "安装：cargo install flutter_rust_bridge_codegen --version $FRB_VERSION --locked" >&2
+      exit 1
+    fi
+    echo "==> 生成 flutter_rust_bridge 绑定..."
+    ( cd "$APP_DIR" && flutter_rust_bridge_codegen generate --config-file flutter_rust_bridge.yaml )
+    mkdir -p "$APP_DIR/rust/target"
+    printf '%s\n' "$CURRENT_CODEGEN_HASH" > "$CODEGEN_HASH_FILE"
+  fi
 fi
 
 # Locate the NDK: explicit env first, then the SDK. Only the pinned revision
@@ -169,8 +248,12 @@ build_android_target() {
   fi
 }
 
-build_android_target aarch64-linux-android aarch64-linux-android arm64-v8a
-build_android_target armv7-linux-androideabi armv7a-linux-androideabi armeabi-v7a
+if [ "$ABI" = "all" ] || [ "$ABI" = "arm64-v8a" ]; then
+  build_android_target aarch64-linux-android aarch64-linux-android arm64-v8a
+fi
+if [ "$ABI" = "all" ] || [ "$ABI" = "armeabi-v7a" ]; then
+  build_android_target armv7-linux-androideabi armv7a-linux-androideabi armeabi-v7a
+fi
 
 if [ "$HOST_LIB" -eq 1 ]; then
   echo "==> 编译宿主 cdylib..."

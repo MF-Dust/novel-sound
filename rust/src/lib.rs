@@ -8,31 +8,15 @@
 //
 // Layering:
 //   api       - flutter_rust_bridge surface (transport for the Flutter app)
-//   dispatch  - the single request dispatcher shared by FFI and loopback HTTP
-//   endpoints - route table and business handlers
-//   upstream  - signed HTTP access, device rotation, DH/CM key exchange
-//   device    - persistent device pool + registration
-//   sign      - request signing primitives
-//
-// See docs/migration/rust-migration-contracts.md for the behaviour contract and
-// docs/rust-migration-progress.md for the current verification state.
+//   reader    - FRB-exported DTO wrappers over fqapi-reader
+//   server    - loopback HTTP adapter over hyper 1.x
+//   desktop_* - desktop media proxy & async CDN range fetcher
 
 pub mod api;
-mod config;
 #[cfg(target_os = "android")]
 mod core_log;
-mod crypto;
-mod device;
-mod dispatch;
-mod endpoints;
-mod error;
-mod filter;
-mod network;
 pub(crate) mod reader;
 mod server;
-mod sign;
-mod timeutil;
-mod upstream;
 
 mod frb_generated;
 

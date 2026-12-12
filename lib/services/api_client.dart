@@ -301,14 +301,6 @@ class ApiClient {
   /// which shares the same Rust dispatcher.
   final BackendTransport _transport;
 
-  /// Raw detail payload [audioVoices] just fetched, offered to [bookDetail].
-  ///
-  /// The listening page resolves voices and its decorations through two
-  /// callers, but both need the same `/detail` envelope in one session. Handing
-  /// the payload across keeps that open to one upstream request. One-shot: the
-  /// entry is consumed on use, so a later refresh always fetches again.
-  ({String bookId, Map<String, dynamic> payload})? _detailHandoff;
-
   /// Timeout applied to every backend request. The backend runs locally, so a
   /// healthy call returns in well under this; a hung child process or a stuck
   /// upstream request must not leave a page spinning forever.
@@ -674,7 +666,6 @@ class ApiClient {
   Future<List<AudioVoice>> audioVoices(String bookId) async {
     try {
       final payload = await detail(bookId, tab: '小说');
-      _detailHandoff = (bookId: bookId, payload: payload);
       return parseAudioVoices(payload);
     } on Exception {
       return defaultAudioVoices;
@@ -689,11 +680,6 @@ class ApiClient {
   /// Rich book metadata (category, word count, rating, tags, author level…).
   /// Returns an empty model when the backend has no detail record.
   Future<BookDetail> bookDetail(String bookId) async {
-    final handoff = _detailHandoff;
-    if (handoff != null && handoff.bookId == bookId) {
-      _detailHandoff = null;
-      return BookDetail.fromPayload(handoff.payload);
-    }
     final response = await _get(
       _url('/api/v1/books/${Uri.encodeComponent(bookId)}/detail', {}),
     );
@@ -818,43 +804,15 @@ class ApiClient {
       unawaited(cancel.then((_) => request.cancel()));
     }
     try {
-      return await withCancellation(request, () async {
-        if (reqType != 2) {
-          return _chapterTimePoints(bookId, itemId, toneId, reqType, timeout);
-        }
-        final fallbackKey = '$bookId|$itemId|$toneId';
-        if (_timePointFallbacks.contains(fallbackKey)) {
-          return _chapterTimePoints(bookId, itemId, toneId, 3, timeout);
-        }
-        try {
-          final direct = await _chapterTimePoints(
-            bookId,
-            itemId,
-            toneId,
-            2,
-            timeout,
-          );
-          // A flat audio timeline without a novel chapter alias cannot drive
-          // listen-along. Type 3 supplies the audio-to-novel mapping.
-          if (direct.isNotEmpty && direct.novelItemId.isNotEmpty) return direct;
-        } on ApiException catch (error) {
-          // req_type=2's known unsupported response is deterministic. A
-          // timeout, HTTP 429/5xx, decode failure or cancellation must not be
-          // remembered as "type 2 unsupported".
-          if (error.statusCode != null || error.upstreamCode != 101002) rethrow;
-        }
-        _timePointFallbacks.add(fallbackKey);
-        return _chapterTimePoints(bookId, itemId, toneId, 3, timeout);
-      });
+      return await withCancellation(
+        request,
+        () => _chapterTimePoints(bookId, itemId, toneId, reqType, timeout),
+      );
     } on BackendRequestAborted catch (error) {
       if (error.timedOut) throw TimeoutException(error.message);
       rethrow;
     }
   }
-
-  /// 已经回落到 `req_type=3` 的章节（`bookId|itemId|toneId`）。只在内存里记，
-  /// 进程重启后重新探测一次没有代价。
-  final Set<String> _timePointFallbacks = {};
 
   Future<AudioTimeTrack> _chapterTimePoints(
     String bookId,
@@ -1170,6 +1128,43 @@ class ApiClient {
   // Note: 图文接口的解密标记与旧缓存升级见
   // .agents/notes/implemented/bug-fix/2026-09-10-reader-illustrations.md
   Future<ChapterContent> chapterContent(String itemId) async {
+    final transport = _transport;
+    if (transport is RustBackendTransport && RustReaderBridge.isReady) {
+      final request = Zone.current[_requestZoneKey];
+      final backendRequest = request is BackendRequest ? request : null;
+      final watch = Stopwatch()..start();
+      try {
+        final parsed = await _gate.run(
+          'CHAPTER_NATIVE $itemId ${_timeout.inMilliseconds}',
+          request: backendRequest,
+          share: true,
+          timeout: _timeout,
+          send: () {
+            final remaining = _timeout - watch.elapsed;
+            if (remaining.inMilliseconds <= 0) {
+              throw BackendRequestAborted('请求超时', timedOut: true);
+            }
+            return transport.fetchAndParseChapter(
+              itemId,
+              baseUrl: _resourceBase,
+              timeout: remaining,
+              request: backendRequest,
+            );
+          },
+        );
+        if (parsed != null) {
+          final content = RustReaderBridge.toChapterContent(parsed);
+          if (content.isEmpty) throw const ApiException('正文为空');
+          return content;
+        }
+      } on BackendRequestAborted {
+        rethrow;
+      } on Exception catch (error) {
+        if (backendRequest?.isCancelled == true) rethrow;
+        throw ApiException(error.toString());
+      }
+    }
+
     final stopwatch = Stopwatch()..start();
     try {
       final response = await _get(

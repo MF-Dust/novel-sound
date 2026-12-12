@@ -44,6 +44,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
+  ImportedBookDto dco_decode_box_autoadd_imported_book_dto(dynamic raw);
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
   BridgeResponse dco_decode_bridge_response(dynamic raw);
 
   @protected
@@ -59,6 +65,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  ImportedBookDto dco_decode_imported_book_dto(dynamic raw);
+
+  @protected
+  ImportedChapterDto dco_decode_imported_chapter_dto(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
   List<BlockDialogueRangesDto> dco_decode_list_block_dialogue_ranges_dto(
     dynamic raw,
   );
@@ -68,6 +83,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw);
+
+  @protected
+  List<ImportedBookDto> dco_decode_list_imported_book_dto(dynamic raw);
+
+  @protected
+  List<ImportedChapterDto> dco_decode_list_imported_chapter_dto(dynamic raw);
 
   @protected
   List<ParsedBlkSpan> dco_decode_list_parsed_blk_span(dynamic raw);
@@ -90,10 +111,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SubtitleAnchorInput> dco_decode_list_subtitle_anchor_input(dynamic raw);
+
+  @protected
+  List<SubtitleCue> dco_decode_list_subtitle_cue(dynamic raw);
+
+  @protected
   List<TextOffsetEditDto> dco_decode_list_text_offset_edit_dto(dynamic raw);
 
   @protected
   List<TextOffsetStageDto> dco_decode_list_text_offset_stage_dto(dynamic raw);
+
+  @protected
+  List<TxtExportChapterInput> dco_decode_list_txt_export_chapter_input(
+    dynamic raw,
+  );
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -106,6 +138,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  ImportedBookDto? dco_decode_opt_box_autoadd_imported_book_dto(dynamic raw);
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
   ParsedBlkSpan dco_decode_parsed_blk_span(dynamic raw);
@@ -126,16 +164,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RuleValidationOutcome dco_decode_rule_validation_outcome(dynamic raw);
 
   @protected
+  SubtitleAnchorInput dco_decode_subtitle_anchor_input(dynamic raw);
+
+  @protected
+  SubtitleCue dco_decode_subtitle_cue(dynamic raw);
+
+  @protected
   TextOffsetEditDto dco_decode_text_offset_edit_dto(dynamic raw);
 
   @protected
   TextOffsetStageDto dco_decode_text_offset_stage_dto(dynamic raw);
 
   @protected
+  TxtExportChapterInput dco_decode_txt_export_chapter_input(dynamic raw);
+
+  @protected
+  TxtExportSummary dco_decode_txt_export_summary(dynamic raw);
+
+  @protected
   int dco_decode_u_16(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -174,6 +227,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
+  ImportedBookDto sse_decode_box_autoadd_imported_book_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
   BridgeResponse sse_decode_bridge_response(SseDeserializer deserializer);
 
   @protected
@@ -189,6 +250,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  ImportedBookDto sse_decode_imported_book_dto(SseDeserializer deserializer);
+
+  @protected
+  ImportedChapterDto sse_decode_imported_chapter_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
   List<BlockDialogueRangesDto> sse_decode_list_block_dialogue_ranges_dto(
     SseDeserializer deserializer,
   );
@@ -200,6 +272,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DialogueRangeDto> sse_decode_list_dialogue_range_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ImportedBookDto> sse_decode_list_imported_book_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ImportedChapterDto> sse_decode_list_imported_chapter_dto(
     SseDeserializer deserializer,
   );
 
@@ -228,12 +310,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SubtitleAnchorInput> sse_decode_list_subtitle_anchor_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SubtitleCue> sse_decode_list_subtitle_cue(SseDeserializer deserializer);
+
+  @protected
   List<TextOffsetEditDto> sse_decode_list_text_offset_edit_dto(
     SseDeserializer deserializer,
   );
 
   @protected
   List<TextOffsetStageDto> sse_decode_list_text_offset_stage_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TxtExportChapterInput> sse_decode_list_txt_export_chapter_input(
     SseDeserializer deserializer,
   );
 
@@ -250,6 +345,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  ImportedBookDto? sse_decode_opt_box_autoadd_imported_book_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   ParsedBlkSpan sse_decode_parsed_blk_span(SseDeserializer deserializer);
@@ -278,6 +381,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SubtitleAnchorInput sse_decode_subtitle_anchor_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SubtitleCue sse_decode_subtitle_cue(SseDeserializer deserializer);
+
+  @protected
   TextOffsetEditDto sse_decode_text_offset_edit_dto(
     SseDeserializer deserializer,
   );
@@ -288,10 +399,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TxtExportChapterInput sse_decode_txt_export_chapter_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TxtExportSummary sse_decode_txt_export_summary(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -333,6 +455,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_imported_book_dto(
+    ImportedBookDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bridge_response(
     BridgeResponse self,
     SseSerializer serializer,
@@ -354,6 +485,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_imported_book_dto(
+    ImportedBookDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_imported_chapter_dto(
+    ImportedChapterDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_block_dialogue_ranges_dto(
     List<BlockDialogueRangesDto> self,
     SseSerializer serializer,
@@ -368,6 +514,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_dialogue_range_dto(
     List<DialogueRangeDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_imported_book_dto(
+    List<ImportedBookDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_imported_chapter_dto(
+    List<ImportedChapterDto> self,
     SseSerializer serializer,
   );
 
@@ -405,6 +563,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_subtitle_anchor_input(
+    List<SubtitleAnchorInput> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_subtitle_cue(
+    List<SubtitleCue> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_text_offset_edit_dto(
     List<TextOffsetEditDto> self,
     SseSerializer serializer,
@@ -413,6 +583,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_text_offset_stage_dto(
     List<TextOffsetStageDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_txt_export_chapter_input(
+    List<TxtExportChapterInput> self,
     SseSerializer serializer,
   );
 
@@ -430,6 +606,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_imported_book_dto(
+    ImportedBookDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
   void sse_encode_parsed_blk_span(ParsedBlkSpan self, SseSerializer serializer);
@@ -462,6 +647,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_subtitle_anchor_input(
+    SubtitleAnchorInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_subtitle_cue(SubtitleCue self, SseSerializer serializer);
+
+  @protected
   void sse_encode_text_offset_edit_dto(
     TextOffsetEditDto self,
     SseSerializer serializer,
@@ -474,10 +668,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_txt_export_chapter_input(
+    TxtExportChapterInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_txt_export_summary(
+    TxtExportSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);

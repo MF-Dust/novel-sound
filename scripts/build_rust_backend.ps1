@@ -17,11 +17,14 @@ cdylib used by desktop deployments.
 Usage:
   .\scripts\build_rust_backend.ps1
   .\scripts\build_rust_backend.ps1 -SkipCodegen
+  .\scripts\build_rust_backend.ps1 -ForceCodegen
   .\scripts\build_rust_backend.ps1 -HostLib
   .\scripts\build_rust_backend.ps1 -Profile debug
+  .\scripts\build_rust_backend.ps1 -Abi arm64-v8a
 
 Unknown parameters are a hard error (PowerShell rejects them before the
-script body runs). -Profile only accepts release|debug (ValidateSet). The NDK
+script body runs). -Profile only accepts release|debug (ValidateSet) and
+-Abi only accepts arm64-v8a|armeabi-v7a|all (ValidateSet). The NDK
 must be exactly the pinned revision below; any other revision is a hard error,
 never a silent fallback to the newest installed NDK.
 
@@ -31,8 +34,10 @@ Windows PowerShell 5.1 without a UTF-8 BOM.
 
 param(
     [switch]$SkipCodegen,
+    [switch]$ForceCodegen,
     [switch]$HostLib,
-    [ValidateSet('release', 'debug')][string]$Profile = 'release'
+    [ValidateSet('release', 'debug')][string]$Profile = 'release',
+    [ValidateSet('arm64-v8a', 'armeabi-v7a', 'all')][string]$Abi = 'all'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -77,22 +82,72 @@ function Invoke-NativeCommand {
     if ($LASTEXITCODE -ne 0) { throw "$FailureMessage (exit code $LASTEXITCODE)" }
 }
 
+function Get-CodegenInputHash {
+    $inputs = [System.Collections.Generic.List[string]]::new()
+    if (Test-Path -LiteralPath (Join-Path $AppDir 'flutter_rust_bridge.yaml')) {
+        $inputs.Add('flutter_rust_bridge.yaml')
+    }
+    $apiDir = Join-Path $AppDir 'rust\src\api'
+    if (Test-Path -LiteralPath $apiDir) {
+        Get-ChildItem -LiteralPath $apiDir -Filter '*.rs' -File -Recurse | ForEach-Object {
+            $rel = $_.FullName.Substring($AppDir.Length).TrimStart('\', '/').Replace('\', '/')
+            $inputs.Add($rel)
+        }
+    }
+    foreach ($opt in @('rust/src/reader_dto.rs', 'rust/src/reader/mod.rs', 'rust/crates/fqapi-reader/src/lib.rs')) {
+        $full = Join-Path $AppDir ($opt.Replace('/', '\'))
+        if (Test-Path -LiteralPath $full) {
+            $inputs.Add($opt)
+        }
+    }
+    $lines = foreach ($rel in ($inputs | Sort-Object -Unique)) {
+        $full = Join-Path $AppDir ($rel.Replace('/', '\'))
+        $fileHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLowerInvariant()
+        "$fileHash $rel"
+    }
+    $payload = ($lines -join "`n") + "`n"
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $digest = $sha.ComputeHash($bytes)
+        return ([System.BitConverter]::ToString($digest) -replace '-', '').ToLowerInvariant()
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
 # FRB 2.13.0 is the pinned codegen version; the crate pins the matching runtime.
 $FrbVersion = '2.13.0'
+$CodegenHashFile = Join-Path $AppDir 'rust\target\.frb-codegen.sha256'
+$FrbDartOut = Join-Path $AppDir 'lib\src\rust\frb_generated.dart'
+$FrbRustOut = Join-Path $AppDir 'rust\src\frb_generated.rs'
 
 if (-not $SkipCodegen) {
-    if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)) {
-        Write-Error "flutter_rust_bridge_codegen not found. Install it with: cargo install flutter_rust_bridge_codegen --version $FrbVersion --locked"
-        exit 1
+    $CurrentCodegenHash = Get-CodegenInputHash
+    $CachedCodegenHash = if (Test-Path -LiteralPath $CodegenHashFile) {
+        (Get-Content -LiteralPath $CodegenHashFile -Raw).Trim()
+    } else { '' }
+    if (-not $ForceCodegen -and $CachedCodegenHash -eq $CurrentCodegenHash -and (Test-Path -LiteralPath $FrbDartOut) -and (Test-Path -LiteralPath $FrbRustOut)) {
+        Write-Host '==> flutter_rust_bridge inputs unchanged, skipping codegen (pass -ForceCodegen to force).'
     }
-    Write-Host '==> generating flutter_rust_bridge bindings...'
-    Push-Location -LiteralPath $AppDir
-    try {
-        Invoke-NativeCommand -Exe 'flutter_rust_bridge_codegen' `
-            -Arguments @('generate', '--config-file', 'flutter_rust_bridge.yaml') `
-            -FailureMessage 'flutter_rust_bridge_codegen generate failed'
+    else {
+        if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)) {
+            Write-Error "flutter_rust_bridge_codegen not found. Install it with: cargo install flutter_rust_bridge_codegen --version $FrbVersion --locked"
+            exit 1
+        }
+        Write-Host '==> generating flutter_rust_bridge bindings...'
+        Push-Location -LiteralPath $AppDir
+        try {
+            Invoke-NativeCommand -Exe 'flutter_rust_bridge_codegen' `
+                -Arguments @('generate', '--config-file', 'flutter_rust_bridge.yaml') `
+                -FailureMessage 'flutter_rust_bridge_codegen generate failed'
+        }
+        finally { Pop-Location }
+        $TargetDir = Join-Path $AppDir 'rust\target'
+        New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
+        [System.IO.File]::WriteAllText($CodegenHashFile, "$CurrentCodegenHash`n", [System.Text.UTF8Encoding]::new($false))
     }
-    finally { Pop-Location }
 }
 
 function Resolve-NdkRoot {
@@ -192,8 +247,12 @@ function Build-AndroidTarget {
     Get-FileHash -Algorithm SHA256 -LiteralPath $DestSo | Format-List
 }
 
-Build-AndroidTarget -RustTarget 'aarch64-linux-android' -ClangTriple 'aarch64-linux-android' -Abi 'arm64-v8a'
-Build-AndroidTarget -RustTarget 'armv7-linux-androideabi' -ClangTriple 'armv7a-linux-androideabi' -Abi 'armeabi-v7a'
+if ($Abi -eq 'all' -or $Abi -eq 'arm64-v8a') {
+    Build-AndroidTarget -RustTarget 'aarch64-linux-android' -ClangTriple 'aarch64-linux-android' -Abi 'arm64-v8a'
+}
+if ($Abi -eq 'all' -or $Abi -eq 'armeabi-v7a') {
+    Build-AndroidTarget -RustTarget 'armv7-linux-androideabi' -ClangTriple 'armv7a-linux-androideabi' -Abi 'armeabi-v7a'
+}
 
 if ($HostLib) {
     Write-Host '==> building host cdylib...'

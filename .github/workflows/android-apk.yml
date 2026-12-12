@@ -160,17 +160,13 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cargo/bin/flutter_rust_bridge_codegen
-          # The lockfile pins the codegen binary's exact transitive
-          # dependency tree: without its hash a stale cached binary would
-          # survive a lockfile change that should have rebuilt it.
-          # (Checkout path is app/, so the hash path is repo-root-relative.)
-          key: frb-codegen-${{ env.FRB_VERSION }}-${{ runner.os }}-${{ hashFiles('app/rust/Cargo.lock') }}
+          key: frb-codegen-${{ env.FRB_VERSION }}-${{ runner.os }}
 
       - name: Install flutter_rust_bridge_codegen
         if: steps.frb-cache.outputs.cache-hit != 'true'
         # Swatinem/rust-cache also restores ~/.cargo/bin, so a codegen-cache key
-        # miss (any change to rust/Cargo.lock) can still find an older binary
-        # there; --force keeps the install working either way.
+        # miss can still find an older binary there; --force keeps the install
+        # working either way.
         run: cargo install flutter_rust_bridge_codegen --version "$FRB_VERSION" --locked --force
 
       # `cache: gradle` is deliberately NOT set: setup-gradle below owns the
@@ -286,7 +282,12 @@ jobs:
           } > build/ci-artifacts/bindings-digest.txt
 
       - name: Compile the Rust core for Android (ARM64 + ARMv7)
-        run: bash scripts/build_rust_backend.sh --skip-codegen
+        run: |
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            export CARGO_PROFILE_RELEASE_LTO=fat
+            export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+          fi
+          bash scripts/build_rust_backend.sh --skip-codegen
 
       - name: Check the Android Rust core libraries
         run: |

@@ -4,6 +4,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "$(uname -s)" != Darwin ]]; then echo 'macOS with Xcode is required.' >&2; exit 1; fi
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
 export CARGO_PROFILE_RELEASE_STRIP=debuginfo
+configuration="${CONFIGURATION:-Release}"
+if [[ "$configuration" == Debug ]]; then
+  profile_dir=debug
+  profile_args=()
+else
+  profile_dir=release
+  profile_args=(--release)
+fi
 architectures="${ARCHS:-arm64 x86_64}"
 libraries=()
 for arch in $architectures; do
@@ -12,9 +20,11 @@ for arch in $architectures; do
     x86_64) target=x86_64-apple-darwin ;;
     *) echo "Unsupported architecture: $arch" >&2; exit 2 ;;
   esac
-  rustup target add "$target"
-  cargo build --manifest-path "$ROOT/rust/Cargo.toml" --target-dir "$ROOT/rust/target" --locked --release --target "$target"
-  libraries+=("$ROOT/rust/target/$target/release/libfqapi_core.dylib")
+  if ! rustup target list --installed | grep -qx "$target"; then
+    rustup target add "$target"
+  fi
+  cargo build --manifest-path "$ROOT/rust/Cargo.toml" --target-dir "$ROOT/rust/target" --locked ${profile_args[@]+"${profile_args[@]}"} --target "$target"
+  libraries+=("$ROOT/rust/target/$target/$profile_dir/libfqapi_core.dylib")
 done
 mkdir -p "$ROOT/macos/Frameworks"
 output="$ROOT/macos/Frameworks/libfqapi_core.dylib"

@@ -17,25 +17,24 @@ use std::future::Future;
 #[cfg(target_os = "android")]
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use once_cell::sync::Lazy;
 use tokio::sync::RwLock;
-use tokio_util::sync::CancellationToken;
 
-use crate::config::Config;
-use crate::device::DevicePool;
-use crate::dispatch::Response;
-use crate::endpoints::{Ctx, Server};
-use crate::filter::FilterManager;
-use crate::sign::Manager;
-use crate::upstream::UpstreamClient;
+use fqapi_crypto::sign::Manager;
+use fqapi_endpoints::endpoints::{Ctx, Server};
+use fqapi_endpoints::filter::FilterManager;
+use fqapi_endpoints::CancelToken;
+use fqapi_upstream::config::Config;
+use fqapi_upstream::device::DevicePool;
+use fqapi_upstream::upstream::UpstreamClient;
 
 pub use crate::reader::{
-    AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ParsedBlkSpan,
-    ParsedChapter, ParsedChapterBlock, PreparedChapterResult, ReplacementRuleInput,
-    RuleValidationOutcome, TextOffsetEditDto, TextOffsetStageDto,
+    AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ImportedBookDto,
+    ImportedChapterDto, ParsedBlkSpan, ParsedChapter, ParsedChapterBlock, PreparedChapterResult,
+    ReplacementRuleInput, RuleValidationOutcome, SubtitleAnchorInput, SubtitleCue,
+    TextOffsetEditDto, TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
 };
 
 #[derive(Debug, Clone)]
@@ -53,20 +52,20 @@ struct Core {
     task: Option<tokio::task::JoinHandle<()>>,
 }
 
-static CORE: Lazy<RwLock<Option<Arc<Core>>>> = Lazy::new(|| RwLock::new(None));
+static CORE: LazyLock<RwLock<Option<Arc<Core>>>> = LazyLock::new(|| RwLock::new(None));
 /// Serializes the whole initialization and shutdown state machine. Concurrent
 /// `init` callers therefore share one startup and all observe `"running"`
 /// instead of racing for the listening port.
-static INIT_LOCK: Lazy<tokio::sync::Mutex<()>> = Lazy::new(|| tokio::sync::Mutex::new(()));
+static INIT_LOCK: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 /// In-flight calls keyed by request id. Each entry remembers the core
 /// generation it belongs to, so cleanup after a restart can only remove its own
 /// entry and never a newer core's registration.
-static INFLIGHT: Lazy<Mutex<HashMap<String, (u64, CancellationToken)>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+static INFLIGHT: LazyLock<Mutex<HashMap<String, (u64, CancelToken)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 /// Ids cancelled before their `request` registered. Bounded so a caller that
 /// cancels junk ids cannot grow memory without limit.
-static PRE_CANCELLED: Lazy<Mutex<Vec<String>>> = Lazy::new(|| Mutex::new(Vec::new()));
+static PRE_CANCELLED: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 const PRE_CANCELLED_LIMIT: usize = 256;
 
 /// Backend core version.
@@ -77,7 +76,7 @@ const PRE_CANCELLED_LIMIT: usize = 256;
 /// encrypted on the next save; without a provisioned key the pool keeps
 /// the old plaintext behavior and logs a warning.
 pub fn set_device_pool_key(key: Vec<u8>) -> Result<(), String> {
-    crate::device::pool_crypto::provision_pool_key(key)
+    fqapi_crypto::pool_crypto::provision_pool_key(key)
 }
 
 pub fn version() -> String {
@@ -90,7 +89,7 @@ pub async fn parse_chapter_html_native(
     base_url: Option<String>,
 ) -> Result<ParsedChapter, String> {
     tokio::task::spawn_blocking(move || {
-        crate::reader::html_parser::parse_chapter_html(&source, base_url.as_deref())
+        fqapi_reader::html_parser::parse_chapter_html(&source, base_url.as_deref()).into()
     })
     .await
     .map_err(|e| format!("parse_chapter_html task failed: {e}"))
@@ -99,7 +98,7 @@ pub async fn parse_chapter_html_native(
 /// Decodes a structured v2 chapter cache or plain chapter text off the Dart UI thread.
 pub async fn parse_chapter_cache_native(cache_text: String) -> Result<ParsedChapter, String> {
     tokio::task::spawn_blocking(move || {
-        crate::reader::html_parser::parse_chapter_cache_text(&cache_text)
+        fqapi_reader::html_parser::parse_chapter_cache_text(&cache_text).map(Into::into)
     })
     .await
     .map_err(|e| format!("parse_chapter_cache task failed: {e}"))?
@@ -115,14 +114,17 @@ pub async fn prepare_chapter_native(
     compute_dialogue_ranges: bool,
 ) -> Result<PreparedChapterResult, String> {
     tokio::task::spawn_blocking(move || {
-        crate::reader::prepare_chapter(
+        let rules: Vec<fqapi_reader::ReplacementRuleInput> =
+            replacement_rules.into_iter().map(Into::into).collect();
+        fqapi_reader::prepare_chapter(
             &cache_text,
             &chapter_title,
             replacement_enabled,
-            &replacement_rules,
+            &rules,
             compute_ai_snapshot,
             compute_dialogue_ranges,
         )
+        .map(Into::into)
     })
     .await
     .map_err(|e| format!("prepare_chapter task failed: {e}"))?
@@ -133,10 +135,215 @@ pub async fn validate_replacement_rules_native(
     rules: Vec<ReplacementRuleInput>,
 ) -> Result<RuleValidationOutcome, String> {
     tokio::task::spawn_blocking(move || {
-        crate::reader::replacement::validate_replacement_rules(&rules)
+        let rules: Vec<fqapi_reader::ReplacementRuleInput> =
+            rules.into_iter().map(Into::into).collect();
+        fqapi_reader::replacement::validate_replacement_rules(&rules).into()
     })
     .await
     .map_err(|e| format!("validate_replacement_rules task failed: {e}"))
+}
+
+/// Synthesizes a linear subtitle track from chapter text, duration and optional time anchors.
+pub async fn synthesize_subtitles_native(
+    text: String,
+    duration_ms: i32,
+    anchors: Vec<SubtitleAnchorInput>,
+) -> Result<Vec<SubtitleCue>, String> {
+    tokio::task::spawn_blocking(move || {
+        let inputs: Vec<fqapi_reader::subtitle::SubtitleAnchorInput> =
+            anchors.into_iter().map(Into::into).collect();
+        fqapi_reader::subtitle::synthesize_subtitles(&text, duration_ms, &inputs)
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("synthesize_subtitles task failed: {e}"))
+}
+
+/// Splits text into display sentences off the Dart UI thread.
+pub async fn split_sentences_native(text: String) -> Result<Vec<String>, String> {
+    tokio::task::spawn_blocking(move || fqapi_reader::subtitle::split_sentences(&text))
+        .await
+        .map_err(|e| format!("split_sentences task failed: {e}"))
+}
+
+/// Extracts AndroidX Palette primary hue from raw RGBA bytes off the Dart UI thread.
+pub async fn extract_cover_palette_hue_native(
+    rgba: Vec<u8>,
+    stride: u32,
+) -> Result<Option<f64>, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_reader::palette::cover_palette_hue_from_rgba(&rgba, stride as usize)
+    })
+    .await
+    .map_err(|e| format!("extract_cover_palette_hue task failed: {e}"))
+}
+
+/// Parses and stores an imported TXT/EPUB book from raw bytes off the Dart UI thread.
+pub async fn import_local_book_from_bytes_native(
+    root_dir: String,
+    file_name: String,
+    bytes: Vec<u8>,
+    decoded_text: Option<String>,
+    source_byte_length: Option<u64>,
+) -> Result<ImportedBookDto, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::import_local_book_from_bytes(
+            &root_dir,
+            &file_name,
+            &bytes,
+            decoded_text.as_deref(),
+            source_byte_length,
+        )
+        .map(Into::into)
+    })
+    .await
+    .map_err(|e| format!("import_local_book_from_bytes task failed: {e}"))?
+}
+
+/// Parses and stores an imported TXT/EPUB book directly from a source file path.
+pub async fn import_local_book_from_path_native(
+    root_dir: String,
+    source_path: String,
+    original_name: Option<String>,
+) -> Result<ImportedBookDto, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::import_local_book_from_path(
+            &root_dir,
+            &source_path,
+            original_name.as_deref(),
+        )
+        .map(Into::into)
+    })
+    .await
+    .map_err(|e| format!("import_local_book_from_path task failed: {e}"))?
+}
+
+/// Lists imported local books under `root_dir`, newest first.
+pub async fn list_imported_books_native(root_dir: String) -> Result<Vec<ImportedBookDto>, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::list_imported_books(&root_dir)
+            .map(|books| books.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("list_imported_books task failed: {e}"))?
+}
+
+/// Loads one imported local book manifest.
+pub async fn load_imported_book_native(
+    root_dir: String,
+    book_id: String,
+) -> Result<Option<ImportedBookDto>, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::load_imported_book(&root_dir, &book_id).map(|b| b.map(Into::into))
+    })
+    .await
+    .map_err(|e| format!("load_imported_book task failed: {e}"))?
+}
+
+/// Reads the UTF-8 chapter body of an imported local book.
+pub async fn read_imported_chapter_native(
+    root_dir: String,
+    book_id: String,
+    chapter_id: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::read_imported_chapter(&root_dir, &book_id, &chapter_id)
+    })
+    .await
+    .map_err(|e| format!("read_imported_chapter task failed: {e}"))?
+}
+
+/// Deletes an imported local book directory.
+pub async fn delete_imported_book_native(
+    root_dir: String,
+    book_id: String,
+) -> Result<bool, String> {
+    tokio::task::spawn_blocking(move || fqapi_book_io::delete_imported_book(&root_dir, &book_id))
+        .await
+        .map_err(|e| format!("delete_imported_book task failed: {e}"))?
+}
+
+/// Formats and strips leading title / invisible markers for one exported chapter body.
+pub async fn export_chapter_body_native(
+    raw_text: String,
+    chapter_title: String,
+) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_book_io::export_chapter_body(&raw_text, &chapter_title)
+    })
+    .await
+    .map_err(|e| format!("export_chapter_body task failed: {e}"))
+}
+
+/// Assembles a whole-book TXT export directly into `output_path`.
+pub async fn assemble_txt_export_file_native(
+    chapters: Vec<TxtExportChapterInput>,
+    output_path: String,
+) -> Result<TxtExportSummary, String> {
+    tokio::task::spawn_blocking(move || {
+        let pairs: Vec<(String, String)> = chapters
+            .into_iter()
+            .map(|c| (c.title, c.raw_text))
+            .collect();
+        fqapi_book_io::assemble_txt_export_file(&pairs, &output_path)
+            .map(|(completed, failed)| TxtExportSummary { completed, failed })
+    })
+    .await
+    .map_err(|e| format!("assemble_txt_export_file task failed: {e}"))?
+}
+
+/// Fetches, decrypts, and parses a chapter directly in Rust without a Dart JSON/HTML round-trip.
+pub async fn fetch_and_parse_chapter_native(
+    request_id: String,
+    item_id: String,
+    base_url: Option<String>,
+    timeout_ms: i64,
+) -> Result<ParsedChapter, String> {
+    let (server, generation) = {
+        let guard = CORE.read().await;
+        match guard.as_ref() {
+            Some(core) => (core.server.clone(), core.generation),
+            None => return Err("backend not initialized".to_string()),
+        }
+    };
+
+    if !request_id.is_empty() && take_pre_cancelled(&request_id) {
+        return Err("cancelled".to_string());
+    }
+
+    let token = server.lifetime.child_token();
+    if !request_id.is_empty() {
+        if let Ok(mut m) = INFLIGHT.lock() {
+            m.insert(request_id.clone(), (generation, token.clone()));
+        }
+        if take_pre_cancelled(&request_id) {
+            token.cancel();
+        }
+    }
+    let _inflight = InflightRegistration::new(&request_id, generation);
+
+    let deadline = if timeout_ms > 0 {
+        Some(Duration::from_millis(timeout_ms as u64))
+    } else {
+        None
+    };
+
+    let outcome = race_dispatch(&token, deadline, async {
+        fqapi_endpoints::fetch_and_parse_chapter(&server, &item_id, base_url.as_deref()).await
+    })
+    .await;
+
+    if !request_id.is_empty() {
+        release_inflight(&request_id, generation);
+    }
+
+    match outcome {
+        RaceOutcome::Cancelled => Err("cancelled".to_string()),
+        RaceOutcome::TimedOut => Err("timeout".to_string()),
+        RaceOutcome::Done(result) => result.map(Into::into),
+    }
 }
 
 /// Resolves the runtime root (contains web/, filters/).
@@ -202,7 +409,7 @@ pub(crate) async fn init_core(
     }
 
     let cfg = Arc::new(Config::load(&config_path)?);
-    crate::network::apply(&cfg.network_proxy)?;
+    fqapi_upstream::network::apply(&cfg.network_proxy)?;
     // Device registration reads the upstream identity (app version, UA) from the
     // same config file. That file ships inside the APK, so an edit still means a
     // rebuild and an app restart - but no code change, and no re-review of the
@@ -213,7 +420,7 @@ pub(crate) async fn init_core(
     // A malformed identity never reaches this point: `Config::load` rejects an
     // upstream section that is not an object, that names an unknown field, or
     // that names only one of the two spellings of the version.
-    crate::device::register::set_upstream_identity(cfg.upstream.clone());
+    fqapi_upstream::device::register::set_upstream_identity(cfg.upstream.clone());
 
     let pool = DevicePool::for_runtime(&pool_path).await?;
     let signer = Manager::new();
@@ -269,7 +476,7 @@ pub async fn shutdown() -> Result<(), String> {
         core.server.ctx.pool.retire().await;
     }
     // Cancel every in-flight call so a late result cannot be published.
-    let tokens: Vec<CancellationToken> = match INFLIGHT.lock() {
+    let tokens: Vec<CancelToken> = match INFLIGHT.lock() {
         Ok(mut m) => m.drain().map(|(_, (_, t))| t).collect(),
         Err(_) => Vec::new(),
     };
@@ -354,7 +561,7 @@ pub async fn request(
     // Dart side is released by Drop, so an unwinding panic cannot strand it.
     let _inflight = InflightRegistration::new(&request_id, generation);
 
-    let req = crate::dispatch::Request {
+    let req = fqapi_endpoints::dispatch::Request {
         method: if method.is_empty() {
             "GET".to_string()
         } else {
@@ -371,7 +578,7 @@ pub async fn request(
         None
     };
     let outcome = race_dispatch(&token, deadline, async {
-        let response = crate::dispatch::dispatch(&server, &req).await;
+        let response = fqapi_endpoints::dispatch::dispatch(&server, &req).await;
         Ok::<BridgeResponse, String>(BridgeResponse {
             status: response.status,
             content_type: response.content_type,
@@ -499,7 +706,7 @@ fn timeout_response() -> BridgeResponse {
 
 /// Result of racing one dispatch against its cancellation token and deadline.
 #[derive(Debug)]
-pub(crate) enum RaceOutcome<T = Response> {
+pub(crate) enum RaceOutcome<T> {
     Done(T),
     Cancelled,
     TimedOut,
@@ -511,7 +718,7 @@ pub(crate) enum RaceOutcome<T = Response> {
 /// reqwest request, the retry backoff and any not-yet-submitted write are all
 /// abandoned with it.
 pub(crate) async fn race_dispatch<F>(
-    token: &CancellationToken,
+    token: &CancelToken,
     deadline: Option<Duration>,
     work: F,
 ) -> RaceOutcome<F::Output>
@@ -523,7 +730,7 @@ where
         Some(limit) => tokio::select! {
             biased;
             _ = token.cancelled() => RaceOutcome::Cancelled,
-            r = crate::upstream::budget::within(limit, &mut work) => match r {
+            r = fqapi_upstream::upstream::budget::within(limit, &mut work) => match r {
                 Ok(resp) => RaceOutcome::Done(resp),
                 Err(_) => RaceOutcome::TimedOut,
             },
