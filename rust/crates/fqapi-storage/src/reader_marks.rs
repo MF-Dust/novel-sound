@@ -8,11 +8,19 @@
 //! * underline, range:     `"{book_id}\0{chapter_id}\0r\0{start:010}\0{end:010}"`
 //! * bookmark:             `"{book_id}\0{chapter_id}\0{source_offset:010}"`
 
+use std::collections::HashMap;
+
 use redb::{ReadableTable, ReadableTableMetadata};
 use serde::{Deserialize, Serialize};
 
-use crate::crypto::encrypt_value;
 use crate::db::{EncryptedStore, TableId, READER_BOOKMARKS, READER_UNDERLINES};
+
+/// In-memory `(storage_key -> created_at)` index so underline saves at cap
+/// never re-decrypt all 2,000 existing rows.
+#[derive(Debug, Default)]
+pub(crate) struct UnderlineIndex {
+    entries: HashMap<String, i64>,
+}
 
 /// Default cap of saved underlines, matching `ReaderUnderlineStore.maxEntries`.
 pub const UNDERLINE_MAX_ENTRIES: usize = 2000;
@@ -257,74 +265,154 @@ impl EncryptedStore {
         record.validate()?;
         let storage_key = record.storage_key();
         let payload = serde_json::to_vec(record).map_err(|e| format!("序列化划线记录失败：{e}"))?;
-        let blob = encrypt_value(
-            self.key_ref(),
+        let blob = self.cipher_ref().encrypt(
             TableId::ReaderUnderlines.name(),
             &storage_key,
             &payload,
         )?;
 
+        let _gate = self
+            .underline_write_gate
+            .lock()
+            .map_err(|_| "划线写锁损坏".to_string())?;
+        let built = {
+            let guard = self
+                .underline_index
+                .lock()
+                .map_err(|_| "划线索引锁损坏".to_string())?;
+            guard.is_none()
+        };
+        if built {
+            let rows = self.list_prefix(TableId::ReaderUnderlines, "")?;
+            let mut entries = HashMap::with_capacity(rows.len());
+            for (key, raw) in rows {
+                let created_at = serde_json::from_slice::<UnderlineRecord>(&raw)
+                    .map(|r| r.created_at)
+                    .unwrap_or(0);
+                entries.insert(key, created_at);
+            }
+            let mut guard = self
+                .underline_index
+                .lock()
+                .map_err(|_| "划线索引锁损坏".to_string())?;
+            *guard = Some(UnderlineIndex { entries });
+        }
+
+        let doomed: Vec<String> = {
+            let guard = self
+                .underline_index
+                .lock()
+                .map_err(|_| "划线索引锁损坏".to_string())?;
+            let entries = &guard.as_ref().expect("populated above").entries;
+            let total = entries.len() + usize::from(!entries.contains_key(&storage_key));
+            if total > max_entries {
+                let excess = total - max_entries;
+                if excess == 1 {
+                    entries
+                        .iter()
+                        .filter(|(k, _)| k.as_str() != storage_key.as_str())
+                        .map(|(k, &ts)| (ts, k.as_str()))
+                        .chain(std::iter::once((record.created_at, storage_key.as_str())))
+                        .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)))
+                        .map(|(_, k)| vec![k.to_string()])
+                        .unwrap_or_default()
+                } else {
+                    let mut list: Vec<(i64, &str)> = entries
+                        .iter()
+                        .filter(|(k, _)| k.as_str() != storage_key.as_str())
+                        .map(|(k, &ts)| (ts, k.as_str()))
+                        .collect();
+                    list.push((record.created_at, storage_key.as_str()));
+                    if excess < list.len() {
+                        list.select_nth_unstable_by(excess - 1, |a, b| {
+                            a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1))
+                        });
+                    }
+                    list.into_iter()
+                        .take(excess)
+                        .map(|(_, k)| k.to_string())
+                        .collect()
+                }
+            } else {
+                Vec::new()
+            }
+        };
+
         let tx = self.begin_write()?;
         {
-            {
-                let mut handle = tx
-                    .open_table(READER_UNDERLINES)
-                    .map_err(|e| format!("打开 reader_underlines 表失败：{e}"))?;
-                handle
-                    .insert(storage_key.as_str(), blob.as_slice())
-                    .map_err(|e| format!("写入划线记录失败：{e}"))?;
-            }
-
-            let total = tx
+            let mut handle = tx
                 .open_table(READER_UNDERLINES)
-                .map_err(|e| format!("打开 reader_underlines 表失败：{e}"))?
-                .len()
-                .map_err(|e| format!("统计划线数量失败：{e}"))? as usize;
-            if total > max_entries {
-                let rows = self.tx_scan_decrypted(&tx, TableId::ReaderUnderlines)?;
-                let mut entries: Vec<(String, i64)> = rows
-                    .into_iter()
-                    .map(|(key, raw)| {
-                        let created_at = serde_json::from_slice::<UnderlineRecord>(&raw)
-                            .map(|record| record.created_at)
-                            .unwrap_or(0);
-                        (key, created_at)
-                    })
-                    .collect();
-                entries.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
-                let excess = total - max_entries;
-                let doomed: Vec<String> = entries
-                    .into_iter()
-                    .take(excess)
-                    .map(|(key, _)| key)
-                    .collect();
-                let mut handle = tx
-                    .open_table(READER_UNDERLINES)
-                    .map_err(|e| format!("打开 reader_underlines 表失败：{e}"))?;
-                for key in doomed {
-                    handle
-                        .remove(key.as_str())
-                        .map_err(|e| format!("删除最旧划线失败：{e}"))?;
+                .map_err(|e| format!("打开 reader_underlines 表失败：{e}"))?;
+            handle
+                .insert(storage_key.as_str(), blob.as_slice())
+                .map_err(|e| format!("写入划线记录失败：{e}"))?;
+            for key in &doomed {
+                handle
+                    .remove(key.as_str())
+                    .map_err(|e| format!("删除最旧划线失败：{e}"))?;
+            }
+        }
+        self.commit(tx)?;
+
+        if let Ok(mut guard) = self.underline_index.lock() {
+            if let Some(idx) = guard.as_mut() {
+                idx.entries.insert(storage_key, record.created_at);
+                for key in &doomed {
+                    idx.entries.remove(key);
                 }
             }
         }
-        self.commit(tx)
+        Ok(())
     }
 
     /// Deletes one underline by its composite storage key.
     pub fn underline_delete_by_key(&self, storage_key: &str) -> Result<bool, String> {
-        self.delete(TableId::ReaderUnderlines, storage_key)
+        let _gate = self
+            .underline_write_gate
+            .lock()
+            .map_err(|_| "划线写锁损坏".to_string())?;
+        let removed = self.delete(TableId::ReaderUnderlines, storage_key)?;
+        if removed {
+            if let Ok(mut guard) = self.underline_index.lock() {
+                if let Some(idx) = guard.as_mut() {
+                    idx.entries.remove(storage_key);
+                }
+            }
+        }
+        Ok(removed)
     }
 
     /// Deletes every underline of one chapter, returning the removed count.
     pub fn underline_delete_chapter(&self, book_id: &str, chapter_id: &str) -> Result<u32, String> {
+        let _gate = self
+            .underline_write_gate
+            .lock()
+            .map_err(|_| "划线写锁损坏".to_string())?;
         let prefix = format!("{book_id}{SEP}{chapter_id}{SEP}");
-        self.delete_prefix(TableId::ReaderUnderlines, &prefix)
+        let removed = self.delete_prefix(TableId::ReaderUnderlines, &prefix)?;
+        if removed > 0 {
+            if let Ok(mut guard) = self.underline_index.lock() {
+                if let Some(idx) = guard.as_mut() {
+                    idx.entries.retain(|k, _| !k.starts_with(&prefix));
+                }
+            }
+        }
+        Ok(removed)
     }
 
     /// Drops every saved underline.
     pub fn underline_clear(&self) -> Result<(), String> {
-        self.clear_table(TableId::ReaderUnderlines)
+        let _gate = self
+            .underline_write_gate
+            .lock()
+            .map_err(|_| "划线写锁损坏".to_string())?;
+        self.clear_table(TableId::ReaderUnderlines)?;
+        if let Ok(mut guard) = self.underline_index.lock() {
+            if let Some(idx) = guard.as_mut() {
+                idx.entries.clear();
+            }
+        }
+        Ok(())
     }
 
     // -- bookmarks ------------------------------------------------------
@@ -374,8 +462,7 @@ impl EncryptedStore {
         record.validate()?;
         let storage_key = record.storage_key();
         let payload = serde_json::to_vec(record).map_err(|e| format!("序列化书签记录失败：{e}"))?;
-        let blob = encrypt_value(
-            self.key_ref(),
+        let blob = self.cipher_ref().encrypt(
             TableId::ReaderBookmarks.name(),
             &storage_key,
             &payload,

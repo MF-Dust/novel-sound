@@ -10,18 +10,16 @@ pub fn ladon_expand_hash_table(md5_hex: &str) -> [u8; 288] {
     let prefix_len = 32.min(bytes.len());
     ht[..prefix_len].copy_from_slice(&bytes[..prefix_len]);
 
-    let load = |ht: &[u8; 288], off: usize| -> u64 {
-        let mut v = 0u64;
-        for j in 0..8 {
-            v |= (ht[off + j] as u64) << (j * 8);
-        }
-        v
+    let load = |off: usize| -> u64 {
+        let mut b = [0u8; 8];
+        b.copy_from_slice(&ht[off..off + 8]);
+        u64::from_le_bytes(b)
     };
 
-    let mut temp: Vec<u64> = (0..4).map(|i| load(&ht, i * 8)).collect();
-    let mut buf_b0 = temp[0];
-    let mut buf_b8 = temp[1];
-    temp.drain(0..2);
+    let mut buf_b0 = load(0);
+    let mut buf_b8 = load(8);
+    let mut r0 = load(16);
+    let mut r1 = load(24);
 
     for i in 0..34usize {
         let x9 = buf_b0;
@@ -30,35 +28,33 @@ pub fn ladon_expand_hash_table(md5_hex: &str) -> [u8; 288] {
         x8 = x8.rotate_right(8);
         x8 = x8.wrapping_add(x9);
         x8 ^= i as u64;
-        temp.push(x8);
 
+        let new_tail = x8;
         let ror_x9 = x9.rotate_left(3);
         x8 ^= ror_x9;
 
-        for j in 0..8 {
-            ht[(i + 1) * 8 + j] = ((x8 >> (j * 8)) & 255) as u8;
-        }
+        ht[(i + 1) * 8..(i + 2) * 8].copy_from_slice(&x8.to_le_bytes());
 
         buf_b0 = x8;
-        buf_b8 = temp[0];
-        temp.remove(0);
+        buf_b8 = r0;
+        r0 = r1;
+        r1 = new_tail;
     }
     ht
 }
 
 pub fn ladon_encrypt_block(ht: &[u8; 288], block: &[u8]) -> [u8; 16] {
-    let mut data0 = 0u64;
-    let mut data1 = 0u64;
-    for i in 0..8 {
-        data0 |= (block[i] as u64) << (i * 8);
-        data1 |= (block[8 + i] as u64) << (i * 8);
-    }
+    let mut b0 = [0u8; 8];
+    let mut b1 = [0u8; 8];
+    b0.copy_from_slice(&block[..8]);
+    b1.copy_from_slice(&block[8..16]);
+    let mut data0 = u64::from_le_bytes(b0);
+    let mut data1 = u64::from_le_bytes(b1);
 
     for i in 0..34usize {
-        let mut hash = 0u64;
-        for j in 0..8 {
-            hash |= (ht[i * 8 + j] as u64) << (j * 8);
-        }
+        let mut hb = [0u8; 8];
+        hb.copy_from_slice(&ht[i * 8..(i + 1) * 8]);
+        let hash = u64::from_le_bytes(hb);
         let rotated = data1.rotate_right(8);
         let sum = data0.wrapping_add(rotated);
         data1 = hash ^ sum;
@@ -68,41 +64,81 @@ pub fn ladon_encrypt_block(ht: &[u8; 288], block: &[u8]) -> [u8; 16] {
     }
 
     let mut out = [0u8; 16];
-    for i in 0..8 {
-        out[i] = ((data0 >> (i * 8)) & 255) as u8;
-        out[8 + i] = ((data1 >> (i * 8)) & 255) as u8;
-    }
+    out[..8].copy_from_slice(&data0.to_le_bytes());
+    out[8..16].copy_from_slice(&data1.to_le_bytes());
     out
 }
 
 pub fn ladon_encrypt_raw(md5_hex: &str, data: &[u8]) -> Vec<u8> {
     let ht = ladon_expand_hash_table(md5_hex);
-
     let size = data.len();
-    let new_size = size + (16 - size % 16);
-    let pad_val = (new_size - size) as u8;
-    let mut input = vec![pad_val; new_size];
-    input[..size].copy_from_slice(data);
+    let full_blocks = size / 16;
+    let rem = size % 16;
+    let new_size = (full_blocks + 1) * 16;
+    let pad_val = (16 - rem) as u8;
 
     let mut out = Vec::with_capacity(new_size);
-    for i in 0..new_size / 16 {
-        out.extend_from_slice(&ladon_encrypt_block(&ht, &input[i * 16..i * 16 + 16]));
+    for i in 0..full_blocks {
+        out.extend_from_slice(&ladon_encrypt_block(&ht, &data[i * 16..i * 16 + 16]));
     }
+    let mut tail = [pad_val; 16];
+    if rem > 0 {
+        tail[..rem].copy_from_slice(&data[full_blocks * 16..]);
+    }
+    out.extend_from_slice(&ladon_encrypt_block(&ht, &tail));
     out
+}
+
+#[inline]
+fn push_i64_ascii(buf: &mut [u8], pos: &mut usize, v: i64) {
+    let mut tmp = [0u8; 24];
+    let mut n = v.unsigned_abs();
+    let mut i = tmp.len();
+    loop {
+        i -= 1;
+        tmp[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    if v < 0 {
+        i -= 1;
+        tmp[i] = b'-';
+    }
+    let slice = &tmp[i..];
+    buf[*pos..*pos + slice.len()].copy_from_slice(slice);
+    *pos += slice.len();
 }
 
 /// x-ladon value from khronos, lcId, aid and 4 random bytes.
 pub fn ladon_encrypt(khronos: i64, lc_id: i64, aid: i64, random_bytes: &[u8]) -> String {
-    let data = format!("{khronos}-{lc_id}-{aid}");
+    let mut aid_stack = [0u8; 24];
+    let mut aid_len = 0;
+    push_i64_ascii(&mut aid_stack, &mut aid_len, aid);
 
-    let mut keygen = random_bytes.to_vec();
-    keygen.extend_from_slice(aid.to_string().as_bytes());
     let mut hasher = Md5::new();
-    hasher.update(&keygen);
-    let md5_hex = hex::encode(hasher.finalize());
+    hasher.update(random_bytes);
+    hasher.update(&aid_stack[..aid_len]);
+    let digest = hasher.finalize();
+    let mut hex_buf = [0u8; 32];
+    let _ = hex::encode_to_slice(digest, &mut hex_buf);
+    let md5_hex = std::str::from_utf8(&hex_buf).unwrap_or("");
 
-    let encrypted = ladon_encrypt_raw(&md5_hex, data.as_bytes());
-    let mut out = random_bytes.to_vec();
+    let mut data_stack = [0u8; 72];
+    let mut data_len = 0;
+    push_i64_ascii(&mut data_stack, &mut data_len, khronos);
+    data_stack[data_len] = b'-';
+    data_len += 1;
+    push_i64_ascii(&mut data_stack, &mut data_len, lc_id);
+    data_stack[data_len] = b'-';
+    data_len += 1;
+    data_stack[data_len..data_len + aid_len].copy_from_slice(&aid_stack[..aid_len]);
+    data_len += aid_len;
+
+    let encrypted = ladon_encrypt_raw(md5_hex, &data_stack[..data_len]);
+    let mut out = Vec::with_capacity(random_bytes.len() + encrypted.len());
+    out.extend_from_slice(random_bytes);
     out.extend_from_slice(&encrypted);
-    base64::engine::general_purpose::STANDARD.encode(out)
+    base64::engine::general_purpose::STANDARD.encode(&out)
 }

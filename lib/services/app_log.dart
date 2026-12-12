@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -31,7 +32,7 @@ class AppLog with WidgetsBindingObserver {
   static const String logDirName = 'logs';
   static const String logFileName = FileLogWriter.fileName;
 
-  final List<LogEntry> _entries = <LogEntry>[];
+  final ListQueue<LogEntry> _entries = ListQueue<LogEntry>();
 
   /// 上次会话从落盘文件回读的条目：只用于查看与导出，不再写回文件（避免重复）。
   final List<LogEntry> _history = <LogEntry>[];
@@ -177,13 +178,16 @@ class AppLog with WidgetsBindingObserver {
       // Cookie 与敏感键值不会落进内存、文件或导出。
       message: sanitizeLogText(_compose(message, error, stack)),
     );
-    _entries.add(entry);
-    if (_entries.length > _capacity) _entries.removeAt(0);
+    _entries.addLast(entry);
+    while (_entries.length > _capacity) {
+      _entries.removeFirst();
+    }
     revision.value++;
     _files.append(entry);
   }
 
   String _compose(String message, Object? error, StackTrace? stack) {
+    if (error == null && stack == null) return message;
     final buf = StringBuffer(message);
     if (error != null) buf.write('\n  error: $error');
     if (stack != null) buf.write('\n  ${stack.toString().trimRight()}');

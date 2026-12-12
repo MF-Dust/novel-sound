@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'secure_key_storage.dart';
 
@@ -23,6 +24,10 @@ class LinuxLibsecretKeyStore implements SecureKeyStorage {
   // 一次 libsecret 条目存整个 map，read-modify-write 不能并发，否则两个密钥
   // 同时创建时会丢掉后写的那个（下次启动就会另建新密钥）。
   static Future<void> _tail = Future<void>.value();
+  static Map<String, String>? _cachedItems;
+
+  @visibleForTesting
+  static void resetCacheForTest() => _cachedItems = null;
 
   static Future<T> _serial<T>(Future<T> Function() action) {
     final result = _tail.then((_) => action());
@@ -31,39 +36,46 @@ class LinuxLibsecretKeyStore implements SecureKeyStorage {
   }
 
   @override
-  Future<String?> read(String key) => _serial(
-    () => Isolate.run(
-      () => _withSchema((api, schema) {
-        final items = _readAll(api, schema);
-        return items[key];
-      }),
-    ),
-  );
+  Future<String?> read(String key) => _serial(() async {
+    final cached = _cachedItems;
+    if (cached != null) return cached[key];
+    final items = await Isolate.run(
+      () => _withSchema((api, schema) => _readAll(api, schema)),
+    );
+    _cachedItems = items;
+    return items[key];
+  });
 
   @override
   Future<void> write(String key, String value) => _serial(
-    () => Isolate.run(() {
-      _withSchema((api, schema) {
-        final items = _readAll(api, schema)..[key] = value;
-        _writeAll(api, schema, items);
-        return null;
+    () async {
+      final next = await Isolate.run(() {
+        return _withSchema((api, schema) {
+          final items = _readAll(api, schema)..[key] = value;
+          _writeAll(api, schema, items);
+          return items;
+        });
       });
-    }),
+      _cachedItems = next;
+    },
   );
 
   @override
   Future<void> delete(String key) => _serial(
-    () => Isolate.run(() {
-      _withSchema((api, schema) {
-        final items = _readAll(api, schema)..remove(key);
-        if (items.isEmpty) {
-          _clearAll(api, schema);
-        } else {
-          _writeAll(api, schema, items);
-        }
-        return null;
+    () async {
+      final next = await Isolate.run(() {
+        return _withSchema((api, schema) {
+          final items = _readAll(api, schema)..remove(key);
+          if (items.isEmpty) {
+            _clearAll(api, schema);
+          } else {
+            _writeAll(api, schema, items);
+          }
+          return items;
+        });
       });
-    }),
+      _cachedItems = next;
+    },
   );
 
   static const _schemaName = 'com.fqapp.fqapp.secure_keys';

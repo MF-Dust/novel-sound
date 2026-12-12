@@ -12,14 +12,13 @@
 //! `/reading/bookapi/search/rank_list/v:version/` 同一约定）。
 
 use futures::future::BoxFuture;
-use serde_json::Value;
 
 use crate::endpoints::base::{
-    cached_upstream_json, dragon_read_headers, reading724_params, UpstreamMode,
+    cached_upstream_raw, dragon_read_headers, reading724_params, UpstreamMode,
     UpstreamRequestSpec, HOST_FQNOVEL,
 };
 use crate::endpoints::util::{cache_bypass, default_val, set_param};
-use crate::endpoints::{Ctx, Params, Server};
+use crate::endpoints::{Ctx, EndpointBody, Params, Server};
 use fqapi_upstream::error::{ApiError, ApiResult};
 
 const FONT_TYPES_PATH: &str = "/reading/reader/font/get_font_types/v:version/";
@@ -33,7 +32,7 @@ const FONT_ORDER_KEY_MAX_LEN: usize = 64;
 /// 返回体原样透传：`data[]` 的每一项是 `ReaderFontTypeData`，客户端需要的
 /// `readerFontId`/`fontTitle`/`fontFamily`/`fileUrl`/`fontPic`/`fontVipType`
 /// 等字段都在里面。这里不裁剪字段 —— 字体列表的 UI 直接吃上游结构。
-fn font_types<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn font_types<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let font_order_key = params.get_str("font_order_key");
         if font_order_key.len() > FONT_ORDER_KEY_MAX_LEN {
@@ -48,7 +47,7 @@ fn font_types<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<V
         set_param(&mut query, "requireVariableFonts", &require_variable_fonts);
         let cache_key = format!("types:{font_order_key}:{require_variable_fonts}");
 
-        cached_upstream_json(
+        cached_upstream_raw(
             ctx,
             &ctx.cache().fonts,
             cache_key,
@@ -67,7 +66,7 @@ fn font_types<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<V
 }
 
 /// 阅读字号数据（官方按当前字号回一个 `FontData`）。
-fn font_data<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn font_data<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let raw = params.get_str("font_size");
         let font_size = if raw.is_empty() {
@@ -86,7 +85,7 @@ fn font_data<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Va
         set_param(&mut query, "fontSize", font_size.to_string());
         let cache_key = format!("data:{font_size}");
 
-        cached_upstream_json(
+        cached_upstream_raw(
             ctx,
             &ctx.cache().fonts,
             cache_key,
@@ -105,6 +104,6 @@ fn font_data<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Va
 }
 
 pub fn register(s: &mut Server) {
-    s.add_route("font_types", font_types);
-    s.add_route("font_data", font_data);
+    s.add_raw_route("font_types", font_types);
+    s.add_raw_route("font_data", font_data);
 }

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 /// Envelope bodies at or below this size decode on the calling isolate:
-/// spawning a background isolate costs more than the JSON decode itself.
+/// spawning or hopping to a background isolate costs more than small JSON work.
 const int inlineDecodeLimit = 64 * 1024;
 
 /// Runs a decode that is large enough to be worth leaving the calling isolate.

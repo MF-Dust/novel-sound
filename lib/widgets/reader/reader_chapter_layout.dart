@@ -487,20 +487,36 @@ class ReaderChapterLayout {
   }) {
     final source = replacement?.source ?? content;
     final body = source.withoutLeadingTitle(title);
-    final sourceIndices = {
-      for (var i = 0; i < source.blocks.length; i++) source.blocks[i]: i,
-    };
+    final bodyCount = body.blocks.length;
     final sourceBlocks = <_SourceBlock>[];
     final inputs = <_PreparedBlockInput>[];
     var sourceOffset = 0;
     var offset = 0;
-    for (final element in [ChapterParagraph(title), ...body.blocks]) {
-      final blockIndex = inputs.length;
+    var srcCursor = 0;
+    final replacedBlocks = replacement?.content.blocks;
+    final paragraphMaps = replacement?.paragraphMaps;
+
+    for (var i = 0; i <= bodyCount; i++) {
+      final isTitleBlock = i == 0;
+      final element = isTitleBlock
+          ? ChapterParagraph(title)
+          : body.blocks[i - 1];
+      final blockIndex = i;
       final sourceText = element is ChapterParagraph ? element.text : '\uFFFC';
-      final originalIndex = sourceIndices[element];
-      final transformed = originalIndex == null
+      int? originalIndex;
+      if (!isTitleBlock) {
+        while (srcCursor < source.blocks.length &&
+            !identical(source.blocks[srcCursor], element)) {
+          srcCursor++;
+        }
+        if (srcCursor < source.blocks.length) {
+          originalIndex = srcCursor;
+          srcCursor++;
+        }
+      }
+      final transformed = originalIndex == null || replacedBlocks == null
           ? element
-          : replacement?.content.blocks[originalIndex] ?? element;
+          : replacedBlocks[originalIndex];
       final text = transformed is ChapterParagraph
           ? transformed.text
           : '\uFFFC';
@@ -510,9 +526,9 @@ class ReaderChapterLayout {
           sourceText,
           offset,
           text.length,
-          originalIndex == null
+          originalIndex == null || paragraphMaps == null
               ? null
-              : replacement?.paragraphMaps[originalIndex],
+              : paragraphMaps[originalIndex],
           originalIndex,
         ),
       );
@@ -575,8 +591,9 @@ class ReaderChapterLayout {
   static ReaderContentBlock _measureInput(
     _PreparedBlockInput input,
     double top,
-    ReaderLayoutSpec spec,
-  ) {
+    ReaderLayoutSpec spec, [
+    _MeasureScratch? scratch,
+  ]) {
     final element = input.element;
     if (element is ChapterImage) {
       return _measureImage(
@@ -601,6 +618,7 @@ class ReaderChapterLayout {
       bubbleVariant: input.bubbleVariant,
       bubble: input.bubble,
       underlined: input.underlined,
+      scratch: scratch,
     );
   }
 
@@ -611,20 +629,27 @@ class ReaderChapterLayout {
     ReaderLayoutSpec spec, {
     Stopwatch? stopwatch,
     Duration frameBudget = Duration.zero,
+    _MeasureScratch? scratch,
   }) {
-    while (blocks.length < inputs.length) {
-      final block = _measureInput(inputs[blocks.length], top, spec);
-      blocks.add(block);
-      if (block.lines.isNotEmpty) {
-        top += block.height + spec.paragraphSpacing;
+    final ownsScratch = scratch == null;
+    final activeScratch = scratch ?? _MeasureScratch(spec);
+    try {
+      while (blocks.length < inputs.length) {
+        final block = _measureInput(inputs[blocks.length], top, spec, activeScratch);
+        blocks.add(block);
+        if (block.lines.isNotEmpty) {
+          top += block.height + spec.paragraphSpacing;
+        }
+        if (stopwatch != null &&
+            blocks.length < inputs.length &&
+            stopwatch.elapsed >= frameBudget) {
+          break;
+        }
       }
-      if (stopwatch != null &&
-          blocks.length < inputs.length &&
-          stopwatch.elapsed >= frameBudget) {
-        break;
-      }
+      return top;
+    } finally {
+      if (ownsScratch) activeScratch.dispose();
     }
-    return top;
   }
 
   static ReaderChapterLayout _finishLayout(
@@ -669,15 +694,26 @@ class ReaderChapterLayout {
       bubbleBuilder: bubbleBuilder,
     );
     final blocks = <ReaderContentBlock>[];
-    final height = _measureBlocks(prepared.inputs, blocks, 0, spec);
-    return _finishLayout(
-      prepared,
-      blocks,
-      height,
-      spec,
-      title,
-      precomputedDialogueRanges,
-    );
+    final scratch = _MeasureScratch(spec);
+    try {
+      final height = _measureBlocks(
+        prepared.inputs,
+        blocks,
+        0,
+        spec,
+        scratch: scratch,
+      );
+      return _finishLayout(
+        prepared,
+        blocks,
+        height,
+        spec,
+        title,
+        precomputedDialogueRanges,
+      );
+    } finally {
+      scratch.dispose();
+    }
   }
 
   static Future<ReaderChapterLayout> buildAsync({
@@ -709,21 +745,27 @@ class ReaderChapterLayout {
     final blocks = <ReaderContentBlock>[];
     var height = 0.0;
     final stopwatch = Stopwatch()..start();
-    while (blocks.length < prepared.inputs.length) {
-      height = _measureBlocks(
-        prepared.inputs,
-        blocks,
-        height,
-        spec,
-        stopwatch: stopwatch,
-        frameBudget: frameBudget,
-      );
-      if (blocks.length == prepared.inputs.length) break;
-      await _yieldFrame();
-      if (isCancelled?.call() == true) {
-        throw const ReaderLayoutCancelledException();
+    final scratch = _MeasureScratch(spec);
+    try {
+      while (blocks.length < prepared.inputs.length) {
+        height = _measureBlocks(
+          prepared.inputs,
+          blocks,
+          height,
+          spec,
+          stopwatch: stopwatch,
+          frameBudget: frameBudget,
+          scratch: scratch,
+        );
+        if (blocks.length == prepared.inputs.length) break;
+        await _yieldFrame();
+        if (isCancelled?.call() == true) {
+          throw const ReaderLayoutCancelledException();
+        }
+        stopwatch.reset();
       }
-      stopwatch.reset();
+    } finally {
+      scratch.dispose();
     }
     if (isCancelled?.call() == true) {
       throw const ReaderLayoutCancelledException();
@@ -1249,39 +1291,40 @@ class ReaderChapterLayout {
     ParagraphBubbleVariant? bubbleVariant,
     Widget? bubble,
     bool underlined = false,
+    _MeasureScratch? scratch,
   }) {
     final title = index == 0;
     final style = title ? spec.titleStyle : spec.bodyStyle;
-    final decoration = underlined && !title
-        ? TextDecoration.underline
-        : TextDecoration.none;
-    final bodyStyle = style.copyWith(
-      decoration: decoration,
-      decorationColor: style.color,
-      decorationStyle: TextDecorationStyle.solid,
-      decorationThickness: 1.6,
-    );
+    final effectiveStyle = underlined && !title
+        ? (scratch != null
+              ? scratch.underlinedBodyStyle
+              : style.copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationColor: style.color,
+                  decorationStyle: TextDecorationStyle.solid,
+                  decorationThickness: 1.6,
+                ))
+        : style;
     final align = title
         ? spec.titleAlign
-        : spec.justifyText
-        ? TextAlign.justify
-        : TextAlign.start;
-    final indent = _indentWidth(style, spec);
-    // The bubble rides at the very end of the paragraph's text, so it follows
-    // the last line and wraps only when that line has no room left. Measuring it
-    // as a placeholder keeps paint and measurement in agreement.
+        : (scratch?.bodyAlign ??
+              (spec.justifyText ? TextAlign.justify : TextAlign.start));
     final bubbleSpan = bubble == null || bubbleCount == null
         ? null
         : WidgetSpan(alignment: PlaceholderAlignment.middle, child: bubble);
+    final indentSpan = title
+        ? null
+        : (scratch?.indentSpan ??
+              WidgetSpan(
+                child: SizedBox(
+                  width: _indentWidth(style, spec),
+                  height: 0,
+                ),
+              ));
     final span = TextSpan(
-      style: underlined && !title ? bodyStyle : style,
+      style: effectiveStyle,
       children: [
-        // RenderParagraph wraps inline children in an auto-scaling box
-        // (_AutoScaleInlineWidget) using the surrounding span's font size, so
-        // the child stays in unscaled em and still paints at indent * scale.
-        // Note: 别把这里改成 indent * scale——会双重缩放。
-        // 见 .agents/notes/implemented/bug-fix/2026-09-13-code-review-fixes.md
-        if (!title) WidgetSpan(child: SizedBox(width: indent, height: 0)),
+        ?indentSpan,
         TextSpan(text: text),
         ?bubbleSpan,
       ],
@@ -1306,6 +1349,7 @@ class ReaderChapterLayout {
         underlined: underlined,
       );
     }
+    final ownsPainter = true;
     final painter = TextPainter(
       text: span,
       textAlign: align,
@@ -1315,52 +1359,101 @@ class ReaderChapterLayout {
     );
     try {
       if (!title) {
-        painter.setPlaceholderDimensions([
-          _indentPlaceholder(style, spec),
-          ?_bubblePlaceholder(
-            style: style,
-            spec: spec,
-            variant: bubbleVariant,
-            count: bubbleCount,
-          ),
-        ]);
+        if (bubbleSpan == null && scratch != null) {
+          painter.setPlaceholderDimensions(scratch.indentOnlyDims);
+        } else {
+          final indentDim =
+              scratch?.indentDim ?? _indentPlaceholder(style, spec);
+          painter.setPlaceholderDimensions([
+            indentDim,
+            ?_bubblePlaceholder(
+              style: style,
+              spec: spec,
+              variant: bubbleVariant,
+              count: bubbleCount,
+            ),
+          ]);
+        }
       }
       painter.layout(minWidth: spec.width, maxWidth: spec.width);
       final metricsList = painter.computeLineMetrics();
-      final starts = <int>[];
-      final tops = <double>[];
-      // One placeholder per `\uFFFC`: the paragraph indent, then the bubble.
+      if (metricsList.length == 1) {
+        return ReaderContentBlock(
+          index: index,
+          text: text,
+          start: start,
+          legacyStart: legacyStart,
+          top: top,
+          height: painter.height,
+          span: span,
+          align: align,
+          lines: List.unmodifiable([
+            ReaderTextLine(0, text.length, 0, painter.height),
+          ]),
+          paraIndex: paraIndex,
+          textId: textId,
+          startMs: startMs,
+          blkSpans: blkSpans,
+          bubbleCount: bubbleCount,
+          bubbleVariant: bubbleVariant,
+        );
+      }
+      final lineCount = metricsList.length;
+      final starts = List<int>.filled(lineCount, 0, growable: false);
+      final tops = List<double>.filled(lineCount, 0, growable: false);
       final leading = title ? 0 : 1;
-      final plainText =
-          '${title ? '' : '\uFFFC'}$text${bubbleSpan == null ? '' : '\uFFFC'}';
+      final plainLength =
+          leading + text.length + (bubbleSpan == null ? 0 : 1);
       var cursor = 0;
+      var written = 0;
       for (final line in metricsList) {
         // Hit-testing by y can jump into another line's emoji/RTL glyph box.
         // Walking logical line boundaries keeps offsets ordered in all fonts.
         var range = painter.getLineBoundary(TextPosition(offset: cursor));
-        if (range.end <= cursor && cursor < plainText.length) {
+        if (range.end <= cursor && cursor < plainLength) {
           range = painter.getLineBoundary(TextPosition(offset: ++cursor));
         }
-        starts.add((range.start - leading).clamp(0, text.length));
-        tops.add(tops.isEmpty ? 0 : line.baseline - line.ascent);
+        starts[written] = (range.start - leading).clamp(0, text.length);
+        tops[written] = written == 0 ? 0 : line.baseline - line.ascent;
+        written++;
         cursor = range.end;
-        if (cursor < plainText.length && plainText.codeUnitAt(cursor) == 10) {
+        final textOffset = cursor - leading;
+        if (cursor < plainLength &&
+            textOffset >= 0 &&
+            textOffset < text.length &&
+            text.codeUnitAt(textOffset) == 10) {
           cursor++;
         }
       }
-      // Even an empty title has one measurable line in Flutter.
-      if (starts.isEmpty) {
-        starts.add(0);
-        tops.add(0);
+      if (written == 0) {
+        return ReaderContentBlock(
+          index: index,
+          text: text,
+          start: start,
+          legacyStart: legacyStart,
+          top: top,
+          height: painter.height,
+          span: span,
+          align: align,
+          lines: List.unmodifiable([
+            ReaderTextLine(0, text.length, 0, painter.height),
+          ]),
+          paraIndex: paraIndex,
+          textId: textId,
+          startMs: startMs,
+          blkSpans: blkSpans,
+          bubbleCount: bubbleCount,
+          bubbleVariant: bubbleVariant,
+        );
       }
       // Some fallback fonts wrap a multi-codepoint emoji onto several lines.
       // Such a cluster, and any indent-only line, must stay on the same page.
       // A line holding only the bubble also has no cut of its own: it keeps
       // riding with the previous line so the bubble never lands alone.
       final cuts = <int>[0];
-      if (starts.length > 1) {
+      if (written > 1) {
         Set<int>? boundaries;
-        for (var i = 1; i < starts.length; i++) {
+        for (var i = 1; i < written; i++) {
           final cutOffset = starts[i];
           if (cutOffset <= starts[cuts.last] || cutOffset >= text.length) {
             continue;
@@ -1401,7 +1494,7 @@ class ReaderChapterLayout {
         bubbleVariant: bubbleVariant,
       );
     } finally {
-      painter.dispose();
+      if (ownsPainter) painter.dispose();
     }
   }
 
@@ -1496,6 +1589,39 @@ class ReaderChapterLayout {
     finishPage();
     return pages;
   }
+}
+
+class _MeasureScratch {
+  _MeasureScratch(this.spec)
+    : bodyAlign = spec.justifyText ? TextAlign.justify : TextAlign.start,
+      indentDim = ReaderChapterLayout._indentPlaceholder(spec.bodyStyle, spec),
+      indentSpan = WidgetSpan(
+        child: SizedBox(
+          width: ReaderChapterLayout._indentWidth(spec.bodyStyle, spec),
+          height: 0,
+        ),
+      ) {
+    indentOnlyDims = List<PlaceholderDimensions>.filled(
+      1,
+      indentDim,
+      growable: false,
+    );
+  }
+
+  final ReaderLayoutSpec spec;
+  final TextAlign bodyAlign;
+  final PlaceholderDimensions indentDim;
+  final WidgetSpan indentSpan;
+  late final List<PlaceholderDimensions> indentOnlyDims;
+
+  late final TextStyle underlinedBodyStyle = spec.bodyStyle.copyWith(
+    decoration: TextDecoration.underline,
+    decorationColor: spec.bodyStyle.color,
+    decorationStyle: TextDecorationStyle.solid,
+    decorationThickness: 1.6,
+  );
+
+  void dispose() {}
 }
 
 int _floorIndex(int length, bool Function(int) atOrBefore) {

@@ -358,12 +358,13 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                     final angle = -delta.clamp(-1.0, 1.0) * 0.56;
                     final matrix = Matrix4.identity()
                       ..setEntry(3, 2, 0.0018)
-                      ..rotateY(angle);
+                      ..rotateY(angle)
+                      ..scaleByDouble(scale, scale, 1.0, 1.0);
 
                     Widget transformed = Transform(
                       alignment: Alignment.center,
                       transform: matrix,
-                      child: Transform.scale(scale: scale, child: child),
+                      child: child,
                     );
                     if (opacity < 0.995) {
                       transformed = Opacity(

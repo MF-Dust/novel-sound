@@ -192,6 +192,8 @@ mixin _ReaderPageFields on State<ReaderPage> {
   /// cannot stack a second listening page (and a second player) on top.
   bool _openingListening = false;
   final LinkedHashMap<String, String> _chapterCache = LinkedHashMap();
+  final Map<String, ({String text, ChapterContent content})>
+  _parsedContentCache = {};
   final Map<String, Future<_LoadedChapter>> _chapterRequests = {};
   final Map<String, int> _chapterCacheRevisions = {};
   final Map<String, Future<void>> _chapterRefreshes = {};

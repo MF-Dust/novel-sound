@@ -1,6 +1,8 @@
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use encoding_rs::{GB18030, UTF_16BE, UTF_16LE};
+use memchr::{memchr, memchr3};
 use regex::Regex;
 
 use crate::store::{ParsedBookChapter, ParsedImportedBook, MAX_IMPORTED_CHAPTERS};
@@ -191,57 +193,126 @@ pub fn split_title_and_author(raw_title: &str, raw_author: &str) -> (String, Str
     (title, author)
 }
 
+#[inline]
+fn normalize_txt_source(source: &str) -> Cow<'_, str> {
+    let bytes = source.as_bytes();
+    let Some(first) = memchr3(b'\r', 0, 0x0C, bytes) else {
+        return Cow::Borrowed(source);
+    };
+    let mut out = String::with_capacity(source.len());
+    out.push_str(&source[..first]);
+    let mut i = first;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\r' => {
+                out.push('\n');
+                if i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            0 => i += 1,
+            0x0C => {
+                out.push_str("\n\n");
+                i += 1;
+            }
+            _ => {
+                let start = i;
+                i += 1;
+                if let Some(next_rel) = memchr3(b'\r', 0, 0x0C, &bytes[i..]) {
+                    let end = i + next_rel;
+                    out.push_str(&source[start..end]);
+                    i = end;
+                } else {
+                    out.push_str(&source[start..]);
+                    break;
+                }
+            }
+        }
+    }
+    Cow::Owned(out)
+}
+
+#[inline]
+fn is_possible_heading(trimmed: &str) -> bool {
+    let Some(&first) = trimmed.as_bytes().first() else {
+        return false;
+    };
+    if first.is_ascii_digit() {
+        return true;
+    }
+    if first < 0x80 {
+        return false;
+    }
+    matches!(
+        trimmed.chars().next(),
+        Some('第' | '卷' | '序' | '楔' | '前' | '后' | '尾' | '番' | '正')
+    )
+}
+
 /// Parses plain-text novel content into chapters and cleaned metadata.
 pub(crate) fn parse_txt(file_title: &str, source: &str) -> Result<ParsedImportedBook, String> {
-    let normalized = source
-        .replace("\r\n", "\n")
-        .replace('\r', "\n")
-        .replace('\0', "")
-        .replace('\x0C', "\n\n");
-    let normalized = normalized.trim();
+    let normalized_cow = normalize_txt_source(source);
+    let normalized = normalized_cow.trim();
     if normalized.is_empty() {
         return Err("TXT 正文为空".to_string());
     }
 
-    let lines: Vec<&str> = normalized.split('\n').collect();
-    let mut headings = Vec::new();
-    for (index, raw_line) in lines.iter().enumerate() {
-        let line = raw_line.trim();
-        if !line.is_empty() && line.encode_utf16().count() <= 100 && RE_HEADING.is_match(line) {
-            headings.push(index);
+    let bytes = normalized.as_bytes();
+    let mut headings: Vec<(usize, usize)> = Vec::new();
+    let mut line_start = 0usize;
+    loop {
+        let line_end = match memchr(b'\n', &bytes[line_start..]) {
+            Some(rel) => line_start + rel,
+            None => bytes.len(),
+        };
+        let line = normalized[line_start..line_end].trim();
+        if !line.is_empty()
+            && is_possible_heading(line)
+            && line.len() <= 400
+            && (line.len() <= 100 || line.encode_utf16().count() <= 100)
+            && RE_HEADING.is_match(line)
+        {
+            headings.push((line_start, line_end));
+            if headings.len() > MAX_IMPORTED_CHAPTERS {
+                return Err("章节数量超过支持上限".to_string());
+            }
         }
-        if headings.len() > MAX_IMPORTED_CHAPTERS {
-            return Err("章节数量超过支持上限".to_string());
+        if line_end >= bytes.len() {
+            break;
         }
+        line_start = line_end + 1;
     }
 
-    let mut chapters = Vec::new();
+    let mut chapters = Vec::with_capacity(headings.len().max(1));
     if headings.len() > 1 {
         for index in 0..headings.len() {
-            let start = headings[index];
+            let (start, head_end) = headings[index];
             let end = if index + 1 < headings.len() {
-                headings[index + 1]
+                // Exclude the `\n` right before the next heading line to match lines[start..end].join("\n").
+                headings[index + 1].0.saturating_sub(1)
             } else {
-                lines.len()
+                normalized.len()
             };
-            let content = lines[start..end].join("\n").trim().to_string();
+            let content = normalized[start..end].trim();
             if content.is_empty() {
                 continue;
             }
-            let title = lines[start].trim().to_string();
+            let title = normalized[start..head_end].trim();
             if content == title {
                 continue;
             }
             chapters.push(ParsedBookChapter {
-                title,
-                text: content,
+                title: title.to_string(),
+                text: content.to_string(),
             });
         }
     } else {
-        let chapter_title = if headings.is_empty() {
-            "正文"
+        let chapter_title = if let Some(&(hs, he)) = headings.first() {
+            normalized[hs..he].trim()
         } else {
-            lines[headings[0]].trim()
+            "正文"
         };
         if normalized != chapter_title {
             chapters.push(ParsedBookChapter {

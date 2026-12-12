@@ -110,10 +110,20 @@ impl Ctx {
 
 pub type Handler = for<'a> fn(&'a Ctx, &'a Params) -> BoxFuture<'a, ApiResult<Value>>;
 
+/// Response body returned by zero-copy/raw routes that skip DOM allocation when filters are idle.
+pub enum EndpointBody {
+    SharedJson(Arc<Vec<u8>>),
+    RawJson(Vec<u8>),
+    Json(Value),
+}
+
+pub type RawHandler = for<'a> fn(&'a Ctx, &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>>;
+
 pub struct Server {
     pub ctx: Arc<Ctx>,
     pub lifetime: crate::CancelToken,
     routes: HashMap<&'static str, Handler>,
+    raw_routes: HashMap<&'static str, RawHandler>,
 }
 
 impl Server {
@@ -122,6 +132,7 @@ impl Server {
             ctx,
             lifetime: crate::CancelToken::new(),
             routes: HashMap::new(),
+            raw_routes: HashMap::new(),
         };
         server::register_all(&mut s);
         s
@@ -131,8 +142,16 @@ impl Server {
         self.routes.insert(name, handler);
     }
 
+    pub fn add_raw_route(&mut self, name: &'static str, handler: RawHandler) {
+        self.raw_routes.insert(name, handler);
+    }
+
     pub fn handler(&self, name: &str) -> Option<Handler> {
         self.routes.get(name).copied()
+    }
+
+    pub fn raw_handler(&self, name: &str) -> Option<RawHandler> {
+        self.raw_routes.get(name).copied()
     }
 }
 

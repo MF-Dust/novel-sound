@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 fqapi-reader = { path = "../fqapi-reader" }
+memchr = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 roxmltree = "0.20"
 encoding_rs = "0.8"

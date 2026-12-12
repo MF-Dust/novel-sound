@@ -98,6 +98,7 @@ fn closing_quote_for(unit: u16) -> Option<u16> {
 }
 
 /// Scans balanced quoted passages in UTF-16 display-text coordinates matching `readerDialogueRanges`.
+#[cfg(test)]
 pub(crate) fn reader_dialogue_ranges(text: &str) -> Vec<(u32, u32)> {
     struct OpenQuote {
         start: u32,
@@ -146,9 +147,8 @@ pub(crate) fn reader_dialogue_ranges(text: &str) -> Vec<(u32, u32)> {
     ranges
 }
 
-/// Scans dialogue ranges across displayed body blocks (all blocks except `leading_title_index`).
-///
-/// Returned `BlockDialogueRangesDto.block_index` values are 0-based source indices into `blocks`.
+/// Streams balanced quoted passages directly across block slices (virtual `\n`
+/// between blocks) without materializing a joined copy of the entire chapter.
 pub fn scan_dialogue_ranges(
     blocks: &[ParsedChapterBlock],
     chapter_title: &str,
@@ -162,14 +162,25 @@ pub fn scan_dialogue_ranges(
         start: u32,
         end: u32,
     }
+    struct OpenQuote {
+        start: u32,
+        close: u16,
+    }
 
     let mut body_spans: Vec<BodySpan> = Vec::with_capacity(blocks.len());
-    let mut total_bytes = 0usize;
-    let mut offset: u32 = 0;
+    let mut open: Vec<OpenQuote> = Vec::new();
+    let mut pairs: Vec<(u32, u32)> = Vec::new();
+    let mut escaped = false;
+    let mut index: u32 = 0;
 
     for (idx, block) in blocks.iter().enumerate() {
         if Some(idx) == title_idx {
             continue;
+        }
+        if !body_spans.is_empty() {
+            // Virtual '\n' separator between blocks resets backslash escaping.
+            escaped = false;
+            index += 1;
         }
         let text = if block.is_image {
             "\u{FFFC}"
@@ -178,44 +189,46 @@ pub fn scan_dialogue_ranges(
         } else {
             block.text.as_str()
         };
-        if !body_spans.is_empty() {
-            total_bytes += 1;
+        let start = index;
+        for unit in text.encode_utf16() {
+            if unit == 0x005C {
+                escaped = !escaped;
+                index += 1;
+                continue;
+            }
+            let escaped_quote = escaped && unit == 0x0022;
+            escaped = false;
+            if !escaped_quote {
+                if open.last().map(|o| o.close) == Some(unit) {
+                    let q_start = open.pop().expect("non-empty").start;
+                    pairs.push((q_start, index + 1));
+                } else if let Some(close) = closing_quote_for(unit) {
+                    open.push(OpenQuote { start: index, close });
+                }
+            }
+            index += 1;
         }
-        total_bytes += text.len();
-        let start = offset;
-        let len_u16 = utf16_len(text);
-        let end = start + len_u16;
         body_spans.push(BodySpan {
             block_index: idx,
             is_image: block.is_image,
             start,
-            end,
+            end: index,
         });
-        offset = end + 1;
     }
 
-    if body_spans.is_empty() {
+    if body_spans.is_empty() || pairs.is_empty() {
         return Vec::new();
     }
 
-    let mut joined = String::with_capacity(total_bytes);
-    for (pos, span) in body_spans.iter().enumerate() {
-        if pos > 0 {
-            joined.push('\n');
+    pairs.sort_by_key(|p| p.0);
+    let mut ranges: Vec<(u32, u32)> = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        match ranges.last_mut() {
+            None => ranges.push(pair),
+            Some(last) if pair.0 > last.1 => ranges.push(pair),
+            Some(last) if pair.1 > last.1 => last.1 = pair.1,
+            Some(_) => {}
         }
-        let block = &blocks[span.block_index];
-        if block.is_image {
-            joined.push('\u{FFFC}');
-        } else if let Some(&replaced) = replaced_texts.get(&span.block_index) {
-            joined.push_str(replaced);
-        } else {
-            joined.push_str(&block.text);
-        }
-    }
-
-    let ranges = reader_dialogue_ranges(&joined);
-    if ranges.is_empty() {
-        return Vec::new();
     }
 
     let mut out = Vec::new();

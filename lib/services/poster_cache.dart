@@ -1,4 +1,5 @@
 import 'dart:io' as io;
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -60,14 +61,20 @@ class PosterCache extends CacheManager with ImageCacheManager {
 Future<int> enforceImageCacheBudget({
   required io.Directory root,
   required int limit,
-}) async {
-  if (!await root.exists()) return 0;
+}) {
+  final rootPath = root.path;
+  return Isolate.run(() => _enforceImageCacheBudgetSync(rootPath, limit));
+}
+
+int _enforceImageCacheBudgetSync(String rootPath, int limit) {
+  final root = io.Directory(rootPath);
+  if (!root.existsSync()) return 0;
   final entries = <({io.File file, int size, DateTime modified})>[];
   var total = 0;
-  await for (final entity in root.list()) {
+  for (final entity in root.listSync()) {
     if (entity is! io.File) continue;
     try {
-      final stat = await entity.stat();
+      final stat = entity.statSync();
       if (stat.type != io.FileSystemEntityType.file) continue;
       total += stat.size;
       entries.add((file: entity, size: stat.size, modified: stat.modified));
@@ -82,7 +89,7 @@ Future<int> enforceImageCacheBudget({
   for (final entry in entries) {
     if (total <= limit) break;
     try {
-      await entry.file.delete();
+      entry.file.deleteSync();
       total -= entry.size;
       removed++;
     } catch (_) {

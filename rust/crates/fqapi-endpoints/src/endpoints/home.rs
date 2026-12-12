@@ -2,15 +2,14 @@
 //! The `reading724Params` bag lives in `endpoints::base`.
 
 use futures::future::BoxFuture;
-use serde_json::Value;
 
 use crate::endpoints::base::{
     dragon_read_headers, reading724_query, Upstream, UpstreamMode, UpstreamRequestSpec,
     HOST_FQNOVEL, HOST_FQNOVELA,
 };
 use crate::endpoints::session::{record_device_session, session_id_from_response};
-use crate::endpoints::util::{default_val, raw_json};
-use crate::endpoints::{Ctx, Params, Server, INTERNAL_DEVICE_PIN_KEY};
+use crate::endpoints::util::{default_val, validate_raw_json_only};
+use crate::endpoints::{Ctx, EndpointBody, Params, Server, INTERNAL_DEVICE_PIN_KEY};
 use fqapi_upstream::error::{ApiError, ApiResult};
 
 const HOMEPAGE_RECOMMEND_PATH: &str = "/reading/bookapi/bookmall/tab/v";
@@ -31,7 +30,10 @@ fn strip_indexes(params: &Params) -> (String, String) {
     (tab_index, last_tab_index)
 }
 
-fn homepage_recommend<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn homepage_recommend<'a>(
+    ctx: &'a Ctx,
+    params: &'a Params,
+) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let client_template = default_val(&params.get_str("client_template"), "0");
         let tab_type = default_val(&params.get_str("tab_type"), "2");
@@ -120,11 +122,12 @@ fn homepage_recommend<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Api
                 record_device_session(&session_id, &dev.device_id);
             }
         }
-        raw_json(&raw)
+        validate_raw_json_only(&raw)?;
+        Ok(EndpointBody::RawJson(raw))
     })
 }
 
-fn ugc_stories<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn ugc_stories<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let raw_offset = params.get_str("offset");
         let offset = if raw_offset.is_empty() {
@@ -144,8 +147,8 @@ fn ugc_stories<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<
             p.set("session_id", session_id);
         }
 
-        Upstream::new(ctx.up.clone())
-            .json(&UpstreamRequestSpec {
+        let raw = Upstream::new(ctx.up.clone())
+            .raw(&UpstreamRequestSpec {
                 mode: UpstreamMode::NoSign,
                 host: HOST_FQNOVELA.to_string(),
                 path: UGC_STORY_FEED_PATH.to_string(),
@@ -153,11 +156,13 @@ fn ugc_stories<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<
                 headers: dragon_read_headers(),
                 ..Default::default()
             })
-            .await
+            .await?;
+        validate_raw_json_only(&raw)?;
+        Ok(EndpointBody::RawJson(raw))
     })
 }
 
 pub fn register(s: &mut Server) {
-    s.add_route("homepage_recommend", homepage_recommend);
-    s.add_route("ugc_stories", ugc_stories);
+    s.add_raw_route("homepage_recommend", homepage_recommend);
+    s.add_raw_route("ugc_stories", ugc_stories);
 }

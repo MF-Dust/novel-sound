@@ -134,23 +134,25 @@ impl Upstream {
     }
 }
 
-pub(crate) async fn cached_upstream_json(
+pub(crate) async fn cached_upstream_raw(
     ctx: &crate::endpoints::Ctx,
-    cache: &fqapi_upstream::cache::TtlCache<serde_json::Value>,
+    cache: &fqapi_upstream::cache::TtlCache<Arc<Vec<u8>>>,
     key: String,
     bypass: bool,
     spec: &UpstreamRequestSpec,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<crate::endpoints::EndpointBody> {
     if !bypass {
         if let Some(cached) = cache.get(&key) {
-            return Ok(cached);
+            return Ok(crate::endpoints::EndpointBody::SharedJson(cached));
         }
     }
-    let val = Upstream::new(ctx.up.clone()).json(spec).await?;
-    if crate::endpoints::util::is_cacheable_response(&val) {
-        cache.insert(key, val.clone());
+    let raw = Upstream::new(ctx.up.clone()).raw(spec).await?;
+    if crate::endpoints::util::validate_raw_json_cacheable(&raw)? {
+        let arc = Arc::new(raw);
+        cache.insert(key, arc.clone());
+        return Ok(crate::endpoints::EndpointBody::SharedJson(arc));
     }
-    Ok(val)
+    Ok(crate::endpoints::EndpointBody::RawJson(raw))
 }
 
 pub fn map_client_error(err: ClientError) -> ApiError {

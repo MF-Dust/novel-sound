@@ -175,7 +175,7 @@ impl std::fmt::Display for GunzipError {
 pub fn gunzip_capped(data: &[u8], limit: usize) -> Result<Vec<u8>, GunzipError> {
     use std::io::Read;
     let mut decoder = flate2::read::MultiGzDecoder::new(data);
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity((data.len().saturating_mul(3)).min(limit).max(256));
     decoder
         .by_ref()
         .take(limit as u64 + 1)
@@ -199,24 +199,24 @@ pub fn gzip(data: &[u8]) -> Vec<u8> {
 /// -> optional gzip inflate.
 pub fn decrypt_upstream(encrypted_b64: &str, secret_key_hex: &str) -> Result<Vec<u8>, String> {
     use base64::Engine as _;
+    let mut key = [0u8; 16];
+    if secret_key_hex.len() != 32 || hex::decode_to_slice(secret_key_hex, &mut key).is_err() {
+        return Err("bad secret key".to_string());
+    }
     let raw = base64::engine::general_purpose::STANDARD
         .decode(encrypted_b64)
         .map_err(|e| format!("base64: {e}"))?;
     if raw.len() < 16 {
         return Err(format!("ciphertext too short: {}", raw.len()));
     }
-    let key = hex::decode(secret_key_hex).map_err(|_| "bad secret key".to_string())?;
-    if key.len() != 16 {
-        return Err("bad secret key".to_string());
-    }
     let iv = &raw[..16];
     let ct = &raw[16..];
-    if ct.len() % BLOCK != 0 {
+    if !ct.len().is_multiple_of(BLOCK) {
         return Err(format!("ciphertext not block-aligned: {}", ct.len()));
     }
     let mut pt = aes_cbc_decrypt(ct, &key, iv);
-    let unpadded = pkcs7_unpad(&pt, BLOCK).to_vec();
-    pt = unpadded;
+    let unpadded_len = pkcs7_unpad(&pt, BLOCK).len();
+    pt.truncate(unpadded_len);
     // Only inflate when the plaintext actually carries the gzip magic.
     // An over-limit (or corrupt) gzip payload is an error, never a silent
     // fallback to returning compressed bytes as plaintext.

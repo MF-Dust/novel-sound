@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 /// Maximum sentence length in UTF-16 code units (matching Dart `String.length`).
 pub const MAX_SENTENCE_CHARS: usize = 60;
 
@@ -158,32 +156,63 @@ fn anchor_pairs(text: &str, anchors: &[SubtitleAnchorInput]) -> Vec<(usize, i32)
         return Vec::new();
     }
 
-    let normalized = text.replace("\r\n", "\n");
-    let paragraphs: Vec<&str> = normalized.split('\n').collect();
-    let mut starts = Vec::with_capacity(paragraphs.len());
-    let mut para_u16_lens = Vec::with_capacity(paragraphs.len());
+    let normalized: std::borrow::Cow<'_, str> = if text.contains("\r\n") {
+        std::borrow::Cow::Owned(text.replace("\r\n", "\n"))
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    };
+    let mut starts = Vec::new();
+    let mut para_u16_lens = Vec::new();
     let mut acc = 0usize;
-    for paragraph in &paragraphs {
+    for paragraph in normalized.split('\n') {
         let len_u16 = utf16_len(paragraph);
         starts.push(acc);
         para_u16_lens.push(len_u16);
         acc += len_u16 + 1;
     }
 
-    let body: Vec<&SubtitleAnchorInput> = anchors.iter().filter(|a| !a.is_title).collect();
-    if body.is_empty() {
+    let para_count = starts.len();
+    let words = para_count.div_ceil(64);
+    let mut seen = vec![0u64; words];
+    let mut distinct_valid = 0usize;
+    let mut has_negative_or_oob = false;
+    let mut body_count = 0usize;
+    // Note: original inserts every non-title `point.start_para` into HashSet and compares len == para_count.
+    // Track extra negative/oob values only in the rare error case via a tiny fallback Vec.
+    let mut extras = Vec::new();
+    for point in anchors {
+        if point.is_title {
+            continue;
+        }
+        body_count += 1;
+        let idx = point.start_para;
+        if idx >= 0 && (idx as usize) < para_count {
+            let u = idx as usize;
+            let w = u >> 6;
+            let bit = 1u64 << (u & 63);
+            if seen[w] & bit == 0 {
+                seen[w] |= bit;
+                distinct_valid += 1;
+            }
+        } else {
+            has_negative_or_oob = true;
+            if !extras.contains(&idx) {
+                extras.push(idx);
+            }
+        }
+    }
+    if body_count == 0 {
         return Vec::new();
     }
-
-    let paras: HashSet<i32> = body.iter().map(|p| p.start_para).collect();
-    if paras.len() != paragraphs.len() || !paras.contains(&0) {
+    let total_distinct = distinct_valid + if has_negative_or_oob { extras.len() } else { 0 };
+    if total_distinct != para_count || (seen[0] & 1) == 0 {
         return Vec::new();
     }
 
     let total_text_u16 = utf16_len(text);
-    let mut pairs: Vec<(usize, i32)> = Vec::new();
-    for point in body {
-        if point.start_para < 0 {
+    let mut pairs: Vec<(usize, i32)> = Vec::with_capacity(body_count);
+    for point in anchors {
+        if point.is_title || point.start_para < 0 {
             continue;
         }
         let para = point.start_para as usize;

@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
-use std::sync::LazyLock;
 
 use encoding_rs::{UTF_16BE, UTF_16LE};
 use fqapi_reader::html_parser::{decode_xhtml_entities, has_uri_scheme, is_void_tag};
-use regex::Regex;
+use memchr::memchr;
 use zip::ZipArchive;
 
 use crate::cover::{element_inner_text, extract_epub_cover};
@@ -13,11 +12,17 @@ use crate::store::{ParsedBookChapter, ParsedImportedBook, MAX_IMPORTED_CHAPTERS}
 pub const MAX_EXPANDED_EPUB_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_EPUB_ENTRIES: usize = 4000;
 
-static RE_HTML_SPACE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"[\t\u{00A0} ]+").expect("valid html space regex"));
-
-static RE_ALL_WS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\s+").expect("valid whitespace regex"));
+/// Lowercases an ASCII HTML tag name into a stack array without heap allocation.
+#[inline]
+fn ascii_lower_stack(raw: &str) -> ([u8; 32], usize) {
+    let bytes = raw.as_bytes();
+    let len = bytes.len().min(32);
+    let mut buf = [0u8; 32];
+    for (dst, &src) in buf[..len].iter_mut().zip(&bytes[..len]) {
+        *dst = src.to_ascii_lowercase();
+    }
+    (buf, len)
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct ManifestItem {
@@ -413,11 +418,12 @@ fn extract_xhtml_chapter(source: &str) -> Option<(String, String)> {
     let mut text_start = 0usize;
 
     let mut raw_text = String::with_capacity(slice.len() / 2);
-    let mut heading_stack: Vec<String> = Vec::new();
+    let mut heading_stack: Vec<[u8; 32]> = Vec::new();
+    let mut heading_lens: Vec<usize> = Vec::new();
     let mut captured_first_heading = false;
     let mut active_first_heading = false;
     let mut first_heading_buf = String::new();
-    let mut open_blocks: Vec<String> = Vec::new();
+    let mut open_blocks: Vec<([u8; 32], usize)> = Vec::new();
 
     let flush_text = |chunk: &str,
                       raw_text: &mut String,
@@ -434,10 +440,10 @@ fn extract_xhtml_chapter(source: &str) -> Option<(String, String)> {
     };
 
     while i < len {
-        if bytes[i] != b'<' {
-            i += 1;
-            continue;
-        }
+        let Some(rel) = memchr(b'<', &bytes[i..]) else {
+            break;
+        };
+        i += rel;
         if i + 1 >= len {
             break;
         }
@@ -514,20 +520,29 @@ fn extract_xhtml_chapter(source: &str) -> Option<(String, String)> {
                 {
                     name_end += 1;
                 }
-                let tag = slice[i + 2..name_end].to_ascii_lowercase();
+                let (tag_buf, tag_len) = ascii_lower_stack(&slice[i + 2..name_end]);
+                let tag = std::str::from_utf8(&tag_buf[..tag_len]).unwrap_or("");
                 i = skip_tag_end(bytes, name_end);
                 text_start = i;
 
-                if is_heading_tag(&tag) {
-                    if let Some(pos) = heading_stack.iter().rposition(|t| t == &tag) {
+                if is_heading_tag(tag) {
+                    if let Some(pos) = heading_stack
+                        .iter()
+                        .zip(heading_lens.iter())
+                        .rposition(|(t, &l)| &t[..l] == tag.as_bytes())
+                    {
                         heading_stack.truncate(pos);
+                        heading_lens.truncate(pos);
                         if pos == 0 && active_first_heading {
                             active_first_heading = false;
                         }
                     }
                 }
-                if is_block_tag(&tag) {
-                    if let Some(pos) = open_blocks.iter().rposition(|t| t == &tag) {
+                if is_block_tag(tag) {
+                    if let Some(pos) = open_blocks
+                        .iter()
+                        .rposition(|(t, l)| &t[..*l] == tag.as_bytes())
+                    {
                         open_blocks.truncate(pos);
                     }
                     raw_text.push('\n');
@@ -554,13 +569,15 @@ fn extract_xhtml_chapter(source: &str) -> Option<(String, String)> {
             {
                 name_end += 1;
             }
-            let tag = slice[i + 1..name_end].to_ascii_lowercase();
+            let raw_tag = &slice[i + 1..name_end];
+            let (tag_buf, tag_len) = ascii_lower_stack(raw_tag);
+            let tag = std::str::from_utf8(&tag_buf[..tag_len]).unwrap_or("");
             let (after_tag, self_closing) = scan_tag_end(bytes, name_end);
             i = after_tag;
 
-            if is_hidden_xhtml_tag(&tag) {
+            if is_hidden_xhtml_tag(tag) {
                 if !self_closing {
-                    i = skip_hidden_xhtml(slice, i, &tag);
+                    i = skip_hidden_xhtml(slice, i, tag);
                 }
                 text_start = i;
                 continue;
@@ -575,19 +592,22 @@ fn extract_xhtml_chapter(source: &str) -> Option<(String, String)> {
                 continue;
             }
 
-            let is_void = self_closing || is_void_tag(&tag);
-            if is_block_tag(&tag) {
+            let is_void = self_closing || is_void_tag(tag);
+            let is_block = is_block_tag(tag);
+            let is_heading = is_heading_tag(tag);
+            if is_block {
                 raw_text.push('\n');
                 if !is_void {
-                    open_blocks.push(tag.clone());
+                    open_blocks.push((tag_buf, tag_len));
                 }
             }
-            if is_heading_tag(&tag) && !is_void {
+            if is_heading && !is_void {
                 if !captured_first_heading && heading_stack.is_empty() {
                     captured_first_heading = true;
                     active_first_heading = true;
                 }
-                heading_stack.push(tag);
+                heading_stack.push(tag_buf);
+                heading_lens.push(tag_len);
             }
 
             text_start = i;
@@ -612,7 +632,10 @@ fn extract_xhtml_chapter(source: &str) -> Option<(String, String)> {
         return None;
     }
     if !chapter_title.is_empty()
-        && RE_ALL_WS.replace_all(&text, "") == RE_ALL_WS.replace_all(&chapter_title, "")
+        && text
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .eq(chapter_title.chars().filter(|c| !c.is_whitespace()))
     {
         return None;
     }
@@ -847,11 +870,40 @@ fn skip_hidden_xhtml(source: &str, mut i: usize, hidden_tag: &str) -> usize {
 }
 
 fn normalize_html_text(value: &str) -> String {
-    value
-        .replace('\r', "")
-        .split('\n')
-        .map(|line| RE_HTML_SPACE.replace_all(line, " ").trim().to_string())
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n")
+    let mut out = String::with_capacity(value.len());
+    let mut line_buf = String::with_capacity(256);
+    for raw_line in value.split('\n') {
+        line_buf.clear();
+        let mut in_ws = false;
+        let mut started = false;
+        for ch in raw_line.chars() {
+            if ch == '\r' {
+                continue;
+            }
+            if matches!(ch, '\t' | '\u{00A0}' | ' ') {
+                if started {
+                    in_ws = true;
+                }
+                continue;
+            }
+            if ch.is_whitespace() && !started {
+                continue;
+            }
+            if in_ws {
+                line_buf.push(' ');
+                in_ws = false;
+            }
+            started = true;
+            line_buf.push(ch);
+        }
+        let trimmed = line_buf.trim_end();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push_str("\n\n");
+        }
+        out.push_str(trimmed);
+    }
+    out
 }

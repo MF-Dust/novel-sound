@@ -10,7 +10,7 @@
 
 use serde_json::json;
 
-use crate::endpoints::{router, Params, Server};
+use crate::endpoints::{router, EndpointBody, Params, Server};
 use fqapi_upstream::error::ApiError;
 
 #[derive(Debug, Clone, Default)]
@@ -118,19 +118,59 @@ pub async fn dispatch(server: &Server, req: &Request) -> Response {
     };
     params = m.params;
 
-    let Some(ep) = server.handler(m.api) else {
+    // Sessions opened by recommend pagination are bound to the device that
+    // opened them; pin it so page N+1 does not rotate to a different device.
+    let raw_ep = server.raw_handler(m.api);
+    let ep = if raw_ep.is_none() {
+        server.handler(m.api)
+    } else {
+        None
+    };
+    if raw_ep.is_none() && ep.is_none() {
         return Response::json(
             404,
             &json!({ "success": false, "error": format!("unsupported api type: {}", m.api) }),
         );
-    };
+    }
 
-    // Sessions opened by recommend pagination are bound to the device that
-    // opened them; pin it so page N+1 does not rotate to a different device.
     if let Some(pin) = router::pin_from_session(&mut params, &ctx.pool).await {
         params.set(crate::endpoints::INTERNAL_DEVICE_PIN_KEY, pin);
     }
 
+    if let Some(raw_ep) = raw_ep {
+        return match raw_ep(ctx, &params).await {
+            Ok(EndpointBody::SharedJson(arc)) => {
+                if ctx.filters.is_noop() {
+                    Response::text(200, JSON_CT, (*arc).clone())
+                } else if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&arc) {
+                    let data = ctx.filters.apply(path, v);
+                    Response::json(200, &data)
+                } else {
+                    Response::text(200, JSON_CT, (*arc).clone())
+                }
+            }
+            Ok(EndpointBody::RawJson(raw)) => {
+                if ctx.filters.is_noop() {
+                    Response::text(200, JSON_CT, raw)
+                } else if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&raw) {
+                    let data = ctx.filters.apply(path, v);
+                    Response::json(200, &data)
+                } else {
+                    Response::text(200, JSON_CT, raw)
+                }
+            }
+            Ok(EndpointBody::Json(data)) => {
+                let data = ctx.filters.apply(path, data);
+                Response::json(200, &data)
+            }
+            Err(e) => {
+                log::warn!("api {} failed: {}", m.api, e.message());
+                error_response(&e)
+            }
+        };
+    }
+
+    let ep = ep.expect("checked above");
     match ep(ctx, &params).await {
         Ok(mut data) => {
             data = ctx.filters.apply(path, data);

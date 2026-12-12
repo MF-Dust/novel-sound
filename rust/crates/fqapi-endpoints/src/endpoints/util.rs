@@ -63,6 +63,60 @@ pub fn clean_item_ids(raw: &str) -> String {
     joined.trim_matches(',').to_string()
 }
 
+/// Validates upstream JSON syntax without allocating a DOM tree.
+pub fn validate_raw_json_only(raw: &[u8]) -> Result<(), fqapi_upstream::error::ApiError> {
+    serde_json::from_slice::<serde::de::IgnoredAny>(raw)
+        .map_err(|e| fqapi_upstream::error::ApiError::Internal(format!("parse upstream json: {e}")))?;
+    Ok(())
+}
+
+fn val_as_i64(v: &Value) -> Option<i64> {
+    if let Some(i) = v.as_i64() {
+        return Some(i);
+    }
+    if let Some(f) = v.as_f64() {
+        return Some(f as i64);
+    }
+    v.as_str()?.trim().parse::<i64>().ok()
+}
+
+pub(crate) fn json_code_i64(val: &Value, field: &str) -> Option<i64> {
+    val.get(field).and_then(val_as_i64)
+}
+
+/// Validates upstream JSON syntax and checks `code == 0` / `err_no == 0` without
+/// materializing nested payload trees like 3,000-chapter directories.
+pub(crate) fn validate_raw_json_cacheable(
+    raw: &[u8],
+) -> Result<bool, fqapi_upstream::error::ApiError> {
+    #[derive(serde::Deserialize)]
+    #[serde(untagged)]
+    enum CodeProbe {
+        Obj {
+            #[serde(default)]
+            code: Option<Value>,
+            #[serde(default)]
+            err_no: Option<Value>,
+        },
+        Any(serde::de::IgnoredAny),
+    }
+
+    let probe: CodeProbe = serde_json::from_slice(raw)
+        .map_err(|e| fqapi_upstream::error::ApiError::Internal(format!("parse upstream json: {e}")))?;
+    Ok(match probe {
+        CodeProbe::Obj { code, err_no } => {
+            if let Some(c) = code.as_ref().and_then(val_as_i64) {
+                c == 0
+            } else if let Some(e) = err_no.as_ref().and_then(val_as_i64) {
+                e == 0
+            } else {
+                true
+            }
+        }
+        CodeProbe::Any(_) => true,
+    })
+}
+
 /// Go's `rawJSON`: parse for pass-through.
 pub fn raw_json(raw: &[u8]) -> Result<Value, fqapi_upstream::error::ApiError> {
     serde_json::from_slice(raw)
@@ -89,25 +143,4 @@ pub fn user_agent_headers(agent: &str) -> Vec<(String, String)> {
 
 pub(crate) fn cache_bypass(params: &crate::endpoints::Params) -> bool {
     params.get("force") == Some("1") || params.get("refresh") == Some("1")
-}
-
-pub(crate) fn json_code_i64(val: &Value, field: &str) -> Option<i64> {
-    let v = val.get(field)?;
-    if let Some(i) = v.as_i64() {
-        return Some(i);
-    }
-    if let Some(f) = v.as_f64() {
-        return Some(f as i64);
-    }
-    v.as_str()?.trim().parse::<i64>().ok()
-}
-
-pub(crate) fn is_cacheable_response(val: &Value) -> bool {
-    if let Some(code) = json_code_i64(val, "code") {
-        return code == 0;
-    }
-    if let Some(err_no) = json_code_i64(val, "err_no") {
-        return err_no == 0;
-    }
-    true
 }

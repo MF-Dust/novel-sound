@@ -59,7 +59,7 @@ cc = "1"
 android_logger = "0.14"
 
 [profile.release]
-# Size-conscious but not size-obsessed: chapter/crypto work must not regress.
+# Size-conscious base profile, with maximum optimization on hot compute/IO crates.
 opt-level = "s"
 lto = "thin"
 codegen-units = 4
@@ -67,6 +67,18 @@ strip = true
 # NOTE: panics must unwind. flutter_rust_bridge turns a caught panic into a
 # typed error on the Dart side; `panic = "abort"` would kill the whole app
 # instead, which is exactly the failure mode the migration contract forbids.
+
+[profile.release.package.fqapi-crypto]
+opt-level = 3
+
+[profile.release.package.fqapi-reader]
+opt-level = 3
+
+[profile.release.package.fqapi-storage]
+opt-level = 3
+
+[profile.release.package.fqapi-book-io]
+opt-level = 3
 
 [profile.dev]
 # Windows/MSVC embeds full debug info into every linked binary by default: each

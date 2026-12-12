@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -568,7 +567,8 @@ class ApiClient {
     final r = await _get(url);
     final statusCode = r.statusCode;
     final bodyBytes = r.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bodyBytes.length,
       () => parseSearchTabs(
         _decodeEnvelope(statusCode, bodyBytes),
         tabType: tabType,
@@ -589,7 +589,8 @@ class ApiClient {
         final response = await _get(_url('/api/v1/books/$id/$endpoint', {}));
         final status = response.statusCode;
         final bytes = response.bodyBytes;
-        final item = await Isolate.run(
+        final item = await decodeResponseBody(
+          bytes.length,
           () => parseMediaIdResult(_decodeEnvelope(status, bytes), id),
         );
         if (item != null) return item;
@@ -641,7 +642,8 @@ class ApiClient {
     final r = await _get(_directoryUrl(bookId, tab));
     final statusCode = r.statusCode;
     final bodyBytes = r.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bodyBytes.length,
       () => parseDirectory(_decodeEnvelope(statusCode, bodyBytes)),
     );
   }
@@ -693,7 +695,7 @@ class ApiClient {
     final statusCode = response.statusCode;
     final bodyBytes = response.bodyBytes;
     final baseUrl = _resourceBase;
-    return Isolate.run(() {
+    return decodeResponseBody(bodyBytes.length, () {
       final payload = _decodeEnvelope(statusCode, bodyBytes);
       try {
         return parsePlayinfoSource(
@@ -742,7 +744,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => BookDetail.fromPayload(_decodeEnvelope(status, bytes)),
     );
   }
@@ -761,7 +764,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => BookCommentPage.fromPayload(_decodeEnvelope(status, bytes)),
     );
   }
@@ -773,7 +777,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => RelatedWork.fromPayload(_decodeEnvelope(status, bytes)),
     );
   }
@@ -785,7 +790,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => AudioToneSet.fromPayload(_decodeEnvelope(status, bytes)),
     );
   }
@@ -914,7 +920,7 @@ class ApiClient {
       );
       final status = response.statusCode;
       final bytes = response.bodyBytes;
-      return await Isolate.run(() {
+      return await decodeResponseBody(bytes.length, () {
         final payload = _decodeEnvelope(status, bytes);
         if (isUnavailableIdeaCode(payload['code'])) return ChapterIdeas.empty;
         return ChapterIdeas.fromPayload(payload);
@@ -989,7 +995,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => parseParagraphComments(_decodeEnvelope(status, bytes)),
     );
   }
@@ -1008,7 +1015,8 @@ class ApiClient {
       );
       final status = response.statusCode;
       final bytes = response.bodyBytes;
-      return await Isolate.run(
+      return await decodeResponseBody(
+        bytes.length,
         () => SearchSuggestion.fromPayload(_decodeEnvelope(status, bytes)),
       );
     } on Exception {
@@ -1022,7 +1030,8 @@ class ApiClient {
       final response = await _get(_url('/api/v1/search/hot', {}));
       final status = response.statusCode;
       final bytes = response.bodyBytes;
-      return await Isolate.run(
+      return await decodeResponseBody(
+        bytes.length,
         () => HotSearch.fromPayload(_decodeEnvelope(status, bytes)),
       );
     } on Exception {
@@ -1042,7 +1051,8 @@ class ApiClient {
       );
       final status = response.statusCode;
       final bytes = response.bodyBytes;
-      return await Isolate.run(
+      return await decodeResponseBody(
+        bytes.length,
         () => CategoryFront.fromPayload(_decodeEnvelope(status, bytes)),
       );
     } on Exception {
@@ -1058,7 +1068,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => AuthorProfile.fromPayload(_decodeEnvelope(status, bytes)),
     );
   }
@@ -1070,7 +1081,8 @@ class ApiClient {
       final response = await _get(_homepageUrl(2, 0, null));
       final status = response.statusCode;
       final bytes = response.bodyBytes;
-      return await Isolate.run(
+      return await decodeResponseBody(
+        bytes.length,
         () => RankCatalog.fromHomepagePayload(_decodeEnvelope(status, bytes)),
       );
     } on Exception {
@@ -1096,7 +1108,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => RankCatalog.parsePage(
         _decodeEnvelope(status, bytes),
         startAt: startAt,
@@ -1143,7 +1156,8 @@ class ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return Isolate.run(
+    return decodeResponseBody(
+      bytes.length,
       () => CommentReplyPage.fromPayload(_decodeEnvelope(status, bytes)),
     );
   }
@@ -1162,7 +1176,8 @@ class ApiClient {
       );
       final status = response.statusCode;
       final bytes = response.bodyBytes;
-      return await Isolate.run(
+      return await decodeResponseBody(
+        bytes.length,
         () => ChapterSummary.fromPayload(_decodeEnvelope(status, bytes)),
       );
     } on Exception {
@@ -1176,7 +1191,7 @@ class ApiClient {
     final r = await _get(_contentUrl(itemId), timeout: timeout);
     final statusCode = r.statusCode;
     final bodyBytes = r.bodyBytes;
-    return Isolate.run(() {
+    return decodeResponseBody(bodyBytes.length, () {
       final payload = _decodeEnvelope(statusCode, bodyBytes);
       return _extractChapterText(payload);
     });
@@ -1252,7 +1267,7 @@ class ApiClient {
           return content;
         }
       }
-      return await Isolate.run(() {
+      return await decodeResponseBody(bytes.length, () {
         final payload = _decodeEnvelope(status, bytes);
         final data = payload['data'];
         // Older backends return code=0 with ciphertext still in content.
@@ -1306,7 +1321,7 @@ class ApiClient {
     );
     final statusCode = r.statusCode;
     final bodyBytes = r.bodyBytes;
-    return Isolate.run(() {
+    return decodeResponseBody(bodyBytes.length, () {
       final payload = _decodeEnvelope(statusCode, bodyBytes);
       int? nextOffset;
       String? nextSessionId;

@@ -5,11 +5,11 @@ use futures::future::BoxFuture;
 use serde_json::Value;
 
 use crate::endpoints::base::{
-    cached_upstream_json, dragon_read_headers, reading724_params, Upstream, UpstreamMode,
+    cached_upstream_raw, dragon_read_headers, reading724_params, Upstream, UpstreamMode,
     UpstreamRequestSpec, HOST_FQNOVEL,
 };
 use crate::endpoints::util::{cache_bypass, default_val, set_param};
-use crate::endpoints::{Ctx, Params, Server};
+use crate::endpoints::{Ctx, EndpointBody, Params, Server};
 use fqapi_upstream::error::{ApiError, ApiResult};
 
 const AUTHOR_INFO_PATH: &str = "/reading/user/basic_info/get/v";
@@ -157,14 +157,17 @@ fn handle_rank_data<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiRe
     })
 }
 
-fn handle_tones<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn handle_tones<'a>(
+    ctx: &'a Ctx,
+    params: &'a Params,
+) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
         if book_id.is_empty() {
             return Err(ApiError::BadRequest("缺少book_id参数".to_string()));
         }
 
-        cached_upstream_json(
+        cached_upstream_raw(
             ctx,
             &ctx.cache().audio_tones,
             book_id.clone(),
@@ -190,5 +193,5 @@ pub fn register(s: &mut Server) {
     s.add_route("author_info", handle_author_info);
     s.add_route("author_bookshelf", handle_author_bookshelf);
     s.add_route("rank_data", handle_rank_data);
-    s.add_route("tones", handle_tones);
+    s.add_raw_route("tones", handle_tones);
 }

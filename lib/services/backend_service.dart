@@ -100,13 +100,8 @@ class BackendService {
     }
   }
 
-  /// Copies an asset bundle entry to [dest] if missing or stale.
-  Future<void> _copyAsset(String assetPath, File dest) async {
-    final data = await _assets.load(assetPath);
-    final bytes = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
+  /// Writes [bytes] atomically only when [dest] is missing or its contents differ.
+  Future<void> _writeBytesIfChanged(File dest, Uint8List bytes) async {
     if (await _hasSameBytes(dest, bytes)) return;
 
     await dest.parent.create(recursive: true);
@@ -121,6 +116,16 @@ class BackendService {
     }
   }
 
+  /// Copies an asset bundle entry to [dest] if missing or stale.
+  Future<void> _copyAsset(String assetPath, File dest) async {
+    final data = await _assets.load(assetPath);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    await _writeBytesIfChanged(dest, bytes);
+  }
+
   Future<bool> _hasSameBytes(File file, Uint8List bundled) async {
     if (!await file.exists() || await file.length() != bundled.length) {
       return false;
@@ -133,51 +138,53 @@ class BackendService {
   /// Deploys the runtime files the Rust core reads (config + filters).
   Future<void> _deploy() async {
     final dir = await _backendDir();
-
     final configDir = Directory('${dir.path}/config');
     await configDir.create(recursive: true);
 
-    // Rebuild from bundled defaults and persisted user routing on every start;
-    // copying the asset alone would silently discard the user's proxy choice.
-    final config =
-        jsonDecode(
-              await _assets.loadString(
-                'assets/config/config.json',
-                cache: false,
-              ),
-            )
-            as Map<String, dynamic>;
-    config['network_proxy'] =
-        (Platform.isWindows || Platform.isLinux
-                ? await NetworkProxyPreferences.instance.load()
-                : const NetworkProxyConfig())
-            .toJson();
-    await File(
-      '${dir.path}/config/config.json',
-    ).writeAsString(jsonEncode(config), flush: true);
-    await _copyAsset(
-      'assets/config/device_pool.example.json',
-      File('${dir.path}/config/device_pool.example.json'),
+    // Load bundled config, persisted proxy routing, and asset manifest concurrently.
+    final configStrFuture = _assets.loadString(
+      'assets/config/config.json',
+      cache: false,
     );
-    await _copyAsset(
-      'assets/config/filter.json',
-      File('${dir.path}/config/filter.json'),
-    );
-    // Seed the device pool from the example on first launch (the core
-    // registers a real device on demand and persists it here).
+    final proxyFuture = Platform.isWindows || Platform.isLinux
+        ? NetworkProxyPreferences.instance.load()
+        : Future.value(const NetworkProxyConfig());
+    final manifestFuture = AssetManifest.loadFromAssetBundle(_assets);
+
+    final configText = await configStrFuture;
+    final proxyConfig = await proxyFuture;
+    final config = jsonDecode(configText) as Map<String, dynamic>;
+    config['network_proxy'] = proxyConfig.toJson();
+    final configBytes = Uint8List.fromList(utf8.encode(jsonEncode(config)));
+
     final poolFile = File('${dir.path}/config/device_pool.json');
-    if (!await poolFile.exists()) {
-      await _copyAsset('assets/config/device_pool.example.json', poolFile);
+    final poolExistsFuture = poolFile.exists();
+    final manifest = await manifestFuture;
+
+    final tasks = <Future<void>>[
+      _writeBytesIfChanged(File('${dir.path}/config/config.json'), configBytes),
+      _copyAsset(
+        'assets/config/device_pool.example.json',
+        File('${dir.path}/config/device_pool.example.json'),
+      ),
+      _copyAsset(
+        'assets/config/filter.json',
+        File('${dir.path}/config/filter.json'),
+      ),
+    ];
+
+    if (!await poolExistsFuture) {
+      tasks.add(_copyAsset('assets/config/device_pool.example.json', poolFile));
     }
 
-    // Enumerate the manifest so filters in nested directories deploy as well.
-    final manifest = await AssetManifest.loadFromAssetBundle(_assets);
     for (final asset in manifest.listAssets()) {
       if (asset.startsWith('assets/filters/')) {
         final relative = asset.substring('assets/'.length);
-        await _copyAsset(asset, File('${dir.path}/$relative'));
+        tasks.add(_copyAsset(asset, File('${dir.path}/$relative')));
       }
     }
+
+    await Future.wait(tasks);
   }
 
   void _log(String line) {

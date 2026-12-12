@@ -1,12 +1,13 @@
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rand::Rng;
 use regex::Regex;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::cover::ParsedBookCover;
 use crate::epub::parse_epub;
@@ -74,6 +75,27 @@ struct ManifestChapter<'a> {
     file: &'a str,
 }
 
+fn deserialize_opt_string<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let val = serde_json::Value::deserialize(deserializer)?;
+    Ok(match val {
+        serde_json::Value::String(s) => Some(s),
+        _ => None,
+    })
+}
+
+#[derive(Deserialize)]
+struct StoredChapterValue {
+    #[serde(default, deserialize_with = "deserialize_opt_string")]
+    id: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_opt_string")]
+    title: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_opt_string")]
+    file: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct StoredBookManifest {
     id: String,
@@ -86,7 +108,74 @@ struct StoredBookManifest {
     added_at: serde_json::Value,
     #[serde(default)]
     cover: Option<String>,
-    chapters: Vec<serde_json::Value>,
+    chapters: Vec<StoredChapterValue>,
+}
+
+struct CachedImportedBook {
+    len: u64,
+    modified: Option<SystemTime>,
+    dto: ImportedBookDto,
+    chapter_files: HashMap<String, String>,
+}
+
+const BOOK_MANIFEST_CACHE_CAPACITY: usize = 32;
+
+static BOOK_MANIFEST_CACHE: LazyLock<
+    Mutex<VecDeque<((String, String), Arc<CachedImportedBook>)>>,
+> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(BOOK_MANIFEST_CACHE_CAPACITY)));
+
+fn cache_key(root_dir: &str, book_id: &str) -> (String, String) {
+    (root_dir.to_string(), book_id.to_string())
+}
+
+fn cache_lookup(
+    root_dir: &str,
+    book_id: &str,
+    len: u64,
+    modified: Option<SystemTime>,
+) -> Option<Arc<CachedImportedBook>> {
+    let mut guard = BOOK_MANIFEST_CACHE.lock().ok()?;
+    let pos = guard
+        .iter()
+        .position(|((r, b), _)| r == root_dir && b == book_id)?;
+    let entry = guard[pos].1.clone();
+    if entry.len != len || entry.modified != modified {
+        guard.remove(pos);
+        return None;
+    }
+    if pos + 1 != guard.len() {
+        if let Some(moved) = guard.remove(pos) {
+            guard.push_back(moved);
+        }
+    }
+    Some(entry)
+}
+
+fn cache_store(root_dir: &str, book_id: &str, entry: Arc<CachedImportedBook>) {
+    let Ok(mut guard) = BOOK_MANIFEST_CACHE.lock() else {
+        return;
+    };
+    if let Some(pos) = guard
+        .iter()
+        .position(|((r, b), _)| r == root_dir && b == book_id)
+    {
+        guard.remove(pos);
+    }
+    while guard.len() >= BOOK_MANIFEST_CACHE_CAPACITY {
+        guard.pop_front();
+    }
+    guard.push_back((cache_key(root_dir, book_id), entry));
+}
+
+fn cache_invalidate(root_dir: &str, book_id: &str) {
+    if let Ok(mut guard) = BOOK_MANIFEST_CACHE.lock() {
+        if let Some(pos) = guard
+            .iter()
+            .position(|((r, b), _)| r == root_dir && b == book_id)
+        {
+            guard.remove(pos);
+        }
+    }
 }
 
 pub fn is_local_book_id(id: &str) -> bool {
@@ -185,18 +274,53 @@ pub fn import_local_book_from_bytes(
     let persist_result: Result<ImportedBookDto, String> = (|| {
         let mut chapters = Vec::with_capacity(parsed.chapters.len());
         for (index, chapter) in parsed.chapters.iter().enumerate() {
-            let file_name = format!("chapter_{index:05}.txt");
-            write_all_sync(&staging.join(&file_name), chapter.text.as_bytes())?;
             chapters.push(ImportedChapterDto {
                 item_id: format!("{id}:chapter:{index}"),
                 title: chapter.title.clone(),
-                file_name,
+                file_name: format!("chapter_{index:05}.txt"),
             });
+        }
+
+        // Skip per-chapter fsync (thousands of syscalls on large novels); atomicity
+        // is preserved by staging all files first, syncing book.json, then renaming.
+        if parsed.chapters.len() >= 64 {
+            let workers = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .clamp(1, 4);
+            let chunk_size = parsed.chapters.len().div_ceil(workers);
+            std::thread::scope(|s| -> Result<(), String> {
+                let mut handles = Vec::with_capacity(workers);
+                for (chap_chunk, dst_chunk) in parsed
+                    .chapters
+                    .chunks(chunk_size)
+                    .zip(chapters.chunks(chunk_size))
+                {
+                    let staging_ref = &staging;
+                    handles.push(s.spawn(move || -> Result<(), String> {
+                        for (src, dst) in chap_chunk.iter().zip(dst_chunk.iter()) {
+                            fs::write(staging_ref.join(&dst.file_name), src.text.as_bytes())
+                                .map_err(|e| format!("写入文件失败: {e}"))?;
+                        }
+                        Ok(())
+                    }));
+                }
+                for h in handles {
+                    h.join().map_err(|_| "写入章节线程异常".to_string())??;
+                }
+                Ok(())
+            })?;
+        } else {
+            for (src, dst) in parsed.chapters.iter().zip(chapters.iter()) {
+                fs::write(staging.join(&dst.file_name), src.text.as_bytes())
+                    .map_err(|e| format!("写入文件失败: {e}"))?;
+            }
         }
 
         let cover_file = if let Some(cover) = &parsed.cover {
             let name = format!("cover.{}", cover.extension);
-            write_all_sync(&staging.join(&name), &cover.bytes)?;
+            fs::write(staging.join(&name), &cover.bytes)
+                .map_err(|e| format!("写入文件失败: {e}"))?;
             Some(name)
         } else {
             None
@@ -225,7 +349,7 @@ pub fn import_local_book_from_bytes(
 
         fs::rename(&staging, &target).map_err(|e| format!("保存书籍目录失败: {e}"))?;
 
-        Ok(ImportedBookDto {
+        let dto = ImportedBookDto {
             id: id.clone(),
             title: parsed.title,
             author: parsed.author,
@@ -234,7 +358,24 @@ pub fn import_local_book_from_bytes(
             directory: target.to_string_lossy().into_owned(),
             cover_file,
             chapters,
-        })
+        };
+        if let Ok(meta) = fs::metadata(target.join("book.json")) {
+            let mut chapter_files = HashMap::with_capacity(dto.chapters.len());
+            for ch in &dto.chapters {
+                chapter_files.insert(ch.item_id.clone(), ch.file_name.clone());
+            }
+            cache_store(
+                root_dir,
+                &id,
+                Arc::new(CachedImportedBook {
+                    len: meta.len(),
+                    modified: meta.modified().ok(),
+                    dto: dto.clone(),
+                    chapter_files,
+                }),
+            );
+        }
+        Ok(dto)
     })();
 
     if persist_result.is_err() && staging.exists() {
@@ -275,23 +416,32 @@ pub fn import_local_book_from_path(
     import_local_book_from_bytes(root_dir, &file_name, &bytes, None, Some(len))
 }
 
-/// Loads one imported book manifest by `book_id`, returning `Ok(None)` when missing or invalid.
-pub fn load_imported_book(
+fn load_cached_book(
     root_dir: &str,
     book_id: &str,
-) -> Result<Option<ImportedBookDto>, String> {
+) -> Result<Option<Arc<CachedImportedBook>>, String> {
     if !is_local_book_id(book_id) {
         return Ok(None);
     }
     let book_dir = Path::new(root_dir).join(book_id);
     let manifest_path = book_dir.join("book.json");
-    if !manifest_path.is_file() {
-        return Ok(None);
-    }
-    let Ok(raw_text) = fs::read_to_string(&manifest_path) else {
+    let Ok(meta) = fs::metadata(&manifest_path) else {
+        cache_invalidate(root_dir, book_id);
         return Ok(None);
     };
-    let Ok(raw) = serde_json::from_str::<StoredBookManifest>(&raw_text) else {
+    if !meta.is_file() {
+        return Ok(None);
+    }
+    let len = meta.len();
+    let modified = meta.modified().ok();
+    if let Some(hit) = cache_lookup(root_dir, book_id, len, modified) {
+        return Ok(Some(hit));
+    }
+
+    let Ok(raw_bytes) = fs::read(&manifest_path) else {
+        return Ok(None);
+    };
+    let Ok(raw) = serde_json::from_slice::<StoredBookManifest>(&raw_bytes) else {
         return Ok(None);
     };
     if raw.id != book_id {
@@ -302,29 +452,19 @@ pub fn load_imported_book(
         return Ok(None);
     }
 
-    let mut chapters = Vec::new();
-    for value in raw.chapters {
-        let Some(obj) = value.as_object() else {
+    let mut chapters = Vec::with_capacity(raw.chapters.len());
+    let mut chapter_files = HashMap::with_capacity(raw.chapters.len());
+    for entry in raw.chapters {
+        let Some(id) = entry.id.filter(|s| !s.is_empty()) else {
             continue;
         };
-        let id = obj
-            .get("id")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let file = obj
-            .get("file")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        if id.is_empty() || !is_safe_chapter_file_name(&file) {
+        let Some(file) = entry.file.filter(|f| is_safe_chapter_file_name(f)) else {
             continue;
-        }
-        let chapter_title = obj
-            .get("title")
-            .and_then(|v| v.as_str())
-            .map(str::to_string)
+        };
+        let chapter_title = entry
+            .title
             .unwrap_or_else(|| format!("第{}章", chapters.len() + 1));
+        chapter_files.insert(id.clone(), file.clone());
         chapters.push(ImportedChapterDto {
             item_id: id,
             title: chapter_title,
@@ -345,16 +485,31 @@ pub fn load_imported_book(
 
     let cover_file = raw.cover.filter(|name| RE_COVER_FILE.is_match(name));
 
-    Ok(Some(ImportedBookDto {
-        id: book_id.to_string(),
-        title,
-        author: raw.author,
-        format: raw.format,
-        added_at_ms,
-        directory: book_dir.to_string_lossy().into_owned(),
-        cover_file,
-        chapters,
-    }))
+    let cached = Arc::new(CachedImportedBook {
+        len,
+        modified,
+        dto: ImportedBookDto {
+            id: book_id.to_string(),
+            title,
+            author: raw.author,
+            format: raw.format,
+            added_at_ms,
+            directory: book_dir.to_string_lossy().into_owned(),
+            cover_file,
+            chapters,
+        },
+        chapter_files,
+    });
+    cache_store(root_dir, book_id, cached.clone());
+    Ok(Some(cached))
+}
+
+/// Loads one imported book manifest by `book_id`, returning `Ok(None)` when missing or invalid.
+pub fn load_imported_book(
+    root_dir: &str,
+    book_id: &str,
+) -> Result<Option<ImportedBookDto>, String> {
+    Ok(load_cached_book(root_dir, book_id)?.map(|c| c.dto.clone()))
 }
 
 /// Lists all valid imported books in `root_dir` sorted by `added_at_ms` descending.
@@ -394,16 +549,15 @@ pub fn read_imported_chapter(
         return Err("找不到本地书籍".to_string());
     }
     let book =
-        load_imported_book(root_dir, book_id)?.ok_or_else(|| "找不到本地书籍".to_string())?;
-    let chapter = book
-        .chapters
-        .iter()
-        .find(|c| c.item_id == chapter_id)
+        load_cached_book(root_dir, book_id)?.ok_or_else(|| "找不到本地书籍".to_string())?;
+    let file_name = book
+        .chapter_files
+        .get(chapter_id)
         .ok_or_else(|| "找不到本地章节".to_string())?;
-    if !is_safe_chapter_file_name(&chapter.file_name) {
+    if !is_safe_chapter_file_name(file_name) {
         return Err("章节文件路径无效".to_string());
     }
-    let file_path = Path::new(root_dir).join(book_id).join(&chapter.file_name);
+    let file_path = Path::new(root_dir).join(book_id).join(file_name);
     fs::read_to_string(file_path).map_err(|e| format!("读取本地章节失败: {e}"))
 }
 
@@ -412,6 +566,7 @@ pub fn delete_imported_book(root_dir: &str, book_id: &str) -> Result<bool, Strin
     if !is_local_book_id(book_id) {
         return Ok(false);
     }
+    cache_invalidate(root_dir, book_id);
     let directory = Path::new(root_dir).join(book_id);
     let Ok(meta) = fs::symlink_metadata(&directory) else {
         return Ok(false);

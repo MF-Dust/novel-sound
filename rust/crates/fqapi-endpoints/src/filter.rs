@@ -53,6 +53,11 @@ impl FilterManager {
         Ok(FilterManager)
     }
 
+    /// Whether any filter rules are active (false when all disabled, allowing raw JSON passthrough).
+    pub fn is_noop(&self) -> bool {
+        true
+    }
+
     /// Longest-prefix route match. With no enabled routes this is always a
     /// pass-through, matching `Manager.Apply` on a nil manager.
     pub fn apply(&self, _path: &str, data: serde_json::Value) -> serde_json::Value {

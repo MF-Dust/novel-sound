@@ -84,14 +84,27 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       );
     }
 
-    final bundle = await RustReaderBridge.prepareChapter(
-      cacheText: text,
-      chapterTitle: chapter.title,
-      customSnapshot: snapshot,
-      computeAiSnapshot: aiEnabled,
-      computeDialogueRanges: wantDialogue,
-    );
-    final content = bundle?.source ?? ChapterContent.fromCacheText(text);
+    final preParsedEntry = _parsedContentCache[chapter.itemId];
+    final preParsed = preParsedEntry != null && preParsedEntry.text == text
+        ? preParsedEntry.content
+        : null;
+    final hasActiveRules =
+        snapshot.enabled && snapshot.rules.any((rule) => rule.enabled);
+
+    // Avoid redundant Rust JSON decode / roundtrip when parsed content is already
+    // available in memory and no custom replacement or AI pipeline needs Rust.
+    final bundle =
+        preParsed != null && !hasActiveRules && !aiEnabled
+        ? null
+        : await RustReaderBridge.prepareChapter(
+            cacheText: text,
+            chapterTitle: chapter.title,
+            customSnapshot: snapshot,
+            computeAiSnapshot: aiEnabled,
+            computeDialogueRanges: wantDialogue,
+          );
+    final content =
+        bundle?.source ?? preParsed ?? ChapterContent.fromCacheText(text);
 
     if (content.withoutLeadingTitle(chapter.title).isEmpty) {
       throw const ApiException('本章暂无可显示正文，可切换下一章或从目录选择其他章节');
@@ -723,6 +736,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
             : null;
         final content = parsed ?? ChapterContent.fromCacheText(cached);
         if (!content.withoutLeadingTitle(chapter.title).isEmpty) {
+          _rememberParsedContent(chapter.itemId, cached, content);
           return cached;
         }
       }
@@ -732,8 +746,12 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     return null;
   }
 
-  Future<String> _fetchChapter(Chapter chapter) async =>
-      (await _fetchChapterContent(chapter)).toCacheText();
+  Future<String> _fetchChapter(Chapter chapter) async {
+    final content = await _fetchChapterContent(chapter);
+    final text = content.toCacheText();
+    _rememberParsedContent(chapter.itemId, text, content);
+    return text;
+  }
 
   Future<ChapterContent> _fetchChapterContent(Chapter chapter) async {
     final loader = widget.chapterLoader;
@@ -829,13 +847,32 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     }
   }
 
+  void _rememberParsedContent(
+    String id,
+    String text,
+    ChapterContent content,
+  ) {
+    _parsedContentCache.remove(id);
+    _parsedContentCache[id] = (text: text, content: content);
+    while (_parsedContentCache.length > 6) {
+      _parsedContentCache.remove(
+        _parsedContentCache.keys.firstWhere(
+          (k) => k != _chapter.itemId,
+          orElse: () => _parsedContentCache.keys.first,
+        ),
+      );
+    }
+  }
+
   void _rememberChapter(String id, String text) {
     _chapterCache.remove(id);
     _chapterCache[id] = text;
     while (_chapterCache.length > 5) {
-      _chapterCache.remove(
-        _chapterCache.keys.firstWhere((id) => id != _chapter.itemId),
+      final evicted = _chapterCache.keys.firstWhere(
+        (id) => id != _chapter.itemId,
       );
+      _chapterCache.remove(evicted);
+      _parsedContentCache.remove(evicted);
     }
   }
 

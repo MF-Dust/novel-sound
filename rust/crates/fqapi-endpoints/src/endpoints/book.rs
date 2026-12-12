@@ -13,14 +13,15 @@ use regex::Regex;
 use serde_json::{json, Value};
 
 use crate::endpoints::base::{
-    cached_upstream_json, dragon_read_headers, dragon_read_json_headers,
+    cached_upstream_raw, dragon_read_headers, dragon_read_json_headers,
     reading724_large_screen_params, reading724_query, Upstream, UpstreamMode, UpstreamRequestSpec,
     HOST_FQNOVEL, HOST_NOVEL_SNSSDK, UA_ANDROID_BROWSER,
 };
 use crate::endpoints::util::{
     cache_bypass, clean_item_ids, default_val, go_query_escape, user_agent_headers,
+    validate_raw_json_only,
 };
-use crate::endpoints::{Ctx, Params, Server};
+use crate::endpoints::{Ctx, EndpointBody, Params, Server};
 use fqapi_crypto::sign::abogus::generate_a_bogus;
 use fqapi_upstream::error::{ApiError, ApiResult};
 
@@ -31,7 +32,10 @@ use fqapi_upstream::error::{ApiError, ApiResult};
 const BOOK_DETAIL_LEGACY_PATH: &str = "/reading/bookapi/detail/v";
 const BOOK_DETAIL_LEGACY_QUERY_SUFFIX: &str = "&aid=1967&app_name=novelapp&channel=xiaomi_1967_64&version_code=65132&version_name=6.5.1.32&device_platform=android&os=android&device_id={device_id}&iid={install_id}&ssmix=a&device_type=FRD-AL10&device_brand=honor&language=zh&os_api=28&os_version=9&manifest_version_code=65132&resolution=1080*1920&dpi=480&update_version_code=65132&pv_player=65132&ac=wifi&host_abi=arm64-v8a&dragon_device_type=phone&rom_version=FRD-AL10%2B8.0.0.556%28C00%29&compliance_status=0";
 
-fn book_detail_legacy<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn book_detail_legacy<'a>(
+    ctx: &'a Ctx,
+    params: &'a Params,
+) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
         if book_id.is_empty() {
@@ -43,7 +47,7 @@ fn book_detail_legacy<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Api
             go_query_escape(&book_id)
         );
 
-        cached_upstream_json(
+        cached_upstream_raw(
             ctx,
             &ctx.cache().book_detail,
             book_id,
@@ -84,7 +88,7 @@ fn generate_ms_token(length: usize) -> String {
     String::from_utf8(b).unwrap_or_default()
 }
 
-fn book<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn book<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
         if book_id.is_empty() {
@@ -101,14 +105,16 @@ fn book<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>>
             go_query_escape(&a_bogus)
         );
 
-        Upstream::new(ctx.up.clone())
-            .json(&UpstreamRequestSpec {
+        let raw = Upstream::new(ctx.up.clone())
+            .raw(&UpstreamRequestSpec {
                 mode: UpstreamMode::NoSign,
                 raw_url: Some(u),
                 headers: book_headers(),
                 ..Default::default()
             })
-            .await
+            .await?;
+        validate_raw_json_only(&raw)?;
+        Ok(EndpointBody::RawJson(raw))
     })
 }
 
@@ -133,7 +139,7 @@ fn random_numeric_id(n: usize) -> String {
     s
 }
 
-fn directory<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+fn directory<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<EndpointBody>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
         if book_id.is_empty() {
@@ -150,7 +156,7 @@ fn directory<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Va
                 "{HOST_NOVEL_SNSSDK}{DIRECTORY_NOVEL_PATH}?app_name=news_article&version_name=7.0.8&app_version=7.0.8&device_id={device_id}{DIRECTORY_NOVEL_BOOK_ID_PREFIX}{}{DIRECTORY_NOVEL_QUERY_SUFFIX}",
                 go_query_escape(&book_id)
             );
-            return cached_upstream_json(
+            return cached_upstream_raw(
                 ctx,
                 &ctx.cache().book_directory,
                 cache_key,
@@ -172,7 +178,7 @@ fn directory<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Va
             "{HOST_FQNOVEL}{DIRECTORY_READING_PATH}?book_type=0&item_data_list_md5=&catalog_data_md5=&book_id={}{DIRECTORY_READING_QUERY_SUFFIX}",
             go_query_escape(&book_id)
         );
-        cached_upstream_json(
+        cached_upstream_raw(
             ctx,
             &ctx.cache().book_directory,
             cache_key,
@@ -456,9 +462,9 @@ fn book_share<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<V
 }
 
 pub fn register(s: &mut Server) {
-    s.add_route("book_detail_legacy", book_detail_legacy);
-    s.add_route("book", book);
-    s.add_route("directory", directory);
+    s.add_raw_route("book_detail_legacy", book_detail_legacy);
+    s.add_raw_route("book", book);
+    s.add_raw_route("directory", directory);
     s.add_route("novel_detail", novel_detail);
     s.add_route("related", related);
     s.add_route("forum_id", forum_id);

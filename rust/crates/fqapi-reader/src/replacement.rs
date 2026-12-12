@@ -1,4 +1,5 @@
-use std::collections::{HashSet, VecDeque};
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
 
 use regex::Regex;
@@ -37,8 +38,13 @@ impl CompiledRegex {
     }
 }
 
-static REGEX_CACHE: LazyLock<Mutex<VecDeque<(String, CompiledRegex)>>> =
-    LazyLock::new(|| Mutex::new(VecDeque::with_capacity(REGEX_CACHE_CAPACITY)));
+static REGEX_CACHE: LazyLock<Mutex<(HashMap<String, CompiledRegex>, VecDeque<String>)>> =
+    LazyLock::new(|| {
+        Mutex::new((
+            HashMap::with_capacity(REGEX_CACHE_CAPACITY),
+            VecDeque::with_capacity(REGEX_CACHE_CAPACITY),
+        ))
+    });
 
 pub enum ReplacementOutcome {
     Applied(Vec<BlockReplacementDto>),
@@ -167,12 +173,9 @@ fn get_or_compile_regex(pattern: &str) -> Result<CompiledRegex, String> {
     let use_fancy = needs_dart_regex_fallback(pattern);
     let key = cache_key(pattern, use_fancy);
 
-    if let Ok(mut cache) = REGEX_CACHE.lock() {
-        if let Some(pos) = cache.iter().position(|(k, _)| k == &key) {
-            let entry = cache.remove(pos).expect("valid pos");
-            let re = entry.1.clone();
-            cache.push_back(entry);
-            return Ok(re);
+    if let Ok(cache) = REGEX_CACHE.lock() {
+        if let Some(re) = cache.0.get(&key) {
+            return Ok(re.clone());
         }
     }
 
@@ -187,14 +190,14 @@ fn get_or_compile_regex(pattern: &str) -> Result<CompiledRegex, String> {
     };
 
     if let Ok(mut cache) = REGEX_CACHE.lock() {
-        if let Some(pos) = cache.iter().position(|(k, _)| k == &key) {
-            let entry = cache.remove(pos).expect("valid pos");
-            cache.push_back(entry);
-        } else {
-            if cache.len() >= REGEX_CACHE_CAPACITY {
-                cache.pop_front();
+        if !cache.0.contains_key(&key) {
+            if cache.0.len() >= REGEX_CACHE_CAPACITY {
+                if let Some(evicted) = cache.1.pop_front() {
+                    cache.0.remove(&evicted);
+                }
             }
-            cache.push_back((key, compiled.clone()));
+            cache.0.insert(key.clone(), compiled.clone());
+            cache.1.push_back(key);
         }
     }
 
@@ -401,11 +404,13 @@ pub fn apply_replacements(
     }
 
     let title_idx = leading_title_index(blocks, chapter_title);
-    let original_utf16_len: usize = blocks
-        .iter()
-        .filter(|b| !b.is_image)
-        .map(|b| utf16_len(&b.text))
-        .sum();
+    let mut block_u16_lens = Vec::with_capacity(blocks.len());
+    let mut original_utf16_len = 0usize;
+    for b in blocks {
+        let len = if b.is_image { 0 } else { utf16_len(&b.text) };
+        block_u16_lens.push(len);
+        original_utf16_len += len;
+    }
     let limit = (original_utf16_len * 4).max(MIN_CHAPTER_UTF16_LIMIT);
     let mut chapter_utf16_len = original_utf16_len;
     let mut edit_count = 0usize;
@@ -415,8 +420,9 @@ pub fn apply_replacements(
         if block.is_image || block.is_image_caption || Some(index) == title_idx {
             continue;
         }
-        let source_utf16_len = utf16_len(&block.text);
-        let mut text = block.text.clone();
+        let source_utf16_len = block_u16_lens[index];
+        // Borrow block text until a rule actually matches to avoid cloning unmatched paragraphs.
+        let mut text: Cow<'_, str> = Cow::Borrowed(&block.text);
         let mut current_utf16_len = source_utf16_len;
         let mut stages: Vec<TextOffsetStageDto> = Vec::new();
 
@@ -458,7 +464,7 @@ pub fn apply_replacements(
                 Ok(Some((next_text, next_u16_len, stage))) => {
                     chapter_utf16_len = chapter_utf16_len + next_u16_len - current_utf16_len;
                     current_utf16_len = next_u16_len;
-                    text = next_text;
+                    text = Cow::Owned(next_text);
                     stages.push(stage);
                 }
                 Ok(None) => {}
@@ -469,7 +475,7 @@ pub fn apply_replacements(
         if !stages.is_empty() {
             results.push(BlockReplacementDto {
                 block_index: index as u32,
-                text,
+                text: text.into_owned(),
                 source_utf16_len: source_utf16_len as u32,
                 display_utf16_len: current_utf16_len as u32,
                 stages,

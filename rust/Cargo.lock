@@ -587,6 +587,7 @@ dependencies = [
  "encoding_rs",
  "fqapi-reader",
  "image",
+ "memchr",
  "rand",
  "regex",
  "roxmltree",
@@ -637,7 +638,9 @@ version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "hex",
+ "memchr",
  "regex",
+ "serde",
  "serde_json",
  "sha2",
  "url",

@@ -1,8 +1,9 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use memchr::memchr;
 use regex::Regex;
+use serde::Deserialize;
 use url::Url;
 
 use super::{ParsedBlkSpan, ParsedChapter, ParsedChapterBlock};
@@ -156,6 +157,17 @@ pub fn split_chapter_paragraphs(text: &str) -> Vec<String> {
     if text.is_empty() {
         return Vec::new();
     }
+    if !text.contains(['\n', '\r', '\u{0085}', '\u{2028}', '\u{2029}', '\u{00A0}']) {
+        let trimmed = text
+            .trim()
+            .trim_matches(|c| c == '\u{200B}' || c == '\u{FEFF}')
+            .trim();
+        return if trimmed.is_empty() {
+            Vec::new()
+        } else {
+            vec![trimmed.to_string()]
+        };
+    }
     let normalized = normalize_line_breaks_and_nbsp(text);
     normalized
         .split('\n')
@@ -240,26 +252,30 @@ pub fn decode_xhtml_entities(input: &str) -> Cow<'_, str> {
 }
 
 fn decode_entities(input: &str, decode: impl Fn(&str) -> Option<char>) -> Cow<'_, str> {
-    if !input.contains('&') {
-        return Cow::Borrowed(input);
-    }
-    let mut out = String::with_capacity(input.len());
     let bytes = input.as_bytes();
-    let mut i = 0;
+    let Some(first_amp) = memchr(b'&', bytes) else {
+        return Cow::Borrowed(input);
+    };
+    let mut out = String::new();
+    let mut i = first_amp;
     let mut last = 0;
     while i < bytes.len() {
-        if bytes[i] != b'&' {
-            i += 1;
-            continue;
-        }
-        if let Some(semi_rel) = input[i + 1..].find(';') {
-            // Entities are short; cap search window to avoid quadratic scan on stray `&`.
+        let Some(rel) = memchr(b'&', &bytes[i..]) else {
+            break;
+        };
+        i += rel;
+        let search_start = i + 1;
+        let window_end = (search_start + 13).min(bytes.len());
+        if let Some(semi_rel) = memchr(b';', &bytes[search_start..window_end]) {
             if semi_rel > 0 && semi_rel <= 12 {
-                let entity = &input[i + 1..i + 1 + semi_rel];
+                let entity = &input[search_start..search_start + semi_rel];
                 if let Some(decoded) = decode(entity) {
+                    if last == 0 {
+                        out.reserve(input.len());
+                    }
                     out.push_str(&input[last..i]);
                     out.push(decoded);
-                    i = i + 1 + semi_rel + 1;
+                    i = search_start + semi_rel + 1;
                     last = i;
                     continue;
                 }
@@ -439,6 +455,36 @@ fn remap_blk_spans(raw: &[RawBlkSpan], paragraph: &str) -> Vec<ParsedBlkSpan> {
     spans
 }
 
+/// Lowercases an ASCII tag token onto the stack without heap allocation.
+#[inline]
+fn lower_tag_stack(raw: &str) -> ([u8; 32], usize) {
+    let bytes = raw.as_bytes();
+    let len = bytes.len().min(32);
+    let mut buf = [0u8; 32];
+    for (dst, &src) in buf[..len].iter_mut().zip(&bytes[..len]) {
+        *dst = src.to_ascii_lowercase();
+    }
+    (buf, len)
+}
+
+#[derive(Default)]
+struct TagAttrs<'a> {
+    idx: Option<Cow<'a, str>>,
+    start_time: Option<Cow<'a, str>>,
+    e_idx: Option<Cow<'a, str>>,
+    e_start_position: Option<Cow<'a, str>>,
+    data_src: Option<Cow<'a, str>>,
+    data_original: Option<Cow<'a, str>>,
+    src: Option<Cow<'a, str>>,
+    alt: Option<Cow<'a, str>>,
+    img_width: Option<Cow<'a, str>>,
+    width: Option<Cow<'a, str>>,
+    data_width: Option<Cow<'a, str>>,
+    img_height: Option<Cow<'a, str>>,
+    height: Option<Cow<'a, str>>,
+    data_height: Option<Cow<'a, str>>,
+}
+
 struct StreamParser<'a> {
     base_url: Option<&'a str>,
     blocks: Vec<ParsedChapterBlock>,
@@ -448,7 +494,7 @@ struct StreamParser<'a> {
     active_start_ms: Option<i32>,
     blk_stack: Vec<OpenBlk>,
     active_blk_spans: Vec<RawBlkSpan>,
-    open_tags: Vec<String>,
+    open_tags: Vec<([u8; 32], usize)>,
 }
 
 impl<'a> StreamParser<'a> {
@@ -550,7 +596,8 @@ impl<'a> StreamParser<'a> {
 
     fn implicit_close_open_p(&mut self) {
         let mut p_pos = None;
-        for (idx, t) in self.open_tags.iter().enumerate().rev() {
+        for (idx, (buf, len)) in self.open_tags.iter().enumerate().rev() {
+            let t = std::str::from_utf8(&buf[..*len]).unwrap_or("");
             if t == "p" {
                 p_pos = Some(idx);
                 break;
@@ -561,39 +608,39 @@ impl<'a> StreamParser<'a> {
         }
         if let Some(pos) = p_pos {
             while self.open_tags.len() > pos {
-                let popped = self.open_tags.pop().expect("len > pos");
-                self.close_tag_action(&popped);
+                let (buf, len) = self.open_tags.pop().expect("len > pos");
+                let popped = std::str::from_utf8(&buf[..len]).unwrap_or("");
+                self.close_tag_action(popped);
             }
         }
     }
 
-    fn handle_open_tag(&mut self, tag: &str, attrs: &HashMap<String, String>) {
+    fn handle_open_tag(&mut self, tag_buf: [u8; 32], tag_len: usize, attrs: &TagAttrs<'_>) {
+        let tag = std::str::from_utf8(&tag_buf[..tag_len]).unwrap_or("");
         if tag == "img" {
             self.flush();
-            let mut url = None;
-            for key in ["data-src", "data-original", "src"] {
-                if let Some(found) =
-                    validate_chapter_image_url(attrs.get(key).map(|s| s.as_str()), self.base_url)
-                {
-                    url = Some(found);
-                    break;
-                }
-            }
-            let alt = attrs.get("alt").map(|s| s.trim()).unwrap_or("");
+            let url = [
+                attrs.data_src.as_deref(),
+                attrs.data_original.as_deref(),
+                attrs.src.as_deref(),
+            ]
+            .into_iter()
+            .find_map(|candidate| validate_chapter_image_url(candidate, self.base_url));
+            let alt = attrs.alt.as_deref().map(str::trim).unwrap_or("");
             if let Some(url) = url {
                 let width = parse_image_dimension(
                     attrs
-                        .get("img-width")
-                        .or_else(|| attrs.get("width"))
-                        .or_else(|| attrs.get("data-width"))
-                        .map(|s| s.as_str()),
+                        .img_width
+                        .as_deref()
+                        .or(attrs.width.as_deref())
+                        .or(attrs.data_width.as_deref()),
                 );
                 let height = parse_image_dimension(
                     attrs
-                        .get("img-height")
-                        .or_else(|| attrs.get("height"))
-                        .or_else(|| attrs.get("data-height"))
-                        .map(|s| s.as_str()),
+                        .img_height
+                        .as_deref()
+                        .or(attrs.height.as_deref())
+                        .or(attrs.data_height.as_deref()),
                 );
                 self.blocks.push(ParsedChapterBlock {
                     is_image: true,
@@ -637,11 +684,14 @@ impl<'a> StreamParser<'a> {
             self.legacy_buf.push('\n');
         }
         if paragraph {
-            self.active_index = attrs.get("idx").and_then(|s| s.trim().parse::<i32>().ok());
+            self.active_index = attrs
+                .idx
+                .as_deref()
+                .and_then(|s| s.trim().parse::<i32>().ok());
             self.active_start_ms = None;
         }
         if tag == "span" && self.active_start_ms.is_none() {
-            self.active_start_ms = attrs.get("start_time").and_then(|s| {
+            self.active_start_ms = attrs.start_time.as_deref().and_then(|s| {
                 let t = s.trim();
                 if t.is_empty() {
                     None
@@ -652,11 +702,13 @@ impl<'a> StreamParser<'a> {
         }
         if tag == "blk" {
             let e_idx = attrs
-                .get("e_idx")
+                .e_idx
+                .as_deref()
                 .and_then(|s| s.trim().parse::<i32>().ok())
                 .unwrap_or(-1);
             let start_pos = attrs
-                .get("e_start_position")
+                .e_start_position
+                .as_deref()
                 .and_then(|s| s.trim().parse::<i32>().ok());
             self.blk_stack.push(OpenBlk {
                 e_idx,
@@ -665,7 +717,7 @@ impl<'a> StreamParser<'a> {
             });
         }
         if !is_void_tag(tag) {
-            self.open_tags.push(tag.to_string());
+            self.open_tags.push((tag_buf, tag_len));
         }
     }
 
@@ -673,10 +725,15 @@ impl<'a> StreamParser<'a> {
         if is_void_tag(tag) {
             return;
         }
-        if let Some(pos) = self.open_tags.iter().rposition(|t| t == tag) {
+        if let Some(pos) = self
+            .open_tags
+            .iter()
+            .rposition(|(buf, len)| &buf[..*len] == tag.as_bytes())
+        {
             while self.open_tags.len() > pos {
-                let popped = self.open_tags.pop().expect("len > pos");
-                self.close_tag_action(&popped);
+                let (buf, len) = self.open_tags.pop().expect("len > pos");
+                let popped = std::str::from_utf8(&buf[..len]).unwrap_or("");
+                self.close_tag_action(popped);
             }
         } else if is_paragraph_tag(tag) {
             // Stray </p> etc. still flushes and terminates paragraph scope.
@@ -691,10 +748,10 @@ impl<'a> StreamParser<'a> {
         let mut text_start = 0usize;
 
         while i < len {
-            if bytes[i] != b'<' {
-                i += 1;
-                continue;
-            }
+            let Some(rel) = memchr(b'<', &bytes[i..]) else {
+                break;
+            };
+            i += rel;
 
             if i + 1 >= len {
                 break;
@@ -721,7 +778,7 @@ impl<'a> StreamParser<'a> {
             // Doctype / bogus declaration <!...> or processing instruction <?...>
             if next == b'!' || next == b'?' {
                 self.write_text(&source[text_start..i]);
-                if let Some(gt_rel) = source[i + 2..].find('>') {
+                if let Some(gt_rel) = memchr(b'>', &bytes[i + 2..]) {
                     i = i + 2 + gt_rel + 1;
                 } else {
                     i = len;
@@ -742,10 +799,11 @@ impl<'a> StreamParser<'a> {
                     {
                         name_end += 1;
                     }
-                    let tag = source[i + 2..name_end].to_ascii_lowercase();
+                    let (tag_buf, tag_len) = lower_tag_stack(&source[i + 2..name_end]);
+                    let tag = std::str::from_utf8(&tag_buf[..tag_len]).unwrap_or("");
                     i = skip_to_tag_end(bytes, name_end);
                     text_start = i;
-                    self.handle_close_tag(&tag);
+                    self.handle_close_tag(tag);
                     continue;
                 }
                 // `</` not followed by ASCII alpha: literal text unless HTML5 bogus comment;
@@ -765,18 +823,21 @@ impl<'a> StreamParser<'a> {
                 {
                     name_end += 1;
                 }
-                let tag = source[i + 1..name_end].to_ascii_lowercase();
-                let (attrs, after_tag) = parse_attributes(source, name_end);
+                let (tag_buf, tag_len) = lower_tag_stack(&source[i + 1..name_end]);
+                let tag = std::str::from_utf8(&tag_buf[..tag_len]).unwrap_or("");
+                let extract_attrs =
+                    tag == "img" || tag == "span" || tag == "blk" || is_paragraph_tag(tag);
+                let (attrs, after_tag) = parse_attributes(source, name_end, extract_attrs);
                 i = after_tag;
 
-                if is_hidden_tag(&tag) {
-                    i = skip_hidden_subtree(source, i, &tag);
+                if is_hidden_tag(tag) {
+                    i = skip_hidden_subtree(source, i, tag);
                     text_start = i;
                     continue;
                 }
 
                 text_start = i;
-                self.handle_open_tag(&tag, &attrs);
+                self.handle_open_tag(tag_buf, tag_len, &attrs);
                 continue;
             }
 
@@ -788,8 +849,9 @@ impl<'a> StreamParser<'a> {
         }
 
         // Unwind any unclosed elements at EOF (matches DOM tree builder closing at EOF).
-        while let Some(popped) = self.open_tags.pop() {
-            self.close_tag_action(&popped);
+        while let Some((buf, len)) = self.open_tags.pop() {
+            let popped = std::str::from_utf8(&buf[..len]).unwrap_or("");
+            self.close_tag_action(popped);
         }
         self.flush();
     }
@@ -827,10 +889,21 @@ fn skip_to_tag_end(bytes: &[u8], mut i: usize) -> usize {
     bytes.len()
 }
 
-fn parse_attributes(source: &str, mut i: usize) -> (HashMap<String, String>, usize) {
+fn parse_attributes<'a>(
+    source: &'a str,
+    mut i: usize,
+    extract_attrs: bool,
+) -> (TagAttrs<'a>, usize) {
     let bytes = source.as_bytes();
     let len = bytes.len();
-    let mut attrs = HashMap::new();
+    let mut attrs = TagAttrs::default();
+
+    if i < len && bytes[i] == b'>' {
+        return (attrs, i + 1);
+    }
+    if !extract_attrs {
+        return (attrs, skip_to_tag_end(bytes, i));
+    }
 
     loop {
         while i < len && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
@@ -852,12 +925,12 @@ fn parse_attributes(source: &str, mut i: usize) -> (HashMap<String, String>, usi
         {
             i += 1;
         }
-        let name = source[name_start..i].to_ascii_lowercase();
+        let raw_name = &source[name_start..i];
 
         while i < len && bytes[i].is_ascii_whitespace() {
             i += 1;
         }
-        let val = if i < len && bytes[i] == b'=' {
+        let raw_val = if i < len && bytes[i] == b'=' {
             i += 1;
             while i < len && bytes[i].is_ascii_whitespace() {
                 i += 1;
@@ -866,28 +939,68 @@ fn parse_attributes(source: &str, mut i: usize) -> (HashMap<String, String>, usi
                 let quote = bytes[i];
                 i += 1;
                 let val_start = i;
-                while i < len && bytes[i] != quote {
+                if let Some(end_rel) = memchr(quote, &bytes[val_start..]) {
+                    i = val_start + end_rel;
+                    let raw = &source[val_start..i];
                     i += 1;
+                    Some(raw)
+                } else {
+                    i = len;
+                    Some(&source[val_start..len])
                 }
-                let raw_val = &source[val_start..i];
-                if i < len {
-                    i += 1;
-                }
-                decode_html_entities(raw_val).into_owned()
             } else {
                 let val_start = i;
                 while i < len && !bytes[i].is_ascii_whitespace() && bytes[i] != b'>' {
                     i += 1;
                 }
-                decode_html_entities(&source[val_start..i]).into_owned()
+                Some(&source[val_start..i])
             }
         } else {
-            String::new()
+            None
         };
 
-        if !name.is_empty() {
-            // HTML5 keeps the first occurrence when an attribute appears multiple times.
-            attrs.entry(name).or_insert(val);
+        if !raw_name.is_empty() {
+            let slot = if raw_name.eq_ignore_ascii_case("idx") {
+                Some(&mut attrs.idx)
+            } else if raw_name.eq_ignore_ascii_case("start_time") {
+                Some(&mut attrs.start_time)
+            } else if raw_name.eq_ignore_ascii_case("e_idx") {
+                Some(&mut attrs.e_idx)
+            } else if raw_name.eq_ignore_ascii_case("e_start_position") {
+                Some(&mut attrs.e_start_position)
+            } else if raw_name.eq_ignore_ascii_case("data-src") {
+                Some(&mut attrs.data_src)
+            } else if raw_name.eq_ignore_ascii_case("data-original") {
+                Some(&mut attrs.data_original)
+            } else if raw_name.eq_ignore_ascii_case("src") {
+                Some(&mut attrs.src)
+            } else if raw_name.eq_ignore_ascii_case("alt") {
+                Some(&mut attrs.alt)
+            } else if raw_name.eq_ignore_ascii_case("img-width") {
+                Some(&mut attrs.img_width)
+            } else if raw_name.eq_ignore_ascii_case("width") {
+                Some(&mut attrs.width)
+            } else if raw_name.eq_ignore_ascii_case("data-width") {
+                Some(&mut attrs.data_width)
+            } else if raw_name.eq_ignore_ascii_case("img-height") {
+                Some(&mut attrs.img_height)
+            } else if raw_name.eq_ignore_ascii_case("height") {
+                Some(&mut attrs.height)
+            } else if raw_name.eq_ignore_ascii_case("data-height") {
+                Some(&mut attrs.data_height)
+            } else {
+                None
+            };
+            if let Some(target) = slot {
+                // HTML5 keeps the first occurrence when an attribute appears multiple times.
+                if target.is_none() {
+                    let decoded = match raw_val {
+                        Some(v) => decode_html_entities(v),
+                        None => Cow::Borrowed(""),
+                    };
+                    *target = Some(decoded);
+                }
+            }
         }
     }
 }
@@ -899,10 +1012,10 @@ fn skip_hidden_subtree(source: &str, mut i: usize, hidden_tag: &str) -> usize {
     let mut depth = 1usize;
 
     while i < len {
-        if bytes[i] != b'<' {
-            i += 1;
-            continue;
-        }
+        let Some(rel) = memchr(b'<', &bytes[i..]) else {
+            break;
+        };
+        i += rel;
         if rawtext {
             if i + 2 < len && bytes[i + 1] == b'/' {
                 let mut name_end = i + 2;
@@ -1016,64 +1129,80 @@ fn from_plain_text(text: &str) -> ParsedChapter {
     }
 }
 
-fn blk_spans_from_cache(raw: Option<&serde_json::Value>) -> Vec<ParsedBlkSpan> {
-    let Some(list) = raw.and_then(|v| v.as_array()) else {
-        return Vec::new();
-    };
-    let mut spans = Vec::new();
-    for entry in list {
-        let Some(obj) = entry.as_object() else {
-            continue;
-        };
-        let Some(index) = obj
-            .get("e")
-            .and_then(|v| v.as_i64())
-            .and_then(|n| i32::try_from(n).ok())
-        else {
-            continue;
-        };
-        let Some(start_i64) = obj.get("s").and_then(|v| v.as_i64()) else {
-            continue;
-        };
-        let Some(length_i64) = obj.get("l").and_then(|v| v.as_i64()) else {
-            continue;
-        };
-        if start_i64 < 0 || length_i64 <= 0 {
-            continue;
-        }
-        let Ok(start) = u32::try_from(start_i64) else {
-            continue;
-        };
-        let Ok(length) = u32::try_from(length_i64) else {
-            continue;
-        };
-        let start_offset_in_para = obj
-            .get("p")
-            .and_then(|v| v.as_i64())
-            .and_then(|n| i32::try_from(n).ok());
-        spans.push(ParsedBlkSpan {
-            element_index: index,
-            start,
-            length,
-            start_offset_in_para,
-        });
-    }
-    spans
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CacheDim<'a> {
+    Float(f64),
+    Str(#[serde(borrow)] Cow<'a, str>),
+    Other(serde::de::IgnoredAny),
 }
 
-fn cache_image_dimension(raw: Option<&serde_json::Value>) -> Option<f64> {
-    let val = raw?;
-    if let Some(n) = val.as_f64() {
-        return if n.is_finite() && n > 0.0 && n <= 100000.0 {
-            Some(n)
-        } else {
-            None
-        };
+impl CacheDim<'_> {
+    fn resolve(&self) -> Option<f64> {
+        match self {
+            CacheDim::Float(n) => {
+                if n.is_finite() && *n > 0.0 && *n <= 100000.0 {
+                    Some(*n)
+                } else {
+                    None
+                }
+            }
+            CacheDim::Str(s) => parse_image_dimension(Some(s)),
+            CacheDim::Other(_) => None,
+        }
     }
-    if let Some(s) = val.as_str() {
-        return parse_image_dimension(Some(s));
-    }
-    None
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CacheBlkEntry<'a> {
+    Obj {
+        e: Option<i64>,
+        s: Option<i64>,
+        l: Option<i64>,
+        p: Option<i64>,
+        #[serde(skip)]
+        _marker: std::marker::PhantomData<&'a ()>,
+    },
+    Other(serde::de::IgnoredAny),
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CacheBlkField<'a> {
+    List(#[serde(borrow)] Vec<CacheBlkEntry<'a>>),
+    Other(serde::de::IgnoredAny),
+}
+
+#[derive(Deserialize)]
+struct CacheBlock<'a> {
+    #[serde(rename = "type", borrow)]
+    block_type: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    text: Option<Cow<'a, str>>,
+    idx: Option<i64>,
+    start: Option<i64>,
+    caption: Option<bool>,
+    #[serde(borrow)]
+    blk: Option<CacheBlkField<'a>>,
+    #[serde(borrow)]
+    url: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    alt: Option<Cow<'a, str>>,
+    #[serde(borrow)]
+    width: Option<CacheDim<'a>>,
+    #[serde(borrow)]
+    height: Option<CacheDim<'a>>,
+}
+
+#[derive(Deserialize)]
+struct CacheEnvelope<'a> {
+    version: Option<serde_json::Value>,
+    blocks: Option<serde_json::Value>,
+    #[serde(rename = "legacyText", borrow)]
+    legacy_text: Option<Cow<'a, str>>,
+    #[serde(rename = "illustrationsChecked")]
+    illustrations_checked: Option<bool>,
 }
 
 /// Decodes either structured chapter cache (`\u001Efqapp:chapter:2\n...`) or plain cached text.
@@ -1081,105 +1210,163 @@ pub fn parse_chapter_cache_text(cache_text: &str) -> Result<ParsedChapter, Strin
     let Some(json_part) = cache_text.strip_prefix(CACHE_PREFIX) else {
         return Ok(from_plain_text(cache_text));
     };
-    let root: serde_json::Value =
-        serde_json::from_str(json_part).map_err(|_| "章节缓存格式无效".to_string())?;
-    let Some(data) = root.as_object() else {
-        return Err("章节缓存格式无效".to_string());
-    };
-    if data.get("version").and_then(|v| v.as_i64()) != Some(2) {
-        return Err("章节缓存格式无效".to_string());
+    // First validate envelope strictly and parse blocks with typed structs
+    // (avoiding per-block BTreeMap DOM allocation on normal v2 payloads).
+    #[derive(Deserialize)]
+    struct TypedEnvelope<'a> {
+        version: Option<i64>,
+        #[serde(borrow)]
+        blocks: Option<Vec<CacheBlock<'a>>>,
+        #[serde(rename = "legacyText", borrow)]
+        legacy_text: Option<Cow<'a, str>>,
+        #[serde(rename = "illustrationsChecked")]
+        illustrations_checked: Option<bool>,
+        #[serde(rename = "paragraphParserRevision")]
+        paragraph_parser_revision: Option<i64>,
+        #[serde(rename = "paragraphIdsChecked")]
+        paragraph_ids_checked: Option<bool>,
+        #[serde(rename = "timelineChecked")]
+        timeline_checked: Option<bool>,
     }
-    let Some(raw_blocks) = data.get("blocks").and_then(|v| v.as_array()) else {
-        return Err("章节缓存格式无效".to_string());
-    };
-    let Some(legacy_text) = data.get("legacyText").and_then(|v| v.as_str()) else {
-        return Err("章节缓存格式无效".to_string());
-    };
-    let Some(illustrations_checked) = data.get("illustrationsChecked").and_then(|v| v.as_bool())
-    else {
-        return Err("章节缓存格式无效".to_string());
-    };
 
-    let mut blocks = Vec::with_capacity(raw_blocks.len());
-    for raw in raw_blocks {
-        let Some(obj) = raw.as_object() else {
-            return Err("章节缓存内容无效".to_string());
-        };
-        let block_type = obj.get("type").and_then(|v| v.as_str());
-        if block_type == Some("text") {
-            let Some(text) = obj.get("text").and_then(|v| v.as_str()) else {
-                return Err("章节缓存内容无效".to_string());
-            };
-            let para_index = obj
-                .get("idx")
-                .and_then(|v| v.as_i64())
-                .and_then(|n| i32::try_from(n).ok());
-            let start_ms = obj
-                .get("start")
-                .and_then(|v| v.as_i64())
-                .and_then(|n| i32::try_from(n).ok());
-            let is_caption = obj.get("caption").and_then(|v| v.as_bool()) == Some(true);
-            let blk_spans = blk_spans_from_cache(obj.get("blk"));
-            let paragraphs = split_chapter_paragraphs(text);
-            for (i, paragraph) in paragraphs.into_iter().enumerate() {
-                blocks.push(ParsedChapterBlock {
-                    is_image: false,
-                    text: paragraph,
-                    para_index: if i == 0 { para_index } else { None },
-                    start_ms,
-                    is_image_caption: is_caption,
-                    blk_spans: if i == 0 {
-                        blk_spans.clone()
-                    } else {
-                        Vec::new()
-                    },
-                    url: String::new(),
-                    alt: String::new(),
-                    width: None,
-                    height: None,
-                });
-            }
-        } else if block_type == Some("image") {
-            let Some(raw_url) = obj.get("url").and_then(|v| v.as_str()) else {
-                return Err("章节缓存内容无效".to_string());
-            };
-            let Some(url) = validate_chapter_image_url(Some(raw_url), None) else {
-                return Err("章节插图地址无效".to_string());
-            };
-            let alt = obj
-                .get("alt")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            blocks.push(ParsedChapterBlock {
-                is_image: true,
-                text: String::new(),
-                para_index: None,
-                start_ms: None,
-                is_image_caption: false,
-                blk_spans: Vec::new(),
-                url,
-                alt,
-                width: cache_image_dimension(obj.get("width")),
-                height: cache_image_dimension(obj.get("height")),
-            });
-        } else {
-            return Err("章节缓存内容无效".to_string());
+    if let Ok(env) = serde_json::from_str::<TypedEnvelope<'_>>(json_part) {
+        if env.version != Some(2) {
+            return Err("章节缓存格式无效".to_string());
         }
+        let Some(raw_blocks) = env.blocks else {
+            return Err("章节缓存格式无效".to_string());
+        };
+        let Some(legacy_text) = env.legacy_text else {
+            return Err("章节缓存格式无效".to_string());
+        };
+        let Some(illustrations_checked) = env.illustrations_checked else {
+            return Err("章节缓存格式无效".to_string());
+        };
+
+        let mut blocks = Vec::with_capacity(raw_blocks.len());
+        for raw in raw_blocks {
+            match raw.block_type.as_deref() {
+                Some("text") => {
+                    let Some(text) = raw.text else {
+                        return Err("章节缓存内容无效".to_string());
+                    };
+                    let para_index = raw.idx.and_then(|n| i32::try_from(n).ok());
+                    let start_ms = raw.start.and_then(|n| i32::try_from(n).ok());
+                    let is_caption = raw.caption == Some(true);
+                    let blk_spans = match raw.blk {
+                        Some(CacheBlkField::List(list)) => {
+                            let mut spans = Vec::with_capacity(list.len());
+                            for entry in list {
+                                if let CacheBlkEntry::Obj { e, s, l, p, .. } = entry {
+                                    let (Some(e), Some(s), Some(l)) = (e, s, l) else {
+                                        continue;
+                                    };
+                                    let Ok(index) = i32::try_from(e) else {
+                                        continue;
+                                    };
+                                    if s < 0 || l <= 0 {
+                                        continue;
+                                    }
+                                    let (Ok(start), Ok(length)) =
+                                        (u32::try_from(s), u32::try_from(l))
+                                    else {
+                                        continue;
+                                    };
+                                    spans.push(ParsedBlkSpan {
+                                        element_index: index,
+                                        start,
+                                        length,
+                                        start_offset_in_para: p
+                                            .and_then(|n| i32::try_from(n).ok()),
+                                    });
+                                }
+                            }
+                            spans
+                        }
+                        None | Some(CacheBlkField::Other(_)) => Vec::new(),
+                    };
+                    let paragraphs = split_chapter_paragraphs(&text);
+                    if paragraphs.len() == 1 {
+                        blocks.push(ParsedChapterBlock {
+                            is_image: false,
+                            text: paragraphs.into_iter().next().unwrap(),
+                            para_index,
+                            start_ms,
+                            is_image_caption: is_caption,
+                            blk_spans,
+                            url: String::new(),
+                            alt: String::new(),
+                            width: None,
+                            height: None,
+                        });
+                    } else {
+                        for (i, paragraph) in paragraphs.into_iter().enumerate() {
+                            blocks.push(ParsedChapterBlock {
+                                is_image: false,
+                                text: paragraph,
+                                para_index: if i == 0 { para_index } else { None },
+                                start_ms,
+                                is_image_caption: is_caption,
+                                blk_spans: if i == 0 {
+                                    blk_spans.clone()
+                                } else {
+                                    Vec::new()
+                                },
+                                url: String::new(),
+                                alt: String::new(),
+                                width: None,
+                                height: None,
+                            });
+                        }
+                    }
+                }
+                Some("image") => {
+                    let Some(raw_url) = raw.url else {
+                        return Err("章节缓存内容无效".to_string());
+                    };
+                    let Some(url) = validate_chapter_image_url(Some(&raw_url), None) else {
+                        return Err("章节插图地址无效".to_string());
+                    };
+                    let alt = raw.alt.map(|a| a.into_owned()).unwrap_or_default();
+                    blocks.push(ParsedChapterBlock {
+                        is_image: true,
+                        text: String::new(),
+                        para_index: None,
+                        start_ms: None,
+                        is_image_caption: false,
+                        blk_spans: Vec::new(),
+                        url,
+                        alt,
+                        width: raw.width.and_then(|d| d.resolve()),
+                        height: raw.height.and_then(|d| d.resolve()),
+                    });
+                }
+                _ => return Err("章节缓存内容无效".to_string()),
+            }
+        }
+
+        let rev_ok = env.paragraph_parser_revision == Some(PARAGRAPH_PARSER_REVISION);
+        let paragraph_ids_checked = rev_ok && env.paragraph_ids_checked == Some(true);
+        let timeline_checked = rev_ok && env.timeline_checked == Some(true);
+
+        return Ok(ParsedChapter {
+            blocks,
+            legacy_text: legacy_text.into_owned(),
+            illustrations_checked,
+            paragraph_ids_checked,
+            timeline_checked,
+        });
     }
 
-    let rev_ok = data.get("paragraphParserRevision").and_then(|v| v.as_i64())
-        == Some(PARAGRAPH_PARSER_REVISION);
-    let paragraph_ids_checked =
-        rev_ok && data.get("paragraphIdsChecked").and_then(|v| v.as_bool()) == Some(true);
-    let timeline_checked =
-        rev_ok && data.get("timelineChecked").and_then(|v| v.as_bool()) == Some(true);
-
-    Ok(ParsedChapter {
-        blocks,
-        legacy_text: legacy_text.to_string(),
-        illustrations_checked,
-        paragraph_ids_checked,
-        timeline_checked,
-    })
+    // Fallback for malformed envelope/block shapes to preserve exact error strings.
+    let env = serde_json::from_str::<CacheEnvelope<'_>>(json_part)
+        .map_err(|_| "章节缓存格式无效".to_string())?;
+    if env.version.and_then(|v| v.as_i64()) != Some(2)
+        || env.blocks.and_then(|v| v.as_array().map(|_| ())).is_none()
+        || env.legacy_text.is_none()
+        || env.illustrations_checked.is_none()
+    {
+        return Err("章节缓存格式无效".to_string());
+    }
+    Err("章节缓存内容无效".to_string())
 }

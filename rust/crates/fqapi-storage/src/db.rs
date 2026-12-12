@@ -16,6 +16,7 @@
 //!   database is created in its place.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use redb::{
@@ -24,7 +25,9 @@ use redb::{
 };
 use serde::de::DeserializeOwned;
 
-use crate::crypto::{decrypt_value, encrypt_value, key_from_bytes, StorageKey, KEY_LEN};
+use crate::chapter_cache::ChapterCacheIndex;
+use crate::crypto::{key_from_bytes, RecordCipher, StorageKey, KEY_LEN};
+use crate::reader_marks::UnderlineIndex;
 
 /// Key of the encrypted canary row inside [`TableId::Meta`].
 pub const CANARY_KEY: &str = "_canary";
@@ -153,7 +156,12 @@ impl TableId {
 pub struct EncryptedStore {
     db: Database,
     key: StorageKey,
+    cipher: RecordCipher,
     path: PathBuf,
+    pub(crate) cache_write_gate: Mutex<()>,
+    pub(crate) cache_index: RwLock<Option<ChapterCacheIndex>>,
+    pub(crate) underline_write_gate: Mutex<()>,
+    pub(crate) underline_index: Mutex<Option<UnderlineIndex>>,
 }
 
 impl std::fmt::Debug for EncryptedStore {
@@ -195,16 +203,24 @@ impl EncryptedStore {
     ///   database (other platforms). The unreadable file is never deleted.
     pub fn open(db_path: &Path, key: &[u8], allow_quarantine: bool) -> Result<Self, String> {
         let key = key_from_bytes(key)?;
+        let cipher = RecordCipher::new(&key)?;
 
         if db_path.exists() {
-            match Self::open_verified(db_path, &key) {
-                Ok(db) => {
+            match Self::open_verified(db_path, &cipher) {
+                Ok((db, all_tables_present)) => {
                     let store = Self {
                         db,
                         key,
+                        cipher,
                         path: db_path.to_path_buf(),
+                        cache_write_gate: Mutex::new(()),
+                        cache_index: RwLock::new(None),
+                        underline_write_gate: Mutex::new(()),
+                        underline_index: Mutex::new(None),
                     };
-                    store.ensure_schema(false)?;
+                    if !all_tables_present {
+                        store.ensure_schema(false)?;
+                    }
                     return Ok(store);
                 }
                 Err(reason) => {
@@ -237,16 +253,23 @@ impl EncryptedStore {
         let store = Self {
             db,
             key,
+            cipher,
             path: db_path.to_path_buf(),
+            cache_write_gate: Mutex::new(()),
+            cache_index: RwLock::new(None),
+            underline_write_gate: Mutex::new(()),
+            underline_index: Mutex::new(None),
         };
         store.ensure_schema(true)?;
         Ok(store)
     }
 
     /// Opens an existing file and verifies the canary, keeping the handle local
-    /// so a failed attempt can be quarantined afterwards.
-    fn open_verified(db_path: &Path, key: &[u8; KEY_LEN]) -> Result<Database, String> {
+    /// so a failed attempt can be quarantined afterwards. Also checks whether
+    /// every schema table already exists so warm boots avoid a write tx/fsync.
+    fn open_verified(db_path: &Path, cipher: &RecordCipher) -> Result<(Database, bool), String> {
         let db = Database::create(db_path).map_err(|e| format!("打开数据库失败：{e}"))?;
+        let all_tables_present;
         {
             let read = db
                 .begin_read()
@@ -264,18 +287,19 @@ impl EncryptedStore {
             let Some(guard) = guard else {
                 return Err("canary 记录缺失".to_string());
             };
-            let blob = guard.value().to_vec();
+            let plain = cipher
+                .decrypt(TableId::Meta.name(), CANARY_KEY, guard.value())
+                .map_err(|e| format!("canary 无法解密（密钥不匹配）：{e}"))?;
             drop(guard);
             drop(table);
-            drop(read);
-
-            let plain = decrypt_value(key, TableId::Meta.name(), CANARY_KEY, &blob)
-                .map_err(|e| format!("canary 无法解密（密钥不匹配）：{e}"))?;
             if plain != CANARY_PLAINTEXT {
                 return Err("canary 校验失败".to_string());
             }
+            all_tables_present = TableId::ALL
+                .iter()
+                .all(|t| read.open_table(t.definition()).is_ok());
         }
-        Ok(db)
+        Ok((db, all_tables_present))
     }
 
     /// Creates every table (and, for a fresh file, the encrypted canary) in one
@@ -292,8 +316,7 @@ impl EncryptedStore {
                 let mut meta = tx
                     .open_table(META)
                     .map_err(|e| format!("创建 meta 表失败：{e}"))?;
-                let blob = encrypt_value(
-                    self.key_ref(),
+                let blob = self.cipher.encrypt(
                     TableId::Meta.name(),
                     CANARY_KEY,
                     CANARY_PLAINTEXT,
@@ -315,26 +338,23 @@ impl EncryptedStore {
     /// Reads and decrypts one record.
     pub fn get(&self, table: TableId, key: &str) -> Result<Option<Vec<u8>>, String> {
         let read = self.begin_read()?;
-        let blob = match read.open_table(table.definition()) {
+        match read.open_table(table.definition()) {
             Ok(handle) => {
                 let guard = handle
                     .get(key)
                     .map_err(|e| format!("读取 {} 表失败：{e}", table.name()))?;
                 let Some(guard) = guard else { return Ok(None) };
-                let blob = guard.value().to_vec();
-                drop(guard);
-                blob
+                let plain = self.cipher.decrypt(table.name(), key, guard.value())?;
+                Ok(Some(plain))
             }
-            Err(TableError::TableDoesNotExist(_)) => return Ok(None),
-            Err(e) => return Err(format!("打开 {} 表失败：{e}", table.name())),
-        };
-        let plain = decrypt_value(self.key_ref(), table.name(), key, &blob)?;
-        Ok(Some(plain))
+            Err(TableError::TableDoesNotExist(_)) => Ok(None),
+            Err(e) => Err(format!("打开 {} 表失败：{e}", table.name())),
+        }
     }
 
     /// Encrypts and writes one record.
     pub fn put(&self, table: TableId, key: &str, value: &[u8]) -> Result<(), String> {
-        let blob = encrypt_value(self.key_ref(), table.name(), key, value)?;
+        let blob = self.cipher.encrypt(table.name(), key, value)?;
         let tx = self.begin_write()?;
         {
             let mut handle = tx
@@ -344,7 +364,9 @@ impl EncryptedStore {
                 .insert(key, blob.as_slice())
                 .map_err(|e| format!("写入 {} 表失败：{e}", table.name()))?;
         }
-        self.commit(tx)
+        self.commit(tx)?;
+        self.invalidate_index_for(table);
+        Ok(())
     }
 
     /// Deletes one record, returning whether it existed.
@@ -360,6 +382,9 @@ impl EncryptedStore {
             removed.is_some()
         };
         self.commit(tx)?;
+        if existed {
+            self.invalidate_index_for(table);
+        }
         Ok(existed)
     }
 
@@ -370,7 +395,7 @@ impl EncryptedStore {
         prefix: &str,
     ) -> Result<Vec<(String, Vec<u8>)>, String> {
         let read = self.begin_read()?;
-        let mut rows: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut out: Vec<(String, Vec<u8>)> = Vec::new();
         match read.open_table(table.definition()) {
             Ok(handle) => {
                 let range = handle
@@ -379,22 +404,16 @@ impl EncryptedStore {
                 for item in range {
                     let (key, value) =
                         item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
-                    let key = key.value();
-                    if !key.starts_with(prefix) {
+                    let key_str = key.value();
+                    if !key_str.starts_with(prefix) {
                         break;
                     }
-                    rows.push((key.to_string(), value.value().to_vec()));
+                    let plain = self.cipher.decrypt(table.name(), key_str, value.value())?;
+                    out.push((key_str.to_string(), plain));
                 }
             }
             Err(TableError::TableDoesNotExist(_)) => return Ok(Vec::new()),
             Err(e) => return Err(format!("打开 {} 表失败：{e}", table.name())),
-        }
-        drop(read);
-
-        let mut out = Vec::with_capacity(rows.len());
-        for (key, blob) in rows {
-            let plain = decrypt_value(self.key_ref(), table.name(), &key, &blob)?;
-            out.push((key, plain));
         }
         Ok(out)
     }
@@ -432,6 +451,9 @@ impl EncryptedStore {
             }
         }
         self.commit(tx)?;
+        if removed > 0 {
+            self.invalidate_index_for(table);
+        }
         Ok(removed)
     }
 
@@ -459,7 +481,9 @@ impl EncryptedStore {
                     .map_err(|e| format!("删除 {} 表记录失败：{e}", table.name()))?;
             }
         }
-        self.commit(tx)
+        self.commit(tx)?;
+        self.invalidate_index_for(table);
+        Ok(())
     }
 
     /// Number of rows in `table`.
@@ -507,7 +531,7 @@ impl EncryptedStore {
                     .open_table(table.definition())
                     .map_err(|e| format!("打开 {} 表失败：{e}", table.name()))?;
                 for (key, value) in entries {
-                    let blob = encrypt_value(self.key_ref(), table.name(), key, value)?;
+                    let blob = self.cipher.encrypt(table.name(), key, value)?;
                     handle
                         .insert(key.as_str(), blob.as_slice())
                         .map_err(|e| format!("写入 {} 表失败：{e}", table.name()))?;
@@ -516,8 +540,7 @@ impl EncryptedStore {
             let mut meta = tx
                 .open_table(META)
                 .map_err(|e| format!("打开 meta 表失败：{e}"))?;
-            let blob = encrypt_value(
-                self.key_ref(),
+            let blob = self.cipher.encrypt(
                 TableId::Meta.name(),
                 &marker_key,
                 MIGRATION_MARKER,
@@ -526,12 +549,35 @@ impl EncryptedStore {
                 .map_err(|e| format!("写入迁移标记失败：{e}"))?;
         }
         self.commit(tx)?;
+        self.invalidate_index_for(table);
         Ok(entries.len() as u32)
     }
 
     // -- crate-internal plumbing ---------------------------------------
 
+    #[inline]
+    pub(crate) fn cipher_ref(&self) -> &RecordCipher {
+        &self.cipher
+    }
+
+    pub(crate) fn invalidate_index_for(&self, table: TableId) {
+        match table {
+            TableId::ChapterCacheMeta | TableId::ChapterCacheBody => {
+                if let Ok(mut guard) = self.cache_index.write() {
+                    *guard = None;
+                }
+            }
+            TableId::ReaderUnderlines => {
+                if let Ok(mut guard) = self.underline_index.lock() {
+                    *guard = None;
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Raw key bytes for the crypto helpers.
+    #[allow(dead_code)]
     pub(crate) fn key_ref(&self) -> &[u8; KEY_LEN] {
         &self.key
     }
@@ -552,47 +598,62 @@ impl EncryptedStore {
         tx.commit().map_err(|e| format!("提交写事务失败：{e}"))
     }
 
-    /// Prefix scan decoded into typed records (JSON payloads).
+    /// Prefix scan decoded directly into typed records using one reusable
+    /// plaintext scratch buffer (eliminating per-row `Vec<u8>` allocations).
     pub(crate) fn scan_json<T: DeserializeOwned>(
         &self,
         table: TableId,
         prefix: &str,
     ) -> Result<Vec<(String, T)>, String> {
-        let rows = self.list_prefix(table, prefix)?;
-        let mut out = Vec::with_capacity(rows.len());
-        for (key, raw) in rows {
-            let value: T = serde_json::from_slice(&raw)
-                .map_err(|e| format!("{} 记录无法解析（{key}）：{e}", table.name()))?;
-            out.push((key, value));
+        let read = self.begin_read()?;
+        let mut out: Vec<(String, T)> = Vec::new();
+        let mut scratch = Vec::with_capacity(512);
+        match read.open_table(table.definition()) {
+            Ok(handle) => {
+                let range = handle
+                    .range(prefix..)
+                    .map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+                for item in range {
+                    let (key, value) =
+                        item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+                    let key_str = key.value();
+                    if !key_str.starts_with(prefix) {
+                        break;
+                    }
+                    self.cipher
+                        .decrypt_into(table.name(), key_str, value.value(), &mut scratch)?;
+                    let decoded: T = serde_json::from_slice(&scratch)
+                        .map_err(|e| format!("{} 记录无法解析（{key_str}）：{e}", table.name()))?;
+                    out.push((key_str.to_string(), decoded));
+                }
+            }
+            Err(TableError::TableDoesNotExist(_)) => return Ok(Vec::new()),
+            Err(e) => return Err(format!("打开 {} 表失败：{e}", table.name())),
         }
         Ok(out)
     }
 
     /// Decrypted `(key, value)` rows of `table` inside an open write
     /// transaction, so eviction decisions see the transaction's own writes.
+    #[allow(dead_code)]
     pub(crate) fn tx_scan_decrypted(
         &self,
         tx: &WriteTransaction,
         table: TableId,
     ) -> Result<Vec<(String, Vec<u8>)>, String> {
-        let mut rows: Vec<(String, Vec<u8>)> = Vec::new();
-        {
-            let handle = tx
-                .open_table(table.definition())
-                .map_err(|e| format!("打开 {} 表失败：{e}", table.name()))?;
-            let range = handle
-                .iter()
-                .map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
-            for item in range {
-                let (key, value) =
-                    item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
-                rows.push((key.value().to_string(), value.value().to_vec()));
-            }
-        }
-        let mut out = Vec::with_capacity(rows.len());
-        for (key, blob) in rows {
-            let plain = decrypt_value(self.key_ref(), table.name(), &key, &blob)?;
-            out.push((key, plain));
+        let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+        let handle = tx
+            .open_table(table.definition())
+            .map_err(|e| format!("打开 {} 表失败：{e}", table.name()))?;
+        let range = handle
+            .iter()
+            .map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+        for item in range {
+            let (key, value) =
+                item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+            let key_str = key.value();
+            let plain = self.cipher.decrypt(table.name(), key_str, value.value())?;
+            out.push((key_str.to_string(), plain));
         }
         Ok(out)
     }

@@ -53,31 +53,31 @@ pub fn argus_query_hash(query: &str) -> [u8; 6] {
     sm3_prefix6(query.as_bytes())
 }
 
-fn simon_key_list() -> [u64; 4] {
-    let key = sign_key();
-    let mut out = [0u64; 4];
-    for i in 0..4 {
-        let mut b = [0u8; 8];
-        b.copy_from_slice(&key[i * 8..i * 8 + 8]);
-        out[i] = u64::from_le_bytes(b);
-    }
-    out
+fn simon_keys() -> [u64; 4] {
+    static K: OnceLock<[u64; 4]> = OnceLock::new();
+    *K.get_or_init(|| {
+        let key = sign_key();
+        let mut out = [0u64; 4];
+        for i in 0..4 {
+            let mut b = [0u8; 8];
+            b.copy_from_slice(&key[i * 8..i * 8 + 8]);
+            out[i] = u64::from_le_bytes(b);
+        }
+        out
+    })
 }
 
-fn simon_encrypt_padded(protobuf: &[u8]) -> Vec<u8> {
-    let key = simon_key_list();
-    let mut enc_pb = vec![0u8; protobuf.len()];
-    for i in 0..protobuf.len() / 16 {
-        let block = &protobuf[i * 16..i * 16 + 16];
+fn simon_encrypt_padded(protobuf: &mut [u8]) {
+    let key = simon_keys();
+    for block in protobuf.chunks_exact_mut(16) {
         let mut a = [0u8; 8];
         let mut b = [0u8; 8];
         a.copy_from_slice(&block[..8]);
         b.copy_from_slice(&block[8..]);
         let ct = simon_enc([u64::from_le_bytes(a), u64::from_le_bytes(b)], key);
-        enc_pb[i * 16..i * 16 + 8].copy_from_slice(&ct[0].to_le_bytes());
-        enc_pb[i * 16 + 8..i * 16 + 16].copy_from_slice(&ct[1].to_le_bytes());
+        block[..8].copy_from_slice(&ct[0].to_le_bytes());
+        block[8..].copy_from_slice(&ct[1].to_le_bytes());
     }
-    enc_pb
 }
 
 fn pkcs7_align(data: &mut Vec<u8>) {
@@ -93,27 +93,26 @@ const ARGUS_551_TAIL9: [u8; 9] = [0xea, 0xfb, 0x2c, 0xfe, 0x85, 0x68, 0x51, 0x91
 pub fn argus_encrypt_551(bean: &ProtoBuf) -> String {
     let mut protobuf = bean.to_buf();
     pkcs7_align(&mut protobuf);
+    simon_encrypt_padded(&mut protobuf);
 
-    let enc_pb = simon_encrypt_padded(&protobuf);
+    let un_len = 8 + protobuf.len() + 9;
+    let pad_len = 16 - ((un_len + 2) % 16);
+    let mut buf = Vec::with_capacity(un_len + 2 + pad_len);
+    buf.extend_from_slice(&ARGUS_551_MAGIC8);
+    buf.extend_from_slice(&protobuf);
+    buf.extend_from_slice(&ARGUS_551_TAIL9);
 
-    let mut un = Vec::with_capacity(8 + enc_pb.len() + 9);
-    un.extend_from_slice(&ARGUS_551_MAGIC8);
-    un.extend_from_slice(&enc_pb);
-    un.extend_from_slice(&ARGUS_551_TAIL9);
-
-    let mut buf = vec![0u8; un.len()];
-    buf[..8].copy_from_slice(&ARGUS_551_MAGIC8);
-    for i in 8..un.len() {
-        buf[i] = un[i] ^ ARGUS_551_MAGIC8[i % 8];
+    for i in 8..un_len {
+        buf[i] ^= ARGUS_551_MAGIC8[i % 8];
     }
     buf.reverse();
     buf.push(b'a');
     buf.push(b'o');
-
     pkcs7_align(&mut buf);
-    let out = aes_cbc_encrypt(&buf, aes_key(), aes_iv());
 
-    let mut raw = ARGUS_551_PREFIX.to_vec();
+    let out = aes_cbc_encrypt(&buf, aes_key(), aes_iv());
+    let mut raw = Vec::with_capacity(ARGUS_551_PREFIX.len() + out.len());
+    raw.extend_from_slice(&ARGUS_551_PREFIX);
     raw.extend_from_slice(&out);
     base64::engine::general_purpose::STANDARD.encode(raw)
 }

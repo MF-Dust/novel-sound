@@ -1,8 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-
-use serde_json::Value;
 
 const ORDER_COMPACT_FACTOR: usize = 4;
 const ORDER_COMPACT_MIN: usize = 64;
@@ -241,10 +239,10 @@ impl BoundedKeySet {
 
 /// Shared bounded TTL caches and fallback state attached to `UpstreamClient` / `Ctx`.
 pub struct CacheStore {
-    pub book_detail: TtlCache<Value>,
-    pub book_directory: TtlCache<Value>,
-    pub audio_tones: TtlCache<Value>,
-    pub fonts: TtlCache<Value>,
+    pub book_detail: TtlCache<Arc<Vec<u8>>>,
+    pub book_directory: TtlCache<Arc<Vec<u8>>>,
+    pub audio_tones: TtlCache<Arc<Vec<u8>>>,
+    pub fonts: TtlCache<Arc<Vec<u8>>>,
     pub timepoints_fallback: BoundedKeySet,
 }
 

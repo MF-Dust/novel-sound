@@ -12,8 +12,8 @@
 //! [version: 1 byte = 1][nonce: 12 bytes][ciphertext + 16 byte GCM tag]
 //! ```
 
-use aes_gcm::aead::{Aead, KeyInit, Payload};
-use aes_gcm::{Aes256Gcm, Nonce};
+use aes_gcm::aead::{AeadInPlace, KeyInit};
+use aes_gcm::{Aes256Gcm, Nonce, Tag};
 use rand::rngs::OsRng;
 use rand::RngCore;
 use zeroize::Zeroizing;
@@ -49,17 +49,116 @@ pub fn key_from_bytes(bytes: &[u8]) -> Result<StorageKey, String> {
     Ok(Zeroizing::new(key))
 }
 
-/// Associated data binding a ciphertext to one table + record key pair.
-fn associated_data(table: &str, record_key: &str) -> Vec<u8> {
-    let mut aad = Vec::with_capacity(table.len() + record_key.len() + 1);
+const STACK_AAD_LEN: usize = 256;
+
+/// Passes the AEAD associated data (`"{table}\0{record_key}"`) to `f` without
+/// heap allocation for ordinary key sizes.
+#[inline]
+fn with_aad<R>(table: &str, record_key: &str, f: impl FnOnce(&[u8]) -> R) -> R {
+    let len = table.len() + 1 + record_key.len();
+    if len <= STACK_AAD_LEN {
+        let mut buf = [0u8; STACK_AAD_LEN];
+        let t = table.as_bytes();
+        let k = record_key.as_bytes();
+        buf[..t.len()].copy_from_slice(t);
+        buf[t.len()] = 0;
+        buf[t.len() + 1..len].copy_from_slice(k);
+        return f(&buf[..len]);
+    }
+    let mut aad = Vec::with_capacity(len);
     aad.extend_from_slice(table.as_bytes());
     aad.push(0);
     aad.extend_from_slice(record_key.as_bytes());
-    aad
+    f(&aad)
 }
 
-fn cipher(key: &[u8; KEY_LEN]) -> Result<Aes256Gcm, String> {
-    Aes256Gcm::new_from_slice(key).map_err(|_| "初始化 AES-256-GCM 加密器失败".to_string())
+/// Reusable AES-256-GCM cipher holding an expanded key schedule so per-row
+/// operations avoid re-running AES key expansion.
+#[derive(Clone)]
+pub struct RecordCipher(Aes256Gcm);
+
+impl RecordCipher {
+    /// Expands `key` once for reuse across all row operations.
+    pub fn new(key: &[u8; KEY_LEN]) -> Result<Self, String> {
+        Aes256Gcm::new_from_slice(key)
+            .map(Self)
+            .map_err(|_| "初始化 AES-256-GCM 加密器失败".to_string())
+    }
+
+    /// Encrypts `plaintext` with single-buffer allocation and zero key-schedule
+    /// re-expansion.
+    pub fn encrypt(
+        &self,
+        table: &str,
+        record_key: &str,
+        plaintext: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        let mut nonce_bytes = [0u8; NONCE_LEN];
+        OsRng.fill_bytes(&mut nonce_bytes);
+
+        let mut blob = Vec::with_capacity(HEADER_LEN + plaintext.len() + TAG_LEN);
+        blob.push(BLOB_VERSION);
+        blob.extend_from_slice(&nonce_bytes);
+        blob.extend_from_slice(plaintext);
+
+        let tag = with_aad(table, record_key, |aad| {
+            self.0.encrypt_in_place_detached(
+                Nonce::from_slice(&nonce_bytes),
+                aad,
+                &mut blob[HEADER_LEN..],
+            )
+        })
+        .map_err(|_| format!("加密失败（{table}/{record_key}）"))?;
+        blob.extend_from_slice(tag.as_slice());
+        Ok(blob)
+    }
+
+    /// Decrypts `blob` into `out` (cleared and reused) to avoid per-row allocations in scans.
+    pub fn decrypt_into(
+        &self,
+        table: &str,
+        record_key: &str,
+        blob: &[u8],
+        out: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        if blob.len() < MIN_BLOB_LEN {
+            return Err(format!(
+                "加密数据长度不足（{} 字节，至少需要 {MIN_BLOB_LEN} 字节，{table}/{record_key}）",
+                blob.len()
+            ));
+        }
+        if blob[0] != BLOB_VERSION {
+            return Err(format!(
+                "不支持的加密数据版本 {}（{table}/{record_key}）",
+                blob[0]
+            ));
+        }
+        let tag_start = blob.len() - TAG_LEN;
+        out.clear();
+        out.extend_from_slice(&blob[HEADER_LEN..tag_start]);
+        with_aad(table, record_key, |aad| {
+            self.0.decrypt_in_place_detached(
+                Nonce::from_slice(&blob[1..HEADER_LEN]),
+                aad,
+                out,
+                Tag::from_slice(&blob[tag_start..]),
+            )
+        })
+        .map_err(|_| format!("解密失败：密钥或记录标识不匹配（{table}/{record_key}）"))
+    }
+
+    /// Decrypts `blob` in place into a single output buffer, verifying version,
+    /// AEAD tag, and `{table}\0{record_key}` associated data.
+    pub fn decrypt(
+        &self,
+        table: &str,
+        record_key: &str,
+        blob: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        let mut out = Vec::with_capacity(blob.len().saturating_sub(MIN_BLOB_LEN));
+        self.decrypt_into(table, record_key, blob, &mut out)?;
+        Ok(out)
+    }
 }
 
 /// Encrypts `plaintext` for `table`/`record_key` with a fresh random nonce.
@@ -71,25 +170,7 @@ pub fn encrypt_value(
     record_key: &str,
     plaintext: &[u8],
 ) -> Result<Vec<u8>, String> {
-    let cipher = cipher(key)?;
-    let mut nonce_bytes = [0u8; NONCE_LEN];
-    OsRng.fill_bytes(&mut nonce_bytes);
-    let aad = associated_data(table, record_key);
-    let ciphertext = cipher
-        .encrypt(
-            Nonce::from_slice(&nonce_bytes),
-            Payload {
-                msg: plaintext,
-                aad: &aad,
-            },
-        )
-        .map_err(|_| format!("加密失败（{table}/{record_key}）"))?;
-
-    let mut blob = Vec::with_capacity(HEADER_LEN + ciphertext.len());
-    blob.push(BLOB_VERSION);
-    blob.extend_from_slice(&nonce_bytes);
-    blob.extend_from_slice(&ciphertext);
-    Ok(blob)
+    RecordCipher::new(key)?.encrypt(table, record_key, plaintext)
 }
 
 /// Decrypts a blob produced by [`encrypt_value`] for the same table/record key.
@@ -102,29 +183,7 @@ pub fn decrypt_value(
     record_key: &str,
     blob: &[u8],
 ) -> Result<Vec<u8>, String> {
-    if blob.len() < MIN_BLOB_LEN {
-        return Err(format!(
-            "加密数据长度不足（{} 字节，至少需要 {MIN_BLOB_LEN} 字节，{table}/{record_key}）",
-            blob.len()
-        ));
-    }
-    if blob[0] != BLOB_VERSION {
-        return Err(format!(
-            "不支持的加密数据版本 {}（{table}/{record_key}）",
-            blob[0]
-        ));
-    }
-    let cipher = cipher(key)?;
-    let aad = associated_data(table, record_key);
-    cipher
-        .decrypt(
-            Nonce::from_slice(&blob[1..HEADER_LEN]),
-            Payload {
-                msg: &blob[HEADER_LEN..],
-                aad: &aad,
-            },
-        )
-        .map_err(|_| format!("解密失败：密钥或记录标识不匹配（{table}/{record_key}）"))
+    RecordCipher::new(key)?.decrypt(table, record_key, blob)
 }
 
 #[cfg(test)]

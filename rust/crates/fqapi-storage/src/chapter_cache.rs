@@ -11,12 +11,11 @@
 //!   book that was just written (`keep_book`), exactly like the Dart `_trim` /
 //!   sweep pair.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use redb::{ReadableTable, WriteTransaction};
 use serde::{Deserialize, Serialize};
 
-use crate::crypto::{decrypt_value, encrypt_value};
 use crate::db::{EncryptedStore, TableId, CHAPTER_CACHE_BODY, CHAPTER_CACHE_META};
 
 /// Default chapter cap (matches `ChapterCacheStore.maxEntries`).
@@ -90,7 +89,160 @@ fn all_keys(tx: &WriteTransaction, table: TableId) -> Result<Vec<String>, String
     Ok(keys)
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct IndexedChapterMeta {
+    pub(crate) book_id: String,
+    pub(crate) chapter_id: String,
+    pub(crate) bytes: u64,
+    pub(crate) accessed_at_us: i64,
+    pub(crate) pinned: bool,
+}
+
+/// In-memory summary of `chapter_cache_meta` avoiding O(N) decryption and
+/// JSON deserialization on cache writes, reads, and stats queries.
+#[derive(Debug, Default)]
+pub(crate) struct ChapterCacheIndex {
+    entries: HashMap<String, IndexedChapterMeta>,
+    pinned_count_by_book: HashMap<String, usize>,
+    book_chapter_count: HashMap<String, usize>,
+    book_total_bytes: HashMap<String, u64>,
+    total_bytes: u64,
+    unpinned_budget_count: usize,
+    unpinned_budget_bytes: u64,
+}
+
+impl ChapterCacheIndex {
+    fn from_store(store: &EncryptedStore) -> Result<Self, String> {
+        let mut idx = Self::default();
+        for (key, raw) in store.list_prefix(TableId::ChapterCacheMeta, "")? {
+            if let Ok(meta) = serde_json::from_slice::<CachedChapterMeta>(&raw) {
+                idx.upsert(
+                    key,
+                    IndexedChapterMeta {
+                        book_id: meta.book_id,
+                        chapter_id: meta.chapter_id,
+                        bytes: meta.bytes,
+                        accessed_at_us: meta.accessed_at_us,
+                        pinned: meta.pinned,
+                    },
+                );
+            }
+        }
+        Ok(idx)
+    }
+
+    fn is_book_pinned(&self, book_id: &str) -> bool {
+        self.pinned_count_by_book
+            .get(book_id)
+            .copied()
+            .unwrap_or(0)
+            > 0
+    }
+
+    fn remove_entry(&mut self, storage_key: &str) {
+        let Some(old) = self.entries.remove(storage_key) else {
+            return;
+        };
+        let was_pinned_book = self.is_book_pinned(&old.book_id);
+        self.total_bytes = self.total_bytes.saturating_sub(old.bytes);
+
+        if let Some(cnt) = self.book_chapter_count.get_mut(&old.book_id) {
+            *cnt = cnt.saturating_sub(1);
+            if *cnt == 0 {
+                self.book_chapter_count.remove(&old.book_id);
+            }
+        }
+        if let Some(b) = self.book_total_bytes.get_mut(&old.book_id) {
+            *b = b.saturating_sub(old.bytes);
+            if *b == 0 {
+                self.book_total_bytes.remove(&old.book_id);
+            }
+        }
+
+        if old.pinned {
+            if let Some(pcnt) = self.pinned_count_by_book.get_mut(&old.book_id) {
+                *pcnt = pcnt.saturating_sub(1);
+                if *pcnt == 0 {
+                    self.pinned_count_by_book.remove(&old.book_id);
+                    // Remaining chapters of this book now compete for the unpinned budget.
+                    let rem_cnt = self.book_chapter_count.get(&old.book_id).copied().unwrap_or(0);
+                    let rem_bytes = self.book_total_bytes.get(&old.book_id).copied().unwrap_or(0);
+                    self.unpinned_budget_count += rem_cnt;
+                    self.unpinned_budget_bytes += rem_bytes;
+                }
+            }
+        } else if !was_pinned_book {
+            self.unpinned_budget_count = self.unpinned_budget_count.saturating_sub(1);
+            self.unpinned_budget_bytes = self.unpinned_budget_bytes.saturating_sub(old.bytes);
+        }
+    }
+
+    fn upsert(&mut self, storage_key: String, entry: IndexedChapterMeta) {
+        self.remove_entry(&storage_key);
+        let was_pinned_book = self.is_book_pinned(&entry.book_id);
+        let book_id = entry.book_id.clone();
+        let bytes = entry.bytes;
+        let pinned = entry.pinned;
+        self.total_bytes += bytes;
+        *self.book_chapter_count.entry(book_id.clone()).or_insert(0) += 1;
+        *self.book_total_bytes.entry(book_id.clone()).or_insert(0) += bytes;
+
+        if pinned {
+            if !was_pinned_book {
+                // Subtract all previously unpinned chapters of this book from budget.
+                let prev_cnt = self
+                    .book_chapter_count
+                    .get(&book_id)
+                    .copied()
+                    .unwrap_or(1)
+                    .saturating_sub(1);
+                let prev_bytes = self
+                    .book_total_bytes
+                    .get(&book_id)
+                    .copied()
+                    .unwrap_or(bytes)
+                    .saturating_sub(bytes);
+                self.unpinned_budget_count = self.unpinned_budget_count.saturating_sub(prev_cnt);
+                self.unpinned_budget_bytes = self.unpinned_budget_bytes.saturating_sub(prev_bytes);
+            }
+            *self.pinned_count_by_book.entry(book_id).or_insert(0) += 1;
+        } else if !was_pinned_book {
+            self.unpinned_budget_count += 1;
+            self.unpinned_budget_bytes += bytes;
+        }
+        self.entries.insert(storage_key, entry);
+    }
+
+    fn stats(&self) -> ChapterCacheStats {
+        ChapterCacheStats {
+            chapter_count: self.entries.len() as u64,
+            byte_count: self.total_bytes,
+            book_count: self.book_chapter_count.len() as u64,
+        }
+    }
+}
+
 impl EncryptedStore {
+    fn ensure_cache_index(&self) -> Result<(), String> {
+        {
+            let guard = self
+                .cache_index
+                .read()
+                .map_err(|_| "章节缓存索引锁损坏".to_string())?;
+            if guard.is_some() {
+                return Ok(());
+            }
+        }
+        let built = ChapterCacheIndex::from_store(self)?;
+        let mut guard = self
+            .cache_index
+            .write()
+            .map_err(|_| "章节缓存索引锁损坏".to_string())?;
+        if guard.is_none() {
+            *guard = Some(built);
+        }
+        Ok(())
+    }
     /// Metadata of one cached chapter, if present.
     pub fn chapter_cache_meta(
         &self,
@@ -157,17 +309,98 @@ impl EncryptedStore {
             ));
         }
         let storage_key = chapter_cache_key(book_id, chapter_id);
+        let body_blob = self.cipher_ref().encrypt(
+            TableId::ChapterCacheBody.name(),
+            &storage_key,
+            text_bytes,
+        )?;
+
+        let _gate = self
+            .cache_write_gate
+            .lock()
+            .map_err(|_| "章节缓存写锁损坏".to_string())?;
+        self.ensure_cache_index()?;
+
+        let (is_pinned, victims) = {
+            let guard = self
+                .cache_index
+                .read()
+                .map_err(|_| "章节缓存索引锁损坏".to_string())?;
+            let idx = guard.as_ref().expect("populated above");
+            let prev = idx.entries.get(&storage_key);
+            let is_pinned = pinned || prev.map(|e| e.pinned).unwrap_or(false);
+
+            let victims = if is_pinned {
+                Vec::new()
+            } else {
+                let target_book_pinned = idx.is_book_pinned(book_id);
+                let (mut sim_count, mut sim_bytes) = if target_book_pinned {
+                    (idx.unpinned_budget_count, idx.unpinned_budget_bytes)
+                } else if let Some(old) = prev {
+                    (
+                        idx.unpinned_budget_count,
+                        idx.unpinned_budget_bytes - old.bytes + bytes,
+                    )
+                } else {
+                    (idx.unpinned_budget_count + 1, idx.unpinned_budget_bytes + bytes)
+                };
+
+                if sim_count > max_entries || sim_bytes > max_bytes {
+                    let mut budget: Vec<(&str, &str, i64, u64)> = idx
+                        .entries
+                        .iter()
+                        .filter(|(_, e)| !idx.is_book_pinned(&e.book_id))
+                        .map(|(k, e)| {
+                            if k == &storage_key {
+                                (k.as_str(), book_id, now_us, bytes)
+                            } else {
+                                (k.as_str(), e.book_id.as_str(), e.accessed_at_us, e.bytes)
+                            }
+                        })
+                        .collect();
+                    if prev.is_none() && !target_book_pinned {
+                        budget.push((storage_key.as_str(), book_id, now_us, bytes));
+                    }
+                    // Visit each entry once, keeping the active book and finally the new chapter.
+                    budget.sort_unstable_by_key(|&(k, b, accessed_at_us, _)| {
+                        (k == storage_key.as_str(), b == book_id, accessed_at_us, k)
+                    });
+                    let mut doomed = Vec::new();
+                    for (k, _, _, entry_bytes) in budget {
+                        if sim_count <= max_entries && sim_bytes <= max_bytes {
+                            break;
+                        }
+                        doomed.push(k.to_string());
+                        sim_count -= 1;
+                        sim_bytes -= entry_bytes;
+                    }
+                    doomed
+                } else {
+                    Vec::new()
+                }
+            };
+            (is_pinned, victims)
+        };
+
+        let meta = CachedChapterMeta {
+            book_id: book_id.to_string(),
+            chapter_id: chapter_id.to_string(),
+            title: title.to_string(),
+            bytes,
+            accessed_at_us: now_us,
+            pinned: is_pinned,
+        };
+        let payload =
+            serde_json::to_vec(&meta).map_err(|e| format!("序列化章节缓存元数据失败：{e}"))?;
+        let meta_blob = self.cipher_ref().encrypt(
+            TableId::ChapterCacheMeta.name(),
+            &storage_key,
+            &payload,
+        )?;
 
         let tx = self.begin_write()?;
         {
-            // 1. body
             {
-                let body_blob = encrypt_value(
-                    self.key_ref(),
-                    TableId::ChapterCacheBody.name(),
-                    &storage_key,
-                    text_bytes,
-                )?;
                 let mut bodies = tx
                     .open_table(CHAPTER_CACHE_BODY)
                     .map_err(|e| format!("打开 chapter_cache_body 表失败：{e}"))?;
@@ -175,104 +408,39 @@ impl EncryptedStore {
                     .insert(storage_key.as_str(), body_blob.as_slice())
                     .map_err(|e| format!("写入章节缓存正文失败：{e}"))?;
             }
-            // 2. metadata (pinned is sticky)
-            let is_pinned = {
+            {
                 let mut metas = tx
                     .open_table(CHAPTER_CACHE_META)
                     .map_err(|e| format!("打开 chapter_cache_meta 表失败：{e}"))?;
-                let prev_pinned = {
-                    let guard = metas
-                        .get(storage_key.as_str())
-                        .map_err(|e| format!("读取章节缓存元数据失败：{e}"))?;
-                    match guard {
-                        Some(guard) => decrypt_value(
-                            self.key_ref(),
-                            TableId::ChapterCacheMeta.name(),
-                            &storage_key,
-                            guard.value(),
-                        )
-                        .ok()
-                        .and_then(|raw| serde_json::from_slice::<CachedChapterMeta>(&raw).ok())
-                        .map(|meta| meta.pinned)
-                        .unwrap_or(false),
-                        None => false,
-                    }
-                };
-                let meta = CachedChapterMeta {
-                    book_id: book_id.to_string(),
-                    chapter_id: chapter_id.to_string(),
-                    title: title.to_string(),
-                    bytes,
-                    accessed_at_us: now_us,
-                    pinned: pinned || prev_pinned,
-                };
-                let payload = serde_json::to_vec(&meta)
-                    .map_err(|e| format!("序列化章节缓存元数据失败：{e}"))?;
-                let blob = encrypt_value(
-                    self.key_ref(),
-                    TableId::ChapterCacheMeta.name(),
-                    &storage_key,
-                    &payload,
-                )?;
                 metas
-                    .insert(storage_key.as_str(), blob.as_slice())
+                    .insert(storage_key.as_str(), meta_blob.as_slice())
                     .map_err(|e| format!("写入章节缓存元数据失败：{e}"))?;
-                meta.pinned
-            };
-            // Downloads cannot grow the automatic budget. Avoid decrypting every
-            // cached row for each chapter of a bulk download.
-            if is_pinned {
-                return self.commit(tx);
-            }
-
-            // 3. eviction: only unpinned chapters of books without pinned
-            //    chapters compete for the budget.
-            let rows = self.tx_scan_decrypted(&tx, TableId::ChapterCacheMeta)?;
-            let parsed: Vec<(String, CachedChapterMeta)> = rows
-                .into_iter()
-                .filter_map(|(key, raw)| {
-                    serde_json::from_slice::<CachedChapterMeta>(&raw)
-                        .ok()
-                        .map(|meta| (key, meta))
-                })
-                .collect();
-            let pinned_books: HashSet<String> = parsed
-                .iter()
-                .filter(|(_, meta)| meta.pinned)
-                .map(|(_, meta)| meta.book_id.clone())
-                .collect();
-            let mut budget: Vec<&(String, CachedChapterMeta)> = parsed
-                .iter()
-                .filter(|(_, meta)| !pinned_books.contains(&meta.book_id))
-                .collect();
-            let mut count = budget.len();
-            let mut total_bytes: u64 = budget.iter().map(|(_, meta)| meta.bytes).sum();
-            let mut victims = Vec::new();
-            if count > max_entries || total_bytes > max_bytes {
-                // Visit each entry once, keeping the active book and finally the new chapter.
-                budget.sort_unstable_by_key(|(key, meta)| {
-                    (
-                        key == &storage_key,
-                        meta.book_id == book_id,
-                        meta.accessed_at_us,
-                        key,
-                    )
-                });
-                for (key, meta) in budget {
-                    if count <= max_entries && total_bytes <= max_bytes {
-                        break;
-                    }
-                    victims.push(key.clone());
-                    count -= 1;
-                    total_bytes -= meta.bytes;
-                }
             }
             if !victims.is_empty() {
                 remove_keys(&tx, TableId::ChapterCacheMeta, &victims)?;
                 remove_keys(&tx, TableId::ChapterCacheBody, &victims)?;
             }
         }
-        self.commit(tx)
+        self.commit(tx)?;
+
+        if let Ok(mut guard) = self.cache_index.write() {
+            if let Some(idx) = guard.as_mut() {
+                idx.upsert(
+                    storage_key,
+                    IndexedChapterMeta {
+                        book_id: meta.book_id,
+                        chapter_id: meta.chapter_id,
+                        bytes: meta.bytes,
+                        accessed_at_us: meta.accessed_at_us,
+                        pinned: meta.pinned,
+                    },
+                );
+                for victim in &victims {
+                    idx.remove_entry(victim);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Reads a cached chapter and refreshes its `accessed_at_us` at most once
@@ -284,21 +452,52 @@ impl EncryptedStore {
         now_us: i64,
     ) -> Result<Option<String>, String> {
         let storage_key = chapter_cache_key(book_id, chapter_id);
-        let read = self.begin_read()?;
 
-        let body_blob = match read.open_table(CHAPTER_CACHE_BODY) {
+        // If the in-memory index already shows this entry is pinned or recently
+        // accessed, we skip opening/decrypting/JSON-parsing chapter_cache_meta.
+        let known_skip_meta = self
+            .cache_index
+            .read()
+            .ok()
+            .and_then(|guard| {
+                guard.as_ref().and_then(|idx| {
+                    idx.entries.get(&storage_key).map(|entry| {
+                        entry.pinned
+                            || now_us.saturating_sub(entry.accessed_at_us)
+                                < CHAPTER_CACHE_ACCESS_REFRESH_US
+                    })
+                })
+            })
+            .unwrap_or(false);
+
+        let read = self.begin_read()?;
+        let body_plain = match read.open_table(CHAPTER_CACHE_BODY) {
             Ok(bodies) => {
                 let guard = bodies
                     .get(storage_key.as_str())
                     .map_err(|e| format!("读取章节缓存正文失败：{e}"))?;
-                guard.map(|guard| guard.value().to_vec())
+                let Some(guard) = guard else {
+                    return Ok(None);
+                };
+                self.cipher_ref().decrypt(
+                    TableId::ChapterCacheBody.name(),
+                    &storage_key,
+                    guard.value(),
+                )?
             }
-            Err(redb::TableError::TableDoesNotExist(_)) => None,
+            Err(redb::TableError::TableDoesNotExist(_)) => return Ok(None),
             Err(e) => return Err(format!("打开 chapter_cache_body 表失败：{e}")),
         };
-        if body_blob.is_none() {
+        let text = String::from_utf8(body_plain)
+            .map_err(|e| format!("章节缓存正文不是合法 UTF-8（{storage_key}）：{e}"))?;
+        if text.trim().is_empty() {
             return Ok(None);
         }
+
+        if known_skip_meta {
+            return Ok(Some(text));
+        }
+
         let meta_blob = match read.open_table(CHAPTER_CACHE_META) {
             Ok(metas) => {
                 let guard = metas
@@ -311,22 +510,8 @@ impl EncryptedStore {
         };
         drop(read);
 
-        let body_blob = body_blob.expect("checked above");
-        let raw = decrypt_value(
-            self.key_ref(),
-            TableId::ChapterCacheBody.name(),
-            &storage_key,
-            &body_blob,
-        )?;
-        let text = String::from_utf8(raw)
-            .map_err(|e| format!("章节缓存正文不是合法 UTF-8（{storage_key}）：{e}"))?;
-        if text.trim().is_empty() {
-            return Ok(None);
-        }
-
         if let Some(meta_blob) = meta_blob {
-            if let Ok(raw_meta) = decrypt_value(
-                self.key_ref(),
+            if let Ok(raw_meta) = self.cipher_ref().decrypt(
                 TableId::ChapterCacheMeta.name(),
                 &storage_key,
                 &meta_blob,
@@ -356,13 +541,17 @@ impl EncryptedStore {
         updated.accessed_at_us = now_us;
         let payload =
             serde_json::to_vec(&updated).map_err(|e| format!("序列化章节缓存元数据失败：{e}"))?;
-        let blob = encrypt_value(
-            self.key_ref(),
+        let blob = self.cipher_ref().encrypt(
             TableId::ChapterCacheMeta.name(),
             storage_key,
             &payload,
         )?;
+        let _gate = self
+            .cache_write_gate
+            .lock()
+            .map_err(|_| "章节缓存写锁损坏".to_string())?;
         let tx = self.begin_write()?;
+        let mut wrote = false;
         {
             let mut metas = tx
                 .open_table(CHAPTER_CACHE_META)
@@ -376,13 +565,36 @@ impl EncryptedStore {
                 metas
                     .insert(storage_key, blob.as_slice())
                     .map_err(|e| format!("更新章节缓存访问时间失败：{e}"))?;
+                wrote = true;
             }
         }
-        self.commit(tx)
+        self.commit(tx)?;
+        if wrote {
+            if let Ok(mut guard) = self.cache_index.write() {
+                if let Some(idx) = guard.as_mut() {
+                    if let Some(entry) = idx.entries.get_mut(storage_key) {
+                        entry.accessed_at_us = now_us;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Chapter ids cached for `book_id`, in key order.
     pub fn chapter_cache_ids(&self, book_id: &str) -> Result<Vec<String>, String> {
+        if let Ok(guard) = self.cache_index.read() {
+            if let Some(idx) = guard.as_ref() {
+                let mut ids: Vec<String> = idx
+                    .entries
+                    .values()
+                    .filter(|e| e.book_id == book_id)
+                    .map(|e| e.chapter_id.clone())
+                    .collect();
+                ids.sort();
+                return Ok(ids);
+            }
+        }
         let prefix = format!("{book_id}{SEP}");
         let rows = self.scan_json::<CachedChapterMeta>(TableId::ChapterCacheMeta, &prefix)?;
         let mut ids: Vec<String> = rows.into_iter().map(|(_, meta)| meta.chapter_id).collect();
@@ -411,6 +623,10 @@ impl EncryptedStore {
     /// Drops every cached chapter and the catalogue of one book; returns how
     /// many chapters were removed.
     pub fn chapter_cache_delete_book(&self, book_id: &str) -> Result<u32, String> {
+        let _gate = self
+            .cache_write_gate
+            .lock()
+            .map_err(|_| "章节缓存写锁损坏".to_string())?;
         let keys = self.chapter_cache_keys(book_id)?;
         let tx = self.begin_write()?;
         let mut removed = 0u32;
@@ -420,6 +636,13 @@ impl EncryptedStore {
             remove_keys(&tx, TableId::ChapterCacheBooks, &[book_id.to_string()])?;
         }
         self.commit(tx)?;
+        if let Ok(mut guard) = self.cache_index.write() {
+            if let Some(idx) = guard.as_mut() {
+                for key in &keys {
+                    idx.remove_entry(key);
+                }
+            }
+        }
         Ok(removed)
     }
 
@@ -434,45 +657,70 @@ impl EncryptedStore {
 
     /// Counters over the whole cache (pinned chapters included).
     pub fn chapter_cache_stats(&self) -> Result<ChapterCacheStats, String> {
-        let mut stats = ChapterCacheStats::default();
-        let mut books: HashSet<String> = HashSet::new();
-        for (_, raw) in self.list_prefix(TableId::ChapterCacheMeta, "")? {
-            let meta: CachedChapterMeta =
-                serde_json::from_slice(&raw).map_err(|e| format!("章节缓存元数据无法解析：{e}"))?;
-            stats.chapter_count += 1;
-            stats.byte_count += meta.bytes;
-            books.insert(meta.book_id);
-        }
-        stats.book_count = books.len() as u64;
-        Ok(stats)
+        self.ensure_cache_index()?;
+        let guard = self
+            .cache_index
+            .read()
+            .map_err(|_| "章节缓存索引锁损坏".to_string())?;
+        Ok(guard.as_ref().expect("populated above").stats())
     }
 
     /// Clears the cache. With `include_pinned == false` pinned chapters and the
     /// book catalogues survive; returns how many chapters were dropped.
     pub fn chapter_cache_clear(&self, include_pinned: bool) -> Result<u32, String> {
-        let tx = self.begin_write()?;
-        let mut removed = 0u32;
+        let _gate = self
+            .cache_write_gate
+            .lock()
+            .map_err(|_| "章节缓存写锁损坏".to_string())?;
         if include_pinned {
+            let tx = self.begin_write()?;
+            let mut removed = 0u32;
             let meta_keys = all_keys(&tx, TableId::ChapterCacheMeta)?;
             removed += remove_keys(&tx, TableId::ChapterCacheMeta, &meta_keys)?;
             let body_keys = all_keys(&tx, TableId::ChapterCacheBody)?;
             remove_keys(&tx, TableId::ChapterCacheBody, &body_keys)?;
             let book_keys = all_keys(&tx, TableId::ChapterCacheBooks)?;
             remove_keys(&tx, TableId::ChapterCacheBooks, &book_keys)?;
-        } else {
-            let rows = self.tx_scan_decrypted(&tx, TableId::ChapterCacheMeta)?;
-            let mut doomed: Vec<String> = Vec::new();
-            for (key, raw) in rows {
-                if let Ok(meta) = serde_json::from_slice::<CachedChapterMeta>(&raw) {
-                    if !meta.pinned {
-                        doomed.push(key);
-                    }
+            self.commit(tx)?;
+            if let Ok(mut guard) = self.cache_index.write() {
+                if let Some(idx) = guard.as_mut() {
+                    *idx = ChapterCacheIndex::default();
                 }
             }
+            return Ok(removed);
+        }
+
+        self.ensure_cache_index()?;
+        let doomed: Vec<String> = {
+            let guard = self
+                .cache_index
+                .read()
+                .map_err(|_| "章节缓存索引锁损坏".to_string())?;
+            guard
+                .as_ref()
+                .expect("populated above")
+                .entries
+                .iter()
+                .filter(|(_, e)| !e.pinned)
+                .map(|(k, _)| k.clone())
+                .collect()
+        };
+        let tx = self.begin_write()?;
+        let mut removed = 0u32;
+        if !doomed.is_empty() {
             removed += remove_keys(&tx, TableId::ChapterCacheMeta, &doomed)?;
             remove_keys(&tx, TableId::ChapterCacheBody, &doomed)?;
         }
         self.commit(tx)?;
+        if !doomed.is_empty() {
+            if let Ok(mut guard) = self.cache_index.write() {
+                if let Some(idx) = guard.as_mut() {
+                    for key in &doomed {
+                        idx.remove_entry(key);
+                    }
+                }
+            }
+        }
         Ok(removed)
     }
 }
