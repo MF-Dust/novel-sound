@@ -93,8 +93,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
     // Avoid redundant Rust JSON decode / roundtrip when parsed content is already
     // available in memory and no custom replacement or AI pipeline needs Rust.
-    final bundle =
-        preParsed != null && !hasActiveRules && !aiEnabled
+    final bundle = preParsed != null && !hasActiveRules && !aiEnabled
         ? null
         : await RustReaderBridge.prepareChapter(
             cacheText: text,
@@ -800,6 +799,8 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   }
 
   Future<void> _upgradeChapter(Chapter chapter) async {
+    final generation = _loadGeneration;
+    final epoch = _cacheEpoch;
     final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
     try {
       final content = await _fetchChapterContent(chapter);
@@ -810,14 +811,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       // This request only refreshes an existing cache, even if its memory
       // entry was evicted while fetching. Partial content cannot improve it.
       if (!content.illustrationsChecked) return;
-      var catalogReady = true;
-      try {
-        await _ensureCatalog();
-      } catch (_) {
-        catalogReady = false;
-      }
-      if (!mounted ||
-          revision != (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
+      if (generation != _loadGeneration || epoch != _cacheEpoch) {
         return;
       }
       final text = content.toCacheText();
@@ -826,32 +820,21 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       // awaiting conversion. A newer batch may supersede it during that await.
       final publishedRevision = _chapterCacheRevisions[chapter.itemId] ?? 0;
       await update;
-      if (!catalogReady ||
-          !mounted ||
-          publishedRevision != (_chapterCacheRevisions[chapter.itemId] ?? 0) ||
-          _chapterCache[chapter.itemId] != text) {
-        return;
-      }
-      try {
-        await _diskCache.write(
-          bookId: widget.bookId,
-          chapterId: chapter.itemId,
-          title: chapter.title,
+      if (mounted &&
+          publishedRevision == (_chapterCacheRevisions[chapter.itemId] ?? 0)) {
+        _queueCatalog(
+          chapter: chapter,
           text: text,
+          generation: generation,
+          epoch: epoch,
         );
-      } catch (_) {
-        // A disk failure does not hide newly fetched illustrations.
       }
     } catch (_) {
       // Legacy text remains immediately readable, including while offline.
     }
   }
 
-  void _rememberParsedContent(
-    String id,
-    String text,
-    ChapterContent content,
-  ) {
+  void _rememberParsedContent(String id, String text, ChapterContent content) {
     _parsedContentCache.remove(id);
     _parsedContentCache[id] = (text: text, content: content);
     while (_parsedContentCache.length > 6) {
@@ -944,17 +927,51 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     });
   }
 
-  Future<void> _ensureCatalog() => _catalogFuture ??= _diskCache
-      .saveBook(_cachedBook)
-      .catchError((Object error) {
-        _catalogFuture = null;
-        throw error;
-      });
+  int get _cacheEpoch => _automaticWrites.epoch(widget.bookId);
+
+  void _queueCatalog({
+    Chapter? chapter,
+    String? text,
+    int? generation,
+    int? epoch,
+  }) {
+    final load = generation ?? _loadGeneration;
+    final token = epoch ?? _cacheEpoch;
+    final chapters = widget.chapters;
+    final revision = _chapterCacheRevisions[chapter?.itemId];
+    bool valid() =>
+        mounted &&
+        load == _loadGeneration &&
+        token == _cacheEpoch &&
+        identical(widget.chapters, chapters) &&
+        (chapter == null ||
+            (_chapterCacheRevisions[chapter.itemId] == revision &&
+                _chapterCache[chapter.itemId] == text));
+
+    _automaticWrites.schedule(widget.bookId, token, () async {
+      if (!valid()) return;
+      if (_savedCatalogEpoch != token) {
+        await _diskCache.saveBook(_cachedBook);
+        if (!valid()) return;
+        _savedCatalogEpoch = token;
+      }
+      if (chapter != null) {
+        await _diskCache.write(
+          bookId: widget.bookId,
+          chapterId: chapter.itemId,
+          title: chapter.title,
+          text: text!,
+        );
+      }
+    });
+  }
 
   Future<_LoadedChapter> _loadChapterText(
     Chapter chapter, {
     bool readDiskCache = true,
   }) async {
+    final generation = _loadGeneration;
+    final epoch = _cacheEpoch;
     final revision = _chapterCacheRevisions[chapter.itemId] ?? 0;
     bool superseded() =>
         revision != (_chapterCacheRevisions[chapter.itemId] ?? 0);
@@ -969,28 +986,18 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         rethrow;
       }
       if (superseded()) return _latestChapterText(chapter);
-      var chapterSuperseded = false;
-      if (mounted && _usesChapterDiskCache) {
-        try {
-          await _ensureCatalog();
-          if (superseded()) {
-            chapterSuperseded = true;
-          } else if (mounted) {
-            await _diskCache.write(
-              bookId: widget.bookId,
-              chapterId: chapter.itemId,
-              title: chapter.title,
-              text: text,
-            );
-          }
-        } catch (_) {
-          // Cache management reports storage errors; keep the fetched text usable.
-        }
-      }
-      if (chapterSuperseded) return _latestChapterText(chapter);
     }
-    if (superseded()) return _latestChapterText(chapter);
-    if (mounted) _rememberChapter(chapter.itemId, text);
+    if (mounted) {
+      _rememberChapter(chapter.itemId, text);
+      if (_usesChapterDiskCache && (fetched || _savedCatalogEpoch != epoch)) {
+        _queueCatalog(
+          chapter: fetched ? chapter : null,
+          text: text,
+          generation: generation,
+          epoch: epoch,
+        );
+      }
+    }
     return (text: text, fetched: fetched);
   }
 

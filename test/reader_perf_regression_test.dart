@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -399,6 +400,59 @@ void main() {
       }
     },
   );
+
+  test(
+    'clear drains active saves and invalidates queued and late saves',
+    () async {
+      final writes = ChapterCacheWrites();
+      final started = Completer<void>();
+      final resume = Completer<void>();
+      final events = <String>[];
+      final epoch = writes.epoch('book');
+      writes.schedule('book', epoch, () async {
+        started.complete();
+        await resume.future;
+        events.add('saved');
+      });
+      await started.future;
+      writes.schedule('book', epoch, () async => events.add('queued'));
+      final cleared = writes.clear('book', () async => events.add('clear'));
+      resume.complete();
+      await cleared;
+      writes.schedule('book', epoch, () async => events.add('late'));
+      final done = Completer<void>();
+      writes.schedule(
+        'book',
+        writes.epoch('book'),
+        () async => done.complete(),
+      );
+      await done.future;
+      expect(events, ['saved', 'clear']);
+    },
+  );
+
+  test('clear before the download commit prevents a stale pin', () async {
+    final cache = _CacheChangingAtCommit();
+    final download = ChapterDownload(
+      cache: cache,
+      book: CachedBook(
+        id: 'book',
+        title: 'Book',
+        chapters: [
+          Chapter(itemId: 'chapter', title: 'Chapter', volumeName: ''),
+        ],
+      ),
+      loader: (_) async => throw StateError('unexpected fetch'),
+      onContentAvailable: (_, _, _) {
+        unawaited(cache.automaticWrites.clear('book', () async {}));
+      },
+    );
+    addTearDown(download.dispose);
+    await download.start(startIndex: 0, count: 1, pin: true);
+    expect(download.value.running, isFalse);
+    expect(download.value.completed, 0);
+    expect(cache.pinnedText, isNull);
+  });
 
   test(
     'ChapterDownload pins the cache read at commit after an update',

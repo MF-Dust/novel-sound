@@ -85,6 +85,21 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
   }) async {
     if (_disposed || value.running) return;
     final job = ++_job;
+    final writes = switch (cache) {
+      ChapterCacheStore store => store.automaticWrites,
+      _ => ChapterCacheWrites(),
+    };
+    final epoch = writes.epoch(book.id);
+    Future<void> commit(Future<void> Function() write) =>
+        writes.commit(() async {
+          if (!_alive(job)) return;
+          if (epoch != writes.epoch(book.id)) {
+            cancel();
+            return;
+          }
+          await write();
+          if (_alive(job) && epoch != writes.epoch(book.id)) cancel();
+        });
     final chapters = book.chapters
         .skip(startIndex.clamp(0, book.chapters.length))
         .take(count <= 0 ? 0 : count)
@@ -93,7 +108,7 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
     var incompleteImages = 0;
     value = ChapterDownloadState(running: true, total: chapters.length);
     try {
-      await cache.saveBook(book);
+      await commit(() => cache.saveBook(book));
       if (!_alive(job)) return;
 
       final prefetched = <Future<_ChapterPrefetch>>[];
@@ -156,12 +171,14 @@ class ChapterDownload extends ValueNotifier<ChapterDownloadState> {
           onContentAvailable?.call(chapter, cachedText, content);
           if (!_alive(job)) return;
           if (shouldWrite || pin) {
-            await cache.write(
-              bookId: book.id,
-              chapterId: chapter.itemId,
-              title: chapter.title,
-              text: cachedText,
-              pinned: pin,
+            await commit(
+              () => cache.write(
+                bookId: book.id,
+                chapterId: chapter.itemId,
+                title: chapter.title,
+                text: cachedText,
+                pinned: pin,
+              ),
             );
           }
         }

@@ -414,9 +414,6 @@ class _ReaderPageState extends State<ReaderPage>
       _error = '暂无可阅读章节';
     } else {
       if (isWindowsDesktop) _syncDesktopShell();
-      if (_usesChapterDiskCache) {
-        unawaited(_ensureCatalog().catchError((_) {}));
-      }
       _load();
     }
   }
@@ -432,8 +429,8 @@ class _ReaderPageState extends State<ReaderPage>
     final chapterId = oldWidget.chapters[_index].itemId;
     final next = widget.chapters.indexWhere((c) => c.itemId == chapterId);
     _index = next < 0 ? _index.clamp(0, widget.chapters.length - 1) : next;
-    _catalogFuture = null;
-    if (_usesChapterDiskCache) unawaited(_ensureCatalog().catchError((_) {}));
+    _savedCatalogEpoch = null;
+    if (_usesChapterDiskCache) _queueCatalog();
     if (next < 0) unawaited(_load());
   }
 

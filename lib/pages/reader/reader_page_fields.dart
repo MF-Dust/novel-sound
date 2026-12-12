@@ -213,7 +213,12 @@ mixin _ReaderPageFields on State<ReaderPage> {
   final Map<String, Future<_LoadedChapter>> _chapterRequests = {};
   final Map<String, int> _chapterCacheRevisions = {};
   final Map<String, Future<void>> _chapterRefreshes = {};
-  Future<void>? _catalogFuture;
+  late final _automaticWrites = switch (widget.chapterCache ??
+      ChapterCacheStore.instance) {
+    ChapterCacheStore store => store.automaticWrites,
+    _ => ChapterCacheWrites(),
+  };
+  int? _savedCatalogEpoch;
   late final ReaderHistory _history = ReaderHistory(_readerStore);
   late final ReaderDevice _device = widget.readerDevice ?? ReaderDevice();
   late final Future<void> _preferencesFuture;

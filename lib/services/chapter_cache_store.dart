@@ -44,6 +44,44 @@ abstract interface class ChapterCache {
   int get chapterCapacity;
 }
 
+/// Order reader and download writes with clears, including native I/O in flight.
+class ChapterCacheWrites {
+  Future<void> _tail = Future.value();
+  int _serial = 0;
+  int _all = 0;
+  final _books = <String, int>{};
+  int epoch(String bookId) => _books[bookId] ?? _all;
+
+  void schedule(String bookId, int token, Future<void> Function() save) {
+    // Yield to text preparation before copying and encoding a long catalog.
+    _tail = _tail
+        .then(
+          (_) => Future<void>(() async {
+            if (token == epoch(bookId)) await save();
+          }),
+        )
+        .catchError((Object error) {
+          debugPrint('自动缓存章节失败：$error');
+        });
+  }
+
+  Future<void> clear(String? bookId, Future<void> Function() remove) {
+    if (bookId == null) {
+      _all = ++_serial;
+      _books.clear();
+    } else {
+      _books[bookId] = ++_serial;
+    }
+    return commit(remove);
+  }
+
+  Future<void> commit(Future<void> Function() write) {
+    final result = _tail.then((_) => write());
+    _tail = result.catchError((Object _) {});
+    return result;
+  }
+}
+
 class CachedBook {
   final String id;
   final String title;
@@ -685,7 +723,12 @@ class ChapterCacheStore implements ChapterCache {
     return _enqueue((box) async => _catalogue(box, bookId));
   }
 
-  Future<void> clear({String? bookId}) async {
+  final automaticWrites = ChapterCacheWrites();
+
+  Future<void> clear({String? bookId}) =>
+      automaticWrites.clear(bookId, () => _clear(bookId));
+
+  Future<void> _clear(String? bookId) async {
     if (await _ensureNative()) {
       if (bookId != null) {
         await rust.chapterCacheDeleteBookNative(bookId: bookId);
