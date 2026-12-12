@@ -10,7 +10,11 @@
 ///  * `/api/v1/chapters/{id}/timeline` only answers when `genre` and `tone_id`
 ///    are supplied explicitly; the backend defaults (`genre=4`, `tone_id=99`)
 ///    return `1301008 no available speech text`.
+
 library;
+
+import '../src/rust/reader.dart' show SubtitleCue;
+export '../src/rust/reader.dart' show SubtitleCue;
 
 enum DefaultListeningVoice {
   automatic('自动'),
@@ -211,14 +215,6 @@ String? _decimalBookId(dynamic raw) {
   if (raw is! String) return null;
   final value = raw.trim();
   return RegExp(r'^[1-9][0-9]*$').hasMatch(value) ? value : null;
-}
-
-/// One spoken subtitle line with its start offset.
-class SubtitleCue {
-  const SubtitleCue({required this.startMs, required this.text});
-
-  final int startMs;
-  final String text;
 }
 
 /// The 边听边读 timeline.
