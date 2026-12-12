@@ -74,6 +74,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     this.concurrency = 2,
     this.connectTimeout = audioDownloadConnectTimeout,
     this.readTimeout = audioDownloadReadTimeout,
+    this.progressThrottle = _defaultProgressInterval,
   }) : _store = store ?? HiveAudioDownloadStore.instance,
        _journal =
            resumeStore ??
@@ -88,6 +89,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
 
   static final AudioDownloader instance = AudioDownloader();
   static const int _maxAttempts = 3;
+  static const Duration _defaultProgressInterval = Duration(milliseconds: 150);
   final AudioDownloadStore _store;
   final DownloadResumeStore _journal;
   final Future<AudioSource> Function(
@@ -100,10 +102,76 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
   final int concurrency;
   final Duration connectTimeout;
   final Duration readTimeout;
+  final Duration progressThrottle;
   final Map<String, _MutableTask> _tasks = {};
+  final Map<String, ValueNotifier<AudioDownloadTask?>> _taskNotifiers = {};
   final Map<String, _AudioRun> _runs = {};
   final Map<String, _AudioRun> _active = {};
+  final _TaskMinHeap _readyHeap = _TaskMinHeap();
+  final _SignalNotifier _statusChanges = _SignalNotifier();
+  final Set<_MutableTask> _pendingProgressTasks = {};
+  List<AudioDownloadTask> _snapshot = const [];
+  bool _snapshotDirty = false;
+  Timer? _progressTimer;
+  bool _progressPending = false;
+  bool _disposed = false;
+  int _nextTaskOrder = 0;
   bool _pumping = false;
+
+  /// 仅在任务增删、状态或错误信息变化时通知，不因字节进度块高频触发。
+  Listenable get statusChanges => _statusChanges;
+
+  /// 返回单个任务的状态/进度监听，避免只关心单章进度的调用方为整列重建列表。
+  ValueListenable<AudioDownloadTask?> taskListenable(
+    String itemId, {
+    String toneId = '',
+  }) {
+    final key = _keyOf(itemId, toneId);
+    return _taskNotifiers.putIfAbsent(key, () {
+      final task = _tasks[key];
+      final notifier = ValueNotifier<AudioDownloadTask?>(task?.snapshot);
+      task?.notifier = notifier;
+      return notifier;
+    });
+  }
+
+  @override
+  List<AudioDownloadTask> get value {
+    if (_snapshotDirty) {
+      _snapshot = List<AudioDownloadTask>.unmodifiable([
+        for (final task in _tasks.values) task.snapshot,
+      ]);
+      _snapshotDirty = false;
+    }
+    return _snapshot;
+  }
+
+  @override
+  set value(List<AudioDownloadTask> newValue) {
+    if (identical(_snapshot, newValue) && !_snapshotDirty) return;
+    _snapshot = newValue;
+    _snapshotDirty = false;
+    super.value = newValue;
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _store.changes.removeListener(_onStoreChanged);
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    _pendingProgressTasks.clear();
+    for (final task in _tasks.values) {
+      task.notifier = null;
+    }
+    for (final notifier in _taskNotifiers.values) {
+      notifier.dispose();
+    }
+    _taskNotifiers.clear();
+    _statusChanges.dispose();
+    super.dispose();
+  }
 
   void updateConnectivity({required bool online, bool metered = false}) {
     if (online && !metered) return;
@@ -140,23 +208,30 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
             status: AudioDownloadStatus.waiting,
           ),
           book,
+          _nextTaskOrder++,
+          notifier: _taskNotifiers[key],
         );
         _tasks[key] = task;
+        task.publishTask();
       } else {
         if (task.snapshot.status == AudioDownloadStatus.paused ||
             task.snapshot.status == AudioDownloadStatus.failed ||
             task.snapshot.status == AudioDownloadStatus.completed) {
           _resumeTask(task);
+          task.publishTask();
         }
       }
       pending.add((key, task));
     }
-    _publish();
+    _publishStructural();
     try {
       if (pending.any((entry) => identical(_tasks[entry.$1], entry.$2))) {
         await _store.ensureBook(book);
         for (final (key, task) in pending) {
-          if (identical(_tasks[key], task)) task.prepared = true;
+          if (identical(_tasks[key], task)) {
+            task.prepared = true;
+            _enqueueReady(key);
+          }
         }
       }
     } catch (error) {
@@ -168,11 +243,13 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
             status: AudioDownloadStatus.failed,
             error: '$error',
           );
+          task.queuedGeneration = -1;
+          task.publishTask();
         }
       }
       rethrow;
     } finally {
-      _publish();
+      _publishStructural();
       unawaited(_pump());
     }
   }
@@ -188,13 +265,19 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
   }
 
   void clearFinished() {
-    _tasks.removeWhere(
-      (key, task) =>
+    var removedAny = false;
+    _tasks.removeWhere((key, task) {
+      final shouldRemove =
           !_runs.containsKey(key) &&
           (task.snapshot.status == AudioDownloadStatus.completed ||
-              task.snapshot.status == AudioDownloadStatus.failed),
-    );
-    _publish();
+              task.snapshot.status == AudioDownloadStatus.failed);
+      if (shouldRemove) {
+        _clearRemovedTask(key, task);
+        removedAny = true;
+      }
+      return shouldRemove;
+    });
+    if (removedAny) _publishStructural();
   }
 
   void pause(String itemId, {String toneId = ''}) =>
@@ -206,19 +289,40 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
             task.snapshot.status != AudioDownloadStatus.downloading)) {
       return;
     }
-    final run = _runs[taskId(task.snapshot.itemId, task.snapshot.toneId)];
+    final key = taskId(task.snapshot.itemId, task.snapshot.toneId);
+    final run = _runs[key];
     if (run != null && identical(run.task, task) && !run.pause()) return;
     task.snapshot = task.snapshot.copyWith(
       status: AudioDownloadStatus.paused,
       error: reason,
     );
-    _publish();
+    task.queuedGeneration = -1;
+    task.publishTask();
+    _publishStructural();
     unawaited(_pump());
   }
 
   void pauseAll({String? reason}) {
+    var changed = false;
     for (final task in _tasks.values.toList()) {
-      _pauseTask(task, reason: reason);
+      if (task.snapshot.status != AudioDownloadStatus.waiting &&
+          task.snapshot.status != AudioDownloadStatus.downloading) {
+        continue;
+      }
+      final key = taskId(task.snapshot.itemId, task.snapshot.toneId);
+      final run = _runs[key];
+      if (run != null && identical(run.task, task) && !run.pause()) continue;
+      task.snapshot = task.snapshot.copyWith(
+        status: AudioDownloadStatus.paused,
+        error: reason,
+      );
+      task.queuedGeneration = -1;
+      task.publishTask();
+      changed = true;
+    }
+    if (changed) {
+      _publishStructural();
+      unawaited(_pump());
     }
   }
 
@@ -227,39 +331,35 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     if (task == null) return;
     if (task.snapshot.status == AudioDownloadStatus.paused ||
         task.snapshot.status == AudioDownloadStatus.failed) {
+      final key = taskId(task.snapshot.itemId, task.snapshot.toneId);
       _resumeTask(task);
-      unawaited(
-        _prepareForResume(
-          taskId(task.snapshot.itemId, task.snapshot.toneId),
-          task,
-        ),
-      );
-      _publish();
-      unawaited(
-        _retryBlocked(taskId(task.snapshot.itemId, task.snapshot.toneId)),
-      );
+      task.publishTask();
+      _enqueueReady(key);
+      unawaited(_prepareForResume(key, task));
+      _publishStructural();
+      unawaited(_retryBlocked(key));
       unawaited(_pump());
     }
   }
 
   void resumeAll() {
+    var changed = false;
     for (final task in _tasks.values) {
       if (task.snapshot.status == AudioDownloadStatus.paused ||
           task.snapshot.status == AudioDownloadStatus.failed) {
+        final key = taskId(task.snapshot.itemId, task.snapshot.toneId);
         _resumeTask(task);
-        unawaited(
-          _prepareForResume(
-            taskId(task.snapshot.itemId, task.snapshot.toneId),
-            task,
-          ),
-        );
-        unawaited(
-          _retryBlocked(taskId(task.snapshot.itemId, task.snapshot.toneId)),
-        );
+        task.publishTask();
+        _enqueueReady(key);
+        unawaited(_prepareForResume(key, task));
+        unawaited(_retryBlocked(key));
+        changed = true;
       }
     }
-    _publish();
-    unawaited(_pump());
+    if (changed) {
+      _publishStructural();
+      unawaited(_pump());
+    }
   }
 
   Future<void> _prepareForResume(String key, _MutableTask task) async {
@@ -275,6 +375,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
         return;
       }
       task.prepared = true;
+      _enqueueReady(key);
     } catch (error) {
       if (identical(_tasks[key], task) &&
           task.generation == generation &&
@@ -283,9 +384,11 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
           status: AudioDownloadStatus.failed,
           error: '$error',
         );
+        task.queuedGeneration = -1;
+        task.publishTask();
       }
     } finally {
-      _publish();
+      _publishStructural();
       unawaited(_pump());
     }
   }
@@ -329,11 +432,12 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     }
     final key = taskId(itemId, resolvedTone);
     final task = _tasks.remove(key);
+    if (task != null) _clearRemovedTask(key, task);
     final existing = _runs[key];
     final run = existing ?? _AudioRun(downloadKey, task);
     _runs[key] = run;
     run.discard();
-    _publish();
+    _publishStructural();
     if (existing == null) {
       unawaited(_deleteIdle(key, run));
     } else if (run.settled) {
@@ -376,14 +480,19 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
                 : null,
             clearError: true,
           );
+          task.queuedGeneration = -1;
+          task.publishTask();
         }
-        if (identical(_runs[key], run)) _runs.remove(key);
+        if (identical(_runs[key], run)) {
+          _runs.remove(key);
+          _enqueueReady(key);
+        }
       } catch (error) {
         run.cleanupError = error;
         rethrow;
       } finally {
         run.cleanupOperation = null;
-        _publish();
+        _publishStructural();
         unawaited(_pump());
       }
     }();
@@ -396,12 +505,14 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     if (task == null) return;
     task.cleanupBlocked = true;
     task.prepared = false;
+    task.queuedGeneration = -1;
     task.snapshot = task.snapshot.copyWith(
       status: task.snapshot.status == AudioDownloadStatus.paused
           ? AudioDownloadStatus.paused
           : AudioDownloadStatus.failed,
       error: '清理失败：$error',
     );
+    task.publishTask();
   }
 
   Future<void> _retryBlocked(String key) async {
@@ -411,7 +522,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
       await _retryCleanup(key, run);
     } catch (error) {
       _markCleanupBlocked(key, error);
-      _publish();
+      _publishStructural();
     }
   }
 
@@ -424,61 +535,267 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     }
   }
 
-  void _onStoreChanged() => unawaited(_forgetRemovedDownloads());
+  void _onStoreChanged() {
+    final changes = _store.changes;
+    if (changes is AudioDownloadChanges) {
+      final event = changes.latest;
+      if (event != null) {
+        switch (event.kind) {
+          case AudioDownloadChangeKind.bookEnsured:
+            return;
+          case AudioDownloadChangeKind.chapterSaved:
+            final key = taskId(event.itemId, event.toneId);
+            final task = _tasks[key];
+            final bytes = event.bytes;
+            if (task != null &&
+                bytes != null &&
+                !_runs.containsKey(key) &&
+                task.snapshot.status == AudioDownloadStatus.completed &&
+                (task.snapshot.received != bytes ||
+                    task.snapshot.total != bytes)) {
+              task.snapshot = task.snapshot.copyWith(
+                received: bytes,
+                total: bytes,
+              );
+              task.publishTask();
+              _publishStructural();
+            }
+            return;
+          case AudioDownloadChangeKind.chapterRemoved:
+            final key = taskId(event.itemId, event.toneId);
+            final task = _tasks[key];
+            if (task != null &&
+                task.snapshot.status == AudioDownloadStatus.completed &&
+                !_runs.containsKey(key)) {
+              unawaited(_forgetRemovedDownloads(onlyKey: key));
+            }
+            return;
+          case AudioDownloadChangeKind.bookRemoved:
+            if (event.bookId.isNotEmpty && event.toneId.isNotEmpty) {
+              unawaited(
+                _forgetRemovedDownloads(
+                  bookId: event.bookId,
+                  toneId: event.toneId,
+                ),
+              );
+            }
+            return;
+        }
+      }
+    }
+    unawaited(_forgetRemovedDownloads());
+  }
 
-  Future<void> _forgetRemovedDownloads({String? onlyKey}) async {
-    final completed = [
-      for (final entry in _tasks.entries)
-        if (entry.value.snapshot.status == AudioDownloadStatus.completed &&
-            (onlyKey == null || entry.key == onlyKey))
-          entry,
-    ];
-    try {
-      for (final entry in completed) {
-        final key = entry.key;
-        final task = entry.value;
-        final generation = task.generation;
+  Future<void> _forgetRemovedDownloads({
+    String? onlyKey,
+    String? bookId,
+    String? toneId,
+  }) async {
+    if (onlyKey != null) {
+      final task = _tasks[onlyKey];
+      if (task == null ||
+          task.snapshot.status != AudioDownloadStatus.completed ||
+          _runs.containsKey(onlyKey)) {
+        return;
+      }
+      final generation = task.generation;
+      try {
         final stillThere = await _store.isDownloaded(
           task.snapshot.itemId,
           toneId: task.snapshot.toneId,
         );
         if (stillThere ||
-            !identical(_tasks[key], task) ||
+            !identical(_tasks[onlyKey], task) ||
             task.generation != generation ||
             task.snapshot.status != AudioDownloadStatus.completed ||
-            _runs.containsKey(key)) {
-          continue;
+            _runs.containsKey(onlyKey)) {
+          return;
         }
-        _tasks.remove(key);
-        _publish();
+        final removed = _tasks.remove(onlyKey);
+        if (removed != null) {
+          _clearRemovedTask(onlyKey, removed);
+          _publishStructural();
+        }
+      } catch (_) {
+        // Optional store reads do not retire a live reservation.
       }
+      return;
+    }
+
+    final byBook = <(String, String), List<(String, _MutableTask, int)>>{};
+    for (final entry in _tasks.entries) {
+      final task = entry.value;
+      if (task.snapshot.status != AudioDownloadStatus.completed ||
+          _runs.containsKey(entry.key)) {
+        continue;
+      }
+      if (bookId != null && task.snapshot.bookId != bookId) continue;
+      if (toneId != null && task.snapshot.toneId != toneId) continue;
+      byBook
+          .putIfAbsent((
+            task.snapshot.bookId,
+            task.snapshot.toneId,
+          ), () => <(String, _MutableTask, int)>[])
+          .add((entry.key, task, task.generation));
+    }
+    if (byBook.isEmpty) return;
+
+    try {
+      var removedAny = false;
+      for (final group in byBook.entries) {
+        final present = await _store.downloadedIds(
+          group.key.$1,
+          toneId: group.key.$2,
+        );
+        for (final (key, task, generation) in group.value) {
+          if (present.contains(task.snapshot.itemId) ||
+              !identical(_tasks[key], task) ||
+              task.generation != generation ||
+              task.snapshot.status != AudioDownloadStatus.completed ||
+              _runs.containsKey(key)) {
+            continue;
+          }
+          final removed = _tasks.remove(key);
+          if (removed != null) {
+            _clearRemovedTask(key, removed);
+            removedAny = true;
+          }
+        }
+      }
+      if (removedAny) _publishStructural();
     } catch (_) {
       // Optional store reads do not retire a live reservation.
     }
   }
 
-  void _publish() => value = [for (final task in _tasks.values) task.snapshot];
+  void _clearRemovedTask(String key, _MutableTask task) {
+    task.queuedGeneration = -1;
+    _pendingProgressTasks.remove(task);
+    task.notifier?.value = null;
+    if (_taskNotifiers[key] == null) task.notifier = null;
+  }
+
+  void _enqueueReady(String key) {
+    final task = _tasks[key];
+    if (task == null ||
+        !task.prepared ||
+        task.snapshot.status != AudioDownloadStatus.waiting ||
+        _runs.containsKey(key) ||
+        task.queuedGeneration == task.generation) {
+      return;
+    }
+    task.queuedGeneration = task.generation;
+    _readyHeap.push(
+      _ReadyCandidate(
+        key,
+        task,
+        task.generation,
+        task.snapshot.index,
+        task.order,
+      ),
+    );
+    if (_readyHeap.length > _tasks.length * 2 + 64) {
+      _readyHeap.compact(
+        (candidate) =>
+            identical(_tasks[candidate.key], candidate.task) &&
+            candidate.task.generation == candidate.generation &&
+            candidate.task.prepared &&
+            candidate.task.snapshot.status == AudioDownloadStatus.waiting &&
+            !_runs.containsKey(candidate.key),
+      );
+    }
+  }
+
+  void _publishStructural() {
+    if (_disposed) return;
+    _progressPending = false;
+    _pendingProgressTasks.clear();
+    if (_active.isEmpty) {
+      _progressTimer?.cancel();
+      _progressTimer = null;
+    }
+    _snapshotDirty = false;
+    _snapshot = List<AudioDownloadTask>.unmodifiable([
+      for (final task in _tasks.values) task.snapshot,
+    ]);
+    super.value = _snapshot;
+    _statusChanges.notify();
+  }
+
+  void _flushListProgress() {
+    if (_disposed || !_snapshotDirty) return;
+    _snapshotDirty = false;
+    _snapshot = List<AudioDownloadTask>.unmodifiable([
+      for (final task in _tasks.values) task.snapshot,
+    ]);
+    super.value = _snapshot;
+  }
+
+  void _recordTaskProgress(
+    String key,
+    _MutableTask task,
+    int received,
+    int? total,
+  ) {
+    if (_disposed) return;
+    task.snapshot = task.snapshot.copyWith(
+      received: received,
+      total: total,
+      clearTotal: total == null,
+    );
+    _snapshotDirty = true;
+    if (progressThrottle <= Duration.zero) {
+      task.publishTask();
+      if (hasListeners) _flushListProgress();
+      return;
+    }
+    if (_progressTimer == null) {
+      task.publishTask();
+      if (hasListeners) _flushListProgress();
+      _progressPending = false;
+      _pendingProgressTasks.clear();
+      _progressTimer = Timer(progressThrottle, _onProgressTimer);
+      return;
+    }
+    _progressPending = true;
+    if (task.notifier != null) _pendingProgressTasks.add(task);
+  }
+
+  void _onProgressTimer() {
+    _progressTimer = null;
+    if (_disposed || !_progressPending) return;
+    _progressPending = false;
+    for (final task in _pendingProgressTasks) {
+      final key = taskId(task.snapshot.itemId, task.snapshot.toneId);
+      if (identical(_tasks[key], task)) {
+        task.publishTask();
+      }
+    }
+    _pendingProgressTasks.clear();
+    if (hasListeners) _flushListProgress();
+    if (_active.isNotEmpty) {
+      _progressTimer = Timer(progressThrottle, _onProgressTimer);
+    }
+  }
 
   Future<void> _pump() async {
-    if (_pumping) return;
+    if (_pumping || _disposed) return;
     _pumping = true;
     try {
-      while (_active.length < concurrency) {
-        _MutableTask? next;
-        for (final entry in _tasks.entries) {
-          final task = entry.value;
-          if (!task.prepared ||
-              task.snapshot.status != AudioDownloadStatus.waiting ||
-              _runs.containsKey(entry.key)) {
-            continue;
-          }
-          if (next == null || task.snapshot.index < next.snapshot.index) {
-            next = task;
-          }
+      while (_active.length < concurrency && _readyHeap.isNotEmpty) {
+        final candidate = _readyHeap.pop();
+        final key = candidate.key;
+        final task = candidate.task;
+        if (task.queuedGeneration == candidate.generation) {
+          task.queuedGeneration = -1;
         }
-        if (next == null) return;
-        final task = next;
-        final key = taskId(task.snapshot.itemId, task.snapshot.toneId);
+        if (!identical(_tasks[key], task) ||
+            task.generation != candidate.generation ||
+            !task.prepared ||
+            task.snapshot.status != AudioDownloadStatus.waiting ||
+            _runs.containsKey(key)) {
+          continue;
+        }
         final run = _AudioRun(
           DownloadKey(
             DownloadKind.audio,
@@ -492,7 +809,8 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
         task.snapshot = task.snapshot.copyWith(
           status: AudioDownloadStatus.downloading,
         );
-        _publish();
+        task.publishTask();
+        _publishStructural();
         unawaited(_run(key, run));
       }
     } finally {
@@ -569,12 +887,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
               progress: (received, total) {
                 if (identical(_tasks[key], task) &&
                     task.generation == run.generation) {
-                  task.snapshot = task.snapshot.copyWith(
-                    received: received,
-                    total: total,
-                    clearTotal: total == null,
-                  );
-                  _publish();
+                  _recordTaskProgress(key, task, received, total);
                 }
               },
             );
@@ -615,6 +928,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
           total: run.completedBytes,
           clearError: true,
         );
+        task.publishTask();
       }
     } on DownloadCancelled {
       // The next intent owns the UI; this run still owns its IO and cleanup.
@@ -624,6 +938,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
           status: AudioDownloadStatus.failed,
           error: '$error',
         );
+        task.publishTask();
       }
       debugPrint('[audio-download] ${task.snapshot.title}: $error');
     } finally {
@@ -646,10 +961,11 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     if (identical(_active[key], run)) _active.remove(key);
     if (run.cleanupError == null && identical(_runs[key], run)) {
       _runs.remove(key);
+      _enqueueReady(key);
     }
     if (run.cleanupError != null) _markCleanupBlocked(key, run.cleanupError!);
     run.settle();
-    _publish();
+    _publishStructural();
     if (_tasks[key]?.snapshot.status == AudioDownloadStatus.completed &&
         !_runs.containsKey(key)) {
       unawaited(_forgetRemovedDownloads(onlyKey: key));
@@ -835,12 +1151,108 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
 }
 
 class _MutableTask {
-  _MutableTask(this.snapshot, this.catalogue);
+  _MutableTask(this.snapshot, this.catalogue, this.order, {this.notifier});
   AudioDownloadTask snapshot;
   final CachedAudioBook catalogue;
+  final int order;
   int generation = 0;
+  int queuedGeneration = -1;
   bool prepared = false;
   bool cleanupBlocked = false;
+  ValueNotifier<AudioDownloadTask?>? notifier;
+
+  void publishTask() {
+    notifier?.value = snapshot;
+  }
+}
+
+class _SignalNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
+}
+
+class _ReadyCandidate {
+  const _ReadyCandidate(
+    this.key,
+    this.task,
+    this.generation,
+    this.index,
+    this.order,
+  );
+
+  final String key;
+  final _MutableTask task;
+  final int generation;
+  final int index;
+  final int order;
+
+  bool comesBefore(_ReadyCandidate other) =>
+      index != other.index ? index < other.index : order < other.order;
+}
+
+class _TaskMinHeap {
+  final List<_ReadyCandidate> _items = [];
+
+  bool get isEmpty => _items.isEmpty;
+  bool get isNotEmpty => _items.isNotEmpty;
+  int get length => _items.length;
+
+  void push(_ReadyCandidate candidate) {
+    _items.add(candidate);
+    _siftUp(_items.length - 1);
+  }
+
+  _ReadyCandidate pop() {
+    final top = _items.first;
+    final last = _items.removeLast();
+    if (_items.isNotEmpty) {
+      _items[0] = last;
+      _siftDown(0);
+    }
+    return top;
+  }
+
+  void compact(bool Function(_ReadyCandidate) keep) {
+    final retained = <_ReadyCandidate>[
+      for (final item in _items)
+        if (keep(item)) item,
+    ];
+    _items
+      ..clear()
+      ..addAll(retained);
+    for (var i = (_items.length >> 1) - 1; i >= 0; i--) {
+      _siftDown(i);
+    }
+  }
+
+  void _siftUp(int index) {
+    final item = _items[index];
+    while (index > 0) {
+      final parentIndex = (index - 1) >> 1;
+      final parent = _items[parentIndex];
+      if (!item.comesBefore(parent)) break;
+      _items[index] = parent;
+      index = parentIndex;
+    }
+    _items[index] = item;
+  }
+
+  void _siftDown(int index) {
+    final item = _items[index];
+    final half = _items.length >> 1;
+    while (index < half) {
+      var childIndex = (index << 1) + 1;
+      var child = _items[childIndex];
+      final rightIndex = childIndex + 1;
+      if (rightIndex < _items.length && _items[rightIndex].comesBefore(child)) {
+        childIndex = rightIndex;
+        child = _items[rightIndex];
+      }
+      if (!child.comesBefore(item)) break;
+      _items[index] = child;
+      index = childIndex;
+    }
+    _items[index] = item;
+  }
 }
 
 class _AudioRun extends DownloadRun {

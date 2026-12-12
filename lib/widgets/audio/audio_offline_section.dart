@@ -50,14 +50,14 @@ class _AudioOfflineSectionState extends State<AudioOfflineSection> {
   @override
   void initState() {
     super.initState();
-    _downloader.addListener(_onChanged);
+    _downloader.statusChanges.addListener(_onChanged);
     _store.changes.addListener(_onStoreChanged);
     unawaited(_refresh());
   }
 
   @override
   void dispose() {
-    _downloader.removeListener(_onChanged);
+    _downloader.statusChanges.removeListener(_onChanged);
     _store.changes.removeListener(_onStoreChanged);
     super.dispose();
   }
@@ -75,26 +75,38 @@ class _AudioOfflineSectionState extends State<AudioOfflineSection> {
     }
   }
 
+  int _refreshGeneration = 0;
+
   void _onStoreChanged() {
     if (!mounted) return;
+    final changes = _store.changes;
+    if (changes is AudioDownloadChanges) {
+      final event = changes.latest;
+      if (event != null && event.kind == AudioDownloadChangeKind.bookEnsured) {
+        return;
+      }
+    }
     unawaited(_refresh());
   }
 
   Future<void> _refresh() async {
+    final generation = ++_refreshGeneration;
     try {
       final ids = await _store.downloadedIds(
         widget.bookId,
         toneId: widget.toneId,
       );
       final bytes = await _store.totalBytes();
-      if (!mounted) return;
+      if (!mounted || generation != _refreshGeneration) return;
       setState(() {
         _downloaded = ids;
         _bytes = bytes;
         _error = null;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = '无法读取离线音频记录');
+      if (mounted && generation == _refreshGeneration) {
+        setState(() => _error = '无法读取离线音频记录');
+      }
     }
   }
 

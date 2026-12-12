@@ -76,20 +76,22 @@ class SubtitleSynthesis {
     anchors: anchors,
   );
 
-  /// [build] 的异步版本：长章节的切句在后台 isolate 完成，不阻塞 UI。
+  /// [build] 的异步版本：长章节的切句、锚点映射与插值均在后台 isolate 完成，不阻塞 UI。
   ///
   /// 输出与 [build] 完全一致；播放链路用它。
   static Future<SubtitleTrack> buildAsync({
     required String text,
     required Duration duration,
     AudioTimeTrack? anchors,
-  }) async {
-    final sentences = await splitSentencesAsync(text);
-    return _buildWithSentences(
-      text: text,
-      sentences: sentences,
-      duration: duration,
-      anchors: anchors,
+  }) {
+    if (text.length < isolateThreshold &&
+        (anchors == null || anchors.points.length < 512)) {
+      return Future.value(
+        build(text: text, duration: duration, anchors: anchors),
+      );
+    }
+    return Isolate.run(
+      () => build(text: text, duration: duration, anchors: anchors),
     );
   }
 
@@ -102,12 +104,12 @@ class SubtitleSynthesis {
     if (sentences.isEmpty || duration <= Duration.zero) {
       return SubtitleTrack.empty;
     }
-    // 每句在整篇里的起始字符偏移，供锚点插值使用。
-    final offsets = <int>[];
+    // 每句在整篇里的起始字符偏移，供锚点插值使用；数组单调非降。
+    final offsets = List<int>.filled(sentences.length, 0);
     var cursor = 0;
-    for (final sentence in sentences) {
-      offsets.add(cursor);
-      cursor += sentence.length;
+    for (var i = 0; i < sentences.length; i++) {
+      offsets[i] = cursor;
+      cursor += sentences[i].length;
     }
     final totalChars = cursor;
     if (totalChars <= 0) return SubtitleTrack.empty;
@@ -117,10 +119,50 @@ class SubtitleSynthesis {
 
     final cues = <SubtitleCue>[];
     var lastMs = -1;
+    if (anchorPairs.isEmpty) {
+      for (var i = 0; i < sentences.length; i++) {
+        final startMs = (durationMs * offsets[i] / totalChars).round();
+        // 单调递增：避免舍入导致时间轴倒流。
+        final clamped = startMs < lastMs ? lastMs : startMs;
+        cues.add(SubtitleCue(startMs: clamped, text: sentences[i]));
+        lastMs = clamped;
+      }
+      return SubtitleTrack(cues);
+    }
+
+    // 句子偏移与锚点偏移均严格递增，维护单向游标使插值复杂度保持 O(N + M)。
+    final first = anchorPairs.first;
+    final last = anchorPairs.last;
+    final remainingChars = totalChars - last.offset;
+    final remainingMs = durationMs - last.ms;
+    var pairIndex = 1;
     for (var i = 0; i < sentences.length; i++) {
-      final startMs = anchorPairs.isEmpty
-          ? (durationMs * offsets[i] / totalChars).round()
-          : _msAtOffset(anchorPairs, offsets[i], durationMs, totalChars);
+      final offset = offsets[i];
+      final int startMs;
+      if (offset <= first.offset) {
+        final ratio = first.offset == 0 ? 0.0 : offset / first.offset;
+        startMs = (first.ms * ratio).round().clamp(0, durationMs);
+      } else {
+        while (pairIndex < anchorPairs.length &&
+            offset > anchorPairs[pairIndex].offset) {
+          pairIndex++;
+        }
+        if (pairIndex < anchorPairs.length) {
+          startMs = _interpolateBetween(
+            anchorPairs[pairIndex - 1],
+            anchorPairs[pairIndex],
+            offset,
+          );
+        } else if (remainingChars <= 0 || remainingMs <= 0) {
+          startMs = last.ms.clamp(0, durationMs);
+        } else {
+          final ratio = (offset - last.offset) / remainingChars;
+          startMs = (last.ms + remainingMs * ratio).round().clamp(
+            0,
+            durationMs,
+          );
+        }
+      }
       // 单调递增：锚点插值理论上已保证，这里再兜一道，避免时间轴倒流。
       final clamped = startMs < lastMs ? lastMs : startMs;
       cues.add(SubtitleCue(startMs: clamped, text: sentences[i]));
@@ -254,36 +296,15 @@ class SubtitleSynthesis {
     return pairs;
   }
 
-  /// 在锚点之间线性插值；落在首/尾锚点之外则按均摊比例外推。
-  static int _msAtOffset(
-    List<({int offset, int ms})> pairs,
+  /// 在相邻两个锚点之间做线性插值。
+  static int _interpolateBetween(
+    ({int offset, int ms}) previous,
+    ({int offset, int ms}) current,
     int offset,
-    int durationMs,
-    int totalChars,
   ) {
-    if (pairs.isEmpty) return (durationMs * offset / totalChars).round();
-    final first = pairs.first;
-    if (offset <= first.offset) {
-      final ratio = first.offset == 0 ? 0.0 : offset / first.offset;
-      return (first.ms * ratio).round().clamp(0, durationMs);
-    }
-    for (var i = 1; i < pairs.length; i++) {
-      final previous = pairs[i - 1];
-      final current = pairs[i];
-      if (offset > current.offset) continue;
-      final span = current.offset - previous.offset;
-      if (span <= 0) return current.ms;
-      final ratio = (offset - previous.offset) / span;
-      return (previous.ms + (current.ms - previous.ms) * ratio).round();
-    }
-    // 超过最后一个锚点：从它按剩余字符比例外推到总时长。
-    final last = pairs.last;
-    final remainingChars = totalChars - last.offset;
-    final remainingMs = durationMs - last.ms;
-    if (remainingChars <= 0 || remainingMs <= 0) {
-      return last.ms.clamp(0, durationMs);
-    }
-    final ratio = (offset - last.offset) / remainingChars;
-    return (last.ms + remainingMs * ratio).round().clamp(0, durationMs);
+    final span = current.offset - previous.offset;
+    if (span <= 0) return current.ms;
+    final ratio = (offset - previous.offset) / span;
+    return (previous.ms + (current.ms - previous.ms) * ratio).round();
   }
 }

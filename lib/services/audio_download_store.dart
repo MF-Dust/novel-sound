@@ -196,6 +196,45 @@ abstract interface class AudioDownloadStore {
   ValueListenable<int> get changes;
 }
 
+enum AudioDownloadChangeKind {
+  bookEnsured,
+  chapterSaved,
+  chapterRemoved,
+  bookRemoved,
+}
+
+/// 描述一次离线音频存储变更，便于订阅方精确增量处理。
+@immutable
+class AudioDownloadChange {
+  const AudioDownloadChange({
+    required this.kind,
+    this.bookId = '',
+    this.itemId = '',
+    this.toneId = '',
+    this.bytes,
+  });
+
+  final AudioDownloadChangeKind kind;
+  final String bookId;
+  final String itemId;
+  final String toneId;
+  final int? bytes;
+}
+
+/// 兼容 `ValueListenable<int>` 接口的变更通知器，额外附带最近一次事件详情。
+class AudioDownloadChanges extends ValueNotifier<int> {
+  AudioDownloadChanges([super.value = 0]);
+
+  AudioDownloadChange? _latest;
+
+  AudioDownloadChange? get latest => _latest;
+
+  void record(AudioDownloadChange change) {
+    _latest = change;
+    value = value + 1;
+  }
+}
+
 /// Hive 实现。箱名 `audio_download_v1`，与短剧箱分开：两者的记录形状、
 /// 目录和删除语义都不同，混箱会让迁移和清理互相牵连。
 class HiveAudioDownloadStore implements AudioDownloadStore {
@@ -223,10 +262,13 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   Directory? _dir;
 
   @override
-  final ValueNotifier<int> changes = ValueNotifier(0);
+  final AudioDownloadChanges changes = AudioDownloadChanges();
 
   Future<Box<dynamic>>? _opening;
   Future<void>? _writes;
+  Box<dynamic>? _indexedBox;
+  final Map<(String, String), Set<String>> _downloadedIndex = {};
+  int _cachedTotalBytes = 0;
 
   @override
   bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
@@ -243,8 +285,11 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
 
   Future<Box<dynamic>> _box() async {
     if (EncryptedHive.isBoxOpen(_hive, _boxName)) {
-      return EncryptedHive.box<dynamic>(_hive, _boxName);
+      final box = EncryptedHive.box<dynamic>(_hive, _boxName);
+      if (!identical(_indexedBox, box)) _resetIndex();
+      return box;
     }
+    _resetIndex();
     final opening = _opening ??= _openBox();
     try {
       return await opening;
@@ -301,13 +346,76 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
       value['filePath'] is String &&
       (value['filePath'] as String).isNotEmpty;
 
+  int _chapterBytes(dynamic value) {
+    if (!_isChapter(value)) return 0;
+    final size = (value as Map)['bytes'];
+    return size is num && size.isFinite && size > 0 ? size.toInt() : 0;
+  }
+
+  void _resetIndex() {
+    _indexedBox = null;
+    _downloadedIndex.clear();
+    _cachedTotalBytes = 0;
+  }
+
+  void _ensureIndex(Box<dynamic> box) {
+    if (identical(_indexedBox, box)) return;
+    _downloadedIndex.clear();
+    var bytes = 0;
+    for (final value in box.values) {
+      if (!_isChapter(value)) continue;
+      final record = value as Map;
+      final bookId = record['bookId'] as String;
+      final itemId = record['itemId'] as String;
+      final toneId = record['toneId'] as String;
+      _downloadedIndex
+          .putIfAbsent((bookId, toneId), () => <String>{})
+          .add(itemId);
+      bytes += _chapterBytes(record);
+    }
+    _cachedTotalBytes = bytes;
+    _indexedBox = box;
+  }
+
+  void _indexChapter(String bookId, String itemId, String toneId, int bytes) {
+    _downloadedIndex
+        .putIfAbsent((bookId, toneId), () => <String>{})
+        .add(itemId);
+    if (bytes > 0) _cachedTotalBytes += bytes;
+  }
+
+  void _unindexRawChapter(dynamic raw) {
+    if (!_isChapter(raw)) return;
+    final record = raw as Map;
+    final bookId = record['bookId'] as String;
+    final itemId = record['itemId'] as String;
+    final toneId = record['toneId'] as String;
+    final key = (bookId, toneId);
+    final ids = _downloadedIndex[key];
+    if (ids != null) {
+      ids.remove(itemId);
+      if (ids.isEmpty) _downloadedIndex.remove(key);
+    }
+    final bytes = _chapterBytes(record);
+    if (bytes > 0) {
+      final remaining = _cachedTotalBytes - bytes;
+      _cachedTotalBytes = remaining < 0 ? 0 : remaining;
+    }
+  }
+
   @override
   Future<void> ensureBook(CachedAudioBook book) => _serialize((box) async {
     if (book.bookId.isEmpty || book.chapters.isEmpty) return;
     final record = book.toMap()
       ..['cachedAt'] = DateTime.now().millisecondsSinceEpoch;
     await box.put(_bookKey(book.bookId, book.toneId), record);
-    changes.value++;
+    changes.record(
+      AudioDownloadChange(
+        kind: AudioDownloadChangeKind.bookEnsured,
+        bookId: book.bookId,
+        toneId: book.toneId,
+      ),
+    );
   });
 
   @override
@@ -320,12 +428,38 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
       return;
     }
     await _requireExistingFile(chapter.filePath, chapter.bytes);
+    final chapterKey = _chapterKey(chapter.itemId, chapter.toneId);
+    final indexReady = identical(_indexedBox, box);
+    final previous = indexReady ? box.get(chapterKey) : null;
+    final chapterMap = chapter.toMap();
     // 先写密钥：中途崩溃只会留下一条孤立密钥（下次删除/重下覆盖），
     // 不会出现「记录说有 key 但箱里没有」的不可播记录。
-    await box.put(_keyKey(chapter.itemId, chapter.toneId), chapter.keyHex);
-    await box.put(_chapterKey(chapter.itemId, chapter.toneId), chapter.toMap());
-    await box.flush();
-    changes.value++;
+    try {
+      await box.put(_keyKey(chapter.itemId, chapter.toneId), chapter.keyHex);
+      await box.put(chapterKey, chapterMap);
+      await box.flush();
+    } catch (_) {
+      _resetIndex();
+      rethrow;
+    }
+    if (indexReady) {
+      _unindexRawChapter(previous);
+      _indexChapter(
+        chapter.bookId,
+        chapter.itemId,
+        chapter.toneId,
+        _chapterBytes(chapterMap),
+      );
+    }
+    changes.record(
+      AudioDownloadChange(
+        kind: AudioDownloadChangeKind.chapterSaved,
+        bookId: chapter.bookId,
+        itemId: chapter.itemId,
+        toneId: chapter.toneId,
+        bytes: chapter.bytes,
+      ),
+    );
   });
 
   @override
@@ -354,13 +488,9 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   Future<Set<String>> downloadedIds(String bookId, {required String toneId}) =>
       _serialize((box) async {
         if (bookId.isEmpty || toneId.isEmpty) return <String>{};
-        return <String>{
-          for (final value in box.values)
-            if (_isChapter(value) &&
-                value['bookId'] == bookId &&
-                value['toneId'] == toneId)
-              value['itemId'] as String,
-        };
+        _ensureIndex(box);
+        final ids = _downloadedIndex[(bookId, toneId)];
+        return ids == null ? <String>{} : Set<String>.of(ids);
       });
 
   @override
@@ -369,43 +499,70 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
         if (itemId.isEmpty || toneId.isEmpty) return;
         final raw = box.get(_chapterKey(itemId, toneId));
         if (_isChapter(raw)) await _deleteOwnedFile(raw['filePath'] as String);
-        await box.deleteAll([
-          _chapterKey(itemId, toneId),
-          _keyKey(itemId, toneId),
-        ]);
-        await box.flush();
-        changes.value++;
+        try {
+          await box.deleteAll([
+            _chapterKey(itemId, toneId),
+            _keyKey(itemId, toneId),
+          ]);
+          await box.flush();
+        } catch (_) {
+          _resetIndex();
+          rethrow;
+        }
+        if (identical(_indexedBox, box)) _unindexRawChapter(raw);
+        changes.record(
+          AudioDownloadChange(
+            kind: AudioDownloadChangeKind.chapterRemoved,
+            bookId: _isChapter(raw) ? raw['bookId'] as String : '',
+            itemId: itemId,
+            toneId: toneId,
+          ),
+        );
       });
 
   @override
   Future<void> removeBook(String bookId, {required String toneId}) =>
       _serialize((box) async {
         if (bookId.isEmpty || toneId.isEmpty) return;
+        _ensureIndex(box);
         final doomed = <String>[_bookKey(bookId, toneId)];
-        for (final value in box.values) {
-          if (!_isChapter(value) ||
-              value['bookId'] != bookId ||
-              value['toneId'] != toneId) {
-            continue;
+        final removedRecords = <dynamic>[];
+        final ids = _downloadedIndex[(bookId, toneId)];
+        if (ids != null) {
+          for (final itemId in ids.toList()) {
+            final raw = box.get(_chapterKey(itemId, toneId));
+            if (!_isChapter(raw)) continue;
+            doomed
+              ..add(_chapterKey(itemId, toneId))
+              ..add(_keyKey(itemId, toneId));
+            removedRecords.add(raw);
+            await _deleteOwnedFile((raw as Map)['filePath'] as String);
           }
-          doomed
-            ..add(_chapterKey(value['itemId'] as String, toneId))
-            ..add(_keyKey(value['itemId'] as String, toneId));
-          await _deleteOwnedFile(value['filePath'] as String);
         }
-        await box.deleteAll(doomed);
-        changes.value++;
+        try {
+          await box.deleteAll(doomed);
+        } catch (_) {
+          _resetIndex();
+          rethrow;
+        }
+        if (identical(_indexedBox, box)) {
+          for (final raw in removedRecords) {
+            _unindexRawChapter(raw);
+          }
+        }
+        changes.record(
+          AudioDownloadChange(
+            kind: AudioDownloadChangeKind.bookRemoved,
+            bookId: bookId,
+            toneId: toneId,
+          ),
+        );
       });
 
   @override
   Future<int> totalBytes() => _serialize((box) async {
-    var bytes = 0;
-    for (final value in box.values) {
-      if (!_isChapter(value)) continue;
-      final size = value['bytes'];
-      if (size is num && size.isFinite && size > 0) bytes += size.toInt();
-    }
-    return bytes;
+    _ensureIndex(box);
+    return _cachedTotalBytes;
   });
 
   Future<void> _requireExistingFile(String path, int bytes) async {
