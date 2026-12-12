@@ -112,7 +112,12 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     );
     final dialogueRanges = !view.composition.hasAiLayer
         ? bundle?.dialogueRanges
-        : null;
+        : (wantDialogue
+              ? await RustReaderBridge.scanDialogueRanges(
+                  view.composition.replacement.content,
+                  chapterTitle: chapter.title,
+                )
+              : null);
     return (
       content: content,
       replacement: view.composition.replacement,

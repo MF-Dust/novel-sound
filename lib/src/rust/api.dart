@@ -3,14 +3,15 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import 'ai_sync_dto.dart';
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'reader.dart';
 import 'storage_audio_dto.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `get_storage`, `init_core`, `new`, `parse_table_id`, `race_dispatch`, `release_inflight`, `take_pre_cancelled`, `timeout_response`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `RaceOutcome`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `drop`, `fmt`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `get_storage`, `init_core`, `new`, `parse_table_id`, `race_dispatch`, `release_inflight`, `start_inflight_watch`, `take_pre_cancelled`, `timeout_response`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `InflightWatch`, `RaceOutcome`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `drop`, `drop`, `fmt`, `fmt`
 
 /// Backend core version.
 /// Provisions the key used to encrypt the device-pool file at rest
@@ -334,6 +335,110 @@ Stream<AudioTransferProgressDto> audioTransferDownloadNative({
   requestId: requestId,
   params: params,
 );
+
+Future<String> aiBackupEncodeNative({required String jsonStr}) =>
+    RustLib.instance.api.crateApiAiBackupEncodeNative(jsonStr: jsonStr);
+
+Future<String> aiBackupDecodeNative({
+  required String encoded,
+  BigInt? maxBytes,
+}) => RustLib.instance.api.crateApiAiBackupDecodeNative(
+  encoded: encoded,
+  maxBytes: maxBytes,
+);
+
+Future<AiValidationResultDto> aiValidateContentNative({
+  required String content,
+  required List<int> paragraphBlockIndices,
+  required List<int> paragraphStarts,
+  required String requestText,
+  required String canonicalHash,
+  required int sourceUtf16Length,
+  required String paragraphBoundaryFingerprint,
+}) => RustLib.instance.api.crateApiAiValidateContentNative(
+  content: content,
+  paragraphBlockIndices: paragraphBlockIndices,
+  paragraphStarts: paragraphStarts,
+  requestText: requestText,
+  canonicalHash: canonicalHash,
+  sourceUtf16Length: sourceUtf16Length,
+  paragraphBoundaryFingerprint: paragraphBoundaryFingerprint,
+);
+
+Future<List<BlockDialogueRangesDto>> aiScanDialogueRangesNative({
+  required List<ParsedChapterBlock> blocks,
+  required String chapterTitle,
+}) => RustLib.instance.api.crateApiAiScanDialogueRangesNative(
+  blocks: blocks,
+  chapterTitle: chapterTitle,
+);
+
+Future<AiPreparedChapterDto> aiPrepareChapterWithAiNative({
+  required String cacheText,
+  required String chapterTitle,
+  required String configJson,
+  String? formalJson,
+  required String protectionsJson,
+  required bool replacementEnabled,
+  required List<ReplacementRuleInput> replacementRules,
+  required bool computeAiSnapshot,
+  required bool computeDialogueRanges,
+  required BigInt customSnapshotRevision,
+}) => RustLib.instance.api.crateApiAiPrepareChapterWithAiNative(
+  cacheText: cacheText,
+  chapterTitle: chapterTitle,
+  configJson: configJson,
+  formalJson: formalJson,
+  protectionsJson: protectionsJson,
+  replacementEnabled: replacementEnabled,
+  replacementRules: replacementRules,
+  computeAiSnapshot: computeAiSnapshot,
+  computeDialogueRanges: computeDialogueRanges,
+  customSnapshotRevision: customSnapshotRevision,
+);
+
+Stream<AiStreamChunkDto> aiChatCompleteNative({
+  required String requestId,
+  required AiCompletionRequestDto req,
+}) => RustLib.instance.api.crateApiAiChatCompleteNative(
+  requestId: requestId,
+  req: req,
+);
+
+Future<FanqieRedactResultDto> fanqieRedactJsonNative({
+  required String rawJson,
+  required String cookie,
+}) => RustLib.instance.api.crateApiFanqieRedactJsonNative(
+  rawJson: rawJson,
+  cookie: cookie,
+);
+
+Future<FanqieImportPreviewDto> fanqiePrepareImportNative({
+  required List<String> sourcesJson,
+}) => RustLib.instance.api.crateApiFanqiePrepareImportNative(
+  sourcesJson: sourcesJson,
+);
+
+Future<String> fanqieResolveChapterNative({
+  required String recordJson,
+  required String chaptersJson,
+}) => RustLib.instance.api.crateApiFanqieResolveChapterNative(
+  recordJson: recordJson,
+  chaptersJson: chaptersJson,
+);
+
+Future<List<List<String>>> fanqieChunkBookIdsNative({
+  required List<String> bookIds,
+  required int chunkSize,
+}) => RustLib.instance.api.crateApiFanqieChunkBookIdsNative(
+  bookIds: bookIds,
+  chunkSize: chunkSize,
+);
+
+Future<void> fanqieValidateGroupWriteNative({required String envelopeJson}) =>
+    RustLib.instance.api.crateApiFanqieValidateGroupWriteNative(
+      envelopeJson: envelopeJson,
+    );
 
 /// Idempotent initialization. A second call while running returns `"running"`.
 Future<String> init({

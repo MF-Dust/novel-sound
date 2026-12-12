@@ -294,4 +294,48 @@ class RustReaderBridge {
       paragraphBoundaryFingerprint: dto.paragraphBoundaryFingerprint,
     );
   }
+
+  /// Scans dialogue ranges for a display [ChapterContent] (e.g. post-AI) off
+  /// the Dart UI thread. Returns null when Rust FFI isn't loaded.
+  static Future<Map<int, List<(int, int)>>?> scanDialogueRanges(
+    ChapterContent content, {
+    required String chapterTitle,
+  }) async {
+    if (!isReady) return null;
+    final blocks = <ParsedChapterBlock>[
+      for (final block in content.blocks)
+        if (block is ChapterImage)
+          ParsedChapterBlock(
+            isImage: true,
+            text: '',
+            isImageCaption: false,
+            blkSpans: const [],
+            url: block.url,
+            alt: block.alt,
+            width: block.width,
+            height: block.height,
+          )
+        else if (block is ChapterParagraph)
+          ParsedChapterBlock(
+            isImage: false,
+            text: block.text,
+            paraIndex: block.paraIndex,
+            startMs: block.startMs,
+            isImageCaption: block.isImageCaption,
+            blkSpans: const [],
+            url: '',
+            alt: '',
+          ),
+    ];
+    final rows = await aiScanDialogueRangesNative(
+      blocks: blocks,
+      chapterTitle: chapterTitle,
+    );
+    return {
+      for (final entry in rows)
+        entry.blockIndex: [
+          for (final range in entry.ranges) (range.start, range.end),
+        ],
+    };
+  }
 }

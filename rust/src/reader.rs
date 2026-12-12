@@ -328,3 +328,31 @@ impl From<fqapi_book_io::ImportedBookDto> for ImportedBookDto {
         }
     }
 }
+
+impl From<ParsedBlkSpan> for fqapi_reader::ParsedBlkSpan {
+    fn from(v: ParsedBlkSpan) -> Self {
+        Self {
+            element_index: v.element_index,
+            start: v.start,
+            length: v.length,
+            start_offset_in_para: v.start_offset_in_para,
+        }
+    }
+}
+
+impl From<ParsedChapterBlock> for fqapi_reader::ParsedChapterBlock {
+    fn from(v: ParsedChapterBlock) -> Self {
+        Self {
+            is_image: v.is_image,
+            text: v.text,
+            para_index: v.para_index,
+            start_ms: v.start_ms,
+            is_image_caption: v.is_image_caption,
+            blk_spans: v.blk_spans.into_iter().map(Into::into).collect(),
+            url: v.url,
+            alt: v.alt,
+            width: v.width,
+            height: v.height,
+        }
+    }
+}

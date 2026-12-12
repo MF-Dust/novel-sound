@@ -547,6 +547,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "fqapi-ai"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "fqapi-reader",
+ "futures",
+ "hex",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
+ "webpki-roots",
+]
+
+[[package]]
 name = "fqapi-audio"
 version = "0.1.0"
 dependencies = [
@@ -638,6 +657,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "fqapi-sync"
+version = "0.1.0"
+dependencies = [
+ "fqapi-endpoints",
+ "hex",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "fqapi-upstream"
 version = "0.1.0"
 dependencies = [
@@ -670,12 +704,14 @@ dependencies = [
  "bytes",
  "cc",
  "flutter_rust_bridge",
+ "fqapi-ai",
  "fqapi-audio",
  "fqapi-book-io",
  "fqapi-crypto",
  "fqapi-endpoints",
  "fqapi-reader",
  "fqapi-storage",
+ "fqapi-sync",
  "fqapi-upstream",
  "hex",
  "http",

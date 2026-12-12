@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'ai_sync_dto.dart';
 import 'api.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -24,6 +25,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  RustStreamSink<AiStreamChunkDto>
+  dco_decode_StreamSink_ai_stream_chunk_dto_Sse(dynamic raw);
+
+  @protected
   RustStreamSink<AudioTransferProgressDto>
   dco_decode_StreamSink_audio_transfer_progress_dto_Sse(dynamic raw);
 
@@ -31,7 +36,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AiCompletionRequestDto dco_decode_ai_completion_request_dto(dynamic raw);
+
+  @protected
+  AiPreparedChapterDto dco_decode_ai_prepared_chapter_dto(dynamic raw);
+
+  @protected
   AiSnapshotDto dco_decode_ai_snapshot_dto(dynamic raw);
+
+  @protected
+  AiStreamChunkDto dco_decode_ai_stream_chunk_dto(dynamic raw);
+
+  @protected
+  AiValidationResultDto dco_decode_ai_validation_result_dto(dynamic raw);
 
   @protected
   AudioTransferParamsDto dco_decode_audio_transfer_params_dto(dynamic raw);
@@ -53,6 +70,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AiCompletionRequestDto dco_decode_box_autoadd_ai_completion_request_dto(
+    dynamic raw,
+  );
 
   @protected
   AiSnapshotDto dco_decode_box_autoadd_ai_snapshot_dto(dynamic raw);
@@ -101,6 +123,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FanqieImportPreviewDto dco_decode_fanqie_import_preview_dto(dynamic raw);
+
+  @protected
+  FanqieRedactResultDto dco_decode_fanqie_redact_result_dto(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -136,10 +164,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ImportedChapterDto> dco_decode_list_imported_chapter_dto(dynamic raw);
 
   @protected
+  List<List<String>> dco_decode_list_list_String(dynamic raw);
+
+  @protected
   List<ParsedBlkSpan> dco_decode_list_parsed_blk_span(dynamic raw);
 
   @protected
   List<ParsedChapterBlock> dco_decode_list_parsed_chapter_block(dynamic raw);
+
+  @protected
+  List<int> dco_decode_list_prim_u_32_loose(dynamic raw);
 
   @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
@@ -268,6 +302,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  RustStreamSink<AiStreamChunkDto>
+  sse_decode_StreamSink_ai_stream_chunk_dto_Sse(SseDeserializer deserializer);
+
+  @protected
   RustStreamSink<AudioTransferProgressDto>
   sse_decode_StreamSink_audio_transfer_progress_dto_Sse(
     SseDeserializer deserializer,
@@ -277,7 +315,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AiCompletionRequestDto sse_decode_ai_completion_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AiPreparedChapterDto sse_decode_ai_prepared_chapter_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AiSnapshotDto sse_decode_ai_snapshot_dto(SseDeserializer deserializer);
+
+  @protected
+  AiStreamChunkDto sse_decode_ai_stream_chunk_dto(SseDeserializer deserializer);
+
+  @protected
+  AiValidationResultDto sse_decode_ai_validation_result_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AudioTransferParamsDto sse_decode_audio_transfer_params_dto(
@@ -311,6 +367,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AiCompletionRequestDto sse_decode_box_autoadd_ai_completion_request_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   AiSnapshotDto sse_decode_box_autoadd_ai_snapshot_dto(
@@ -369,6 +430,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FanqieImportPreviewDto sse_decode_fanqie_import_preview_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FanqieRedactResultDto sse_decode_fanqie_redact_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
@@ -416,6 +487,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<List<String>> sse_decode_list_list_String(SseDeserializer deserializer);
+
+  @protected
   List<ParsedBlkSpan> sse_decode_list_parsed_blk_span(
     SseDeserializer deserializer,
   );
@@ -424,6 +498,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ParsedChapterBlock> sse_decode_list_parsed_chapter_block(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<int> sse_decode_list_prim_u_32_loose(SseDeserializer deserializer);
 
   @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
@@ -587,6 +664,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_ai_stream_chunk_dto_Sse(
+    RustStreamSink<AiStreamChunkDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_audio_transfer_progress_dto_Sse(
     RustStreamSink<AudioTransferProgressDto> self,
     SseSerializer serializer,
@@ -596,7 +679,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ai_completion_request_dto(
+    AiCompletionRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ai_prepared_chapter_dto(
+    AiPreparedChapterDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ai_snapshot_dto(AiSnapshotDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ai_stream_chunk_dto(
+    AiStreamChunkDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ai_validation_result_dto(
+    AiValidationResultDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_audio_transfer_params_dto(
@@ -636,6 +743,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_ai_completion_request_dto(
+    AiCompletionRequestDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_ai_snapshot_dto(
@@ -710,6 +823,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fanqie_import_preview_dto(
+    FanqieImportPreviewDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fanqie_redact_result_dto(
+    FanqieRedactResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -767,6 +892,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_list_String(
+    List<List<String>> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_parsed_blk_span(
     List<ParsedBlkSpan> self,
     SseSerializer serializer,
@@ -775,6 +906,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_parsed_chapter_block(
     List<ParsedChapterBlock> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_32_loose(
+    List<int> self,
     SseSerializer serializer,
   );
 

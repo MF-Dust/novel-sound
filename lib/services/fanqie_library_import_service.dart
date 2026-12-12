@@ -8,6 +8,8 @@ import '../models/fanqie_library_capture.dart';
 import '../models/fanqie_library_import.dart';
 import '../models/media_item.dart';
 import '../models/shelf_identity.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'api_client.dart';
 import 'backend_transport.dart';
 import 'library_store.dart';
@@ -69,16 +71,19 @@ class FanqieLibraryImportService {
     // 仅测试注入；生产缺省走 ApiClient.directoryChapters。
     Future<List<List<Chapter>>> Function(String bookId)? directoryLoader,
   }) async {
-    final parser = FanqieLibraryImport();
     void checkCancelled() {
       if (request.isCancelled) throw BackendRequestAborted('请求已取消');
     }
 
-    if (capture.parts.isEmpty) {
-      for (final source in capture.sources) {
-        parser.addSource(source);
+    Future<void> visitSources(
+      void Function(Map<String, dynamic> source) onSource,
+    ) async {
+      if (capture.parts.isEmpty) {
+        for (final source in capture.sources) {
+          onSource(source);
+        }
+        return;
       }
-    } else {
       var totalBytes = 0;
       for (final name in capture.parts.toSet()) {
         checkCancelled();
@@ -102,11 +107,45 @@ class FanqieLibraryImportService {
           if (source is! Map<String, dynamic>) {
             throw const FormatException('原始响应格式不兼容，未导入');
           }
-          parser.addSource(source);
+          onSource(source);
         }
       }
     }
-    final records = parser.records;
+
+    late final List<Map<String, dynamic>> records;
+    late final int skipped;
+    late final Set<String> shelfIds;
+    late final Set<String> shelfGroupNames;
+    late final Map<String, String> shelfBookGroups;
+    late final bool hasShelfSource;
+    late final bool shelfSourceFailed;
+
+    if (RustLib.instance.initialized) {
+      final sourcesJson = <String>[];
+      await visitSources((source) => sourcesJson.add(jsonEncode(source)));
+      final nativePreview = await rust.fanqiePrepareImportNative(
+        sourcesJson: sourcesJson,
+      );
+      records = (jsonDecode(nativePreview.recordsJson) as List)
+          .cast<Map<String, dynamic>>();
+      skipped = nativePreview.skipped;
+      shelfIds = nativePreview.shelfIds.toSet();
+      shelfGroupNames = nativePreview.shelfGroupNames.toSet();
+      shelfBookGroups = (jsonDecode(nativePreview.shelfBookGroupsJson) as Map)
+          .map((key, value) => MapEntry('$key', '$value'));
+      hasShelfSource = nativePreview.hasShelfSource;
+      shelfSourceFailed = nativePreview.shelfSourceFailed;
+    } else {
+      final parser = FanqieLibraryImport();
+      await visitSources(parser.addSource);
+      records = parser.records;
+      skipped = parser.skipped;
+      shelfIds = parser.shelfIds;
+      shelfGroupNames = parser.shelfGroupNames;
+      shelfBookGroups = parser.shelfBookGroups;
+      hasShelfSource = parser.hasShelfSource;
+      shelfSourceFailed = parser.shelfSourceFailed;
+    }
     if (records.length > 10000) throw const FormatException('作品超过 10000 本，未导入');
     var matched = 0;
     var unresolved = 0;
@@ -158,12 +197,12 @@ class FanqieLibraryImportService {
       records,
       matched,
       unresolved,
-      parser.skipped,
-      shelfIds: parser.shelfIds,
-      shelfGroupNames: parser.shelfGroupNames,
-      shelfBookGroups: parser.shelfBookGroups,
-      hasShelfSource: parser.hasShelfSource,
-      shelfSourceFailed: parser.shelfSourceFailed,
+      skipped,
+      shelfIds: shelfIds,
+      shelfGroupNames: shelfGroupNames,
+      shelfBookGroups: shelfBookGroups,
+      hasShelfSource: hasShelfSource,
+      shelfSourceFailed: shelfSourceFailed,
     );
   }
 

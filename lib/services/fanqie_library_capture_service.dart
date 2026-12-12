@@ -1,11 +1,13 @@
-import 'platform_channel.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
 import '../models/fanqie_library_capture.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'api_client.dart';
 import 'backend_transport.dart';
+import 'platform_channel.dart';
 
 class FanqieLibraryCaptureService {
   static const _account = AppMethodChannel('fqapp/fanqie_account');
@@ -347,8 +349,9 @@ class _Collection {
         ...source,
         'status': success ? 'received' : 'failed',
         'upstreamStatus': result['upstream_status'],
-        if (result['error'] is String) 'adapterError': _clean(result['error']),
-        'payload': _clean(payload),
+        if (result['error'] is String)
+          'adapterError': await _cleanAsync(result['error']),
+        'payload': await _cleanAsync(payload),
         if (!success) 'note': '接口未成功；保留响应供后续分析，未当成空书架',
       });
       if (!success) return null;
@@ -425,7 +428,7 @@ class _Collection {
         'resource': 'book_detail',
         'bookId': id,
         'status': 'received',
-        'payload': _clean(payload),
+        'payload': await _cleanAsync(payload),
       });
     } on BackendRequestAborted {
       rethrow;
@@ -480,6 +483,25 @@ class _Collection {
     r'cookie|token|^session(?:id)?(?:_ss)?$|^sid_tt$|^sid_guard$|authorization|password|secret|device.?id|install.?id|^iid$|^headers$',
     caseSensitive: false,
   );
+
+  Future<dynamic> _cleanAsync(dynamic node) async {
+    if (!RustLib.instance.initialized || node == null) {
+      return _clean(node);
+    }
+    try {
+      final res = await rust.fanqieRedactJsonNative(
+        rawJson: jsonEncode(node),
+        cookie: cookie,
+      );
+      redactedFields += res.redactedFields;
+      return jsonDecode(res.redactedJson);
+    } on FormatException {
+      rethrow;
+    } on JsonUnsupportedObjectError {
+      return _clean(node);
+    }
+  }
+
   dynamic _clean(dynamic node, [int depth = 0]) {
     if (depth > 48) throw const FormatException('响应嵌套过深');
     if (node is Map) {

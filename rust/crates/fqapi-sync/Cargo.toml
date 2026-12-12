@@ -1,0 +1,21 @@
+[package]
+name = "fqapi-sync"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Fanqie account capture redaction, import parsing, and chunked bookshelf sync for fqapp"
+
+[lib]
+name = "fqapi_sync"
+path = "src/lib.rs"
+
+[dependencies]
+fqapi-endpoints = { path = "../fqapi-endpoints" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+url = "2"

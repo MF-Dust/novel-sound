@@ -30,6 +30,10 @@ use fqapi_upstream::config::Config;
 use fqapi_upstream::device::DevicePool;
 use fqapi_upstream::upstream::UpstreamClient;
 
+pub use crate::ai_sync_dto::{
+    AiCompletionRequestDto, AiPreparedChapterDto, AiStreamChunkDto, AiValidationResultDto,
+    FanqieImportPreviewDto, FanqieRedactResultDto,
+};
 pub use crate::reader::{
     AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ImportedBookDto,
     ImportedChapterDto, ParsedBlkSpan, ParsedChapter, ParsedChapterBlock, PreparedChapterResult,
@@ -664,6 +668,54 @@ pub async fn chapter_cache_clear_native(include_pinned: bool) -> Result<u32, Str
         .map_err(|e| format!("chapter_cache_clear task failed: {e}"))?
 }
 
+static AI_CLIENT: LazyLock<Result<fqapi_ai::AiChatCompletionsClient, String>> =
+    LazyLock::new(|| {
+        fqapi_ai::AiChatCompletionsClient::new()
+            .map_err(|e| serde_json::to_string(&e).unwrap_or_else(|_| e.to_string()))
+    });
+
+struct InflightWatch {
+    generation: u64,
+    _guard: InflightRegistration,
+    cancel_rx: tokio::sync::watch::Receiver<bool>,
+    watcher: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for InflightWatch {
+    fn drop(&mut self) {
+        self.watcher.abort();
+    }
+}
+
+fn start_inflight_watch(request_id: &str) -> Option<InflightWatch> {
+    if !request_id.is_empty() && take_pre_cancelled(request_id) {
+        return None;
+    }
+    let generation = GENERATION.load(Ordering::SeqCst);
+    let token = CancelToken::new();
+    if !request_id.is_empty() {
+        if let Ok(mut m) = INFLIGHT.lock() {
+            m.insert(request_id.to_string(), (generation, token.clone()));
+        }
+        if take_pre_cancelled(request_id) {
+            token.cancel();
+        }
+    }
+    let guard = InflightRegistration::new(request_id, generation);
+    let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(token.is_cancelled());
+    let watcher_token = token.clone();
+    let watcher = tokio::spawn(async move {
+        watcher_token.cancelled().await;
+        let _ = cancel_tx.send(true);
+    });
+    Some(InflightWatch {
+        generation,
+        _guard: guard,
+        cancel_rx,
+        watcher,
+    })
+}
+
 /// Streams a resumable audio download in Rust, bridging `cancel(request_id)` and
 /// sending throttled progress snapshots over FRB `StreamSink`.
 pub async fn audio_transfer_download_native(
@@ -671,9 +723,10 @@ pub async fn audio_transfer_download_native(
     params: AudioTransferParamsDto,
     progress_sink: crate::frb_generated::StreamSink<AudioTransferProgressDto>,
 ) -> Result<(), String> {
-    if !request_id.is_empty() && take_pre_cancelled(&request_id) {
-        return Err("cancelled".to_string());
-    }
+    let watch = match start_inflight_watch(&request_id) {
+        Some(w) => w,
+        None => return Err("cancelled".to_string()),
+    };
 
     let key = fqapi_audio::DownloadKey::audio(&params.item_id, &params.tone_id)
         .map_err(|e| e.to_string())?;
@@ -693,26 +746,8 @@ pub async fn audio_transfer_download_native(
         )
         .with_promote(params.promote);
 
-    let generation = GENERATION.load(Ordering::SeqCst);
-    let token = CancelToken::new();
-    if !request_id.is_empty() {
-        if let Ok(mut m) = INFLIGHT.lock() {
-            m.insert(request_id.clone(), (generation, token.clone()));
-        }
-        if take_pre_cancelled(&request_id) {
-            token.cancel();
-        }
-    }
-    let _inflight = InflightRegistration::new(&request_id, generation);
-
-    let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(token.is_cancelled());
-    let watcher_token = token.clone();
-    let watcher = tokio::spawn(async move {
-        watcher_token.cancelled().await;
-        let _ = cancel_tx.send(true);
-    });
-
     let done_sink = progress_sink.clone();
+    let cancel_rx = watch.cancel_rx.clone();
     let result = fqapi_audio::transfer_audio_file(transfer_params, cancel_rx, move |event| {
         let _ = progress_sink.add(AudioTransferProgressDto {
             received: event.received,
@@ -722,7 +757,8 @@ pub async fn audio_transfer_download_native(
     })
     .await;
 
-    watcher.abort();
+    let generation = watch.generation;
+    drop(watch);
     if !request_id.is_empty() {
         release_inflight(&request_id, generation);
     }
@@ -748,6 +784,374 @@ pub async fn audio_transfer_download_native(
         Err(fqapi_audio::TransferError::Timeout) => Err("下载超时".to_string()),
         Err(err) => Err(err.to_string()),
     }
+}
+
+pub async fn ai_backup_encode_native(json_str: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_ai::encode_ai_backup_json(&json_str).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("ai_backup_encode task failed: {e}"))?
+}
+
+pub async fn ai_backup_decode_native(
+    encoded: String,
+    max_bytes: Option<u64>,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || match max_bytes {
+        Some(limit) => {
+            let bytes = fqapi_ai::base64_gunzip_bounded(&encoded, limit as usize)
+                .map_err(|e| e.to_string())?;
+            String::from_utf8(bytes).map_err(|e| format!("AI 备份 UTF-8 解码失败：{e}"))
+        }
+        None => fqapi_ai::decode_ai_backup_json(&encoded).map_err(|e| e.to_string()),
+    })
+    .await
+    .map_err(|e| format!("ai_backup_decode task failed: {e}"))?
+}
+
+pub async fn ai_validate_content_native(
+    content: String,
+    paragraph_block_indices: Vec<u32>,
+    paragraph_starts: Vec<u32>,
+    request_text: String,
+    canonical_hash: String,
+    source_utf16_length: u32,
+    paragraph_boundary_fingerprint: String,
+) -> Result<AiValidationResultDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let snapshot = fqapi_reader::AiSnapshotDto {
+            paragraph_block_indices,
+            paragraph_starts,
+            request_text,
+            canonical_hash,
+            source_utf16_length,
+            paragraph_boundary_fingerprint,
+        };
+        let res = fqapi_ai::AiValidator::default().validate_content(&content, &snapshot);
+        let edits_json =
+            serde_json::to_string(&res.edits).map_err(|e| format!("序列化 edits 失败：{e}"))?;
+        let errors_json =
+            serde_json::to_string(&res.errors).map_err(|e| format!("序列化 errors 失败：{e}"))?;
+        Ok(AiValidationResultDto {
+            ok: res.valid,
+            edits_json,
+            errors_json,
+        })
+    })
+    .await
+    .map_err(|e| format!("ai_validate_content task failed: {e}"))?
+}
+
+pub async fn ai_scan_dialogue_ranges_native(
+    blocks: Vec<ParsedChapterBlock>,
+    chapter_title: String,
+) -> Result<Vec<BlockDialogueRangesDto>, String> {
+    tokio::task::spawn_blocking(move || {
+        let raw_blocks: Vec<fqapi_reader::ParsedChapterBlock> =
+            blocks.into_iter().map(Into::into).collect();
+        fqapi_ai::scan_blocks_dialogue_ranges(&raw_blocks, &chapter_title)
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("ai_scan_dialogue_ranges task failed: {e}"))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn ai_prepare_chapter_with_ai_native(
+    cache_text: String,
+    chapter_title: String,
+    config_json: String,
+    formal_json: Option<String>,
+    protections_json: String,
+    replacement_enabled: bool,
+    replacement_rules: Vec<ReplacementRuleInput>,
+    compute_ai_snapshot: bool,
+    compute_dialogue_ranges: bool,
+    custom_snapshot_revision: u64,
+) -> Result<AiPreparedChapterDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let config: fqapi_ai::AiCompositionConfig =
+            serde_json::from_str(&config_json).map_err(|e| format!("AI 排版配置解析失败：{e}"))?;
+        let formal: Option<fqapi_ai::AiFormalOverlay> = match formal_json {
+            Some(raw) if !raw.is_empty() => {
+                Some(serde_json::from_str(&raw).map_err(|e| format!("AI 正式结果解析失败：{e}"))?)
+            }
+            _ => None,
+        };
+        let protections: Vec<fqapi_ai::AiFeedbackProtection> =
+            serde_json::from_str(&protections_json)
+                .map_err(|e| format!("AI 反馈保护解析失败：{e}"))?;
+        let rules: Vec<fqapi_reader::ReplacementRuleInput> =
+            replacement_rules.into_iter().map(Into::into).collect();
+
+        let out = fqapi_ai::prepare_chapter_with_ai(
+            &cache_text,
+            &chapter_title,
+            &config,
+            formal.as_ref(),
+            &protections,
+            replacement_enabled,
+            &rules,
+            compute_ai_snapshot,
+            compute_dialogue_ranges,
+            custom_snapshot_revision,
+        )?;
+        let display_spans_json = serde_json::to_string(&out.display_spans)
+            .map_err(|e| format!("序列化 display_spans 失败：{e}"))?;
+        let blocked_values: Vec<serde_json::Value> = out
+            .blocked_edits
+            .iter()
+            .map(|b| {
+                serde_json::json!({
+                    "span": b.span,
+                    "protectionIds": b.protection_ids,
+                    "keepOriginal": b.keep_original,
+                })
+            })
+            .collect();
+        let blocked_edits_json = serde_json::to_string(&blocked_values)
+            .map_err(|e| format!("序列化 blocked_edits 失败：{e}"))?;
+
+        let prepared = PreparedChapterResult {
+            chapter: out.chapter.into(),
+            replacements: out.replacements.into_iter().map(Into::into).collect(),
+            replacement_fallback_to_dart: out.replacement_fallback_to_dart,
+            replacement_error: out.replacement_error,
+            ai_snapshot: out.ai_snapshot.map(Into::into),
+            ai_snapshot_error: out.ai_snapshot_error,
+            dialogue_ranges: out.dialogue_ranges.into_iter().map(Into::into).collect(),
+        };
+
+        Ok(AiPreparedChapterDto {
+            prepared,
+            display_revision: out.display_revision,
+            has_ai_layer: out.has_ai_layer,
+            raw_count: out.raw_count as u32,
+            skipped_by_protection: out.skipped_by_protection as u32,
+            approved_count: out.approved_count as u32,
+            display_spans_json,
+            blocked_edits_json,
+            error: out.error,
+        })
+    })
+    .await
+    .map_err(|e| format!("ai_prepare_chapter_with_ai task failed: {e}"))?
+}
+
+pub async fn ai_chat_complete_native(
+    request_id: String,
+    req: AiCompletionRequestDto,
+    progress_sink: crate::frb_generated::StreamSink<AiStreamChunkDto>,
+) -> Result<(), String> {
+    let client = AI_CLIENT.as_ref().map_err(Clone::clone)?;
+    let messages: Vec<fqapi_ai::AiChatMessage> =
+        serde_json::from_str(&req.messages_json).map_err(|e| {
+            serde_json::to_string(&fqapi_ai::AiNetworkError::new(
+                "INVALID_MESSAGES",
+                format!("解析消息列表失败：{e}"),
+            ))
+            .unwrap_or_else(|_| e.to_string())
+        })?;
+    let extra_headers_map: HashMap<String, String> = if req.extra_headers_json.trim().is_empty() {
+        HashMap::new()
+    } else {
+        serde_json::from_str(&req.extra_headers_json).map_err(|e| {
+            serde_json::to_string(&fqapi_ai::AiNetworkError::new(
+                "INVALID_HEADER",
+                format!("解析请求头失败：{e}"),
+            ))
+            .unwrap_or_else(|_| e.to_string())
+        })?
+    };
+
+    let output_mode = match req.output_mode.as_str() {
+        "jsonSchema" | "json_schema" => fqapi_ai::AiOutputMode::JsonSchema,
+        _ => fqapi_ai::AiOutputMode::JsonObject,
+    };
+    let profile = fqapi_ai::AiProviderProfile {
+        id: req.provider_id,
+        base_url: req.base_url,
+        output_mode,
+        temperature: req.temperature,
+        reasoning_effort: fqapi_ai::AiReasoningEffort::parse(Some(&req.reasoning_effort)),
+    };
+    let mut completion_req =
+        fqapi_ai::AiCompletionRequest::new(profile, req.api_key, req.model, messages);
+    completion_req.timeout = Duration::from_millis(req.timeout_ms.max(1000));
+    completion_req.stream_idle_timeout =
+        Duration::from_millis(req.stream_idle_timeout_ms.max(1000));
+    completion_req.stream = req.stream;
+    completion_req.attempt = req.attempt.max(1);
+    completion_req.json_response = req.json_response;
+    completion_req.allow_localhost = req.allow_localhost;
+    completion_req.extra_headers = extra_headers_map.into_iter().collect();
+
+    let watch = match start_inflight_watch(&request_id) {
+        Some(w) => w,
+        None => {
+            return Err(serde_json::to_string(&fqapi_ai::AiNetworkError::new(
+                "ABORTED",
+                "请求已取消",
+            ))
+            .unwrap_or_else(|_| "ABORTED".to_string()));
+        }
+    };
+
+    let done_sink = progress_sink.clone();
+    let cancel_rx = watch.cancel_rx.clone();
+    let result = client
+        .complete_with_callback(&completion_req, Some(cancel_rx), move |event| match event {
+            fqapi_ai::AiStreamEvent::Delta {
+                content_delta,
+                reasoning_delta,
+            } => {
+                let _ = progress_sink.add(AiStreamChunkDto {
+                    kind: "delta".to_string(),
+                    content_delta: Some(content_delta),
+                    reasoning_delta: Some(reasoning_delta),
+                    reasoning_chars: 0,
+                    content_chars: 0,
+                    estimated_tokens: 0,
+                    attempt: 0,
+                    exact: false,
+                    response_json: None,
+                });
+            }
+            fqapi_ai::AiStreamEvent::Progress(p) => {
+                let _ = progress_sink.add(AiStreamChunkDto {
+                    kind: "progress".to_string(),
+                    content_delta: None,
+                    reasoning_delta: None,
+                    reasoning_chars: p.reasoning_chars as u64,
+                    content_chars: p.content_chars as u64,
+                    estimated_tokens: p.estimated_tokens,
+                    attempt: p.attempt,
+                    exact: p.exact,
+                    response_json: None,
+                });
+            }
+        })
+        .await;
+
+    let generation = watch.generation;
+    drop(watch);
+    if !request_id.is_empty() {
+        release_inflight(&request_id, generation);
+    }
+
+    match result {
+        Ok(resp) => {
+            let response_json =
+                serde_json::to_string(&resp).map_err(|e| format!("序列化 AI 响应失败：{e}"))?;
+            let _ = done_sink.add(AiStreamChunkDto {
+                kind: "done".to_string(),
+                content_delta: None,
+                reasoning_delta: None,
+                reasoning_chars: 0,
+                content_chars: 0,
+                estimated_tokens: 0,
+                attempt: 0,
+                exact: true,
+                response_json: Some(response_json),
+            });
+            Ok(())
+        }
+        Err(err) => Err(serde_json::to_string(&err).unwrap_or_else(|_| err.to_string())),
+    }
+}
+
+pub async fn fanqie_redact_json_native(
+    raw_json: String,
+    cookie: String,
+) -> Result<FanqieRedactResultDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let val: serde_json::Value =
+            serde_json::from_str(&raw_json).map_err(|e| format!("解析采集 JSON 失败：{e}"))?;
+        let out = fqapi_sync::redact_json(&val, &cookie).map_err(|e| e.to_string())?;
+        let redacted_json =
+            serde_json::to_string(&out.value).map_err(|e| format!("序列化脱敏结果失败：{e}"))?;
+        Ok(FanqieRedactResultDto {
+            redacted_json,
+            redacted_fields: out.redacted_fields as u32,
+        })
+    })
+    .await
+    .map_err(|e| format!("fanqie_redact_json task failed: {e}"))?
+}
+
+pub async fn fanqie_prepare_import_native(
+    sources_json: Vec<String>,
+) -> Result<FanqieImportPreviewDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let mut parser = fqapi_sync::FanqieLibraryImport::new();
+        for raw in sources_json {
+            let val: serde_json::Value =
+                serde_json::from_str(&raw).map_err(|e| format!("解析采集分片失败：{e}"))?;
+            parser.add_source(&val);
+        }
+        let preview = parser.build_preview().map_err(|e| e.to_string())?;
+        let records_json = serde_json::to_string(&preview.records)
+            .map_err(|e| format!("序列化书架记录失败：{e}"))?;
+        let shelf_book_groups_json = serde_json::to_string(&preview.shelf_book_groups)
+            .map_err(|e| format!("序列化书架分组映射失败：{e}"))?;
+        Ok(FanqieImportPreviewDto {
+            records_json,
+            matched: preview.matched as u32,
+            unresolved: preview.unresolved as u32,
+            skipped: preview.skipped as u32,
+            received: preview.received as u32,
+            failed: preview.failed as u32,
+            shelf_ids: preview.shelf_ids.into_iter().collect(),
+            shelf_group_names: preview.shelf_group_names.into_iter().collect(),
+            shelf_book_groups_json,
+            has_shelf_source: preview.has_shelf_source,
+            shelf_source_failed: preview.shelf_source_failed,
+        })
+    })
+    .await
+    .map_err(|e| format!("fanqie_prepare_import task failed: {e}"))?
+}
+
+pub async fn fanqie_resolve_chapter_native(
+    record_json: String,
+    chapters_json: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let mut record: fqapi_sync::ImportedBookRecord =
+            serde_json::from_str(&record_json).map_err(|e| format!("解析书架条目失败：{e}"))?;
+        let chapters: Vec<fqapi_sync::ChapterRef> =
+            serde_json::from_str(&chapters_json).map_err(|e| format!("解析章节列表失败：{e}"))?;
+        let matched = fqapi_sync::resolve_fanqie_chapter(&mut record, &chapters);
+        serde_json::to_string(&serde_json::json!({
+            "matched": matched,
+            "record": record,
+        }))
+        .map_err(|e| format!("序列化章节匹配结果失败：{e}"))
+    })
+    .await
+    .map_err(|e| format!("fanqie_resolve_chapter task failed: {e}"))?
+}
+
+pub fn fanqie_chunk_book_ids_native(book_ids: Vec<String>, chunk_size: u32) -> Vec<Vec<String>> {
+    let size = if chunk_size == 0 {
+        fqapi_sync::SHELF_BATCH_SIZE
+    } else {
+        chunk_size as usize
+    };
+    fqapi_sync::chunk_book_ids(&book_ids, size)
+}
+
+pub async fn fanqie_validate_group_write_native(envelope_json: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        let envelope: serde_json::Value = serde_json::from_str(&envelope_json)
+            .map_err(|e| format!("解析分组写入响应失败：{e}"))?;
+        fqapi_sync::validate_shelf_group_write_response(&envelope).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("fanqie_validate_group_write task failed: {e}"))?
 }
 
 /// Resolves the runtime root (contains web/, filters/).

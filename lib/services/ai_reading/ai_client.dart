@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../src/rust/ai_sync_dto.dart';
+import '../../src/rust/api.dart' as rust;
+import '../../src/rust/frb_generated.dart';
 import 'ai_models.dart';
 import 'ai_prompt.dart';
 
@@ -48,9 +51,11 @@ class AiProviderResponse {
 
 class AiChatCompletionsClient {
   AiChatCompletionsClient({http.Client? client})
-    : _client = client ?? http.Client();
+    : _client = client ?? http.Client(),
+      _useNativeClient = client == null;
 
   final http.Client _client;
+  final bool _useNativeClient;
 
   static Map<String, dynamic> responseFormat(AiOutputMode mode) =>
       switch (mode) {
@@ -64,6 +69,133 @@ class AiChatCompletionsClient {
           },
         },
       };
+
+  Future<AiProviderResponse> _completeNative({
+    required AiProviderProfile profile,
+    required String apiKey,
+    required String model,
+    required List<Map<String, String>> messages,
+    required AiOutputMode outputMode,
+    required Duration timeout,
+    required bool stream,
+    required int attempt,
+    required bool jsonResponse,
+    void Function(AiStreamProgress progress)? onProgress,
+    Future<void>? abortTrigger,
+  }) async {
+    final requestId =
+        'ai-${DateTime.now().microsecondsSinceEpoch}-$attempt-${identityHashCode(messages)}';
+    var finished = false;
+    if (abortTrigger != null) {
+      unawaited(
+        abortTrigger.then((_) {
+          if (!finished) {
+            unawaited(
+              rust.cancel(requestId: requestId).catchError((_) => false),
+            );
+          }
+        }),
+      );
+    }
+    String? responseJson;
+    try {
+      final streamEvents = rust.aiChatCompleteNative(
+        requestId: requestId,
+        req: AiCompletionRequestDto(
+          providerId: profile.id,
+          baseUrl: profile.baseUrl,
+          outputMode: outputMode.name,
+          temperature: profile.temperature,
+          reasoningEffort: profile.reasoningEffort.name,
+          apiKey: apiKey,
+          model: model,
+          messagesJson: jsonEncode(messages),
+          timeoutMs: BigInt.from(timeout.inMilliseconds),
+          streamIdleTimeoutMs: BigInt.from(
+            const Duration(seconds: 60).inMilliseconds,
+          ),
+          stream: stream,
+          attempt: attempt,
+          jsonResponse: jsonResponse,
+          allowLocalhost: false,
+          extraHeadersJson: '',
+        ),
+      );
+      await for (final event in streamEvents) {
+        if (event.kind == 'progress') {
+          onProgress?.call(
+            AiStreamProgress(
+              reasoningChars: event.reasoningChars.toInt(),
+              contentChars: event.contentChars.toInt(),
+              estimatedTokens: event.estimatedTokens.toInt(),
+              attempt: event.attempt,
+              exact: event.exact,
+            ),
+          );
+        } else if (event.kind == 'done') {
+          responseJson = event.responseJson;
+        }
+      }
+    } catch (error) {
+      throw _decodeNativeAiError(error);
+    } finally {
+      finished = true;
+    }
+    if (responseJson == null) {
+      throw const AiNetworkException('EMPTY_RESPONSE', 'AI 返回空响应');
+    }
+    final decoded = jsonDecode(responseJson) as Map<String, dynamic>;
+    final usage = _parseUsageMap(decoded['usage']);
+    return AiProviderResponse(
+      content: decoded['content'] as String? ?? '',
+      usage: usage,
+      finishReason: decoded['finishReason'] as String?,
+      latency: Duration(
+        milliseconds: (decoded['latencyMs'] as num?)?.toInt() ?? 0,
+      ),
+      rawResponseBytes: (decoded['rawResponseBytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static AiUsage _parseUsageMap(Object? raw) {
+    if (raw is! Map) return const AiUsage();
+    return AiUsage(
+      promptTokens: (raw['promptTokens'] as num?)?.toInt(),
+      completionTokens: (raw['completionTokens'] as num?)?.toInt(),
+      totalTokens: (raw['totalTokens'] as num?)?.toInt(),
+      cachedTokens: (raw['cachedTokens'] as num?)?.toInt(),
+      reasoningTokens: (raw['reasoningTokens'] as num?)?.toInt(),
+      status: AiUsageStatus.parse(raw['status']),
+    );
+  }
+
+  static AiNetworkException _decodeNativeAiError(Object error) {
+    var raw = '$error';
+    const prefix = 'AnyhowException(';
+    if (raw.startsWith(prefix) && raw.endsWith(')')) {
+      raw = raw.substring(prefix.length, raw.length - 1);
+    }
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map) {
+        var code = map['code'] as String? ?? 'NETWORK_ERROR';
+        if (code == 'ABORTED') code = 'REQUEST_ABORTED';
+        final retryAfterMs = (map['retryAfterMs'] as num?)?.toInt();
+        return AiNetworkException(
+          code,
+          map['message'] as String? ?? raw,
+          statusCode: (map['statusCode'] as num?)?.toInt(),
+          retryable: map['retryable'] == true,
+          retryAfter: retryAfterMs == null
+              ? null
+              : Duration(milliseconds: retryAfterMs),
+          usage: map['usage'] == null ? null : _parseUsageMap(map['usage']),
+          rawContent: map['rawContent'] as String?,
+        );
+      }
+    } catch (_) {}
+    return AiNetworkException('NETWORK_ERROR', raw, retryable: true);
+  }
 
   static Uri endpoint(String baseUrl) {
     var value = baseUrl.trim();
@@ -125,6 +257,21 @@ class AiChatCompletionsClient {
     bool jsonResponse = true,
     Future<void>? abortTrigger,
   }) async {
+    if (_useNativeClient && RustLib.instance.initialized) {
+      return _completeNative(
+        profile: profile,
+        apiKey: apiKey,
+        model: model,
+        messages: messages,
+        outputMode: outputMode,
+        timeout: timeout,
+        stream: stream,
+        attempt: attempt,
+        onProgress: onProgress,
+        jsonResponse: jsonResponse,
+        abortTrigger: abortTrigger,
+      );
+    }
     validateBaseUrl(profile.baseUrl);
     final trimmedApiKey = apiKey.trim();
     if (trimmedApiKey.isEmpty) {

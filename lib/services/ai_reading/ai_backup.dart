@@ -1,7 +1,8 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 
-import 'package:archive/archive.dart';
-
+import '../../src/rust/api.dart' as rust;
+import '../../src/rust/frb_generated.dart';
 import 'ai_models.dart';
 import 'ai_budget.dart';
 import 'ai_controller.dart';
@@ -282,27 +283,38 @@ class AiBackupService {
       bookId: bookId,
       includeTrialDetails: includeTrialDetails,
     );
-    final bytes = utf8.encode(jsonEncode(payload.toJson()));
-    final compressed = GZipEncoder().encode(bytes);
+    final jsonStr = jsonEncode(payload.toJson());
+    if (RustLib.instance.initialized) {
+      return rust.aiBackupEncodeNative(jsonStr: jsonStr);
+    }
+    final compressed = gzip.encode(utf8.encode(jsonStr));
     return base64Encode(compressed);
+  }
+
+  Future<AiBackupPayload> _decodePayload(String encoded) async {
+    final String rawJson;
+    if (RustLib.instance.initialized) {
+      rawJson = await rust.aiBackupDecodeNative(encoded: encoded);
+    } else {
+      final bytes = base64Decode(encoded);
+      final unpacked = gzip.decode(bytes);
+      rawJson = utf8.decode(unpacked);
+    }
+    return AiBackupPayload.fromJson(jsonDecode(rawJson));
   }
 
   /// Full preflight before any write. Missing mandatory sections are rejected;
   /// optional trial summary/usage may be empty but never silently dropped from
   /// a section that exists.
   Future<AiBackupRestoreResult> decodeAndRestore(String encoded) async {
-    final bytes = base64Decode(encoded);
-    final unpacked = GZipDecoder().decodeBytes(bytes);
-    final payload = AiBackupPayload.fromJson(jsonDecode(utf8.decode(unpacked)));
+    final payload = await _decodePayload(encoded);
     return restore(payload);
   }
 
   /// Decode and validate the AI section without writing anything. The outer
   /// library restore calls this before it touches shelf/history boxes.
   Future<AiBackupRestorePlan> prepareEncoded(String encoded) async {
-    final bytes = base64Decode(encoded);
-    final unpacked = GZipDecoder().decodeBytes(bytes);
-    final payload = AiBackupPayload.fromJson(jsonDecode(utf8.decode(unpacked)));
+    final payload = await _decodePayload(encoded);
     return prepare(payload);
   }
 

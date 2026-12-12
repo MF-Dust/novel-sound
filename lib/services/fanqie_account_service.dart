@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'app_log.dart';
 import 'api_client.dart';
 import 'backend_service.dart';
@@ -429,7 +431,10 @@ class FanqieAccountService extends ChangeNotifier {
     var removed = 0;
     // 官方接口按批接受 book_id 数组，但一次失败会带走整批；分成小批让单个
     // 坏 id 只损失自己那一批。
-    for (final chunk in _chunks(add, 20)) {
+    final addChunks = RustLib.instance.initialized
+        ? await rust.fanqieChunkBookIdsNative(bookIds: add, chunkSize: 20)
+        : _chunks(add, 20);
+    for (final chunk in addChunks) {
       try {
         await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
@@ -442,7 +447,10 @@ class FanqieAccountService extends ChangeNotifier {
         AppLog.w('fanqie_account', '推送书架新增失败', error: error, stack: stack);
       }
     }
-    for (final chunk in _chunks(remove, 20)) {
+    final removeChunks = RustLib.instance.initialized
+        ? await rust.fanqieChunkBookIdsNative(bookIds: remove, chunkSize: 20)
+        : _chunks(remove, 20);
+    for (final chunk in removeChunks) {
       try {
         await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
@@ -472,6 +480,21 @@ class FanqieAccountService extends ChangeNotifier {
       modifyTime: DateTime.now().millisecondsSinceEpoch,
     );
     _rememberDevice(payload);
+    if (RustLib.instance.initialized) {
+      try {
+        await rust.fanqieValidateGroupWriteNative(
+          envelopeJson: jsonEncode(payload),
+        );
+        return;
+      } catch (error) {
+        var msg = '$error';
+        const prefix = 'AnyhowException(';
+        if (msg.startsWith(prefix) && msg.endsWith(')')) {
+          msg = msg.substring(prefix.length, msg.length - 1);
+        }
+        throw FormatException(msg);
+      }
+    }
     final status = payload['upstream_status'];
     if (status is! int ||
         status < 200 ||
@@ -622,7 +645,10 @@ class FanqieAccountService extends ChangeNotifier {
     _cookie = cookie;
     var ok = 0;
     final now = DateTime.now().millisecondsSinceEpoch;
-    for (final chunk in _chunks(bookIds, 20)) {
+    final chunks = RustLib.instance.initialized
+        ? await rust.fanqieChunkBookIdsNative(bookIds: bookIds, chunkSize: 20)
+        : _chunks(bookIds, 20);
+    for (final chunk in chunks) {
       try {
         await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
