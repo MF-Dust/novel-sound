@@ -39,6 +39,7 @@ on:
       - 'scripts/verify_android_apk.py'
       - '.github/workflows/android-apk.yml'
       - '.github/workflows/windows.yml'
+      - '.github/workflows/release.yml'
       - '.cargo/config.toml'
   push:
     branches: [master, listen-follow, listen-follow-ex]

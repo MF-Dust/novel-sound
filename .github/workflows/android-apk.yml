@@ -45,6 +45,7 @@ on:
       - 'scripts/verify_android_apk.py'
       - '.github/workflows/android-apk.yml'
       - '.github/workflows/windows.yml'
+      - '.github/workflows/release.yml'
       - '.cargo/config.toml'
   pull_request:
     # Fork PRs receive no signing secrets, so the signing step degrades to an
