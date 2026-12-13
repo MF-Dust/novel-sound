@@ -149,6 +149,10 @@ class _ReaderAppearanceSheetState
   Key? _activeAdjustment;
   bool _closing = false;
   bool _brightnessPending = false;
+  // One-screen 「主题与设置」 state: the full category grid opened from it, and
+  // whether the open category was reached through 「自定义主题」.
+  bool _allGrid = false;
+  bool _viaCustomize = false;
 
   @override
   void initState() {
@@ -174,7 +178,11 @@ class _ReaderAppearanceSheetState
 
   /// 分类内容总能退回分类网格：坞上只有「外观」「操作」两个入口，面板会
   /// 直达某个分类，网格里的其余分类（听书、书签等）也得走得到。
-  bool get _nested => _category != null;
+  bool get _nested => _category != null || _allGrid;
+  bool get _isRoot =>
+      widget.initialSection == ReaderSettingsSection.appearance &&
+      _category == null &&
+      !_allGrid;
   bool get _alive => mounted && !_closing;
 
   @override
@@ -224,7 +232,23 @@ class _ReaderAppearanceSheetState
     _flushAll();
     _expand.stop();
     _endPreview();
-    setState(() => _category = null);
+    setState(() {
+      if (_category == null) {
+        _allGrid = false;
+      } else if (_viaCustomize && _category != 'customize') {
+        _category = 'customize';
+      } else {
+        _category = null;
+        _viaCustomize = false;
+      }
+    });
+  }
+
+  void _openAllSettings() {
+    if (!_alive) return;
+    _flushAll();
+    _endPreview();
+    setState(() => _allGrid = true);
   }
 
   void _openCategory(String category, Rect? origin) {
@@ -236,6 +260,7 @@ class _ReaderAppearanceSheetState
     _flushAll();
     _endPreview();
     setState(() {
+      _viaCustomize = _category == 'customize';
       _categoryOrigin = origin;
       _category = category;
     });
@@ -366,7 +391,8 @@ class _ReaderAppearanceSheetState
       CupertinoIcons.arrow_left_right,
       value.pageMode == ReaderPageMode.scroll ? '滚动 · 跨章设置' : '翻页动画 · 自动翻页',
     ),
-    if (widget.initialSection != ReaderSettingsSection.appearance) ...[
+    if (widget.initialSection != ReaderSettingsSection.appearance ||
+        _allGrid) ...[
       const ReaderSettingsCategory(
         'listening',
         '听书',
@@ -390,9 +416,11 @@ class _ReaderAppearanceSheetState
   ];
 
   String get _title => _category == null
-      ? widget.initialSection == ReaderSettingsSection.appearance
-            ? '外观'
+      ? _isRoot
+            ? '主题与设置'
             : '阅读设置'
+      : _category == 'customize'
+      ? '自定义主题'
       : _categories.where((item) => item.id == _category).firstOrNull?.title ??
             '阅读设置';
 
@@ -425,6 +453,17 @@ class _ReaderAppearanceSheetState
   );
 
   List<Widget> _items(BuildContext context) => switch (_category) {
+    null when _isRoot => _rootItems(),
+    'customize' => [
+      for (final id in const ['font', 'paragraph', 'page', 'theme', 'turn'])
+        _adjustment(
+          ReaderSettingsNavRow(
+            key: ValueKey('reader-customize-$id'),
+            label: _categories.firstWhere((c) => c.id == id).title,
+            onTap: () => _openCategory(id, null),
+          ),
+        ),
+    ],
     null => [
       ReaderSettingsCategoryGrid(
         categories: _categories,
@@ -510,7 +549,9 @@ class _ReaderAppearanceSheetState
           child: Builder(
             builder: (context) {
               final body = SingleChildScrollView(
-                key: ValueKey('reader-settings-scroll-${_category ?? 'grid'}'),
+                key: ValueKey(
+                  'reader-settings-scroll-${_category ?? (_isRoot ? 'root' : 'grid')}',
+                ),
                 primary: false,
                 // Freeze scrolling as well as layout while a value owns the pointer.
                 physics: _activeAdjustment == null
@@ -559,7 +600,7 @@ class _ReaderAppearanceSheetState
                                   label:
                                       widget.initialSection ==
                                           ReaderSettingsSection.appearance
-                                      ? '返回外观分类'
+                                      ? '返回主题与设置'
                                       : '返回阅读设置分类',
                                   onPressed: _returnCategories,
                                 )
@@ -568,10 +609,12 @@ class _ReaderAppearanceSheetState
                               Expanded(
                                 child: Text(
                                   _title,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  style: _isRoot
+                                      ? AppleBooksTypography.navBarTitle
+                                      : const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                 ),
                               ),
                               GlassIconButton(
@@ -709,7 +752,7 @@ class _ReaderAppearanceSheetState
   Widget _brightnessSlider() {
     const key = ValueKey('reader-brightness');
     void change(double level) {
-      if (!_alive || _category != 'page') return;
+      if (!_alive || (_category != 'page' && !_isRoot)) return;
       setState(
         () => value = value.copyWith(
           brightness: level,
@@ -733,7 +776,7 @@ class _ReaderAppearanceSheetState
         preset: _displayPreset,
         onPreview: change,
         onCommitted: (level) {
-          if (!_alive || _category != 'page') return;
+          if (!_alive || (_category != 'page' && !_isRoot)) return;
           change(level);
           _brightnessPending = false;
           widget.onBrightnessEnd();

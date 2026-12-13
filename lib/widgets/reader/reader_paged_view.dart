@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import '../../services/reader_underline_store.dart';
+import '../apple_books/apple_books_design.dart';
 import 'reader_chapter_layout.dart';
 import 'reader_page_curl.dart';
 import 'reader_illustration.dart';
@@ -207,6 +208,16 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   /// retreated (Legado's isCancel): no distance threshold, no fling.
   late final AnimationController _curlAnimation;
   _CurlTurn? _curlTurn;
+
+  /// What the curl overlay paints. Linear for finger-driven turns (1:1), eased
+  /// with [AppleBooksMotion.flipCurve] for tap/key/auto turns; the curve is
+  /// swapped without rebuilding the overlay's children.
+  late final CurvedAnimation _curlProgress;
+
+  /// 快速淡入淡出: the outgoing page painted above the already-jumped pager,
+  /// fading 1 -> 0.
+  late final AnimationController _fadeAnimation;
+  Widget? _fadeOutgoing;
   bool _curlDragging = false;
   double _curlDragStartDx = 0;
   double _curlDragLastDx = 0;
@@ -248,6 +259,14 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     )..addStatusListener(_onCurlStatus);
+    _curlProgress = CurvedAnimation(
+      parent: _curlAnimation,
+      curve: Curves.linear,
+    );
+    _fadeAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+    )..addStatusListener(_onFadeStatus);
 
     // The chapter load swaps the whole content subtree, so a boundary turn
     // usually arrives as a fresh mount and never reaches didUpdateWidget.
@@ -266,6 +285,20 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     if (status == AnimationStatus.completed) {
       widget.onChapterTurnCompleted?.call();
     }
+  }
+
+  void _onFadeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _fadeOutgoing != null) {
+      _fadeOutgoing = null;
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Drops a running fade immediately (new turn, restyle, dispose).
+  void _finishFade() {
+    _fadeAnimation.stop();
+    _fadeAnimation.value = 0;
+    _fadeOutgoing = null;
   }
 
   /// Ends an animated curl turn. The status listener runs before the
@@ -351,6 +384,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       _curlTurn = null;
       _curlDragging = false;
       _curlAnimation.reset();
+      _finishFade();
       _clearChapterTurnCache();
       oldController.dispose();
     }
@@ -376,7 +410,9 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   void dispose() {
     _cancelPageDrag();
     _chapterTurnAnimation.dispose();
+    _curlProgress.dispose();
     _curlAnimation.dispose();
+    _fadeAnimation.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -401,9 +437,29 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     try {
       if (widget.turnStyle == ReaderPageTurnStyle.none) {
         controller.jumpToPage(target);
+      } else if (widget.turnStyle == ReaderPageTurnStyle.fastFade) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          controller.jumpToPage(target);
+        } else {
+          // The pager jumps at once; the old page fades out above it. Not
+          // awaited, so the host never treats the fade as an in-flight turn.
+          _finishFade();
+          final outgoing = RepaintBoundary(
+            child: ColoredBox(
+              color: widget.backgroundColor,
+              child: _pageWidget(current.round()),
+            ),
+          );
+          setState(() => _fadeOutgoing = outgoing);
+          controller.jumpToPage(target);
+          unawaited(
+            _fadeAnimation.forward(from: 0).orCancel.catchError((_) {}),
+          );
+        }
       } else if (widget.turnStyle == ReaderPageTurnStyle.curl) {
         // Reset before assigning the new turn so dismissed cannot clear it.
         _curlAnimation.reset();
+        _curlProgress.curve = AppleBooksMotion.flipCurve;
         // 卷页：PageView 本身不滑动，覆盖层把去页卷到目标页上；动画跑完
         // 时状态回调完成跳页与清理。
         final fromIndex = current.round();
@@ -421,7 +477,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         await controller.animateToPage(
           target,
           duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+          curve: AppleBooksMotion.pushCurve,
         );
       }
     } on TickerCanceled {
@@ -647,7 +703,10 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   /// 翻页，不显示 PageView 的滑动预览/动画。它位于页面内容（PageView 子节点）
   /// 之上，比 PageView 自身的拖拽识别器更深，从而在手势竞技场中获胜。
   Widget _wrapSwipe(Widget child) {
-    if (!widget.instantSwipe) return child;
+    if (!widget.instantSwipe &&
+        widget.turnStyle != ReaderPageTurnStyle.fastFade) {
+      return child;
+    }
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: (details) {
@@ -707,6 +766,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
           }
           _curlDragging = true;
           _turning = true;
+          _curlProgress.curve = Curves.linear;
           setState(() {
             _curlTurn = _CurlTurn(
               direction: direction,
@@ -781,6 +841,15 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       fit: StackFit.expand,
       children: [
         _wrapPageDrag(_buildPager()),
+        if (_fadeOutgoing != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: ReverseAnimation(_fadeAnimation),
+                child: _fadeOutgoing,
+              ),
+            ),
+          ),
         if (_curlTurn != null)
           Positioned.fill(child: IgnorePointer(child: _buildCurlOverlay())),
         if (turn != null && _animatesChapterTurn)
@@ -798,7 +867,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     return ReaderPageCurl(
       outgoing: turn.outgoing,
       incoming: turn.incoming,
-      progressListenable: _curlAnimation,
+      progressListenable: _curlProgress,
       forward: turn.direction >= 0,
       backgroundColor: widget.backgroundColor,
     );
@@ -836,7 +905,8 @@ class ReaderPagedViewState extends State<ReaderPagedView>
             (_boundaryPending ||
                 widget.instantSwipe ||
                 _followsFinger ||
-                widget.turnStyle == ReaderPageTurnStyle.curl)
+                widget.turnStyle == ReaderPageTurnStyle.curl ||
+                widget.turnStyle == ReaderPageTurnStyle.fastFade)
             ? NeverScrollableScrollPhysics(
                 parent: _followsFinger
                     ? const _ReaderPageScrollPhysics(
@@ -941,11 +1011,28 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         backgroundColor: widget.backgroundColor,
       );
     }
+    // 快速淡入淡出: the outgoing page fades out over the incoming one.
+    if (widget.turnStyle == ReaderPageTurnStyle.fastFade) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return const SizedBox.shrink();
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: widget.backgroundColor),
+          incomingPage,
+          FadeTransition(
+            opacity: ReverseAnimation(_chapterTurnAnimation),
+            child: outgoingPage,
+          ),
+        ],
+      );
+    }
     // 覆盖 keeps the outgoing page pinned and slides the new one over it;
     // the slide style moves both.
     final cover = widget.turnStyle == ReaderPageTurnStyle.cover;
     final curved = _chapterTurnAnimation.drive(
-      CurveTween(curve: Curves.easeOutCubic),
+      CurveTween(curve: AppleBooksMotion.pushCurve),
     );
     final outgoingPosition = cover
         ? const AlwaysStoppedAnimation<Offset>(Offset.zero)

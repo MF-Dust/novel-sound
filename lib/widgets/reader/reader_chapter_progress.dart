@@ -66,67 +66,93 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
             ),
             child: ValueListenableBuilder<double>(
               valueListenable: _preview,
-              builder: (context, value, _) => LiquidGlass(
-                key: const ValueKey('reader-progress-drag-hint'),
-                radius: 20,
-                tintColor: widget.preset.panelColor,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        widget.chapterLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: widget.preset.textColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: widget.preset.isEink
-                            ? Colors.black
-                            : widget.preset.accentColor.withValues(alpha: 0.14),
-                        shape: AppleBooksShape.superellipse(
-                          AppleBooksShape.pillRadius,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          '${(value * 100).round()}%',
-                          style: TextStyle(
-                            color: widget.preset.isEink
-                                ? Colors.white
-                                : widget.preset.accentColor,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              builder: (context, value, _) => _hintBody(context, value),
             ),
           ),
         ),
       ),
     ),
   );
+
+  /// BKScrubberCalloutView look: opaque chrome-material fill (no blur, so no
+  /// glass stacks on the capsule), continuous 16 corners, title over percent.
+  Widget _hintBody(BuildContext context, double value) {
+    final preset = widget.preset;
+    final eink = preset.isEink;
+    final dark = preset.isDark;
+    final contrast = MediaQuery.highContrastOf(context);
+    final Color fill = eink
+        ? Colors.white
+        : dark
+        ? const Color(0xFF2C2C2E)
+        : (contrast ? const Color(0xFFF9F9F9) : const Color(0xF0F9F9F9));
+    final outer = eink
+        ? Colors.black
+        : dark
+        ? const Color(0x66000000)
+        : Color(contrast ? 0x4D000000 : 0x1A000000);
+    final outerWidth = eink ? 1.0 : (contrast ? 1.0 : 0.5);
+    final muted = eink ? Colors.black : preset.mutedTextColor;
+    final text = eink ? Colors.black : preset.textColor;
+    return Container(
+      key: const ValueKey('reader-progress-drag-hint'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: ShapeDecoration(
+        color: fill,
+        shape: AppleBooksShape.superellipse(
+          16,
+          side: BorderSide(color: outer, width: outerWidth),
+        ),
+        shadows: eink
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x40000000),
+                  offset: Offset(0, 4),
+                  blurRadius: 16,
+                ),
+              ],
+      ),
+      foregroundDecoration: dark && !eink
+          ? ShapeDecoration(
+              shape: AppleBooksShape.superellipse(
+                16,
+                side: BorderSide(
+                  color: const Color(0x33FFFFFF),
+                  width: contrast ? 1 : 0.5,
+                ),
+              ),
+            )
+          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            widget.chapterLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: muted,
+              fontSize: 10,
+              fontWeight: FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${(value * 100).round()}%',
+            style: TextStyle(
+              color: text,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => OverlayPortal(
@@ -156,6 +182,7 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
                 sliderKey: const ValueKey('reader-chrome-progress-slider'),
                 label: '本章进度',
                 inline: true,
+                scrubberStyle: true,
                 showLabels: false,
                 value: widget.fraction ?? 0,
                 reconcileValue: true,

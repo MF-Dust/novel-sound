@@ -574,19 +574,22 @@ extension _ReaderPageBuild on _ReaderPageState {
                 ),
               ),
             ),
-            SizedBox(
-              width: 44,
-              child: GlassMenuAnchor(
-                child: Builder(
-                  builder: (anchor) => GlassIconButton(
-                    key: const ValueKey('reader-header-more'),
-                    icon: CupertinoIcons.ellipsis,
-                    label: '更多阅读操作',
-                    onPressed: () => unawaited(_showReaderActions(anchor)),
+            if (_displayPreferences.useClassicBottomBar)
+              SizedBox(
+                width: 44,
+                child: GlassMenuAnchor(
+                  child: Builder(
+                    builder: (anchor) => GlassIconButton(
+                      key: const ValueKey('reader-header-more'),
+                      icon: CupertinoIcons.ellipsis,
+                      label: '更多阅读操作',
+                      onPressed: () => unawaited(_showReaderActions(anchor)),
+                    ),
                   ),
                 ),
-              ),
-            ),
+              )
+            else
+              const SizedBox(width: 44),
           ],
         ),
       ),
@@ -625,12 +628,35 @@ extension _ReaderPageBuild on _ReaderPageState {
 
   Future<void> _showReaderActions(BuildContext anchor) async {
     _readerPanelOpen = true;
+    final modern = !_displayPreferences.useClassicBottomBar;
+    final night = _displayPreferences.themePreset.isDark;
     final action = await showGlassMenu<String>(
       context: anchor,
       reduceMotion: _reduceReaderMotion,
       builder: (menu) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (modern) ...[
+            GlassMenuItem(
+              key: const ValueKey('reader-operations-entry'),
+              icon: CupertinoIcons.slider_horizontal_3,
+              label: '操作',
+              onPressed: () => Navigator.pop(menu, 'operations'),
+            ),
+            GlassMenuItem(
+              key: const ValueKey('reader-night-entry'),
+              icon: night ? CupertinoIcons.sun_max : CupertinoIcons.moon,
+              label: night ? '日间' : '夜读',
+              onPressed: () => Navigator.pop(menu, 'night'),
+            ),
+            if (_currentAiView?.aiEnabled == true)
+              GlassMenuItem(
+                key: const ValueKey('reader-ai'),
+                icon: CupertinoIcons.sparkles,
+                label: _currentAiView?.hasCache == true ? 'AI 已校对' : 'AI 校对',
+                onPressed: () => Navigator.pop(menu, 'ai'),
+              ),
+          ],
           if (!widget.localOnly && !_readerBookIsImported)
             GlassMenuItem(
               key: const ValueKey('reader-cache'),
@@ -700,6 +726,14 @@ extension _ReaderPageBuild on _ReaderPageState {
         await _showAppearanceSettings();
       case 'hide':
         _setControlsVisible(false);
+      case 'operations':
+        await _showAppearanceSettings(
+          section: ReaderSettingsSection.operations,
+        );
+      case 'night':
+        _toggleNightTheme();
+      case 'ai':
+        await _showAiPanel();
     }
   }
 
@@ -748,6 +782,7 @@ extension _ReaderPageBuild on _ReaderPageState {
         onFind: _loading || !_progressReady ? null : _showFind,
         onAi: _currentAiView?.aiEnabled == true ? _showAiPanel : null,
         aiLabel: _currentAiView?.hasCache == true ? 'AI 已校对' : 'AI 校对',
+        onMore: (anchor) => unawaited(_showReaderActions(anchor)),
       ),
     ],
   );

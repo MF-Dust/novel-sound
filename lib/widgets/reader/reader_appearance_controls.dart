@@ -1,6 +1,187 @@
 part of 'reader_appearance_sheet.dart';
 
 extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
+  /// 44dp equal-width segmented control; [id] prefixes each segment key.
+  Widget _segmented({
+    required String label,
+    required String id,
+    required List<(String, String, bool, VoidCallback?)> options,
+  }) {
+    final preset = _displayPreset;
+    final eink = preset.isEink;
+    final border = BorderSide(
+      color: eink ? Colors.black : preset.borderColor,
+      width: eink ? 1 : 0.6,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 6),
+            child: Text(
+              label,
+              style: TextStyle(color: preset.mutedTextColor, fontSize: 12),
+            ),
+          ),
+          Material(
+            color: eink ? Colors.white : preset.fieldColor,
+            shape: AppleBooksShape.superellipse(12, side: border),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  for (final (name, text, selected, onTap) in options)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: selected,
+                        enabled: onTap != null,
+                        label: text,
+                        excludeSemantics: true,
+                        child: InkWell(
+                          key: ValueKey('$id-$name'),
+                          onTap: onTap,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? (eink
+                                        ? Colors.black
+                                        : preset.textColor.withValues(
+                                            alpha: .12,
+                                          ))
+                                  : null,
+                            ),
+                            child: Center(
+                              child: Text(
+                                text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: eink
+                                      ? (selected ? Colors.white : Colors.black)
+                                      : onTap == null
+                                      ? preset.mutedTextColor.withValues(
+                                          alpha: .5,
+                                        )
+                                      : preset.textColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _appearanceModeSegment() => _segmented(
+    label: '外观',
+    id: 'reader-appearance-mode',
+    options: [
+      for (final mode in ReaderAppearanceMode.values)
+        (
+          mode.name,
+          mode.label,
+          value.appearanceMode == mode,
+          _backgroundLocked
+              ? null
+              : () => _apply(value.copyWith(appearanceMode: mode)),
+        ),
+    ],
+  );
+
+  Widget _pageTurnSegment() {
+    final paged = value.pageMode == ReaderPageMode.paged;
+    bool style(ReaderPageTurnStyle s) =>
+        paged && !value.instantSwipeTurn && value.pageTurnStyle == s;
+    VoidCallback pick(ReaderPageTurnStyle s) =>
+        () => _apply(
+          value.copyWith(
+            pageMode: ReaderPageMode.paged,
+            pageTurnStyle: s,
+            instantSwipeTurn: false,
+          ),
+        );
+    return _segmented(
+      label: '翻页',
+      id: 'reader-turn',
+      options: [
+        (
+          'curl',
+          '卷页',
+          style(ReaderPageTurnStyle.curl),
+          pick(ReaderPageTurnStyle.curl),
+        ),
+        (
+          'fastFade',
+          '快速淡入淡出',
+          style(ReaderPageTurnStyle.fastFade),
+          pick(ReaderPageTurnStyle.fastFade),
+        ),
+        (
+          'slide',
+          '滑动',
+          style(ReaderPageTurnStyle.slide),
+          pick(ReaderPageTurnStyle.slide),
+        ),
+        (
+          'scroll',
+          '滚动',
+          value.pageMode == ReaderPageMode.scroll,
+          () => _apply(value.copyWith(pageMode: ReaderPageMode.scroll)),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _rootItems() => [
+    _adjustment(
+      _fontSizeStepper(_displayPreset),
+      const ValueKey('reader-font-stepper'),
+    ),
+    if (widget.deviceAvailable) _brightnessSlider(),
+    _adjustment(_appearanceModeSegment()),
+    if (_backgroundLocked)
+      _adjustment(
+        Text(
+          widget.einkOverride
+              ? '全局墨水屏模式已开启，背景跟随全局设置'
+              : '全局 OLED 纯黑已开启，背景跟随全局设置',
+          style: TextStyle(color: _displayPreset.mutedTextColor, fontSize: 12),
+        ),
+      ),
+    _adjustment(_backgroundChoices()),
+    _adjustment(_pageTurnSegment()),
+    const SizedBox(height: 4),
+    _adjustment(
+      ReaderSettingsNavRow(
+        key: const ValueKey('reader-customize-theme'),
+        label: '自定义主题',
+        onTap: () => _openCategory('customize', null),
+      ),
+    ),
+    _adjustment(
+      ReaderSettingsNavRow(
+        key: const ValueKey('reader-more-reading-settings'),
+        label: '更多阅读设置',
+        onTap: _openAllSettings,
+      ),
+    ),
+  ];
+
   Widget _autoTurn() => _adjustment(
     ReaderSettingsNavRow(
       key: const ValueKey('reader-auto-turn'),

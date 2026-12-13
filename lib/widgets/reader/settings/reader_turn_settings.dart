@@ -57,6 +57,12 @@ class ReaderTurnSettings extends StatelessWidget {
             onTap: () => _selectPagedStyle(ReaderPageTurnStyle.slide),
           ),
           ReaderSettingsChip(
+            key: const ValueKey('reader-turn-fast-fade'),
+            label: '快速淡入淡出',
+            selected: style(ReaderPageTurnStyle.fastFade),
+            onTap: () => _selectPagedStyle(ReaderPageTurnStyle.fastFade),
+          ),
+          ReaderSettingsChip(
             key: const ValueKey('reader-mode-scroll'),
             label: '滚动',
             selected: value.pageMode == ReaderPageMode.scroll,

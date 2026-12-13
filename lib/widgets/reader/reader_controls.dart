@@ -10,6 +10,7 @@ import '../../services/reader_preferences.dart';
 import '../wenku/wenku_ui.dart';
 import 'reader_chapter_progress.dart';
 import 'reader_chrome.dart';
+import 'reader_menu_capsule.dart';
 import 'reader_theme.dart';
 
 class ReaderControls extends StatelessWidget {
@@ -35,6 +36,7 @@ class ReaderControls extends StatelessWidget {
     required this.onNight,
     this.onAi,
     this.aiLabel = 'AI 校对',
+    this.onMore,
   });
 
   final ReaderPreferences preferences;
@@ -57,6 +59,9 @@ class ReaderControls extends StatelessWidget {
   final VoidCallback onNight;
   final VoidCallback? onAi;
   final String aiLabel;
+
+  /// Modern capsule overflow; receives the button context to anchor the menu.
+  final ValueChanged<BuildContext>? onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +89,7 @@ class ReaderControls extends StatelessWidget {
             builder: (context, value, _) => buildProgress(value),
           )
         : buildProgress(fraction);
+    final modern = !preferences.useClassicBottomBar;
     return Theme(
       data: preset.theme(Theme.of(context)),
       child: Align(
@@ -108,90 +114,120 @@ class ReaderControls extends StatelessWidget {
                     clip: false,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: DockLayout.widthFor(5) - 24,
+                        maxWidth: modern ? 620 : DockLayout.widthFor(5) - 24,
                       ),
                       child: progressChild,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Visibility(
-                    visible: !previewing,
-                    maintainSize: true,
-                    maintainAnimation: true,
-                    maintainState: true,
-                    child: ReaderChromeLayer(
-                      animation: dockAnimation,
-                      interactionThreshold: 0,
+                  if (modern)
+                    Visibility(
+                      visible: !previewing,
                       maintainSize: true,
-                      slide: const Offset(0, 1),
-                      curve: WenkuMotion.settle,
-                      scaleFrom: .96,
-                      clip: false,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: DockLayout.widthFor(onAi == null ? 6 : 7),
-                        ),
-                        child: LiquidGlass(
-                          key: const ValueKey('reader-liquid-dock'),
-                          radius: DockLayout.heightOf(context) / 2,
-                          thickness: 16,
-                          tintColor: preset.panelColor,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DockLayout.horizontalInset,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: ReaderChromeLayer(
+                        animation: dockAnimation,
+                        interactionThreshold: 0,
+                        maintainSize: true,
+                        slide: const Offset(0, 1),
+                        curve: WenkuMotion.settle,
+                        scaleFrom: .96,
+                        clip: false,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: ReaderMenuCapsule(
+                            preset: preset,
+                            onDirectory: onDirectory,
+                            onAppearance: onAppearance,
+                            onFind: onFind,
+                            onBookmarks: onBookmarks,
+                            onMore: onMore,
                           ),
-                          child: Row(
-                            children: [
-                              _DockAction(
-                                key: const ValueKey('reader-catalogue-entry'),
-                                icon: CupertinoIcons.list_bullet,
-                                label: '目录',
-                                onPressed: onDirectory,
-                              ),
-                              _DockAction(
-                                key: const ValueKey('reader-bookmarks-entry'),
-                                icon: CupertinoIcons.bookmark,
-                                label: '书签',
-                                onPressed: onBookmarks,
-                              ),
-                              _DockAction(
-                                key: const ValueKey('reader-settings'),
-                                icon: CupertinoIcons.textformat,
-                                label: '外观',
-                                onPressed: onAppearance,
-                              ),
-                              _DockAction(
-                                key: const ValueKey('reader-operations-entry'),
-                                icon: CupertinoIcons.slider_horizontal_3,
-                                label: '操作',
-                                onPressed: onOperations,
-                              ),
-                              _DockAction(
-                                key: const ValueKey('reader-find-entry'),
-                                icon: CupertinoIcons.search,
-                                label: '查找',
-                                onPressed: onFind,
-                              ),
-                              if (onAi != null)
+                        ),
+                      ),
+                    )
+                  else
+                    Visibility(
+                      visible: !previewing,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: ReaderChromeLayer(
+                        animation: dockAnimation,
+                        interactionThreshold: 0,
+                        maintainSize: true,
+                        slide: const Offset(0, 1),
+                        curve: WenkuMotion.settle,
+                        scaleFrom: .96,
+                        clip: false,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: DockLayout.widthFor(onAi == null ? 6 : 7),
+                          ),
+                          child: LiquidGlass(
+                            key: const ValueKey('reader-liquid-dock'),
+                            radius: DockLayout.heightOf(context) / 2,
+                            thickness: 16,
+                            tintColor: preset.panelColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: DockLayout.horizontalInset,
+                            ),
+                            child: Row(
+                              children: [
                                 _DockAction(
-                                  key: const ValueKey('reader-ai'),
-                                  icon: CupertinoIcons.sparkles,
-                                  label: aiLabel,
-                                  onPressed: onAi,
+                                  key: const ValueKey('reader-catalogue-entry'),
+                                  icon: CupertinoIcons.list_bullet,
+                                  label: '目录',
+                                  onPressed: onDirectory,
                                 ),
-                              _DockAction(
-                                key: const ValueKey('reader-night-entry'),
-                                icon: preset.isDark
-                                    ? CupertinoIcons.sun_max
-                                    : CupertinoIcons.moon,
-                                label: preset.isDark ? '日间' : '夜读',
-                                onPressed: onNight,
-                              ),
-                            ],
+                                _DockAction(
+                                  key: const ValueKey('reader-bookmarks-entry'),
+                                  icon: CupertinoIcons.bookmark,
+                                  label: '书签',
+                                  onPressed: onBookmarks,
+                                ),
+                                _DockAction(
+                                  key: const ValueKey('reader-settings'),
+                                  icon: CupertinoIcons.textformat,
+                                  label: '外观',
+                                  onPressed: onAppearance,
+                                ),
+                                _DockAction(
+                                  key: const ValueKey(
+                                    'reader-operations-entry',
+                                  ),
+                                  icon: CupertinoIcons.slider_horizontal_3,
+                                  label: '操作',
+                                  onPressed: onOperations,
+                                ),
+                                _DockAction(
+                                  key: const ValueKey('reader-find-entry'),
+                                  icon: CupertinoIcons.search,
+                                  label: '查找',
+                                  onPressed: onFind,
+                                ),
+                                if (onAi != null)
+                                  _DockAction(
+                                    key: const ValueKey('reader-ai'),
+                                    icon: CupertinoIcons.sparkles,
+                                    label: aiLabel,
+                                    onPressed: onAi,
+                                  ),
+                                _DockAction(
+                                  key: const ValueKey('reader-night-entry'),
+                                  icon: preset.isDark
+                                      ? CupertinoIcons.sun_max
+                                      : CupertinoIcons.moon,
+                                  label: preset.isDark ? '日间' : '夜读',
+                                  onPressed: onNight,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

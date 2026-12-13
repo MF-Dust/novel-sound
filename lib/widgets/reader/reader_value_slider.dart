@@ -27,6 +27,7 @@ class ReaderValueSlider extends StatefulWidget {
     this.reconcileValue = false,
     this.showLabels = true,
     this.preset,
+    this.scrubberStyle = false,
   }) : assert(max > min),
        assert(divisions == null || divisions > 0),
        assert(hapticSteps == null || hapticSteps > 0);
@@ -47,6 +48,10 @@ class ReaderValueSlider extends StatefulWidget {
   final bool reconcileValue;
   final bool showLabels;
   final ReaderThemePreset? preset;
+
+  /// Apple Books scrubber look: 2dp track, 26dp pill thumb, no glass lens.
+  /// Only the chapter progress bar sets this; other sliders are unchanged.
+  final bool scrubberStyle;
 
   @override
   State<ReaderValueSlider> createState() => _ReaderValueSliderState();
@@ -130,6 +135,57 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
     super.dispose();
   }
 
+  Widget _scrubber(BuildContext context) {
+    final preset = widget.preset;
+    final eink = preset?.isEink ?? false;
+    final dark = preset?.isDark ?? false;
+    final accent = preset?.accentColor ?? Theme.of(context).colorScheme.primary;
+    final contrast = MediaQuery.highContrastOf(context);
+    final border = eink
+        ? Colors.black
+        : dark
+        ? const Color(0x66000000)
+        : Color(contrast ? 0x4D000000 : 0x1A000000);
+    final theme = SliderTheme.of(context).copyWith(
+      trackHeight: 2,
+      activeTrackColor: eink ? Colors.black : accent,
+      inactiveTrackColor: preset?.borderColor ?? Colors.black26,
+      thumbColor: eink
+          ? Colors.white
+          : (dark ? const Color(0xFFE5E5EA) : Colors.white),
+      overlayColor: Colors.transparent,
+      overlayShape: SliderComponentShape.noOverlay,
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      showValueIndicator: ShowValueIndicator.never,
+      trackShape: const RoundedRectSliderTrackShape(),
+      thumbShape: _ScrubberThumbShape(border: border, eink: eink),
+    );
+    return SliderTheme(
+      data: theme,
+      child: Slider(
+        key: widget.sliderKey,
+        value: _draft.clamp(widget.min, widget.max),
+        min: widget.min,
+        max: widget.max,
+        divisions: widget.divisions,
+        onChanged: widget.onCommitted == null ? null : _change,
+        onChangeStart: (_) {
+          _pointerCancelled = false;
+          _dragging = true;
+          _previewChanged = false;
+          widget.onInteractionChanged?.call(true);
+        },
+        onChangeEnd: (value) {
+          if (_pointerCancelled || !_dragging) return;
+          final next = value.clamp(widget.min, widget.max);
+          if (next != _draft) _previewChanged = true;
+          _draft = next;
+          _finish();
+        },
+      ),
+    );
+  }
+
   Widget _slider(BuildContext context) => SizedBox(
     height: widget.inline ? 48 : 52,
     child: Semantics(
@@ -156,34 +212,36 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
             _pointerCancelled = _dragging;
             _finish();
           },
-          child: GlassControls.slider(
-            context,
-            key: widget.sliderKey,
-            value: _draft.clamp(widget.min, widget.max),
-            min: widget.min,
-            max: widget.max,
-            divisions: widget.divisions,
-            haptics: false,
-            compact: widget.inline,
-            accentColor: widget.preset?.accentColor,
-            trackColor: widget.preset?.borderColor,
-            thumbColor: widget.preset?.panelColor,
-            tint: widget.preset?.panelColor,
-            onChanged: widget.onCommitted == null ? null : _change,
-            onChangeStart: (_) {
-              _pointerCancelled = false;
-              _dragging = true;
-              _previewChanged = false;
-              widget.onInteractionChanged?.call(true);
-            },
-            onChangeEnd: (value) {
-              if (_pointerCancelled || !_dragging) return;
-              final next = value.clamp(widget.min, widget.max);
-              if (next != _draft) _previewChanged = true;
-              _draft = next;
-              _finish();
-            },
-          ),
+          child: widget.scrubberStyle
+              ? _scrubber(context)
+              : GlassControls.slider(
+                  context,
+                  key: widget.sliderKey,
+                  value: _draft.clamp(widget.min, widget.max),
+                  min: widget.min,
+                  max: widget.max,
+                  divisions: widget.divisions,
+                  haptics: false,
+                  compact: widget.inline,
+                  accentColor: widget.preset?.accentColor,
+                  trackColor: widget.preset?.borderColor,
+                  thumbColor: widget.preset?.panelColor,
+                  tint: widget.preset?.panelColor,
+                  onChanged: widget.onCommitted == null ? null : _change,
+                  onChangeStart: (_) {
+                    _pointerCancelled = false;
+                    _dragging = true;
+                    _previewChanged = false;
+                    widget.onInteractionChanged?.call(true);
+                  },
+                  onChangeEnd: (value) {
+                    if (_pointerCancelled || !_dragging) return;
+                    final next = value.clamp(widget.min, widget.max);
+                    if (next != _draft) _previewChanged = true;
+                    _draft = next;
+                    _finish();
+                  },
+                ),
         ),
       ),
     ),
@@ -276,6 +334,49 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
           _slider(context),
         ],
       ),
+    );
+  }
+}
+
+/// 26x16 pill thumb with a hairline border (1dp black on e-ink), no shadow.
+class _ScrubberThumbShape extends SliderComponentShape {
+  const _ScrubberThumbShape({required this.border, required this.eink});
+
+  final Color border;
+  final bool eink;
+
+  static const _size = Size(26, 16);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => _size;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: _size.width, height: _size.height),
+      Radius.circular(_size.height / 2),
+    );
+    final canvas = context.canvas;
+    canvas.drawRRect(rrect, Paint()..color = sliderTheme.thumbColor!);
+    canvas.drawRRect(
+      rrect.deflate(eink ? 0.5 : 0.25),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = eink ? 1 : 0.5
+        ..color = border,
     );
   }
 }
