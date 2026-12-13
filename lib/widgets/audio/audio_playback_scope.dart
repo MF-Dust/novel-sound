@@ -21,16 +21,6 @@ class AudioPlaybackScope extends StatefulWidget {
     return owner.startSystemTts(book);
   }
 
-  /// Stops a system-TTS session for [bookId], if one exists. Used before an AI
-  /// display update when playback is paused so resuming cannot read stale text.
-  static Future<void> stopSystemTtsForBook(
-    BuildContext context,
-    String bookId,
-  ) {
-    final owner = context.findAncestorStateOfType<_AudioPlaybackScopeState>();
-    return owner?.stopSystemTtsForBook(bookId) ?? Future<void>.value();
-  }
-
   /// 在后台起播，不打开听书页；实现见 [ReaderAudioBridge]（同库 part）。
   static Future<bool> startListeningInBackground(
     BuildContext context,
@@ -116,7 +106,6 @@ class _AudioPlaybackScopeState extends State<AudioPlaybackScope> {
   bool _rebuildPending = false;
   _AudioPlaybackController? _openingAudio;
   late final Future<void> Function(NativePlayer) _playGate = _beforePlay;
-  late final Future<void> Function() _bossKeyPause = _pauseAllForBossKey;
 
   /// Rebuilds the capsule, which lives in the Navigator's Overlay instead of
   /// under this widget.
@@ -138,7 +127,6 @@ class _AudioPlaybackScopeState extends State<AudioPlaybackScope> {
   void initState() {
     super.initState();
     NativePlayer.beforePlay = _playGate;
-    BossKeyService.pauseAudioScope = _bossKeyPause;
     unawaited(_loadRecent());
   }
 
@@ -174,17 +162,6 @@ class _AudioPlaybackScopeState extends State<AudioPlaybackScope> {
     if (identical(player, session._player)) {
       await NativePlayer.pauseOthers(player);
     } else {
-      await session._pauseForOtherMedia();
-    }
-  }
-
-  Future<void> _pauseAllForBossKey() async {
-    final tts = _tts;
-    if (tts != null && !tts.closed && (tts.wantPlay || tts.loading)) {
-      await tts.pause();
-    }
-    final session = _session;
-    if (session != null && !session._closed) {
       await session._pauseForOtherMedia();
     }
   }
@@ -434,15 +411,6 @@ class _AudioPlaybackScopeState extends State<AudioPlaybackScope> {
     return next;
   }
 
-  Future<void> stopSystemTtsForBook(String bookId) {
-    final next = _queue.then((_) async {
-      final tts = _tts;
-      if (tts != null && tts.book.bookId == bookId) await _closeTts();
-    });
-    _queue = next.catchError((Object _) {});
-    return next;
-  }
-
   Future<void> _closeTts() async {
     final session = _tts;
     _tts = null;
@@ -572,9 +540,6 @@ class _AudioPlaybackScopeState extends State<AudioPlaybackScope> {
   void dispose() {
     if (identical(NativePlayer.beforePlay, _playGate)) {
       NativePlayer.beforePlay = null;
-    }
-    if (identical(BossKeyService.pauseAudioScope, _bossKeyPause)) {
-      BossKeyService.pauseAudioScope = null;
     }
     final session = _session;
     _session = null;

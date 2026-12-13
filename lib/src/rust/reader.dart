@@ -6,45 +6,6 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-class AiSnapshotDto {
-  final Uint32List paragraphBlockIndices;
-  final Uint32List paragraphStarts;
-  final String requestText;
-  final String canonicalHash;
-  final int sourceUtf16Length;
-  final String paragraphBoundaryFingerprint;
-
-  const AiSnapshotDto({
-    required this.paragraphBlockIndices,
-    required this.paragraphStarts,
-    required this.requestText,
-    required this.canonicalHash,
-    required this.sourceUtf16Length,
-    required this.paragraphBoundaryFingerprint,
-  });
-
-  @override
-  int get hashCode =>
-      paragraphBlockIndices.hashCode ^
-      paragraphStarts.hashCode ^
-      requestText.hashCode ^
-      canonicalHash.hashCode ^
-      sourceUtf16Length.hashCode ^
-      paragraphBoundaryFingerprint.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AiSnapshotDto &&
-          runtimeType == other.runtimeType &&
-          paragraphBlockIndices == other.paragraphBlockIndices &&
-          paragraphStarts == other.paragraphStarts &&
-          requestText == other.requestText &&
-          canonicalHash == other.canonicalHash &&
-          sourceUtf16Length == other.sourceUtf16Length &&
-          paragraphBoundaryFingerprint == other.paragraphBoundaryFingerprint;
-}
-
 /// Dialogue ranges for a single body block, keyed by 0-based `block_index` into `ParsedChapter.blocks`.
 class BlockDialogueRangesDto {
   final int blockIndex;
@@ -317,8 +278,6 @@ class PreparedChapterResult {
   final List<BlockReplacementDto> replacements;
   final bool replacementFallbackToDart;
   final String? replacementError;
-  final AiSnapshotDto? aiSnapshot;
-  final String? aiSnapshotError;
   final List<BlockDialogueRangesDto> dialogueRanges;
 
   const PreparedChapterResult({
@@ -326,8 +285,6 @@ class PreparedChapterResult {
     required this.replacements,
     required this.replacementFallbackToDart,
     this.replacementError,
-    this.aiSnapshot,
-    this.aiSnapshotError,
     required this.dialogueRanges,
   });
 
@@ -337,8 +294,6 @@ class PreparedChapterResult {
       replacements.hashCode ^
       replacementFallbackToDart.hashCode ^
       replacementError.hashCode ^
-      aiSnapshot.hashCode ^
-      aiSnapshotError.hashCode ^
       dialogueRanges.hashCode;
 
   @override
@@ -350,8 +305,6 @@ class PreparedChapterResult {
           replacements == other.replacements &&
           replacementFallbackToDart == other.replacementFallbackToDart &&
           replacementError == other.replacementError &&
-          aiSnapshot == other.aiSnapshot &&
-          aiSnapshotError == other.aiSnapshotError &&
           dialogueRanges == other.dialogueRanges;
 }
 

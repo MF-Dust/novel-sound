@@ -16,8 +16,7 @@ extension _ReaderPageProgress on _ReaderPageState {
         _layoutMode == _preferences.pageMode &&
         _layoutIdeasRevision == _ideasRevision &&
         _layoutUnderlineRevision == _underlineRevision &&
-        _layoutBubblesVisible == _preferences.showParagraphBubbles &&
-        _layoutDisplayRevision == _aiRevision) {
+        _layoutBubblesVisible == _preferences.showParagraphBubbles) {
       _foregroundLayoutTimer?.cancel();
       _foregroundLayoutKey = null;
       _foregroundLayout = null;
@@ -34,8 +33,7 @@ extension _ReaderPageProgress on _ReaderPageState {
         _chapterLayout?.spec == spec &&
         _layoutIdeasRevision == _ideasRevision &&
         _layoutUnderlineRevision == _underlineRevision &&
-        _layoutBubblesVisible == bubblesVisible &&
-        _layoutDisplayRevision == _aiRevision;
+        _layoutBubblesVisible == bubblesVisible;
     final layoutChapter = _chapter;
     final layoutIdeas = _ideas;
     ReaderChapterLayout? prebuiltLayout;
@@ -44,9 +42,6 @@ extension _ReaderPageProgress on _ReaderPageState {
         chapterId: layoutChapter.itemId,
         text: _content,
         snapshotRevision: _replacementStore.snapshot.revision,
-        temporaryOriginal: _aiTemporaryOriginal,
-        previewSourceStart: _aiPreviewSourceStart,
-        previewSourceEnd: _aiPreviewSourceEnd,
         spec: spec,
         bubblesVisible: bubblesVisible,
         ideas: layoutIdeas,
@@ -54,8 +49,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       );
       if (cachedEntry != null &&
           cachedEntry.layout != null &&
-          identical(cachedEntry.content, _chapterContent) &&
-          cachedEntry.displayRevision == _aiRevision) {
+          identical(cachedEntry.content, _chapterContent)) {
         prebuiltLayout = cachedEntry.layout;
       }
     }
@@ -68,7 +62,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       _ideasRevision,
       _underlineRevision,
       bubblesVisible,
-      _aiRevision,
       _chapterDialogueRanges,
     );
     final measured = _foregroundLayout;
@@ -95,28 +88,18 @@ extension _ReaderPageProgress on _ReaderPageState {
           text: _content,
           content: _chapterContent,
           replacement: _replacement,
-          aiView: _currentAiView,
           layout: layout,
           ideas: layoutIdeas,
           underlines: _underlines,
           spec: spec,
           bubblesVisible: bubblesVisible,
-          displayRevision: _aiRevision,
-          aiControllerRevision: AiReadingController.instance.revision,
-          customSnapshotRevision: _replacementStore.snapshot.revision,
-          temporaryOriginal: _aiTemporaryOriginal,
-          previewSourceStart: _aiPreviewSourceStart,
-          previewSourceEnd: _aiPreviewSourceEnd,
-          dialogueRanges: _currentAiView?.composition.hasAiLayer == true
-              ? null
-              : _chapterDialogueRanges,
+          dialogueRanges: _chapterDialogueRanges,
         ),
       );
     }
     _layoutIdeasRevision = _ideasRevision;
     _layoutUnderlineRevision = _underlineRevision;
     _layoutBubblesVisible = bubblesVisible;
-    _layoutDisplayRevision = _aiRevision;
     final initialRestore = _needsRestore;
     // Joined content preserves its visible anchor during layout. Restoring a
     // second time after paint would cancel the user's ongoing drag or fling.
@@ -209,9 +192,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     final content = _chapterContent;
     final replacement = _replacement;
     final underlines = _underlines;
-    final dialogueRanges = _currentAiView?.composition.hasAiLayer == true
-        ? null
-        : _chapterDialogueRanges;
+    final dialogueRanges = _chapterDialogueRanges;
     bool cancelled() =>
         !mounted ||
         _foregroundLayoutKey != key ||
@@ -296,14 +277,6 @@ extension _ReaderPageProgress on _ReaderPageState {
     }
     _captureScrollProgress(updateTextOffset: true);
     _syncProgressNotifiers();
-    final progress = _lastMaxScroll > 0
-        ? (_lastPosition / _lastMaxScroll).clamp(0.0, 1.0)
-        : 0.0;
-    final bucket = (progress * 20).floor();
-    if (bucket != _lastPrefetchBucket) {
-      _lastPrefetchBucket = bucket;
-      _maybeAiPrefetch();
-    }
     _lastScrollEventMs = DateTime.now().millisecondsSinceEpoch;
     _saveTimer ??= Timer(const Duration(milliseconds: 500), _onScrollSaveTimer);
   }
@@ -380,7 +353,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     if (_progressPreviewActive || _settingsPreviewActive) return;
     _keepChapterEndAnchor = false;
     // PageView reports the new page around the animation midpoint. Do not
-    // start Hive writes, sync capture and AI prefetch in the remaining frames.
+    // start Hive writes and sync capture in the remaining frames.
     // Consecutive turns coalesce; chapter changes and dispose still save directly.
     _saveTimer?.cancel();
     void save() {
@@ -392,7 +365,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       }
       _settleReadTime();
       unawaited(_persistProgress());
-      _maybeAiPrefetch();
     }
 
     if (einkModeNotifier.value ||
@@ -461,67 +433,6 @@ extension _ReaderPageProgress on _ReaderPageState {
   void _onChapterTurnCompleted() {
     if (!mounted || _chapterTurnRequest == null) return;
     _setState(() => _chapterTurnRequest = null);
-  }
-
-  void _maybeAiPrefetch() {
-    if (!_progressReady || _loading || _error != null) return;
-    final controller = AiReadingController.instance;
-    final effective = controller.settings.resolve(widget.bookId);
-    if (!effective.enabled || !effective.prefetchEnabled) return;
-    // Turning AI display off is also a signal to stop spending on chapters
-    // the reader may never display in optimized mode.
-    if (effective.displayMode != AiDisplayMode.aiOptimized) return;
-    if (_index + 1 >= widget.chapters.length) return;
-    final progress = _paged
-        ? ((_chapterLayout?.pages.length ?? 1) > 1
-              ? _pageIndex / ((_chapterLayout?.pages.length ?? 1) - 1)
-              : 0.0)
-        : (_lastMaxScroll > 0
-              ? (_lastPosition / _lastMaxScroll).clamp(0.0, 1.0)
-              : 0.0);
-    final sourceIndex = _index;
-    final ahead = effective.maxPrefetchChapters.clamp(1, 3);
-    for (var offset = 1; offset <= ahead; offset++) {
-      if (!mounted || _index != sourceIndex || !_routeCurrent) return;
-      final index = _index + offset;
-      if (index >= widget.chapters.length) break;
-      final next = widget.chapters[index];
-      final key = '${widget.bookId}\u0000${next.itemId}';
-      if (!_aiPrefetchScheduled.add(key)) continue;
-      unawaited(
-        _prefetchOne(
-          key: key,
-          sourceIndex: sourceIndex,
-          chapter: next,
-          progress: progress,
-        ),
-      );
-    }
-  }
-
-  Future<void> _prefetchOne({
-    required String key,
-    required int sourceIndex,
-    required Chapter chapter,
-    required double progress,
-  }) async {
-    try {
-      final loaded = await _chapterText(chapter);
-      if (!mounted || _index != sourceIndex || !_routeCurrent) return;
-      final content = ChapterContent.fromCacheText(loaded.text);
-      await AiReadingController.instance.maybePrefetch(
-        bookId: widget.bookId,
-        nextChapterId: chapter.itemId,
-        nextChapterTitle: chapter.title,
-        nextContent: content,
-        nextChapterVersion: chapter.version,
-        chapterProgress: progress,
-      );
-    } catch (_) {
-      // Prefetch is opportunistic; reading stays on the current chapter.
-    } finally {
-      _aiPrefetchScheduled.remove(key);
-    }
   }
 
   Future<void> _persistProgress() async {

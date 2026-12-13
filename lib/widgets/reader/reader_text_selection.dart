@@ -328,9 +328,6 @@ class ReaderSelectionScope {
   final bool dialogueUnderline;
   final ValueListenable<(int, int)?>? narrationListenable;
 
-  final void Function(ReaderRangeUnderline underline)? onMarkTap;
-  bool consumeMarkTap = false;
-
   ReaderSelectionScope({
     required this.geometry,
     required this.washColor,
@@ -344,7 +341,6 @@ class ReaderSelectionScope {
     this.dialogueColor = Colors.transparent,
     this.dialogueUnderline = false,
     this.narrationListenable,
-    this.onMarkTap,
   });
 }
 
@@ -397,9 +393,6 @@ class ReaderBlockMarkLayer extends StatefulWidget {
 class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
   TextPainter? _painter;
   (ReaderSelectionGeometry, ReaderSelectionEntry)? _registration;
-  ReaderRangeUnderline? _pendingMark;
-  Offset? _markDownPosition;
-  bool _markMoved = false;
 
   List<ReaderRangeUnderline>? _cachedSourceUnderlines;
   List<ReaderRangeUnderline>? _cachedFilteredUnderlines;
@@ -560,41 +553,6 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
     return rects;
   }
 
-  List<Rect> _markRects(ReaderRangeUnderline underline, List<Rect>? cached) {
-    if (underline.deletion) {
-      if (underline.start < widget.block.start ||
-          underline.start > widget.block.end) {
-        return const [];
-      }
-      final local = (underline.start - widget.block.start).clamp(
-        0,
-        widget.block.text.length,
-      );
-      final line = lineForOffset(widget.block, local);
-      final leading = widget.block.isTitle ? 0 : 1;
-      final caret = _lazyPainter.getOffsetForCaret(
-        TextPosition(offset: local + leading),
-        Rect.zero,
-      );
-      return [
-        Rect.fromLTRB(
-          caret.dx - 20,
-          line.top - 2,
-          caret.dx + 20,
-          line.bottom + 4,
-        ),
-      ];
-    }
-    if (cached != null) return cached;
-    final range = blockSelectionRange(
-      widget.block,
-      underline.start,
-      underline.end,
-    );
-    if (range == null) return const [];
-    return _computeLineRects(range.$1, range.$2);
-  }
-
   List<ReaderRangeUnderline> _filterUnderlines() {
     if (widget.underlinesPreFiltered) return widget.rangeUnderlines;
     if (identical(_cachedSourceUnderlines, widget.rangeUnderlines) &&
@@ -602,14 +560,11 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
       return _cachedFilteredUnderlines!;
     }
     final filtered = widget.rangeUnderlines
-        .where((underline) {
-          if (underline.deletion) {
-            return underline.start >= widget.block.start &&
-                underline.start <= widget.block.end;
-          }
-          return underline.start < widget.block.end &&
-              underline.end > widget.block.start;
-        })
+        .where(
+          (underline) =>
+              underline.start < widget.block.end &&
+              underline.end > widget.block.start,
+        )
         .toList(growable: false);
     _cachedSourceUnderlines = widget.rangeUnderlines;
     _cachedFilteredUnderlines = filtered;
@@ -680,17 +635,14 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
             !listEquals(_cachedRectUnderlines, underlines))) {
       _cachedUnderlineRects = [
         for (final underline in underlines)
-          if (underline.deletion)
-            const <Rect>[]
-          else
-            switch (blockSelectionRange(
-              widget.block,
-              underline.start,
-              underline.end,
-            )) {
-              final range? => _computeLineRects(range.$1, range.$2),
-              null => const <Rect>[],
-            },
+          switch (blockSelectionRange(
+            widget.block,
+            underline.start,
+            underline.end,
+          )) {
+            final range? => _computeLineRects(range.$1, range.$2),
+            null => const <Rect>[],
+          },
       ];
       _cachedRectUnderlines = underlines;
       _hasUnderlineRects = true;
@@ -754,57 +706,6 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
         widget.child,
       ],
     );
-    final onMarkTap = widget.scope.onMarkTap;
-    if (onMarkTap == null || underlines.isEmpty) return content;
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (event) {
-        _pendingMark = null;
-        _markDownPosition = event.localPosition;
-        _markMoved = false;
-        for (var i = 0; i < underlines.length; i++) {
-          final underline = underlines[i];
-          if (underline.payload == null) continue;
-          final cached = i < underlineRects.length ? underlineRects[i] : null;
-          for (final rect in _markRects(underline, cached)) {
-            if (!rect.inflate(28).contains(event.localPosition)) continue;
-            _pendingMark = underline;
-            // Mark this before the page-level tap recognizer runs, otherwise
-            // the same tap opens the detail sheet and turns the page.
-            widget.scope.consumeMarkTap = true;
-            return;
-          }
-        }
-      },
-      onPointerMove: (event) {
-        if (_pendingMark == null || _markMoved) return;
-        final down = _markDownPosition;
-        if (down != null && (event.localPosition - down).distance > 8) {
-          _markMoved = true;
-          _pendingMark = null;
-          widget.scope.consumeMarkTap = false;
-        }
-      },
-      onPointerUp: (event) {
-        final pending = _pendingMark;
-        final down = _markDownPosition;
-        _pendingMark = null;
-        _markDownPosition = null;
-        if (pending == null) return;
-        if (_markMoved ||
-            (down != null && (event.localPosition - down).distance > 8)) {
-          widget.scope.consumeMarkTap = false;
-          return;
-        }
-        onMarkTap(pending);
-      },
-      onPointerCancel: (_) {
-        _pendingMark = null;
-        _markDownPosition = null;
-        _markMoved = false;
-        widget.scope.consumeMarkTap = false;
-      },
-      child: content,
-    );
+    return content;
   }
 }

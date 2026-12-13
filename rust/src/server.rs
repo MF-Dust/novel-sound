@@ -44,26 +44,12 @@ pub struct LoopbackHandle {
     pub task: tokio::task::JoinHandle<()>,
 }
 
-/// Which address family the listener accepts connections on.
-///
-/// `Loopback` is the default and keeps the API private to this device.
-/// `Lan` binds every interface so another machine on the same network can
-/// reach the read routes; the Host/Origin guard widens with it (see
-/// [`is_own_authority`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ListenMode {
-    #[default]
-    Loopback,
-    Lan,
-}
-
 #[derive(Clone)]
 struct AppState {
     server: Arc<Server>,
     /// The bound port, not the requested one: `serve(_, 0, _)` picks it at bind.
     port: u16,
     token: String,
-    mode: ListenMode,
 }
 
 struct TokioIo<T>(T);
@@ -160,15 +146,8 @@ async fn bind_with_fallback(
     }
 }
 
-pub async fn serve(
-    server: Arc<Server>,
-    port: u16,
-    mode: ListenMode,
-) -> Result<LoopbackHandle, String> {
-    let host: std::net::IpAddr = match mode {
-        ListenMode::Loopback => std::net::Ipv4Addr::LOCALHOST.into(),
-        ListenMode::Lan => std::net::Ipv4Addr::UNSPECIFIED.into(),
-    };
+pub async fn serve(server: Arc<Server>, port: u16) -> Result<LoopbackHandle, String> {
+    let host: std::net::IpAddr = std::net::Ipv4Addr::LOCALHOST.into();
     let listener = bind_with_fallback(std::net::SocketAddr::new(host, port)).await?;
     let local = listener
         .local_addr()
@@ -182,7 +161,6 @@ pub async fn serve(
         server,
         port: local.port(),
         token: token.clone(),
-        mode,
     };
     let task = tokio::spawn(async move {
         loop {
@@ -227,43 +205,38 @@ fn is_loopback_name(host: &str) -> bool {
 /// names this listener. Hosts compare case-insensitively; the port must be
 /// explicit because the listener never runs on 80.
 ///
-/// In `Lan` mode another device addresses this listener by one of the phone's
-/// interface addresses, which the core cannot enumerate without holding the
-/// list stale across a network change. It therefore accepts any **IP
-/// literal** and still refuses every domain name - which is what keeps DNS
-/// rebinding out: an attacker page resolves its own domain to this address, but
-/// the browser then sends that domain in `Host`, and a name never matches.
-fn is_own_authority(authority: &str, port: u16, mode: ListenMode) -> bool {
+/// Only loopback names reach this listener; every other host is refused. That
+/// also keeps DNS rebinding out: an attacker page resolves its own domain to
+/// this address, but the browser then sends that domain in `Host`, and a name
+/// never matches.
+fn is_own_authority(authority: &str, port: u16) -> bool {
     let Some((host, p)) = authority.rsplit_once(':') else {
         return false;
     };
     if p.parse::<u16>().ok() != Some(port) {
         return false;
     }
-    if is_loopback_name(host) {
-        return true;
-    }
-    mode == ListenMode::Lan && host.parse::<std::net::IpAddr>().is_ok()
+    is_loopback_name(host)
 }
 
-fn is_own_origin(origin: &str, port: u16, mode: ListenMode) -> bool {
+fn is_own_origin(origin: &str, port: u16) -> bool {
     origin
         .get(..7)
         .filter(|scheme| scheme.eq_ignore_ascii_case("http://"))
-        .is_some_and(|_| is_own_authority(&origin[7..], port, mode))
+        .is_some_and(|_| is_own_authority(&origin[7..], port))
 }
 
 /// Refusal reason, or `None` when the request may be dispatched. A missing
 /// `Host` is refused (HTTP/1.1 requires it; every real client sends it). A
 /// missing `Origin` is allowed: native clients and same-origin GETs omit it.
 /// `Origin: null` (sandboxed frames, file pages) is foreign.
-fn refusal(headers: &HeaderMap, port: u16, mode: ListenMode) -> Option<&'static str> {
+fn refusal(headers: &HeaderMap, port: u16) -> Option<&'static str> {
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
-    if !host.is_some_and(|h| is_own_authority(h, port, mode)) {
+    if !host.is_some_and(|h| is_own_authority(h, port)) {
         return Some("host not allowed");
     }
     if let Some(origin) = headers.get(header::ORIGIN) {
-        if !origin.to_str().is_ok_and(|o| is_own_origin(o, port, mode)) {
+        if !origin.to_str().is_ok_and(|o| is_own_origin(o, port)) {
             return Some("origin not allowed");
         }
     }
@@ -317,7 +290,7 @@ async fn handle_request(
     req: http::Request<Incoming>,
 ) -> http::Response<Full<Bytes>> {
     // Refuse before touching the body so a foreign page cannot make us read it.
-    if let Some(reason) = refusal(req.headers(), state.port, state.mode) {
+    if let Some(reason) = refusal(req.headers(), state.port) {
         return refuse(StatusCode::FORBIDDEN, reason);
     }
     let prefix = format!("/_session/{}", state.token);

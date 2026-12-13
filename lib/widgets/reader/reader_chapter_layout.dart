@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/reader_preferences.dart';
 import '../../services/reader_dialogue.dart';
-import '../../services/ai_reading/ai_models.dart';
 import '../../services/text_replacement_engine.dart';
 import '../../services/reader_underline_store.dart';
 import 'reader_bubble.dart';

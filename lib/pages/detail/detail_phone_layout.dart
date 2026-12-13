@@ -17,22 +17,6 @@ extension _DetailPhoneLayout on _DetailPageState {
         ),
       ),
       actions: [
-        if (_isBook && _allChapters.isNotEmpty && constraints.maxWidth >= 360)
-          GlassIconButton(
-            key: const Key('detail_action_ai'),
-            icon: CupertinoIcons.sparkles,
-            label: '本书 AI 阅读优化',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AiBookSettingsPage(
-                  bookId: _contentId,
-                  title: widget.item.title,
-                  chapters: _allChapters,
-                ),
-              ),
-            ),
-          ),
         if (_isBook)
           GlassIconButton(
             key: const Key('detail_action_听书'),

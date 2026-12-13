@@ -54,18 +54,12 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
       dialogueColor: dialogueColor,
       dialogueUnderline: dialogueUnderline,
       narrationListenable: active ? _narrationRangeNotifier : null,
-      onMarkTap: active ? _onAiMarkTap : null,
     );
     if (active) {
       _marksScope = scope;
       _marksScopeLayout = layout;
     }
     return scope;
-  }
-
-  void _onAiMarkTap(ReaderRangeUnderline underline) {
-    final span = underline.payload;
-    if (span is AiEditSpan) _openAiEditDetails(span);
   }
 
   /// The drag handles, floated above the content: handles living inside a

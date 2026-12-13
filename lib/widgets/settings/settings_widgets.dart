@@ -93,8 +93,8 @@ class SettingsScaffold extends StatelessWidget {
 /// A surface panel: `surface` fill, a 0.6dp `line` border and the shared
 /// corner radius.
 ///
-/// It is the shell behind [SettingsGroupCard] and the AI reading info cards,
-/// so a panel looks the same wherever it appears.
+/// It is the shell behind [SettingsGroupCard], so a panel looks the same
+/// wherever it appears.
 ///
 /// Two shells share the one visual definition. With `ink` (the default for
 /// [SettingsGroupCard]) the fill is a `Material` with `Clip.antiAlias`, so

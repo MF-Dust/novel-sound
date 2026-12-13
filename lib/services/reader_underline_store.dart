@@ -114,17 +114,6 @@ class ReaderRangeUnderline {
   final int createdAt;
   final ReaderHighlightStyle style;
 
-  /// Display-only marks (AI edits) can use a dotted stroke. User underlines
-  /// always stay solid and are persisted without this flag.
-  final bool dashed;
-
-  /// True for a zero-width AI deletion marker. [start] and [end] are the same
-  /// display offset; the painter draws a caret there instead of a glyph range.
-  final bool deletion;
-
-  /// Optional in-memory payload for display-only AI marks.
-  final Object? payload;
-
   const ReaderRangeUnderline({
     required this.bookId,
     required this.chapterId,
@@ -133,9 +122,6 @@ class ReaderRangeUnderline {
     required this.text,
     this.createdAt = 0,
     this.style = ReaderHighlightStyle.underline,
-    this.dashed = false,
-    this.deletion = false,
-    this.payload,
   });
 
   bool get isEmpty => end <= start;

@@ -9,9 +9,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     required String chapterId,
     required String text,
     required int snapshotRevision,
-    required bool temporaryOriginal,
-    required int? previewSourceStart,
-    required int? previewSourceEnd,
     ReaderLayoutSpec? spec,
     bool? bubblesVisible,
     ChapterIdeas? ideas,
@@ -20,11 +17,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     final entry = _preparedLayoutCache[chapterId];
     if (entry == null) return null;
     if (entry.text != text ||
-        entry.customSnapshotRevision != snapshotRevision ||
-        entry.aiControllerRevision != AiReadingController.instance.revision ||
-        entry.temporaryOriginal != temporaryOriginal ||
-        entry.previewSourceStart != previewSourceStart ||
-        entry.previewSourceEnd != previewSourceEnd) {
+        entry.replacement?.snapshotRevision != snapshotRevision) {
       return null;
     }
     if (spec != null && entry.spec != spec) return null;
@@ -54,37 +47,27 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     ({
       ChapterContent content,
       TextReplacementResult replacement,
-      AiChapterView aiView,
       Map<int, List<(int, int)>>? dialogueRanges,
     })
   >
   _prepareChapterData({
     required Chapter chapter,
     required String text,
-    required bool isCurrentChapter,
     bool Function()? isCancelled,
   }) async {
     // Both callers load the store before checking the layout revision.
     final snapshot = _replacementStore.snapshot;
-    final aiController = AiReadingController.instance;
-    final aiEnabled = aiController.settings.resolve(widget.bookId).enabled;
     final wantDialogue = _preferences.dialogueHighlight;
-    final previewStart = isCurrentChapter ? _aiPreviewSourceStart : null;
-    final previewEnd = isCurrentChapter ? _aiPreviewSourceEnd : null;
 
     final cached = _findValidPreparedEntry(
       chapterId: chapter.itemId,
       text: text,
       snapshotRevision: snapshot.revision,
-      temporaryOriginal: _aiTemporaryOriginal,
-      previewSourceStart: previewStart,
-      previewSourceEnd: previewEnd,
     );
-    if (cached != null && cached.aiView != null && cached.replacement != null) {
+    if (cached != null && cached.replacement != null) {
       return (
         content: cached.content,
         replacement: cached.replacement!,
-        aiView: cached.aiView!,
         dialogueRanges: cached.dialogueRanges,
       );
     }
@@ -97,14 +80,13 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         snapshot.enabled && snapshot.rules.any((rule) => rule.enabled);
 
     // Avoid redundant Rust JSON decode / roundtrip when parsed content is already
-    // available in memory and no custom replacement or AI pipeline needs Rust.
-    final bundle = preParsed != null && !hasActiveRules && !aiEnabled
+    // available in memory and no custom replacement needs Rust.
+    final bundle = preParsed != null && !hasActiveRules && !wantDialogue
         ? null
         : await RustReaderBridge.prepareChapter(
             cacheText: text,
             chapterTitle: chapter.title,
             customSnapshot: snapshot,
-            computeAiSnapshot: aiEnabled,
             computeDialogueRanges: wantDialogue,
           );
     if (isCancelled?.call() == true) {
@@ -117,35 +99,17 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       throw const ApiException('本章暂无可显示正文，可切换下一章或从目录选择其他章节');
     }
 
-    final view = await aiController.viewFor(
-      bookId: widget.bookId,
-      chapterId: chapter.itemId,
-      chapterTitle: chapter.title,
-      content: content,
-      customSnapshot: snapshot,
-      temporaryOriginal: _aiTemporaryOriginal,
-      previewSourceStart: previewStart,
-      previewSourceEnd: previewEnd,
-      replacementEngine: widget.replacementEngine,
-      precomputedSnapshot: bundle?.aiSnapshot,
-      precomputedCustomReplacement: bundle?.replacement,
-    );
-    if (isCancelled?.call() == true) {
-      throw const ReaderLayoutCancelledException();
-    }
-    final dialogueRanges = !view.composition.hasAiLayer
-        ? bundle?.dialogueRanges
-        : (wantDialogue
-              ? await RustReaderBridge.scanDialogueRanges(
-                  view.composition.replacement.content,
-                  chapterTitle: chapter.title,
-                )
-              : null);
+    final replacement =
+        bundle?.replacement ??
+        TextReplacementResult(
+          source: content,
+          content: content,
+          snapshotRevision: snapshot.revision,
+        );
     return (
       content: content,
-      replacement: view.composition.replacement,
-      aiView: view,
-      dialogueRanges: dialogueRanges,
+      replacement: replacement,
+      dialogueRanges: bundle?.dialogueRanges,
     );
   }
 
@@ -156,37 +120,27 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     required ChapterIdeas ideas,
     required Map<int, ReaderHighlightStyle> underlines,
     required bool bubblesVisible,
-    required bool isCurrentChapter,
     required bool Function() isCancelled,
   }) async {
     await _replacementStore.load();
     if (isCancelled()) throw const ReaderLayoutCancelledException();
     final snapshotRevision = _replacementStore.snapshot.revision;
-    final previewStart = isCurrentChapter ? _aiPreviewSourceStart : null;
-    final previewEnd = isCurrentChapter ? _aiPreviewSourceEnd : null;
     final cached = _findValidPreparedEntry(
       chapterId: chapter.itemId,
       text: text,
       snapshotRevision: snapshotRevision,
-      temporaryOriginal: _aiTemporaryOriginal,
-      previewSourceStart: previewStart,
-      previewSourceEnd: previewEnd,
       spec: spec,
       bubblesVisible: bubblesVisible,
       ideas: ideas,
       underlines: underlines,
     );
-    if (cached != null &&
-        cached.layout != null &&
-        cached.aiView != null &&
-        cached.replacement != null) {
+    if (cached != null && cached.layout != null && cached.replacement != null) {
       return cached;
     }
 
     final prepared = await _prepareChapterData(
       chapter: chapter,
       text: text,
-      isCurrentChapter: isCurrentChapter,
       isCancelled: isCancelled,
     );
     if (isCancelled()) throw const ReaderLayoutCancelledException();
@@ -215,35 +169,15 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       text: text,
       content: prepared.content,
       replacement: prepared.replacement,
-      aiView: prepared.aiView,
       layout: layout,
       ideas: ideas,
       underlines: underlines,
       spec: spec,
       bubblesVisible: bubblesVisible,
-      displayRevision: prepared.aiView.composition.displayRevision,
-      aiControllerRevision: AiReadingController.instance.revision,
-      customSnapshotRevision: snapshotRevision,
-      temporaryOriginal: _aiTemporaryOriginal,
-      previewSourceStart: previewStart,
-      previewSourceEnd: previewEnd,
       dialogueRanges: prepared.dialogueRanges,
     );
     _rememberPreparedLayout(chapter.itemId, entry);
     return entry;
-  }
-
-  AiChapterView? get _currentAiView {
-    final view = _aiView;
-    if (_loading ||
-        view == null ||
-        widget.chapters.isEmpty ||
-        view.bookId != widget.bookId ||
-        view.chapterId != _chapter.itemId ||
-        !identical(view.composition.replacement.source, _chapterContent)) {
-      return null;
-    }
-    return view;
   }
 
   Future<TextReplacementResult> _replaceContent(
@@ -253,35 +187,14 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     _replacementCancellation?.cancel();
     final cancellation = _replacementCancellation =
         TextReplacementCancellation();
-    final chapterId = _chapter.itemId;
-    final generation = _loadGeneration;
     await _replacementStore.load();
-    final controller = AiReadingController.instance;
-    while (true) {
-      final snapshot = _replacementStore.snapshot;
-      final view = await controller.viewFor(
-        bookId: widget.bookId,
-        chapterId: chapterId,
-        chapterTitle: title,
-        content: content,
-        customSnapshot: snapshot,
-        temporaryOriginal: _aiTemporaryOriginal,
-        previewSourceStart: _aiPreviewSourceStart,
-        previewSourceEnd: _aiPreviewSourceEnd,
-        replacementEngine: widget.replacementEngine,
-      );
-      if (cancellation.cancelled ||
-          !mounted ||
-          generation != _loadGeneration ||
-          chapterId != _chapter.itemId) {
-        return view.composition.replacement;
-      }
-      if (snapshot.revision != _replacementStore.snapshot.revision) continue;
-      _aiView = view;
-      _aiRevision = view.composition.displayRevision;
-      _maybeAutoRequestAi(content, title, view);
-      return view.composition.replacement;
-    }
+    final engine = widget.replacementEngine ?? TextReplacementEngine.instance;
+    return engine.transform(
+      source: content,
+      chapterTitle: title,
+      snapshot: _replacementStore.snapshot,
+      cancellation: cancellation,
+    );
   }
 
   Chapter get _chapter => widget.chapters[_index];
@@ -305,15 +218,11 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     _progressPreviewActive = false;
     _pendingChapterPreview = null;
     _chapterPreviewFraction = null;
-    AiReadingController.instance.cancelPrefetch();
-    _aiPreviewSourceStart = null;
-    _aiPreviewSourceEnd = null;
     final generation = ++_loadGeneration;
     _replacementCancellation?.cancel();
     ++_replacementGeneration;
     final chapter = _chapter;
     _saveTimer?.cancel();
-    _lastPrefetchBucket = -1;
     _chapterDialogueRanges = null;
     _setState(() {
       _loading = true;
@@ -321,8 +230,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       _error = null;
       _content = '';
       _replacement = null;
-      _aiView = null;
-      _aiRevision = -1;
       _chapterContent = ChapterContent(blocks: const []);
       _chapterLayout = null;
       _layoutMode = null;
@@ -363,7 +270,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         final prepared = await _prepareChapterData(
           chapter: chapter,
           text: text,
-          isCurrentChapter: true,
         );
         if (cancellation.cancelled ||
             !mounted ||
@@ -377,10 +283,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         }
         content = prepared.content;
         replacement = prepared.replacement;
-        _aiView = prepared.aiView;
-        _aiRevision = prepared.aiView.composition.displayRevision;
         _chapterDialogueRanges = prepared.dialogueRanges;
-        _maybeAutoRequestAi(content, chapter.title, prepared.aiView);
         break;
       }
       if (!mounted || generation != _loadGeneration) return;
@@ -790,7 +693,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
             ideas: ideas,
             underlines: marks?.ids ?? const {},
             bubblesVisible: bubblesVisible,
-            isCurrentChapter: false,
             isCancelled: () =>
                 !mounted ||
                 generation != _loadGeneration ||

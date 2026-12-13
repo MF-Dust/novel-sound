@@ -14,15 +14,9 @@ extension _ReaderPageSelection on _ReaderPageState {
   List<ReaderRangeUnderline> _ensureDisplayUnderlines() {
     final layout = _chapterLayout;
     if (layout == null) return _rangeUnderlines;
-    final markStyle = AiReadingController.instance.settings
-        .resolve(widget.bookId)
-        .markStyle;
     if (identical(_cachedUnderlinesLayout, layout) &&
         identical(_cachedUnderlinesSource, _rangeUnderlines) &&
-        _cachedUnderlinesRevision == _underlineRevision &&
-        _cachedUnderlinesAiRevision == _aiRevision &&
-        _cachedUnderlinesTemporaryOriginal == _aiTemporaryOriginal &&
-        _cachedUnderlinesMarkStyle == markStyle) {
+        _cachedUnderlinesRevision == _underlineRevision) {
       return _cachedDisplayUnderlines;
     }
     final marks = <ReaderRangeUnderline>[
@@ -43,41 +37,8 @@ extension _ReaderPageSelection on _ReaderPageState {
             text: mark.text,
             createdAt: mark.createdAt,
             style: mark.style,
-            dashed: mark.dashed,
           ),
     ];
-    // AI changes are display-only marks, not user underlines. They live in
-    // final display coordinates and never enter the underline store.
-    final composition = _currentAiView?.composition;
-    final spans = composition?.displaySpans.isNotEmpty == true
-        ? composition!.displaySpans
-        : composition?.applied?.spans ?? const <AiEditSpan>[];
-    // AI spans are body-relative; ReaderChapterLayout prepends the chapter
-    // title, so shift them to the layout's display coordinates.
-    final bodyStart = layout.blocks.length > 1 ? layout.blocks[1].start : 0;
-    if (!_aiTemporaryOriginal && markStyle != 'off' && spans.isNotEmpty) {
-      for (final span in spans) {
-        final range = _minimalChangeRange(
-          span,
-          layout.textLength - bodyStart,
-          bodyStart,
-        );
-        if (range == null) continue;
-        marks.add(
-          ReaderRangeUnderline(
-            bookId: widget.bookId,
-            chapterId: _chapter.itemId,
-            start: range.start,
-            end: range.end,
-            text: span.replacement,
-            createdAt: DateTime.now().millisecondsSinceEpoch,
-            dashed: markStyle == 'dotted',
-            deletion: range.deletion,
-            payload: span,
-          ),
-        );
-      }
-    }
     final frozenMarks = List<ReaderRangeUnderline>.unmodifiable(marks);
     final byBlock = <int, List<ReaderRangeUnderline>>{};
     final blocks = layout.blocks;
@@ -89,9 +50,7 @@ extension _ReaderPageSelection on _ReaderPageState {
         while (lo <= hi) {
           final mid = (lo + hi) >> 1;
           final block = blocks[mid];
-          final passes = mark.deletion
-              ? block.end >= mark.start
-              : block.end > mark.start;
+          final passes = block.end > mark.start;
           if (passes) {
             first = mid;
             hi = mid - 1;
@@ -101,11 +60,7 @@ extension _ReaderPageSelection on _ReaderPageState {
         }
         for (var i = first; i < blocks.length; i++) {
           final block = blocks[i];
-          if (mark.deletion) {
-            if (block.start > mark.start) break;
-          } else {
-            if (block.start >= mark.end) break;
-          }
+          if (block.start >= mark.end) break;
           if (block.isTitle || block.isImage || block.lines.isEmpty) continue;
           (byBlock[block.index] ??= []).add(mark);
         }
@@ -114,9 +69,6 @@ extension _ReaderPageSelection on _ReaderPageState {
     _cachedUnderlinesLayout = layout;
     _cachedUnderlinesSource = _rangeUnderlines;
     _cachedUnderlinesRevision = _underlineRevision;
-    _cachedUnderlinesAiRevision = _aiRevision;
-    _cachedUnderlinesTemporaryOriginal = _aiTemporaryOriginal;
-    _cachedUnderlinesMarkStyle = markStyle;
     _cachedDisplayUnderlines = frozenMarks;
     _cachedUnderlinesByBlock = {
       for (final entry in byBlock.entries)
@@ -328,7 +280,6 @@ extension _ReaderPageSelection on _ReaderPageState {
       underlined: underlined,
       showListening: true,
       showBookmark: true,
-      showAi: _currentAiView?.aiEnabled == true,
       avoidBottom: avoidBottom,
     );
     return Positioned(
@@ -349,7 +300,6 @@ extension _ReaderPageSelection on _ReaderPageState {
         showListening: true,
         showBookmark: true,
         maxWidth: (view.width - 20).clamp(0.0, double.infinity),
-        showAi: _currentAiView?.aiEnabled == true,
         isDark: preset.isDark,
         belowAnchor: below,
         onAction: (action) {
@@ -424,52 +374,7 @@ extension _ReaderPageSelection on _ReaderPageState {
         await _toggleSelectionUnderline(
           add: action == ReaderParagraphAction.underline,
         );
-      case ReaderParagraphAction.missedChange:
-        await _markMissedSelection();
     }
-  }
-
-  Future<void> _markMissedSelection() async {
-    final selection = _selection;
-    final layout = _chapterLayout;
-    final snapshot = _currentAiView?.snapshot;
-    if (selection == null || layout == null || snapshot == null) return;
-    final startLocation = layout.snapshotLocationForDisplayOffset(
-      selection.start,
-      snapshot,
-      bias: TextBoundaryBias.start,
-    );
-    final endLocation = layout.snapshotLocationForDisplayOffset(
-      selection.end,
-      snapshot,
-      bias: TextBoundaryBias.end,
-    );
-    if (startLocation == null ||
-        endLocation == null ||
-        startLocation.paragraph != endLocation.paragraph) {
-      _showMessage('漏改了只能标在单个段落内');
-      return;
-    }
-    final start = startLocation.offset;
-    final end = endLocation.offset;
-    final paragraph = startLocation.paragraph;
-    if (end <= start || end > snapshot.paragraphEnd(paragraph)) {
-      _showMessage('漏改了只能标在单个段落内');
-      return;
-    }
-    final created = await showAiMissedSheet(
-      context,
-      bookId: widget.bookId,
-      chapterId: _chapter.itemId,
-      snapshot: snapshot,
-      sourceStart: start,
-      sourceEnd: end,
-      onChanged: () {
-        _aiRevision = -1;
-        unawaited(_onAiChanged());
-      },
-    );
-    if (created && mounted) _showMessage('已记录漏改了');
   }
 
   /// 划线 on the current selection. A whole-paragraph selection keeps the
@@ -664,53 +569,6 @@ extension _ReaderPageSelection on _ReaderPageState {
   }
 }
 
-/// Returns the changed sub-range in final display coordinates. Prefix/suffix
-/// common to the original and replacement are not marked, so a one-character
-/// typo fix does not paint the whole paragraph.
-({int start, int end, bool deletion})? _minimalChangeRange(
-  AiEditSpan span,
-  int displayLength,
-  int offset,
-) {
-  if (span.displayEnd < span.displayStart) return null;
-  final displayStart = span.displayStart + offset;
-  final displayEnd = span.displayEnd + offset;
-  if (span.replacement.isEmpty) {
-    // Deletion has no glyph to underline. Keep a zero-width caret position so
-    // the painter can draw a small vertical mark at the real deletion point.
-    final position = displayStart.clamp(0, displayLength);
-    return (start: position, end: position, deletion: true);
-  }
-  var prefix = 0;
-  final maxPrefix = math.min(span.original.length, span.replacement.length);
-  while (prefix < maxPrefix &&
-      span.original.codeUnitAt(prefix) == span.replacement.codeUnitAt(prefix)) {
-    prefix++;
-  }
-  var suffix = 0;
-  final maxSuffix = math.min(
-    span.original.length - prefix,
-    span.replacement.length - prefix,
-  );
-  while (suffix < maxSuffix &&
-      span.original.codeUnitAt(span.original.length - 1 - suffix) ==
-          span.replacement.codeUnitAt(span.replacement.length - 1 - suffix)) {
-    suffix++;
-  }
-  final start = (displayStart + prefix).clamp(0, displayLength);
-  final end = (displayEnd - suffix).clamp(start, displayLength);
-  if (end <= start) {
-    if (displayLength <= 0) return null;
-    final fallback = start.clamp(0, displayLength - 1);
-    return (
-      start: fallback,
-      end: (fallback + 1).clamp(fallback + 1, displayLength),
-      deletion: false,
-    );
-  }
-  return (start: start, end: end, deletion: false);
-}
-
 /// Compares the actual ranges, not only their count. Deleting one underline
 /// and adding another elsewhere keeps the count unchanged but must still
 /// repaint the chapter.
@@ -729,9 +587,7 @@ bool _sameRangeUnderlines(
         a.end != b.end ||
         a.text != b.text ||
         a.createdAt != b.createdAt ||
-        a.style != b.style ||
-        a.dashed != b.dashed ||
-        a.deletion != b.deletion) {
+        a.style != b.style) {
       return false;
     }
   }

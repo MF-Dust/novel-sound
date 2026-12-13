@@ -9,7 +9,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
       >((permille: 0, chapterIndex: 0, pageIndex: null, pageCount: null));
   final _controlsFractionNotifier = ValueNotifier<double?>(null);
   int _lastScrollEventMs = 0;
-  int _lastPrefetchBucket = -1;
 
   final LinkedHashMap<String, _PreparedChapterEntry> _preparedLayoutCache =
       LinkedHashMap();
@@ -21,9 +20,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   ReaderChapterLayout? _cachedUnderlinesLayout;
   List<ReaderRangeUnderline>? _cachedUnderlinesSource;
   int _cachedUnderlinesRevision = -1;
-  int _cachedUnderlinesAiRevision = -1;
-  bool _cachedUnderlinesTemporaryOriginal = false;
-  String _cachedUnderlinesMarkStyle = '';
   List<ReaderRangeUnderline> _cachedDisplayUnderlines = const [];
   Map<int, List<ReaderRangeUnderline>> _cachedUnderlinesByBlock = const {};
 
@@ -57,19 +53,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   String _content = '';
   ChapterContent _chapterContent = ChapterContent(blocks: const []);
   TextReplacementResult? _replacement;
-  AiChapterView? _aiView;
-  int _aiRevision = -1;
-  bool _aiChangeRunning = false;
-  bool _aiChangeQueued = false;
-  bool _aiTemporaryOriginal = false;
-  int? _aiPreviewSourceStart;
-  int? _aiPreviewSourceEnd;
-  String? _aiAutoRequestedKey;
-  final _aiPrefetchScheduled = <String>{};
-  Timer? _aiRefreshTimer;
-  Timer? _aiDeferTimer;
-  Timer? _joinedAiRefreshTimer;
-  bool _aiDeferredForListening = false;
   TextReplacementCancellation? _replacementCancellation;
   int _replacementGeneration = 0;
 
@@ -249,7 +232,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _readerNotice;
   final _pagedKey = GlobalKey<ReaderPagedViewState>();
   ReaderChapterLayout? _chapterLayout;
-  int _layoutDisplayRevision = -1;
   ReaderPageMode? _layoutMode;
   int _layoutRevision = 0;
 

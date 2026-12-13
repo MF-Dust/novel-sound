@@ -28,9 +28,6 @@ class LibraryBackup {
   final Map<String, Map<String, int>> watched;
   final int excludedLocalRecords;
 
-  /// Base64(gzip(JSON)) AI segment. Null for a v1 backup.
-  final String? aiData;
-
   /// The optional shelf-group organization (visible groups and assignments).
   /// Empty means this backup carries no groups; the version stays 1 so older
   /// builds simply ignore the field.
@@ -42,7 +39,6 @@ class LibraryBackup {
     required this.history,
     required this.watched,
     required this.excludedLocalRecords,
-    this.aiData,
     this.groups = const {},
   });
 
@@ -69,7 +65,6 @@ class LibraryBackup {
     required List<Map<String, dynamic>> history,
     required Map<String, Map<String, int>> watched,
     DateTime? createdAt,
-    String? aiData,
     Map<String, dynamic> groups = const {},
   }) {
     var excluded = 0;
@@ -114,7 +109,7 @@ class LibraryBackup {
     // The same validation is used before export and before any restore writes.
     return LibraryBackup._fromJson({
       'format': _format,
-      'version': _versionFor(portableHistory, aiData),
+      'version': _versionFor(portableHistory),
       'createdAt': (createdAt ?? DateTime.now()).millisecondsSinceEpoch,
       'shelf': [
         for (final record in shelf)
@@ -128,7 +123,6 @@ class LibraryBackup {
       ],
       'excludedLocalRecords': excluded,
       if (portableGroups.isNotEmpty) 'groups': portableGroups,
-      'ai': ?aiData,
     });
   }
 
@@ -152,18 +146,6 @@ class LibraryBackup {
     if (raw['format'] != _format ||
         (version != 1 && version != 2 && version != 3)) {
       throw const FormatException('不是受支持的 FQApp 备份，请使用兼容版本导出的文件');
-    }
-    String? aiData;
-    if (version == 2 || version == 3) {
-      final ai = raw['ai'];
-      final required = version == 2;
-      // v2 always carries AI; v3 may omit it but any present section must be
-      // valid. This keeps v3 reusable for source-qualified history with or
-      // without the optional AI payload.
-      if ((required || ai != null) && (ai is! String || ai.isEmpty)) {
-        throw const FormatException('备份中的 AI 分段缺失或无效');
-      }
-      if (ai is String) aiData = ai;
     }
     final createdAt = _integer(raw['createdAt'], '备份时间', 8640000000000000);
     final shelf = <ShelfRecord>[];
@@ -313,13 +295,12 @@ class LibraryBackup {
         '排除条数',
         2147483647,
       ),
-      aiData: aiData,
       groups: _groups(raw['groups']),
     );
   }
 
   Map<String, dynamic> toJson() {
-    final version = _versionFor(history, aiData);
+    final version = _versionFor(history);
     final payload = <String, dynamic>{
       'format': _format,
       'version': version,
@@ -335,7 +316,6 @@ class LibraryBackup {
     // An empty organization is omitted entirely (D-B1); older builds ignore
     // the unknown top-level key, so the version number does not change.
     if (groups.isNotEmpty) payload['groups'] = groups;
-    if (aiData != null) payload['ai'] = aiData;
     return payload;
   }
 
@@ -357,11 +337,11 @@ class LibraryBackup {
     return ShelfIdentity.contentKeyFor(kind, id, source: source);
   }
 
-  static int _versionFor(List<Map<String, dynamic>> history, String? aiData) {
+  static int _versionFor(List<Map<String, dynamic>> history) {
     final sourceQualified = history.any(
       (record) => _historySource(record) != ShelfIdentity.fanqie,
     );
-    return sourceQualified ? 3 : (aiData == null ? 1 : 2);
+    return sourceQualified ? 3 : 1;
   }
 
   static String _historySource(Map<String, dynamic> record) =>

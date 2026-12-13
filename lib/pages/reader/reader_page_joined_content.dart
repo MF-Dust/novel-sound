@@ -26,16 +26,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
     return position!.scroll - previous!.scrollForTextOffset(_textOffset);
   }
 
-  void _scheduleJoinedAiRefresh() {
-    if (!_joined) return;
-    _joinedAiRefreshTimer?.cancel();
-    _joinedAiRefreshTimer = Timer(const Duration(milliseconds: 250), () {
-      if (!mounted) return;
-      final state = _joinedKey.currentState;
-      if (state != null) unawaited(state.refreshChapters());
-    });
-  }
-
   void _jumpScroll(double offset) {
     if (_joined && _joinedKey.currentState != null) {
       _joinedKey.currentState!.jumpToChapterOffset(_index, offset);
@@ -156,7 +146,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
         ideas: ideas,
         underlines: ids,
         bubblesVisible: _preferences.showParagraphBubbles,
-        isCurrentChapter: chapter.itemId == _chapter.itemId,
         isCancelled: () => !mounted,
       );
     } on ReaderLayoutCancelledException {
@@ -171,8 +160,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
       ideas: ideas,
       underlines: ids,
       rangeUnderlines: ranges,
-      displayRevision: entry.displayRevision,
-      aiView: entry.aiView,
     );
   }
 
@@ -216,8 +203,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
       _closeSelectionBar(clearSelection: true);
       _clearLocationHighlight();
       _replacementCancellation?.cancel();
-      AiReadingController.instance.cancelPrefetch();
-      _lastPrefetchBucket = -1;
       _chapterDialogueRanges = null;
       final chapter = position.chapter;
       _setState(() {
@@ -226,11 +211,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
         _content = chapter.text;
         _chapterContent = chapter.content;
         _replacement = chapter.replacement;
-        _aiView = chapter.aiView;
-        _aiRevision = chapter.displayRevision;
-        _layoutDisplayRevision = chapter.displayRevision;
-        _aiPreviewSourceStart = null;
-        _aiPreviewSourceEnd = null;
         _keepChapterEndAnchor = false;
         _chapterLayout = chapter.layout;
         _ideas = chapter.ideas;
@@ -269,8 +249,6 @@ extension _ReaderJoinedContent on _ReaderPageState {
         ideas: _ideas,
         underlines: _underlines,
         rangeUnderlines: _rangeUnderlines,
-        displayRevision: _aiRevision,
-        aiView: _currentAiView,
       ),
       chapterCount: widget.chapters.length,
       catalogRevision: _catalogRevision,

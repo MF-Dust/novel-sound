@@ -30,12 +30,9 @@ use fqapi_upstream::config::Config;
 use fqapi_upstream::device::DevicePool;
 use fqapi_upstream::upstream::UpstreamClient;
 
-pub use crate::ai_sync_dto::{
-    AiCompletionRequestDto, AiPreparedChapterDto, AiStreamChunkDto, AiValidationResultDto,
-    FanqieImportPreviewDto, FanqieRedactResultDto,
-};
+pub use crate::fanqie_dto::{FanqieImportPreviewDto, FanqieRedactResultDto};
 pub use crate::reader::{
-    AiSnapshotDto, BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ImportedBookDto,
+    BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ImportedBookDto,
     ImportedChapterDto, ParsedBlkSpan, ParsedChapter, ParsedChapterBlock, PreparedChapterResult,
     ReplacementRuleInput, RuleValidationOutcome, SubtitleAnchorInput, SubtitleCue,
     TextOffsetEditDto, TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
@@ -117,13 +114,12 @@ pub async fn parse_chapter_cache_native(cache_text: String) -> Result<ParsedChap
     .map_err(|e| format!("parse_chapter_cache task failed: {e}"))?
 }
 
-/// Decodes cached chapter text and runs replacement, optional AI snapshot, and optional dialogue scan.
+/// Decodes cached chapter text and runs replacement and optional dialogue scan.
 pub async fn prepare_chapter_native(
     cache_text: String,
     chapter_title: String,
     replacement_enabled: bool,
     replacement_rules: Vec<ReplacementRuleInput>,
-    compute_ai_snapshot: bool,
     compute_dialogue_ranges: bool,
 ) -> Result<PreparedChapterResult, String> {
     tokio::task::spawn_blocking(move || {
@@ -134,7 +130,6 @@ pub async fn prepare_chapter_native(
             &chapter_title,
             replacement_enabled,
             &rules,
-            compute_ai_snapshot,
             compute_dialogue_ranges,
         )
         .map(Into::into)
@@ -669,12 +664,6 @@ pub async fn chapter_cache_clear_native(include_pinned: bool) -> Result<u32, Str
         .map_err(|e| format!("chapter_cache_clear task failed: {e}"))?
 }
 
-static AI_CLIENT: LazyLock<Result<fqapi_ai::AiChatCompletionsClient, String>> =
-    LazyLock::new(|| {
-        fqapi_ai::AiChatCompletionsClient::new()
-            .map_err(|e| serde_json::to_string(&e).unwrap_or_else(|_| e.to_string()))
-    });
-
 struct InflightWatch {
     generation: u64,
     _guard: InflightRegistration,
@@ -787,267 +776,20 @@ pub async fn audio_transfer_download_native(
     }
 }
 
-pub async fn ai_backup_encode_native(json_str: String) -> Result<String, String> {
-    tokio::task::spawn_blocking(move || {
-        fqapi_ai::encode_ai_backup_json(&json_str).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| format!("ai_backup_encode task failed: {e}"))?
-}
-
-pub async fn ai_backup_decode_native(
-    encoded: String,
-    max_bytes: Option<u64>,
-) -> Result<String, String> {
-    tokio::task::spawn_blocking(move || match max_bytes {
-        Some(limit) => {
-            let bytes = fqapi_ai::base64_gunzip_bounded(&encoded, limit as usize)
-                .map_err(|e| e.to_string())?;
-            String::from_utf8(bytes).map_err(|e| format!("AI 备份 UTF-8 解码失败：{e}"))
-        }
-        None => fqapi_ai::decode_ai_backup_json(&encoded).map_err(|e| e.to_string()),
-    })
-    .await
-    .map_err(|e| format!("ai_backup_decode task failed: {e}"))?
-}
-
-pub async fn ai_validate_content_native(
-    content: String,
-    paragraph_block_indices: Vec<u32>,
-    paragraph_starts: Vec<u32>,
-    request_text: String,
-    canonical_hash: String,
-    source_utf16_length: u32,
-    paragraph_boundary_fingerprint: String,
-) -> Result<AiValidationResultDto, String> {
-    tokio::task::spawn_blocking(move || {
-        let snapshot = fqapi_reader::AiSnapshotDto {
-            paragraph_block_indices,
-            paragraph_starts,
-            request_text,
-            canonical_hash,
-            source_utf16_length,
-            paragraph_boundary_fingerprint,
-        };
-        let res = fqapi_ai::AiValidator::default().validate_content(&content, &snapshot);
-        let edits_json =
-            serde_json::to_string(&res.edits).map_err(|e| format!("序列化 edits 失败：{e}"))?;
-        let errors_json =
-            serde_json::to_string(&res.errors).map_err(|e| format!("序列化 errors 失败：{e}"))?;
-        Ok(AiValidationResultDto {
-            ok: res.valid,
-            edits_json,
-            errors_json,
-        })
-    })
-    .await
-    .map_err(|e| format!("ai_validate_content task failed: {e}"))?
-}
-
-pub async fn ai_scan_dialogue_ranges_native(
+pub async fn scan_dialogue_ranges_native(
     blocks: Vec<ParsedChapterBlock>,
     chapter_title: String,
 ) -> Result<Vec<BlockDialogueRangesDto>, String> {
     tokio::task::spawn_blocking(move || {
         let raw_blocks: Vec<fqapi_reader::ParsedChapterBlock> =
             blocks.into_iter().map(Into::into).collect();
-        fqapi_ai::scan_blocks_dialogue_ranges(&raw_blocks, &chapter_title)
+        fqapi_reader::dialogue::scan_dialogue_ranges(&raw_blocks, &chapter_title, &HashMap::new())
             .into_iter()
             .map(Into::into)
             .collect()
     })
     .await
-    .map_err(|e| format!("ai_scan_dialogue_ranges task failed: {e}"))
-}
-
-#[allow(clippy::too_many_arguments)]
-pub async fn ai_prepare_chapter_with_ai_native(
-    cache_text: String,
-    chapter_title: String,
-    config_json: String,
-    formal_json: Option<String>,
-    protections_json: String,
-    replacement_enabled: bool,
-    replacement_rules: Vec<ReplacementRuleInput>,
-    compute_ai_snapshot: bool,
-    compute_dialogue_ranges: bool,
-    custom_snapshot_revision: u64,
-) -> Result<AiPreparedChapterDto, String> {
-    tokio::task::spawn_blocking(move || {
-        let config: fqapi_ai::AiCompositionConfig =
-            serde_json::from_str(&config_json).map_err(|e| format!("AI 排版配置解析失败：{e}"))?;
-        let formal: Option<fqapi_ai::AiFormalOverlay> = match formal_json {
-            Some(raw) if !raw.is_empty() => {
-                Some(serde_json::from_str(&raw).map_err(|e| format!("AI 正式结果解析失败：{e}"))?)
-            }
-            _ => None,
-        };
-        let protections: Vec<fqapi_ai::AiFeedbackProtection> =
-            serde_json::from_str(&protections_json)
-                .map_err(|e| format!("AI 反馈保护解析失败：{e}"))?;
-        let rules: Vec<fqapi_reader::ReplacementRuleInput> =
-            replacement_rules.into_iter().map(Into::into).collect();
-
-        let out = fqapi_ai::prepare_chapter_with_ai(
-            &cache_text,
-            &chapter_title,
-            &config,
-            formal.as_ref(),
-            &protections,
-            replacement_enabled,
-            &rules,
-            compute_ai_snapshot,
-            compute_dialogue_ranges,
-            custom_snapshot_revision,
-        )?;
-        let display_spans_json = serde_json::to_string(&out.display_spans)
-            .map_err(|e| format!("序列化 display_spans 失败：{e}"))?;
-        let blocked_values: Vec<serde_json::Value> = out
-            .blocked_edits
-            .iter()
-            .map(|b| {
-                serde_json::json!({
-                    "span": b.span,
-                    "protectionIds": b.protection_ids,
-                    "keepOriginal": b.keep_original,
-                })
-            })
-            .collect();
-        let blocked_edits_json = serde_json::to_string(&blocked_values)
-            .map_err(|e| format!("序列化 blocked_edits 失败：{e}"))?;
-
-        let prepared = PreparedChapterResult {
-            chapter: out.chapter.into(),
-            replacements: out.replacements.into_iter().map(Into::into).collect(),
-            replacement_fallback_to_dart: out.replacement_fallback_to_dart,
-            replacement_error: out.replacement_error,
-            ai_snapshot: out.ai_snapshot.map(Into::into),
-            ai_snapshot_error: out.ai_snapshot_error,
-            dialogue_ranges: out.dialogue_ranges.into_iter().map(Into::into).collect(),
-        };
-
-        Ok(AiPreparedChapterDto {
-            prepared,
-            display_revision: out.display_revision,
-            has_ai_layer: out.has_ai_layer,
-            raw_count: out.raw_count as u32,
-            skipped_by_protection: out.skipped_by_protection as u32,
-            approved_count: out.approved_count as u32,
-            display_spans_json,
-            blocked_edits_json,
-            error: out.error,
-        })
-    })
-    .await
-    .map_err(|e| format!("ai_prepare_chapter_with_ai task failed: {e}"))?
-}
-
-pub async fn ai_chat_complete_native(
-    request_id: String,
-    req: AiCompletionRequestDto,
-    progress_sink: crate::frb_generated::StreamSink<AiStreamChunkDto>,
-) -> Result<(), String> {
-    let client = AI_CLIENT.as_ref().map_err(Clone::clone)?;
-    let messages: Vec<fqapi_ai::AiChatMessage> =
-        serde_json::from_str(&req.messages_json).map_err(|e| {
-            serde_json::to_string(&fqapi_ai::AiNetworkError::new(
-                "INVALID_MESSAGES",
-                format!("解析消息列表失败：{e}"),
-            ))
-            .unwrap_or_else(|_| e.to_string())
-        })?;
-    let extra_headers_map: HashMap<String, String> = if req.extra_headers_json.trim().is_empty() {
-        HashMap::new()
-    } else {
-        serde_json::from_str(&req.extra_headers_json).map_err(|e| {
-            serde_json::to_string(&fqapi_ai::AiNetworkError::new(
-                "INVALID_HEADER",
-                format!("解析请求头失败：{e}"),
-            ))
-            .unwrap_or_else(|_| e.to_string())
-        })?
-    };
-
-    let output_mode = match req.output_mode.as_str() {
-        "jsonSchema" | "json_schema" => fqapi_ai::AiOutputMode::JsonSchema,
-        _ => fqapi_ai::AiOutputMode::JsonObject,
-    };
-    let profile = fqapi_ai::AiProviderProfile {
-        id: req.provider_id,
-        base_url: req.base_url,
-        output_mode,
-        temperature: req.temperature,
-        reasoning_effort: fqapi_ai::AiReasoningEffort::parse(Some(&req.reasoning_effort)),
-    };
-    let mut completion_req =
-        fqapi_ai::AiCompletionRequest::new(profile, req.api_key, req.model, messages);
-    completion_req.timeout = Duration::from_millis(req.timeout_ms.max(1000));
-    completion_req.stream_idle_timeout =
-        Duration::from_millis(req.stream_idle_timeout_ms.max(1000));
-    completion_req.stream = req.stream;
-    completion_req.attempt = req.attempt.max(1);
-    completion_req.json_response = req.json_response;
-    completion_req.allow_localhost = req.allow_localhost;
-    completion_req.extra_headers = extra_headers_map.into_iter().collect();
-
-    let watch = match start_inflight_watch(&request_id) {
-        Some(w) => w,
-        None => {
-            return Err(serde_json::to_string(&fqapi_ai::AiNetworkError::new(
-                "ABORTED",
-                "请求已取消",
-            ))
-            .unwrap_or_else(|_| "ABORTED".to_string()));
-        }
-    };
-
-    let done_sink = progress_sink.clone();
-    let cancel_rx = watch.cancel_rx.clone();
-    let result = client
-        .complete_with_callback(&completion_req, Some(cancel_rx), move |event| match event {
-            // Dart consumes progress and the final response, not per-token strings.
-            fqapi_ai::AiStreamEvent::Delta { .. } => {}
-            fqapi_ai::AiStreamEvent::Progress(p) => {
-                let _ = progress_sink.add(AiStreamChunkDto {
-                    kind: "progress".to_string(),
-                    content_delta: None,
-                    reasoning_delta: None,
-                    reasoning_chars: p.reasoning_chars as u64,
-                    content_chars: p.content_chars as u64,
-                    estimated_tokens: p.estimated_tokens,
-                    attempt: p.attempt,
-                    exact: p.exact,
-                    response_json: None,
-                });
-            }
-        })
-        .await;
-
-    let generation = watch.generation;
-    drop(watch);
-    if !request_id.is_empty() {
-        release_inflight(&request_id, generation);
-    }
-
-    match result {
-        Ok(resp) => {
-            let response_json =
-                serde_json::to_string(&resp).map_err(|e| format!("序列化 AI 响应失败：{e}"))?;
-            let _ = done_sink.add(AiStreamChunkDto {
-                kind: "done".to_string(),
-                content_delta: None,
-                reasoning_delta: None,
-                reasoning_chars: 0,
-                content_chars: 0,
-                estimated_tokens: 0,
-                attempt: 0,
-                exact: true,
-                response_json: Some(response_json),
-            });
-            Ok(())
-        }
-        Err(err) => Err(serde_json::to_string(&err).unwrap_or_else(|_| err.to_string())),
-    }
+    .map_err(|e| format!("scan_dialogue_ranges task failed: {e}"))
 }
 
 pub async fn fanqie_redact_json_native(
@@ -1240,7 +982,6 @@ pub async fn init(
     filter_path: String,
     runtime_dir: String,
     port: u16,
-    lan_share: bool,
     _mock_upstream_origin: String,
 ) -> Result<String, String> {
     // The shipping core has no console, and an Android app cannot read its own
@@ -1250,16 +991,11 @@ pub async fn init(
     #[cfg(target_os = "android")]
     {
         crate::core_log::install(&resolve_runtime_dir(&config_path, &runtime_dir));
-        log::info!("core init: port={port} lan_share={lan_share} config={config_path}");
+        log::info!("core init: port={port} config={config_path}");
     }
     #[cfg(not(target_os = "android"))]
     let _ = &runtime_dir;
-    let mode = if lan_share {
-        crate::server::ListenMode::Lan
-    } else {
-        crate::server::ListenMode::Loopback
-    };
-    init_core(config_path, pool_path, filter_path, port, mode).await
+    init_core(config_path, pool_path, filter_path, port).await
 }
 
 pub(crate) async fn init_core(
@@ -1267,7 +1003,6 @@ pub(crate) async fn init_core(
     pool_path: String,
     filter_path: String,
     port: u16,
-    mode: crate::server::ListenMode,
 ) -> Result<String, String> {
     let _guard = INIT_LOCK.lock().await;
     {
@@ -1304,7 +1039,7 @@ pub(crate) async fn init_core(
     });
     let server = Arc::new(Server::new(ctx));
 
-    let (actual_port, token, task) = match crate::server::serve(server.clone(), port, mode).await {
+    let (actual_port, token, task) = match crate::server::serve(server.clone(), port).await {
         Ok(handle) => (handle.port, handle.token, Some(handle.task)),
         Err(e) => return Err(e),
     };

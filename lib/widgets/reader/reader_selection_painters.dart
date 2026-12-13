@@ -172,10 +172,6 @@ class ReaderBlockMarkPainter extends CustomPainter {
   static final Paint _narrationLinePaint = Paint()..strokeWidth = 3;
   static final Paint _fillPaint = Paint();
   static final Paint _solidUnderlinePaint = Paint()..strokeWidth = 1.6;
-  static final Paint _dashedUnderlinePaint = Paint()
-    ..strokeWidth = 1.4
-    ..strokeCap = StrokeCap.round;
-  static final Paint _deletionPaint = Paint()..strokeCap = StrokeCap.round;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -239,14 +235,9 @@ class ReaderBlockMarkPainter extends CustomPainter {
     }
     if (rangeUnderlines.isNotEmpty) {
       final line = _solidUnderlinePaint..color = underlineColor;
-      final dashed = _dashedUnderlinePaint..color = underlineColor;
       final precomputedUnderlines = underlineRects;
       for (var i = 0; i < rangeUnderlines.length; i++) {
         final underline = rangeUnderlines[i];
-        if (underline.deletion) {
-          _paintDeletionCaret(canvas, underline);
-          continue;
-        }
         final List<Rect> rects;
         if (precomputedUnderlines != null && i < precomputedUnderlines.length) {
           rects = precomputedUnderlines[i];
@@ -259,8 +250,7 @@ class ReaderBlockMarkPainter extends CustomPainter {
           rects = range == null ? const [] : _lineRects(range.$1, range.$2);
         }
         for (final rect in rects) {
-          if (!underline.dashed &&
-              !preset.isEink &&
+          if (!preset.isEink &&
               underline.style != ReaderHighlightStyle.underline) {
             canvas.drawRect(
               rect,
@@ -271,8 +261,6 @@ class ReaderBlockMarkPainter extends CustomPainter {
                   customBackground: customBackground,
                 ),
             );
-          } else if (underline.dashed) {
-            _strokeDashedRow(canvas, rect, dashed);
           } else {
             _strokeRow(canvas, rect, line);
           }
@@ -281,42 +269,11 @@ class ReaderBlockMarkPainter extends CustomPainter {
     }
   }
 
-  void _paintDeletionCaret(Canvas canvas, ReaderRangeUnderline underline) {
-    final local = (underline.start - block.start).clamp(0, block.text.length);
-    final line = lineForOffset(block, local);
-    final leading = block.isTitle ? 0 : 1;
-    final caret = painter.getOffsetForCaret(
-      TextPosition(offset: local + leading),
-      Rect.zero,
-    );
-    final paint = _deletionPaint
-      ..color = underlineColor
-      ..strokeWidth = underline.dashed ? 1.4 : 1.8;
-    canvas.drawLine(
-      Offset(caret.dx, line.top + 2),
-      Offset(caret.dx, line.bottom - 2),
-      paint,
-    );
-  }
-
   /// 描一条贴着字形底边的横线（选区下划线与朗读句下划线共用）。
   void _strokeRow(Canvas canvas, Rect rect, Paint line) {
     // Sit the stroke just under the glyphs, inside the line box.
     final y = rect.bottom - .5;
     canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), line);
-  }
-
-  /// Low-contrast dotted mark used for AI edits; user underlines stay solid.
-  void _strokeDashedRow(Canvas canvas, Rect rect, Paint line) {
-    final y = rect.bottom - .5;
-    const dash = 2.2;
-    const gap = 3.0;
-    var x = rect.left;
-    while (x < rect.right) {
-      final end = math.min(x + dash, rect.right);
-      canvas.drawLine(Offset(x, y), Offset(end, y), line);
-      x += dash + gap;
-    }
   }
 
   @override

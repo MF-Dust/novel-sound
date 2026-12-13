@@ -1,14 +1,14 @@
+pub mod dialogue;
 pub mod html_parser;
 pub mod palette;
 pub mod replacement;
-pub mod snapshot_dialogue;
 pub mod subtitle;
 
 use std::collections::HashMap;
 
+use self::dialogue::scan_dialogue_ranges;
 use self::html_parser::parse_chapter_cache_text;
 use self::replacement::{apply_replacements, ReplacementOutcome};
-use self::snapshot_dialogue::{build_ai_snapshot, scan_dialogue_ranges};
 
 #[derive(Debug, Clone)]
 pub struct ParsedBlkSpan {
@@ -73,16 +73,6 @@ pub struct BlockReplacementDto {
 }
 
 #[derive(Debug, Clone)]
-pub struct AiSnapshotDto {
-    pub paragraph_block_indices: Vec<u32>,
-    pub paragraph_starts: Vec<u32>,
-    pub request_text: String,
-    pub canonical_hash: String,
-    pub source_utf16_length: u32,
-    pub paragraph_boundary_fingerprint: String,
-}
-
-#[derive(Debug, Clone)]
 pub struct DialogueRangeDto {
     pub start: u32,
     pub end: u32,
@@ -101,8 +91,6 @@ pub struct PreparedChapterResult {
     pub replacements: Vec<BlockReplacementDto>,
     pub replacement_fallback_to_dart: bool,
     pub replacement_error: Option<String>,
-    pub ai_snapshot: Option<AiSnapshotDto>,
-    pub ai_snapshot_error: Option<String>,
     pub dialogue_ranges: Vec<BlockDialogueRangesDto>,
 }
 
@@ -113,13 +101,12 @@ pub struct RuleValidationOutcome {
     pub error: Option<String>,
 }
 
-/// Orchestrates cache decode, optional text replacement, optional AI snapshot, and optional dialogue scan.
+/// Orchestrates cache decode, optional text replacement, and optional dialogue scan.
 pub fn prepare_chapter(
     cache_text: &str,
     chapter_title: &str,
     replacement_enabled: bool,
     replacement_rules: &[ReplacementRuleInput],
-    compute_ai_snapshot: bool,
     compute_dialogue_ranges: bool,
 ) -> Result<PreparedChapterResult, String> {
     let chapter = parse_chapter_cache_text(cache_text)?;
@@ -133,15 +120,6 @@ pub fn prepare_chapter(
         ReplacementOutcome::Applied(list) => (list, false, None),
         ReplacementOutcome::FallbackToDart => (Vec::new(), true, None),
         ReplacementOutcome::Error(err) => (Vec::new(), false, Some(err)),
-    };
-
-    let (ai_snapshot, ai_snapshot_error) = if compute_ai_snapshot {
-        match build_ai_snapshot(&chapter.blocks, chapter_title) {
-            Ok(snapshot) => (Some(snapshot), None),
-            Err(err) => (None, Some(err)),
-        }
-    } else {
-        (None, None)
     };
 
     let dialogue_ranges = if compute_dialogue_ranges && !replacement_fallback_to_dart {
@@ -159,23 +137,18 @@ pub fn prepare_chapter(
         replacements,
         replacement_fallback_to_dart,
         replacement_error,
-        ai_snapshot,
-        ai_snapshot_error,
         dialogue_ranges,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use super::dialogue::{reader_dialogue_ranges, scan_dialogue_ranges};
     use super::html_parser::{
         leading_title_index, parse_chapter_cache_text, parse_chapter_html, split_chapter_paragraphs,
     };
     use super::replacement::{apply_replacements, validate_replacement_rules, ReplacementOutcome};
-    use super::snapshot_dialogue::{
-        build_ai_snapshot, reader_dialogue_ranges, scan_dialogue_ranges,
-    };
     use super::*;
-    use sha2::{Digest, Sha256};
 
     #[test]
     fn html_parser_handles_paragraphs_blk_timeline_and_entities() {
@@ -571,28 +544,6 @@ mod tests {
     }
 
     #[test]
-    fn ai_snapshot_matches_canonical_hash_specification() {
-        let html =
-            r#"<p>第一章</p><p>第一段😀</p><img src="https://cdn.example.com/a.jpg"><p>第二段</p>"#;
-        let parsed = parse_chapter_html(html, None);
-        let snap = build_ai_snapshot(&parsed.blocks, "第一章").unwrap();
-        assert_eq!(snap.paragraph_block_indices, vec![1, 3]);
-        // 第一段(3) + 😀(2) = 5 -> +1('\n') = 6
-        assert_eq!(snap.paragraph_starts, vec![0, 6]);
-        assert_eq!(snap.request_text, "第一段😀\n第二段");
-        assert_eq!(snap.source_utf16_length, 9);
-
-        let mut expected = Sha256::new();
-        expected.update(b"fqapp-ai-paragraphs-v1\x00");
-        expected.update(2u32.to_be_bytes());
-        expected.update(("第一段😀".len() as u64).to_be_bytes());
-        expected.update("第一段😀".as_bytes());
-        expected.update(("第二段".len() as u64).to_be_bytes());
-        expected.update("第二段".as_bytes());
-        assert_eq!(snap.canonical_hash, hex::encode(expected.finalize()));
-    }
-
-    #[test]
     fn dialogue_ranges_handle_cross_block_and_emoji_utf16() {
         let ranges = reader_dialogue_ranges(r#"他说：“😀你好”和\"假\"以及“未闭合"#);
         // 他说：(3) + “😀你好”(1+2+2+1=6 -> [3,9))
@@ -638,16 +589,11 @@ mod tests {
             is_regex: false,
             enabled: true,
         }];
-        let res = prepare_chapter(&cache, "第一章", true, &rules, true, true).unwrap();
+        let res = prepare_chapter(&cache, "第一章", true, &rules, true).unwrap();
         assert!(!res.replacement_fallback_to_dart);
         assert!(res.replacement_error.is_none());
         assert_eq!(res.replacements.len(), 1);
         assert_eq!(res.replacements[0].text, "李四说：“你好”");
-        // AI snapshot stays on canonical source text
-        assert_eq!(
-            res.ai_snapshot.as_ref().unwrap().request_text,
-            "张三说：“你好”"
-        );
         // Dialogue ranges are on displayed (replaced) text: "李四说：" is 4 chars, "“你好”" is [4, 8)
         assert_eq!(res.dialogue_ranges.len(), 1);
         assert_eq!(res.dialogue_ranges[0].block_index, 1);
@@ -668,24 +614,7 @@ mod tests {
     }
 
     #[test]
-    fn ai_snapshot_rejects_newline_and_placeholder_and_prepare_handles_fallback() {
-        let bad_blocks = vec![ParsedChapterBlock {
-            is_image: false,
-            text: "含\u{FFFC}占位符".to_string(),
-            para_index: None,
-            start_ms: None,
-            is_image_caption: false,
-            blk_spans: Vec::new(),
-            url: String::new(),
-            alt: String::new(),
-            width: None,
-            height: None,
-        }];
-        assert_eq!(
-            build_ai_snapshot(&bad_blocks, "").unwrap_err(),
-            "章节正文包含图片占位符，已跳过 AI 校对"
-        );
-
+    fn prepare_chapter_handles_regex_fallback_to_dart() {
         let fancy_rules = vec![ReplacementRuleInput {
             id: "la".to_string(),
             pattern: r"张三(?=说)".to_string(),
@@ -693,12 +622,11 @@ mod tests {
             is_regex: true,
             enabled: true,
         }];
-        let res = prepare_chapter("张三说：“你好”", "", true, &fancy_rules, false, true).unwrap();
+        let res = prepare_chapter("张三说：“你好”", "", true, &fancy_rules, true).unwrap();
         assert!(!res.replacement_fallback_to_dart);
         assert!(res.replacement_error.is_none());
         assert_eq!(res.replacements.len(), 1);
         assert_eq!(res.replacements[0].text, "李四说：“你好”");
-        assert!(res.ai_snapshot.is_none());
         assert_eq!(res.dialogue_ranges.len(), 1);
         assert_eq!(res.dialogue_ranges[0].ranges[0].start, 4);
         assert_eq!(res.dialogue_ranges[0].ranges[0].end, 8);

@@ -4,29 +4,14 @@ import 'dart:isolate';
 import 'package:flutter/services.dart';
 
 import '../models/library_backup.dart';
-import 'ai_reading/ai_backup.dart';
-import 'ai_reading/ai_controller.dart';
 import 'library_store.dart';
 import 'shelf_group_store.dart';
 import 'shelf_store.dart';
 
-enum AiExportStatus { notRequested, complete, compact, unavailable }
-
 class LibraryBackupService {
-  LibraryBackupService({AiBackupService? aiBackupService})
-    : _aiBackupService = aiBackupService ?? AiBackupService.instance;
-  final AiBackupService _aiBackupService;
   static const _channel = AppMethodChannel('fqapp/library_backup');
 
-  AiBackupRestoreResult? lastAiRestore;
-  String? lastAiExportNote;
-  AiExportStatus lastAiExportStatus = AiExportStatus.notRequested;
-
-  Future<LibraryBackup> capture({
-    bool includeAi = true,
-    String? aiBookId,
-    bool compactAi = false,
-  }) async {
+  Future<LibraryBackup> capture() async {
     final library = LibraryStore.instance;
     final shelfStore = ShelfStore.instance;
     if (!library.isInitialized || !shelfStore.isReady) {
@@ -34,78 +19,32 @@ class LibraryBackupService {
     }
     final snapshot = await library.backupSnapshot();
     final shelf = shelfStore.records();
-    lastAiExportNote = null;
-    lastAiExportStatus = AiExportStatus.notRequested;
-    String? aiData;
-    if (includeAi) {
-      try {
-        aiData = await _aiBackupService.encode(
-          bookId: aiBookId,
-          includeTrialDetails: !compactAi,
-        );
-        lastAiExportStatus = compactAi
-            ? AiExportStatus.compact
-            : AiExportStatus.complete;
-      } on FormatException {
-        rethrow;
-      } catch (error) {
-        // The shelf/progress backup must still work when the encrypted AI box
-        // is locked. This is reported in the export message, not hidden.
-        aiData = null;
-        lastAiExportStatus = AiExportStatus.unavailable;
-        lastAiExportNote = 'AI 数据暂不可用，本次备份未包含：$error';
-      }
-    }
     // A broken or unopened group box must not block exporting shelf/history;
     // the page tells the user this backup carries no groups (D-M9).
     final groups = ShelfGroupStore.instance.isReady
         ? ShelfGroupStore.instance.backupOrganization()
         : const <String, dynamic>{};
-    Future<({LibraryBackup backup, FormatException? sizeError})> build(
-      String? data,
-    ) => Isolate.run(() {
-      final backup = LibraryBackup.capture(
-        shelf: shelf,
-        history: snapshot.history,
-        watched: snapshot.watched,
-        aiData: data,
-        groups: groups,
-      );
-      try {
-        backup.encode();
-        return (backup: backup, sizeError: null);
-      } on FormatException catch (error) {
-        return (backup: backup, sizeError: error);
-      }
-    });
+    Future<({LibraryBackup backup, FormatException? sizeError})> build() =>
+        Isolate.run(() {
+          final backup = LibraryBackup.capture(
+            shelf: shelf,
+            history: snapshot.history,
+            watched: snapshot.watched,
+            groups: groups,
+          );
+          try {
+            backup.encode();
+            return (backup: backup, sizeError: null);
+          } on FormatException catch (error) {
+            return (backup: backup, sizeError: error);
+          }
+        });
 
-    final initial = await build(aiData);
+    final initial = await build();
     final sizeError = initial.sizeError;
-    if (sizeError == null) return initial.backup;
-    if (!includeAi || aiData == null) throw sizeError;
-    if (!compactAi) {
-      // Optional trial rows are the first thing to drop. Required feedback,
-      // protections and prompts are never removed silently.
-      final compact = await build(
-        await _aiBackupService.encode(
-          bookId: aiBookId,
-          includeTrialDetails: false,
-        ),
-      );
-      if (compact.sizeError == null) {
-        lastAiExportStatus = AiExportStatus.compact;
-        lastAiExportNote = '备份超过 16 MB，已省略试验明细；反馈、保护和提示词仍完整。';
-        return compact.backup;
-      }
-    }
-    throw const FormatException(
-      'AI 数据仍超过 16 MB。请使用「按书导出 AI 资产」，或先清理部分历史后重试；'
-      '不会生成缺少必需分段的备份。',
-    );
+    if (sizeError != null) throw sizeError;
+    return initial.backup;
   }
-
-  Future<Set<String>> aiBookIds() =>
-      AiBackupService.instance.bookIdsWithAssets();
 
   Future<bool> export(LibraryBackup backup) async {
     final bytes = await Isolate.run(backup.encode);
@@ -134,14 +73,6 @@ class LibraryBackupService {
     if (!LibraryStore.instance.isInitialized || !ShelfStore.instance.isReady) {
       throw StateError('本机数据尚未初始化');
     }
-    // Validate and pre-merge the AI section before touching shelf/history.
-    // A malformed AI blob must not leave a half-restored bookshelf behind.
-    AiBackupRestorePlan? aiPlan;
-    final ai = backup.aiData;
-    if (ai != null && ai.isNotEmpty) {
-      await AiReadingController.instance.init();
-      aiPlan = await AiBackupService.instance.prepareEncoded(ai);
-    }
     final groupStore = ShelfGroupStore.instance;
     // A backup that carries groups cannot be restored into a store that is
     // not ready; refuse before any write so a retry stays idempotent.
@@ -159,9 +90,6 @@ class LibraryBackupService {
       history: backup.history,
       watched: backup.watched,
     );
-    lastAiRestore = aiPlan == null
-        ? null
-        : await AiBackupService.instance.commit(aiPlan);
     return (
       shelf: shelf,
       history: library.history,

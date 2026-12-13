@@ -31,7 +31,6 @@ import '../services/audio_preferences.dart';
 import '../models/audio_extra.dart';
 import '../services/desktop_platform.dart';
 import '../services/book_open_preferences.dart';
-import '../services/boss_key_preferences.dart';
 import '../services/haptic_preferences.dart';
 import '../services/library_store.dart';
 import '../widgets/apple_books/apple_books_design.dart';
@@ -42,7 +41,6 @@ import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'about_page.dart';
 import 'api_service_page.dart';
-import 'boss_key_settings_page.dart';
 import 'cached_books_page.dart';
 import 'fanqie_account_page.dart';
 import 'library_backup_page.dart';
@@ -50,7 +48,6 @@ import 'settings_category_page.dart';
 import 'system_tts_settings_page.dart';
 import 'text_replacement_page.dart';
 import 'reader_preferences_page.dart';
-import 'ai_reading/settings/ai_settings_page.dart';
 
 /// Settings home: a list of category entries (PiliPlus multi-level
 /// navigation). Each category opens its own archive option page.
@@ -78,22 +75,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     // 开关读的是 ValueNotifier：先把持久化的值读出来，读到后自动重绘。
     unawaited(BookOpenPreferences.instance.load());
-    if (!isMediaDesktop) return _buildContent(context);
-    unawaited(BossKeyPreferences.instance.load());
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        BossKeyPreferences.instance.enabled,
-        BossKeyPreferences.instance.shortcut,
-      ]),
-      builder: (context, _) => _buildContent(context),
-    );
+    return _buildContent(context);
   }
 
   Widget _buildContent(BuildContext context) {
-    final bossKeyPrefs = BossKeyPreferences.instance;
-    final bossKeyValue = bossKeyPrefs.enabled.value
-        ? bossKeyPrefs.shortcut.value.formatLabel()
-        : '已关闭';
     final categories = <SettingsCategory>[
       SettingsCategory(
         icon: SettingsCategoryIcons.appearance,
@@ -117,7 +102,7 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsCategory(
         icon: SettingsCategoryIcons.reading,
         title: '阅读',
-        subtitle: '阅读入口、正文替换、AI 阅读优化',
+        subtitle: '阅读入口、正文替换',
         items: [
           SettingsItem(
             icon: LucideIcons.book_open_check,
@@ -137,15 +122,6 @@ class _SettingsPageState extends State<SettingsPage> {
             onTap: (context, _) => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const TextReplacementPage()),
-            ),
-          ),
-          SettingsItem(
-            icon: LucideIcons.sparkles,
-            title: 'AI 阅读优化',
-            subtitle: '校对、反馈保护、预校对与预算',
-            onTap: (context, _) => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AiSettingsPage()),
             ),
           ),
         ],
@@ -169,15 +145,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ),
-      if (isMediaDesktop)
-        SettingsCategory(
-          icon: SettingsCategoryIcons.bossKey,
-          title: '老板键',
-          subtitle: '全局快捷键隐藏窗口并暂停播放',
-          value: bossKeyValue,
-          pageBuilder: (_) => const BossKeySettingsPage(),
-          items: const [],
-        ),
       SettingsCategory(
         icon: SettingsCategoryIcons.data,
         title: '数据',
@@ -237,7 +204,7 @@ class _SettingsPageState extends State<SettingsPage> {
       );
     }
 
-    final primaryCount = isMediaDesktop ? 4 : 3;
+    const primaryCount = 3;
     final primaryGroup = categories.take(primaryCount).toList(growable: false);
     final secondaryGroup = categories
         .skip(primaryCount)
@@ -629,7 +596,6 @@ class _SettingsCategoryRow extends StatelessWidget {
     // 退役的品牌橙 #E85D04 归位到官方 booksOrange。
     '阅读' => AppleBooksPalette.booksOrangeLight,
     '听书' => const Color(0xFFAF52DE),
-    '老板键' => const Color(0xFF5856D6),
     '数据' => const Color(0xFF34C759),
     '服务' => const Color(0xFF00C7BE),
     _ => const Color(0xFF8E8E93),

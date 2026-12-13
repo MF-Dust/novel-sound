@@ -1,15 +1,11 @@
 // 本地接口服务台（fqapp 专有功能，上游没有对应页面）。
 //
-// Two presentations, one console. Classic restores the pre-#291
-// `SettingsScaffold` layout from fqapp-backup@f329399 (Material rows, stock
-// `TextButton` probe, `SettingsSwitch`); archive keeps the ported Wenku8
-// `ArchiveFeaturePage` surfaces (`ContentPanel`, `GlassTextButton`,
-// `GlassControls.toggle`). The backend probe, LAN sharing, copy behaviour and
+// One console built on the ported Wenku8 `ArchiveFeaturePage` surfaces
+// (`ContentPanel`, `GlassTextButton`). The backend probe, copy behaviour and
 // `SettingsArchivePage` shell (which also drops the back affordance in the
-// Windows right pane) are shared by both.
+// Windows right pane) are shared with the other settings pages.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,12 +13,10 @@ import 'package:flutter/services.dart';
 
 import '../services/backend_service.dart';
 import '../services/desktop_platform.dart';
-import '../services/lan_share_preferences.dart';
 import '../services/linux_platform.dart';
 import '../widgets/settings/core_proxy_settings_panel.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_archive_rows.dart';
-import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'log_viewer_page.dart';
 
@@ -45,8 +39,6 @@ class ApiServicePage extends StatefulWidget {
 class _ApiServicePageState extends State<ApiServicePage> {
   String _status = '';
   bool _checking = false;
-  bool _switching = false;
-  bool _lanShare = false;
   bool _showEndpoints = false;
 
   /// Device-pool size reported by `/health`; null until the first answer.
@@ -56,74 +48,15 @@ class _ApiServicePageState extends State<ApiServicePage> {
   String? _probeResult;
   bool _probeOk = false;
 
-  /// LAN addresses of this device, most likely WiFi first. Empty while sharing
-  /// is off or the lookup failed.
-  List<String> _lanAddresses = const [];
-
   @override
   void initState() {
     super.initState();
-    _loadShareState();
     _refresh();
-  }
-
-  Future<void> _loadShareState() async {
-    await LanSharePreferences.instance.load();
-    final enabled = LanSharePreferences.instance.enabled.value;
-    final addresses = enabled ? await _detectLanAddresses() : const <String>[];
-    if (!mounted) return;
-    setState(() {
-      _lanShare = enabled;
-      _lanAddresses = addresses;
-    });
-  }
-
-  /// IPv4 addresses of up-link interfaces.
-  ///
-  /// `NetworkInterface.list` enumerates every interface, including loopback and
-  /// (on Android) cellular/tunnel ones. Only usable LAN addresses are useful to
-  /// show, so link-local and loopback are filtered out and the result is
-  /// ordered with private ranges first.
-  static Future<List<String>> _detectLanAddresses() async {
-    try {
-      final interfaces = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-        includeLoopback: false,
-        includeLinkLocal: false,
-      );
-      final found = <String>[];
-      for (final interface in interfaces) {
-        for (final address in interface.addresses) {
-          if (!address.isLoopback) found.add(address.address);
-        }
-      }
-      found.sort((a, b) {
-        int rank(String ip) => ip.startsWith('192.168.')
-            ? 0
-            : ip.startsWith('10.')
-            ? 1
-            : ip.startsWith('172.')
-            ? 2
-            : 3;
-        return rank(a).compareTo(rank(b));
-      });
-      return found;
-    } catch (_) {
-      return const [];
-    }
   }
 
   String get _base {
     final base = BackendService.instance.baseUrl;
     return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
-  }
-
-  /// Port the core is bound to, taken from [baseUrl] so the LAN rows and the
-  /// loopback row cannot disagree.
-  String get _listenPort {
-    final parts = Uri.tryParse(_base);
-    if (parts == null || parts.port == 0) return '';
-    return '${parts.port}';
   }
 
   /// Reads `/health` once and keeps both the verdict and the device count.
@@ -200,37 +133,6 @@ class _ApiServicePageState extends State<ApiServicePage> {
       _probeOk = ok;
       _probeResult = result;
       _checking = false;
-    });
-    await _refresh();
-  }
-
-  Future<void> _toggleLanShare(bool value) async {
-    if (_switching) return;
-    if (value) {
-      final confirmed = await showSettingsConfirmDialog(
-        context: context,
-        title: '开启局域网共享',
-        message:
-            '同一网络下的其他设备将能访问这些接口，无需密码。\n\n'
-            '开启后本地服务会重启，正在进行的请求会中断一次。',
-        confirmLabel: '开启',
-      );
-      if (!confirmed) return;
-    }
-    if (!mounted) return;
-    setState(() => _switching = true);
-    await LanSharePreferences.instance.setEnabled(value);
-    try {
-      await BackendService.instance.restartForListenMode();
-    } catch (_) {
-      // The status row below reports it after the refresh.
-    }
-    final addresses = value ? await _detectLanAddresses() : const <String>[];
-    if (!mounted) return;
-    setState(() {
-      _lanShare = value;
-      _lanAddresses = addresses;
-      _switching = false;
     });
     await _refresh();
   }
@@ -339,67 +241,16 @@ class _ApiServicePageState extends State<ApiServicePage> {
                 ),
               ),
 
-            // 地址 + 局域网开关：两者都是「怎么访问」，合成一块。
+            // 只有本机回环地址：接口不对外暴露。
             const SizedBox(height: 14),
             ContentPanel(
               key: const ValueKey('api-network-card'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _archiveAddressRow(
-                    label: _lanShare ? '本机' : '地址',
-                    value: _base,
-                  ),
-                  const Divider(height: 22),
-                  Row(
-                    children: [
-                      ArchiveIcon(
-                        _lanShare
-                            ? CupertinoIcons.wifi
-                            : CupertinoIcons.wifi_slash,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: AppText(
-                          '局域网共享',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (_switching)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      else
-                        GlassControls.toggle(
-                          context,
-                          value: _lanShare,
-                          // 确认框还开着时不能先显示「开」：只有真正
-                          // 开启成功才跟随 `_lanShare` 翻转。
-                          optimistic: false,
-                          semanticLabel: '局域网共享',
-                          onChanged: _switching ? null : _toggleLanShare,
-                        ),
-                    ],
-                  ),
-                  if (_lanShare) ...[
-                    const SizedBox(height: 10),
-                    if (_lanAddresses.isEmpty)
-                      const SettingsHint('未检测到局域网地址，请确认已连接 WiFi。', fontSize: 12)
-                    else
-                      for (final ip in _lanAddresses)
-                        _archiveAddressRow(
-                          label: '局域网',
-                          value: 'http://$ip:$_listenPort',
-                        ),
-                    const SizedBox(height: 4),
-                    const SettingsHint(
-                      '无密码，同一网络下任何设备都能读取。公共 WiFi 建议关闭。',
-                      fontSize: 12,
-                    ),
-                  ],
+                  _archiveAddressRow(label: '地址', value: _base),
+                  const SizedBox(height: 4),
+                  const SettingsHint('仅本机可访问（127.0.0.1）。', fontSize: 12),
                 ],
               ),
             ),

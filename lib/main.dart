@@ -30,13 +30,10 @@ import 'services/frame_stats.dart';
 import 'services/shell_visibility.dart';
 import 'services/app_theme.dart';
 import 'services/appearance_prewarm.dart';
-import 'services/ai_reading/ai_controller.dart';
 import 'services/audio_download_store.dart';
 import 'services/audio_floating_routes.dart';
 import 'services/audio_preferences.dart';
 import 'services/backend_service.dart';
-import 'services/boss_key_preferences.dart';
-import 'services/boss_key_service.dart';
 import 'services/chapter_cache_store.dart';
 import 'services/network_proxy_preferences.dart';
 import 'services/fanqie_account_service.dart';
@@ -123,11 +120,6 @@ Future<void> _prepareRuntime() async {
     DesktopPlatform.instance.beforeClose = LinuxPlatform.beforeClose =
         () async {
           try {
-            try {
-              await BossKeyService.instance.shutdown();
-            } catch (error, stack) {
-              AppLog.w('exit', '退出前注销老板键失败', error: error, stack: stack);
-            }
             AudioDownloader.instance.pauseAll();
             await FairMemoryService.instance.flushForExit();
             try {
@@ -198,8 +190,6 @@ Future<void> _loadLocalData() async {
     }),
     // 听书音频离线记录箱：只在就绪时才查离线命中。
     optional(HiveAudioDownloadStore.instance.warmUp),
-    // AI 设置/缓存/反馈箱：失败只让 AI 功能退化，不能拖住阅读。
-    optional(AiReadingController.instance.init),
     // SharedPreferences 是启动链上的必要项，prefs 读失败即启动失败(失败页 + 重试)。
     spFuture,
   ]);
@@ -221,15 +211,6 @@ Future<void> _loadLocalData() async {
   // Until the saved profile loads, retain history so a startup write cannot
   // turn old cloud records into deletions.
   LibraryStore.instance.keepHistoryForSync = true;
-  // 桌面端老板键偏好与全局热键监听：可选能力，失败只退化为未启用。
-  if (isMediaDesktop) {
-    unawaited(
-      optional(() async {
-        await BossKeyPreferences.instance.load();
-        await BossKeyService.instance.initialize();
-      }),
-    );
-  }
   // 离线缓存的网络门（官方 onNetChangeCheck）：断网/只剩计费链路时
   // 自动暂停下载队列，半成品保留。监听失败只退化为「无自动暂停」。
   try {

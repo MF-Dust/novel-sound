@@ -649,13 +649,6 @@ extension _ReaderPageBuild on _ReaderPageState {
               label: night ? '日间' : '夜读',
               onPressed: () => Navigator.pop(menu, 'night'),
             ),
-            if (_currentAiView?.aiEnabled == true)
-              GlassMenuItem(
-                key: const ValueKey('reader-ai'),
-                icon: CupertinoIcons.sparkles,
-                label: _currentAiView?.hasCache == true ? 'AI 已校对' : 'AI 校对',
-                onPressed: () => Navigator.pop(menu, 'ai'),
-              ),
           ],
           if (!widget.localOnly && !_readerBookIsImported)
             GlassMenuItem(
@@ -732,8 +725,6 @@ extension _ReaderPageBuild on _ReaderPageState {
         );
       case 'night':
         _toggleNightTheme();
-      case 'ai':
-        await _showAiPanel();
     }
   }
 
@@ -780,8 +771,6 @@ extension _ReaderPageBuild on _ReaderPageState {
         onOperations: () =>
             _showAppearanceSettings(section: ReaderSettingsSection.operations),
         onFind: _loading || !_progressReady ? null : _showFind,
-        onAi: _currentAiView?.aiEnabled == true ? _showAiPanel : null,
-        aiLabel: _currentAiView?.hasCache == true ? 'AI 已校对' : 'AI 校对',
         onMore: (anchor) => unawaited(_showReaderActions(anchor)),
       ),
     ],

@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'backend_transport.dart';
-import 'lan_share_preferences.dart';
 import 'network_proxy_preferences.dart';
 
 /// Manages the local backend core.
@@ -314,7 +313,6 @@ class BackendService {
           filterPath: '${dir.path}/config/filter.json',
           runtimeDir: dir.path,
           listenPort: listenPort,
-          lanShare: LanSharePreferences.instance.enabled.value,
         );
         if (result == 'running') {
           _coreStarted = true;
@@ -376,15 +374,6 @@ class BackendService {
     }
     return null;
   }
-
-  /// Rebuilds the listener so a new listen mode takes effect.
-  ///
-  /// The core binds its socket at init, so the only way to change the bind
-  /// address is to retire the core and start a fresh one. Requests in flight
-  /// are cancelled by that shutdown - the UI asks for confirmation before
-  /// calling this. The caller owns the persisted preference; this method only
-  /// acts on whatever [LanSharePreferences] currently says.
-  Future<void> restartForListenMode() => restartForConfiguration();
 
   /// Redeploys persisted settings and retires requests owned by the old core.
   Future<void> restartForConfiguration() async {

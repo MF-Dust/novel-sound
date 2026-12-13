@@ -61,16 +61,6 @@ pub struct BlockReplacementDto {
 }
 
 #[derive(Debug, Clone)]
-pub struct AiSnapshotDto {
-    pub paragraph_block_indices: Vec<u32>,
-    pub paragraph_starts: Vec<u32>,
-    pub request_text: String,
-    pub canonical_hash: String,
-    pub source_utf16_length: u32,
-    pub paragraph_boundary_fingerprint: String,
-}
-
-#[derive(Debug, Clone)]
 pub struct DialogueRangeDto {
     pub start: u32,
     pub end: u32,
@@ -89,8 +79,6 @@ pub struct PreparedChapterResult {
     pub replacements: Vec<BlockReplacementDto>,
     pub replacement_fallback_to_dart: bool,
     pub replacement_error: Option<String>,
-    pub ai_snapshot: Option<AiSnapshotDto>,
-    pub ai_snapshot_error: Option<String>,
     pub dialogue_ranges: Vec<BlockDialogueRangesDto>,
 }
 
@@ -229,19 +217,6 @@ impl From<fqapi_reader::BlockReplacementDto> for BlockReplacementDto {
     }
 }
 
-impl From<fqapi_reader::AiSnapshotDto> for AiSnapshotDto {
-    fn from(v: fqapi_reader::AiSnapshotDto) -> Self {
-        Self {
-            paragraph_block_indices: v.paragraph_block_indices,
-            paragraph_starts: v.paragraph_starts,
-            request_text: v.request_text,
-            canonical_hash: v.canonical_hash,
-            source_utf16_length: v.source_utf16_length,
-            paragraph_boundary_fingerprint: v.paragraph_boundary_fingerprint,
-        }
-    }
-}
-
 impl From<fqapi_reader::DialogueRangeDto> for DialogueRangeDto {
     fn from(v: fqapi_reader::DialogueRangeDto) -> Self {
         Self {
@@ -267,8 +242,6 @@ impl From<fqapi_reader::PreparedChapterResult> for PreparedChapterResult {
             replacements: v.replacements.into_iter().map(Into::into).collect(),
             replacement_fallback_to_dart: v.replacement_fallback_to_dart,
             replacement_error: v.replacement_error,
-            ai_snapshot: v.ai_snapshot.map(Into::into),
-            ai_snapshot_error: v.ai_snapshot_error,
             dialogue_ranges: v.dialogue_ranges.into_iter().map(Into::into).collect(),
         }
     }

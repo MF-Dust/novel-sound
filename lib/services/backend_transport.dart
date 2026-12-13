@@ -280,14 +280,12 @@ class RustBackendTransport implements BackendTransport {
   ///
   /// [listenPort] overrides [port] so the caller can drive the listener from
   /// `config.json` (the single source of truth) instead of the constructor.
-  /// [lanShare] widens the listener from loopback to every interface.
   Future<String> start({
     required String configPath,
     required String poolPath,
     required String filterPath,
     required String runtimeDir,
     int? listenPort,
-    bool lanShare = false,
   }) {
     final current = _attempt;
     if (current != null && !current.retired) return current.future;
@@ -348,7 +346,6 @@ class RustBackendTransport implements BackendTransport {
                   filterPath: filterPath,
                   runtimeDir: runtimeDir,
                   port: listenPort ?? port,
-                  lanShare: lanShare,
                   mockUpstreamOrigin: '',
                 );
                 checkCurrent();

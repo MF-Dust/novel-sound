@@ -49,7 +49,7 @@ pub struct DevInfo {
 /// it is genuinely process-wide: one app version and one UA, no matter which
 /// device slot registers.
 ///
-/// Publishing happens on every `init_core`: `BackendService.restartForListenMode`
+/// Publishing happens on every `init_core`: `BackendService.restartForConfiguration`
 /// stops and starts the core in the same process, and a config edit has to win
 /// there too. A plain `OnceLock` would silently keep the first identity — the
 /// bug this holder exists to avoid. A `RwLock` also keeps "read before any init"

@@ -12,10 +12,10 @@
 //   server    - loopback HTTP adapter over hyper 1.x
 //   desktop_* - desktop media proxy & async CDN range fetcher
 
-pub(crate) mod ai_sync_dto;
 pub mod api;
 #[cfg(target_os = "android")]
 mod core_log;
+pub(crate) mod fanqie_dto;
 pub(crate) mod reader;
 mod server;
 pub(crate) mod storage_audio_dto;

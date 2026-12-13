@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/chapter_ideas.dart';
-import '../../services/ai_reading/ai_controller.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/reader_underline_store.dart';
 import '../../services/reader_preferences.dart';
@@ -23,8 +22,6 @@ class JoinedReaderChapter {
     this.ideas = ChapterIdeas.empty,
     this.underlines = const {},
     this.rangeUnderlines = const [],
-    this.displayRevision = -1,
-    this.aiView,
   });
 
   /// Catalog identity. A catalog refresh can insert, remove or reorder
@@ -38,14 +35,6 @@ class JoinedReaderChapter {
   final ChapterIdeas ideas;
   final Map<int, ReaderHighlightStyle> underlines;
   final List<ReaderRangeUnderline> rangeUnderlines;
-
-  /// Content-derived AI display revision (mode + formal result + protection +
-  /// custom rules). Used to decide whether a cached neighbor layout is stale.
-  final int displayRevision;
-
-  /// Travels with the content/layout so adopting a neighbor also adopts its
-  /// chapter-specific snapshot, rather than reusing the previously read one.
-  final AiChapterView? aiView;
 }
 
 class JoinedReaderPosition {
@@ -113,7 +102,6 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
   double? _pendingOffset;
   int _restoreRevision = 0;
   double _pendingCorrection = 0;
-  bool _refreshing = false;
 
   List<int>? _sortedIndices;
   List<double>? _chapterStarts;
@@ -262,8 +250,8 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
         oldWidget.chapter.layout.spec != spec ||
         oldWidget.showParagraphBubbles != widget.showParagraphBubbles ||
         textChanged) {
-      // A font/width/text/catalog change invalidates adjacent measurements. An
-      // AI replacement on the current chapter does NOT: keep the measured
+      // A font/width/text/catalog change invalidates adjacent measurements. A
+      // replacement on the current chapter does NOT: keep the measured
       // neighbors and only swap the current chapter's layout.
       ++_generation;
       _pending.clear();
@@ -297,8 +285,7 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
       }
     } else {
       // Keep outgoing bubbles and measurements: changing the active chapter
-      // or applying an AI result to only that chapter must not change the
-      // geometry of neighbors already on screen.
+      // must not change the geometry of neighbors already on screen.
       final oldCurrent = _chapters[widget.index];
       _chapters[widget.index] = widget.chapter;
       _invalidateGeometryCache();
@@ -359,43 +346,6 @@ class ReaderJoinedScrollState extends State<ReaderJoinedScroll> {
     _restoreAfterLayout(
       chapterStart(index) + chapter.layout.scrollForTextOffset(textOffset),
     );
-  }
-
-  /// Loads already-cached neighboring chapters again and swaps only those
-  /// whose AI display revision changed. The visible chapter is owned by the
-  /// host through `didUpdateWidget`; this method never replaces it.
-  Future<void> refreshChapters() async {
-    if (!mounted || _chapters.isEmpty || _refreshing) return;
-    _refreshing = true;
-    try {
-      final generation = _generation;
-      final indices = _chapters.keys
-          .where((index) => index != widget.index)
-          .toList(growable: false);
-      for (final index in indices) {
-        final old = _chapters[index];
-        if (old == null) continue;
-        JoinedReaderChapter fresh;
-        try {
-          fresh = await widget.loader(index, old.layout.spec);
-        } catch (_) {
-          continue;
-        }
-        if (!mounted ||
-            generation != _generation ||
-            !_chapters.containsKey(index)) {
-          return;
-        }
-        if (index == widget.index || !identical(old, _chapters[index])) {
-          continue;
-        }
-        if (fresh.displayRevision == old.displayRevision) continue;
-        _replaceChapter(index, fresh);
-        unawaited(_decorate(index, fresh));
-      }
-    } finally {
-      _refreshing = false;
-    }
   }
 
   Future<void> _decorate(int index, JoinedReaderChapter base) async {

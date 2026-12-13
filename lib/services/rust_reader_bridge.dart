@@ -2,7 +2,6 @@ import '../models/text_replacement_rule.dart';
 import '../src/rust/api.dart';
 import '../src/rust/frb_generated.dart';
 import '../src/rust/reader.dart';
-import 'ai_reading/ai_models.dart';
 import 'chapter_text_formatter.dart';
 import 'text_replacement_engine.dart';
 
@@ -19,14 +18,12 @@ class RuleValidationResult {
   final String? error;
 }
 
-/// Decoded chapter content plus optional Rust-accelerated replacement, AI
-/// canonical snapshot, and dialogue ranges.
+/// Decoded chapter content plus optional Rust-accelerated replacement and
+/// dialogue ranges.
 class PreparedChapterBundle {
   const PreparedChapterBundle({
     required this.source,
     this.replacement,
-    this.aiSnapshot,
-    this.aiSnapshotError,
     this.dialogueRanges,
   });
 
@@ -34,16 +31,14 @@ class PreparedChapterBundle {
 
   /// Null when Rust signalled `replacementFallbackToDart`.
   final TextReplacementResult? replacement;
-  final AiChapterSnapshot? aiSnapshot;
-  final String? aiSnapshotError;
 
   /// Keyed by 0-based `sourceIndex` into `source.blocks`; null when not
   /// requested or when replacement fell back to Dart.
   final Map<int, List<(int, int)>>? dialogueRanges;
 }
 
-/// Bridge to Rust off-isolate chapter parsing, replacement, AI canonical hashing,
-/// and dialogue range scanning.
+/// Bridge to Rust off-isolate chapter parsing, replacement, and dialogue range
+/// scanning.
 class RustReaderBridge {
   RustReaderBridge._();
 
@@ -105,7 +100,6 @@ class RustReaderBridge {
     required String cacheText,
     required String chapterTitle,
     required TextReplacementSnapshot customSnapshot,
-    required bool computeAiSnapshot,
     required bool computeDialogueRanges,
   }) async {
     if (!isReady) return null;
@@ -115,13 +109,11 @@ class RustReaderBridge {
         chapterTitle: chapterTitle,
         replacementEnabled: customSnapshot.enabled,
         replacementRules: _toRuleInputs(customSnapshot.rules),
-        computeAiSnapshot: computeAiSnapshot,
         computeDialogueRanges: computeDialogueRanges,
       ),
     );
     final source = toChapterContent(res.chapter);
     final replacement = _buildReplacementResult(source, res, customSnapshot);
-    final aiSnapshot = _toAiSnapshot(source, res.aiSnapshot);
     final dialogueRanges =
         computeDialogueRanges && !res.replacementFallbackToDart
         ? Map<int, List<(int, int)>>.unmodifiable({
@@ -134,8 +126,6 @@ class RustReaderBridge {
     return PreparedChapterBundle(
       source: source,
       replacement: replacement,
-      aiSnapshot: aiSnapshot,
-      aiSnapshotError: res.aiSnapshotError,
       dialogueRanges: dialogueRanges,
     );
   }
@@ -161,7 +151,6 @@ class RustReaderBridge {
         chapterTitle: chapterTitle,
         replacementEnabled: snapshot.enabled,
         replacementRules: _toRuleInputs(snapshot.rules),
-        computeAiSnapshot: false,
         computeDialogueRanges: false,
       ),
     );
@@ -274,29 +263,8 @@ class RustReaderBridge {
     );
   }
 
-  static AiChapterSnapshot? _toAiSnapshot(
-    ChapterContent source,
-    AiSnapshotDto? dto,
-  ) {
-    if (dto == null) return null;
-    final paragraphs = List<String>.unmodifiable([
-      for (final index in dto.paragraphBlockIndices)
-        (source.blocks[index] as ChapterParagraph).text,
-    ]);
-    return AiChapterSnapshot(
-      paragraphs: paragraphs,
-      paragraphBlockIndices: List<int>.unmodifiable(dto.paragraphBlockIndices),
-      paragraphStarts: List<int>.unmodifiable(dto.paragraphStarts),
-      requestText: dto.requestText,
-      canonicalHash: dto.canonicalHash,
-      canonicalVersion: 1,
-      sourceUtf16Length: dto.sourceUtf16Length,
-      paragraphBoundaryFingerprint: dto.paragraphBoundaryFingerprint,
-    );
-  }
-
-  /// Scans dialogue ranges for a display [ChapterContent] (e.g. post-AI) off
-  /// the Dart UI thread. Returns null when Rust FFI isn't loaded.
+  /// Scans dialogue ranges for a display [ChapterContent] off the Dart UI
+  /// thread. Returns null when Rust FFI isn't loaded.
   static Future<Map<int, List<(int, int)>>?> scanDialogueRanges(
     ChapterContent content, {
     required String chapterTitle,
@@ -325,7 +293,7 @@ class RustReaderBridge {
             alt: '',
           ),
     ];
-    final rows = await aiScanDialogueRangesNative(
+    final rows = await scanDialogueRangesNative(
       blocks: blocks,
       chapterTitle: chapterTitle,
     );

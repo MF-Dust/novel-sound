@@ -39,7 +39,6 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(EinkRefreshPlugin())
         // 小米澎湃 OS 公平运行内存：收 TRIM/KILL 广播，转发 Dart 处理后回系统。
         flutterEngine.plugins.add(FairMemoryPlugin())
-        flutterEngine.plugins.add(AiRequestPlugin())
 
         hapticsChannel =
             MethodChannel(

@@ -48,7 +48,6 @@ import 'cached_book_reader.dart';
 import 'fanqie_account_page.dart';
 import 'reader_page.dart';
 import 'shuqi_detail_page.dart';
-import 'ai_reading/settings/ai_book_settings_page.dart';
 
 part 'detail/detail_desktop_workspace.dart';
 part 'detail/detail_phone_layout.dart';

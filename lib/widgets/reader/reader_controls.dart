@@ -1,6 +1,6 @@
 // Ported from Wenku8_Flutter@ebcd7f1, lib/pages.dart:_readerBottomControls /
-// _readerAction and lib/reader_chrome.dart. Six reader actions and an optional
-// AI action use the upstream dock; progress scrubs within the current chapter.
+// _readerAction and lib/reader_chrome.dart. The reader actions use the upstream
+// dock; progress scrubs within the current chapter.
 // fqapp's listening/video controls remain separate, above this dock.
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -34,8 +34,6 @@ class ReaderControls extends StatelessWidget {
     required this.onOperations,
     required this.onFind,
     required this.onNight,
-    this.onAi,
-    this.aiLabel = 'AI 校对',
     this.onMore,
   });
 
@@ -57,8 +55,6 @@ class ReaderControls extends StatelessWidget {
   final VoidCallback onOperations;
   final VoidCallback? onFind;
   final VoidCallback onNight;
-  final VoidCallback? onAi;
-  final String aiLabel;
 
   /// Modern capsule overflow; receives the button context to anchor the menu.
   final ValueChanged<BuildContext>? onMore;
@@ -163,7 +159,7 @@ class ReaderControls extends StatelessWidget {
                         clip: false,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxWidth: DockLayout.widthFor(onAi == null ? 6 : 7),
+                            maxWidth: DockLayout.widthFor(6),
                           ),
                           child: LiquidGlass(
                             key: const ValueKey('reader-liquid-dock'),
@@ -207,13 +203,6 @@ class ReaderControls extends StatelessWidget {
                                   label: '查找',
                                   onPressed: onFind,
                                 ),
-                                if (onAi != null)
-                                  _DockAction(
-                                    key: const ValueKey('reader-ai'),
-                                    icon: CupertinoIcons.sparkles,
-                                    label: aiLabel,
-                                    onPressed: onAi,
-                                  ),
                                 _DockAction(
                                   key: const ValueKey('reader-night-entry'),
                                   icon: preset.isDark
