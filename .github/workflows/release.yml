@@ -91,6 +91,33 @@ jobs:
           windows_zip=$(find artifacts -name 'fqapp-windows-x64-preview.zip' | head -1)
           [ -n "$arm64_apk" ] && [ -n "$armv7_apk" ] && [ -n "$windows_zip" ] \
             || { echo "::error::missing build artifacts"; find artifacts -type f | head -30; exit 1; }
+          # 签名是发布门槛：两 ABI 都得带正式证书，预览包才能覆盖正式版安装。
+          # 仓库没配 RELEASE_* 签名 secrets 时 android-apk.yml 只会产出未签名
+          # 包（它自己降级为警告）。那种包装不上、也盖不了正式版，不该推进
+          # 预览仓库：记一条警告后让本次运行保持绿色，等维护者补齐 secrets。
+          unsigned=""
+          for abi in arm64-v8a armeabi-v7a; do
+            signer_log=$(find artifacts -path "*$abi/apksigner.log" | head -1)
+            [ -n "$signer_log" ] \
+              || { echo "::error::verification logs missing for $abi"; exit 1; }
+            if ! grep -q "Signer #1 certificate SHA-256 digest:" "$signer_log"; then
+              unsigned="$unsigned $abi"
+            fi
+          done
+          if [ -n "$unsigned" ]; then
+            echo "::warning::release signing secrets missing; unsigned ABIs:$unsigned; skipping the preview release"
+            {
+              echo "### 预览发布已跳过"
+              echo
+              echo "- 未签名 ABI：$unsigned"
+              echo "- 原因：仓库没有 RELEASE_KEYSTORE_BASE64 / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD，"
+              echo "  Android 侧只能产出未签名包（装不上，也不能覆盖正式版）。"
+              echo "- 补上这四个 secrets 后，下一次 master 构建会自动发布预览。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           cp "$arm64_apk" out/app-arm64-v8a-release.apk
           cp "$armv7_apk" out/app-armeabi-v7a-release.apk
           cp "$windows_zip" "out/fqapp-windows-v$base_version.zip"
@@ -124,9 +151,12 @@ jobs:
             echo '```'
           } > out/VALIDATION.md
           ls -la out
+          echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Publish the rolling preview release
-        if: steps.runs.outputs.ready == 'true'
+        if: >-
+          steps.runs.outputs.ready == 'true' &&
+          steps.assemble.outputs.published == 'true'
         run: |
           set -euo pipefail
           base_version="${{ steps.assemble.outputs.base_version }}"
