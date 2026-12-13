@@ -20,9 +20,56 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
+import '../apple_books/apple_books_design.dart';
 import 'src/app_text.dart';
 import 'wenku_archive.dart';
 import 'wenku_theme.dart';
+
+/// Oldest day first, including today. Missing readings keep an empty track.
+class ReadingGoalWeek extends StatelessWidget {
+  const ReadingGoalWeek({super.key, required this.minutes, required this.goal});
+  final List<double> minutes;
+  final int goal;
+  @override
+  Widget build(BuildContext context) {
+    final p = AppleBooksPalette.of(context);
+    return Semantics(
+      label: '近七日阅读时长',
+      child: Row(
+        children: [
+          for (final value in minutes)
+            Expanded(
+              child: Semantics(
+                label: '${value.round()} 分钟',
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  height: 10,
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(
+                      side: p.eink ? const BorderSide() : BorderSide.none,
+                    ),
+                    color: p.secondarySurface,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: goal > 0
+                          ? (value / goal).clamp(0.0, 1.0)
+                          : value > 0
+                          ? 1
+                          : 0,
+                      child: ColoredBox(color: p.booksCyan),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// A bounded reading trace. Null days deliberately break both curves:
 /// absence of a measurement must never look like a measured zero.
@@ -506,10 +553,7 @@ class ReadingActivityRing extends StatelessWidget {
         child: Center(
           child: AppText(
             ratio == null ? '—' : '${(ratio! * 100).round()}%',
-            style: TextStyle(
-              fontSize: size * .21,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontSize: size * .21, fontWeight: FontWeight.w600),
           ),
         ),
       ),
@@ -547,9 +591,7 @@ class _ActivityRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ActivityRingPainter old) =>
-      value != old.value ||
-      ink != old.ink ||
-      track != old.track;
+      value != old.value || ink != old.ink || track != old.track;
 }
 
 void _paintText(

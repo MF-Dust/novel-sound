@@ -13,11 +13,7 @@ extension _DetailPhoneLayout on _DetailPageState {
         child: AppText(
           _pageTitle,
           key: const Key('detail_page_title'),
-          style: const TextStyle(
-            fontSize: 18,
-            height: 1.2,
-            fontWeight: FontWeight.w700,
-          ),
+          style: AppleBooksTypography.navBarTitle,
         ),
       ),
       actions: [

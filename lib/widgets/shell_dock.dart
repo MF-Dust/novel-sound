@@ -31,8 +31,8 @@ class ShellDock extends StatelessWidget {
   static const double _dockMaxWidth = 330.0;
 
   static const _items = <({IconData icon, String label})>[
-    (icon: CupertinoIcons.book_fill, label: '首页'),
-    (icon: CupertinoIcons.rectangle_stack_fill, label: '书架'),
+    (icon: CupertinoIcons.book_fill, label: '主页'),
+    (icon: CupertinoIcons.rectangle_stack_fill, label: '书库'),
     (icon: CupertinoIcons.person_crop_circle_fill, label: '我的'),
   ];
 
@@ -60,10 +60,7 @@ class ShellDock extends StatelessWidget {
     final reduceMotion =
         palette.eink || MediaQuery.disableAnimationsOf(context);
     final useBlur =
-        !staticMaterial &&
-        !palette.eink &&
-        !palette.oled &&
-        !highContrast;
+        !staticMaterial && !palette.eink && !palette.oled && !highContrast;
 
     final Color fillColor;
     final BorderSide borderSide;
@@ -246,7 +243,7 @@ class _DockSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = selected
-        ? (palette.eink ? Colors.white : palette.accent)
+        ? (palette.eink ? Colors.white : palette.brandKey)
         : palette.secondaryInk;
 
     return Semantics(

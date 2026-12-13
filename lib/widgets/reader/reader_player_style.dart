@@ -12,6 +12,7 @@ extension ReaderPlayerColors on ReaderThemePreset {
     ReaderThemePreset.dark => const Color(0xFF333333),
     ReaderThemePreset.eink => Colors.black,
     ReaderThemePreset.mistBlue => const Color(0xFF496A89),
+    _ => const Color(0xff333333),
   };
 
   Color get playerText => switch (this) {

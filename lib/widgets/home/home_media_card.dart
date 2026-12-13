@@ -275,6 +275,7 @@ class HomeMediaCard extends StatelessWidget {
     return _CardWidth(
       width: coverWidth,
       builder: (width) => HomePressable(
+        pressedScale: AppleBooksMotion.coverPressedScale,
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius),
         semanticLabel: item.title,
@@ -282,9 +283,12 @@ class HomeMediaCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AspectRatio(
-              aspectRatio: 5 / 7,
+              aspectRatio: item.kind == 'audio'
+                  ? kAppleBooksAudiobookAspectRatio
+                  : kAppleBooksBookAspectRatio,
               child: RepaintBoundary(
                 child: AppleBooksCoverFrame(
+                  isAudiobook: item.kind == 'audio',
                   radius: radius,
                   elevated: !palette.eink,
                   child: Stack(

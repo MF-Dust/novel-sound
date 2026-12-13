@@ -57,7 +57,9 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
           spacing: spacing,
           runSpacing: spacing,
           children: [
-            for (final preset in ReaderThemePreset.values)
+            for (final preset in ReaderThemeStyle.values.map(
+              (s) => s.preset(_value.darkPaper),
+            ))
               Semantics(
                 button: !_backgroundLocked,
                 enabled: !_backgroundLocked,
@@ -69,12 +71,8 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
                 child: InkWell(
                   onTap: _backgroundLocked
                       ? null
-                      : () => _apply(
-                          (value) => value.copyWith(
-                            themePreset: preset,
-                            clearCustomBackground: true,
-                          ),
-                        ),
+                      : () =>
+                            _apply((value) => value.selectTheme(preset.style)),
                   borderRadius: BorderRadius.circular(10),
                   child: SizedBox(
                     width: width,
@@ -216,7 +214,7 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
                     fontFamily: fontFamily,
                     fontSize: _value.fontSize,
                     fontWeight: fontWeight,
-                    height: _value.lineHeight,
+                    height: _value.effectiveLineHeight,
                     letterSpacing: _value.letterSpacing,
                   ),
                 ),

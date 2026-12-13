@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_underline_store.dart';
 import 'reader_chapter_layout.dart';
+import '../../services/reader_preferences.dart';
+import 'reader_theme.dart';
 
 part 'reader_selection_painters.dart';
 
@@ -315,6 +317,8 @@ class ReaderSelectionScope {
   final Color washColor;
   final Color handleColor;
   final Color underlineColor;
+  final ReaderThemePreset preset;
+  final Color? customBackground;
   final Color narrationColor;
 
   /// 朗读句画成下划线而非色块（墨水屏色块会整屏拖影）。
@@ -332,6 +336,8 @@ class ReaderSelectionScope {
     required this.washColor,
     required this.handleColor,
     required this.underlineColor,
+    this.preset = ReaderThemePreset.light,
+    this.customBackground,
     required this.narrationColor,
     this.narrationUnderline = false,
     this.dialogueRangesByBlock = const {},
@@ -730,6 +736,8 @@ class _ReaderBlockMarkLayerState extends State<ReaderBlockMarkLayer> {
               rangeUnderlines: underlines,
               washColor: widget.scope.washColor,
               underlineColor: widget.scope.underlineColor,
+              preset: widget.scope.preset,
+              customBackground: widget.scope.customBackground,
               narrationRange: narrationRange,
               narrationColor: widget.scope.narrationColor,
               narrationUnderline: widget.scope.narrationUnderline,

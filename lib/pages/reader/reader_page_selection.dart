@@ -42,6 +42,7 @@ extension _ReaderPageSelection on _ReaderPageState {
             ),
             text: mark.text,
             createdAt: mark.createdAt,
+            style: mark.style,
             dashed: mark.dashed,
           ),
     ];
@@ -335,6 +336,14 @@ extension _ReaderPageSelection on _ReaderPageState {
       left: position.dx,
       top: position.dy,
       child: ReaderParagraphMenu(
+        preset: preset,
+        customBackground: _preferences.customBackgroundColor == null
+            ? null
+            : _effectiveBackgroundColor,
+        onStyle: (style) async {
+          await _toggleSelectionUnderline(add: true, style: style);
+          if (mounted) _closeSelectionBar(clearSelection: true);
+        },
         underlined: underlined,
         paragraphScoped: selection.isWholeParagraph,
         showListening: true,
@@ -376,7 +385,7 @@ extension _ReaderPageSelection on _ReaderPageState {
     if (selection == null) return false;
     if (selection.isWholeParagraph) {
       final textId = _chapterLayout?.blockAtOffset(selection.start)?.textId;
-      if (textId != null && _underlines.contains(textId)) return true;
+      if (textId != null && _underlines.containsKey(textId)) return true;
     }
     // A range record spanning exactly this selection outranks the paragraph
     // identity: a whole-paragraph drag can produce one, and only the range
@@ -466,7 +475,10 @@ extension _ReaderPageSelection on _ReaderPageState {
   /// 划线 on the current selection. A whole-paragraph selection keeps the
   /// paragraph-identity store (the pre-selection model, still how saved
   /// marks render); a dragged character range saves a range record.
-  Future<void> _toggleSelectionUnderline({required bool add}) async {
+  Future<void> _toggleSelectionUnderline({
+    required bool add,
+    ReaderHighlightStyle style = ReaderHighlightStyle.yellow,
+  }) async {
     final selection = _selection;
     final layout = _chapterLayout;
     if (selection == null || layout == null || !selection.isValid) return;
@@ -480,7 +492,7 @@ extension _ReaderPageSelection on _ReaderPageState {
         (underline) => _markMatchesSelection(underline, selection),
       );
       if (block != null && !hasExactRange) {
-        await _toggleUnderline(block, add: add);
+        await _toggleUnderline(block, add: add, style: style);
         return;
       }
     }
@@ -492,6 +504,7 @@ extension _ReaderPageSelection on _ReaderPageState {
         .toList();
     if (!add && existing.isEmpty) return;
     final record = ReaderRangeUnderline(
+      style: style,
       bookId: widget.bookId,
       chapterId: chapterId,
       start: layout.sourceOffsetForDisplay(selection.start),
@@ -530,8 +543,11 @@ extension _ReaderPageSelection on _ReaderPageState {
     }
     _setState(() {
       if (add) {
-        _rangeUnderlines = [..._rangeUnderlines, record]
-          ..sort((a, b) => a.start.compareTo(b.start));
+        _rangeUnderlines = [
+          for (final mark in _rangeUnderlines)
+            if (mark.key != record.key) mark,
+          record,
+        ]..sort((a, b) => a.start.compareTo(b.start));
       } else {
         _rangeUnderlines = _rangeUnderlines
             .where(
@@ -546,6 +562,7 @@ extension _ReaderPageSelection on _ReaderPageState {
   Future<void> _toggleUnderline(
     ReaderContentBlock block, {
     required bool add,
+    required ReaderHighlightStyle style,
   }) async {
     final textId = block.textId;
     if (textId == null) return;
@@ -557,6 +574,7 @@ extension _ReaderPageSelection on _ReaderPageState {
       if (add) {
         await store.add(
           ReaderUnderline(
+            style: style,
             bookId: widget.bookId,
             chapterId: chapterId,
             paraIndex: block.paraIndex,
@@ -593,9 +611,9 @@ extension _ReaderPageSelection on _ReaderPageState {
       return;
     }
     _setState(() {
-      final next = Set<int>.of(_underlines);
+      final next = Map<int, ReaderHighlightStyle>.of(_underlines);
       if (add) {
-        next.add(textId);
+        next[textId] = style;
       } else {
         next.remove(textId);
       }
@@ -611,11 +629,11 @@ extension _ReaderPageSelection on _ReaderPageState {
     final generation = _loadGeneration;
     final chapterId = _chapter.itemId;
     final store = widget.underlineStore ?? ReaderUnderlineStore.instance;
-    Set<int> ids;
+    Map<int, ReaderHighlightStyle> ids;
     List<ReaderRangeUnderline> ranges;
     try {
       final saved = await store.load(widget.bookId, chapterId);
-      ids = {for (final entry in saved.values) entry.id};
+      ids = {for (final entry in saved.values) entry.id: entry.style};
       ranges = await store.loadRanges(widget.bookId, chapterId);
     } catch (_) {
       ids = const {};
@@ -635,7 +653,7 @@ extension _ReaderPageSelection on _ReaderPageState {
     }
     final unchanged =
         previous?.version == _chapter.version &&
-        setEquals(previous!.ids, ids) &&
+        mapEquals(previous!.ids, ids) &&
         _sameRangeUnderlines(previous.ranges, ranges);
     if (unchanged) return;
     _setState(() {
@@ -711,6 +729,7 @@ bool _sameRangeUnderlines(
         a.end != b.end ||
         a.text != b.text ||
         a.createdAt != b.createdAt ||
+        a.style != b.style ||
         a.dashed != b.dashed ||
         a.deletion != b.deletion) {
       return false;

@@ -460,14 +460,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                '首页',
-                style: TextStyle(
-                  fontSize: 22,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.5,
-                  color: palette.ink,
-                ),
+                '主页',
+                style: AppleBooksTypography.largeTitle(
+                  context,
+                ).copyWith(color: palette.ink),
               ),
             ),
             const SizedBox(width: 16),

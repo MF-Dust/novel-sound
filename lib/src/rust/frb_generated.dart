@@ -3704,8 +3704,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UnderlineRecordDto dco_decode_underline_record_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return UnderlineRecordDto(
       bookId: dco_decode_String(arr[0]),
       chapterId: dco_decode_String(arr[1]),
@@ -3715,7 +3715,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       start: dco_decode_i_64(arr[5]),
       end: dco_decode_i_64(arr[6]),
       text: dco_decode_String(arr[7]),
-      createdAt: dco_decode_i_64(arr[8]),
+      style: dco_decode_opt_String(arr[8]),
+      createdAt: dco_decode_i_64(arr[9]),
     );
   }
 
@@ -4925,6 +4926,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_start = sse_decode_i_64(deserializer);
     var var_end = sse_decode_i_64(deserializer);
     var var_text = sse_decode_String(deserializer);
+    var var_style = sse_decode_opt_String(deserializer);
     var var_createdAt = sse_decode_i_64(deserializer);
     return UnderlineRecordDto(
       bookId: var_bookId,
@@ -4935,6 +4937,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       start: var_start,
       end: var_end,
       text: var_text,
+      style: var_style,
       createdAt: var_createdAt,
     );
   }
@@ -5982,6 +5985,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.start, serializer);
     sse_encode_i_64(self.end, serializer);
     sse_encode_String(self.text, serializer);
+    sse_encode_opt_String(self.style, serializer);
     sse_encode_i_64(self.createdAt, serializer);
   }
 

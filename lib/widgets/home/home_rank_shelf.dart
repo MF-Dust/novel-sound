@@ -180,6 +180,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: TextStyle(
+                              fontFamily: 'Home Serif',
                               fontSize: 18,
                               height: 1.25,
                               fontWeight: FontWeight.w700,
@@ -343,6 +344,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
+                              fontFamily: 'Home Serif',
                               fontSize: 22,
                               height: 1.25,
                               fontWeight: FontWeight.w700,
@@ -422,7 +424,8 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
   }) {
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final coverHeight = height - 24;
-    final coverCacheWidth = ((coverHeight * 5 / 7) * pixelRatio).ceil();
+    final coverCacheWidth =
+        ((coverHeight * kAppleBooksBookAspectRatio) * pixelRatio).ceil();
 
     return SizedBox(
       height: height,
@@ -533,12 +536,16 @@ class _CoverFlowCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: HomePressable(
+          pressedScale: AppleBooksMotion.coverPressedScale,
           onTap: onTap,
           semanticLabel: '打开 ${book.title}',
           borderRadius: BorderRadius.circular(AppleBooksShape.largeCoverRadius),
           child: AspectRatio(
-            aspectRatio: 5 / 7,
+            aspectRatio: book.kind == 'audio'
+                ? kAppleBooksAudiobookAspectRatio
+                : kAppleBooksBookAspectRatio,
             child: AppleBooksCoverFrame(
+              isAudiobook: book.kind == 'audio',
               radius: AppleBooksShape.largeCoverRadius,
               elevated: !palette.eink,
               child: Stack(
@@ -601,12 +608,9 @@ class _RankPill extends StatelessWidget {
         child: Text(
           label,
           maxLines: 1,
-          style: TextStyle(
-            fontSize: 11.5,
+          style: AppleBooksTypography.chartNumber.copyWith(
             height: 1.15,
-            fontWeight: FontWeight.w700,
             color: textColor,
-            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),

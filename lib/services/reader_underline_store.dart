@@ -6,6 +6,7 @@ import 'package:hive_ce/hive.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/storage_audio_dto.dart';
 import 'encrypted_hive.dart';
+import 'reader_preferences.dart' show ReaderHighlightStyle;
 import 'rust_storage_bridge.dart';
 
 /// One locally saved 划线: a paragraph the reader marked, kept on the device.
@@ -23,6 +24,7 @@ class ReaderUnderline {
 
   final String text;
   final int createdAt;
+  final ReaderHighlightStyle style;
 
   const ReaderUnderline({
     required this.bookId,
@@ -31,6 +33,7 @@ class ReaderUnderline {
     required this.text,
     this.paraIndex,
     this.createdAt = 0,
+    this.style = ReaderHighlightStyle.underline,
   });
 
   /// See [paragraphUnderlineId].
@@ -51,6 +54,7 @@ class ReaderUnderline {
     'blockIndex': blockIndex,
     'text': text,
     'createdAt': createdAt,
+    'style': style.name,
   };
 
   static ReaderUnderline? fromMap(dynamic raw) {
@@ -76,6 +80,7 @@ class ReaderUnderline {
       blockIndex: blockIndex.toInt(),
       text: text,
       paraIndex: paraIndex is num ? paraIndex.toInt() : null,
+      style: ReaderHighlightStyle.parse(raw['style']),
       createdAt: createdAt is num && createdAt.isFinite ? createdAt.toInt() : 0,
     );
   }
@@ -107,6 +112,7 @@ class ReaderRangeUnderline {
   final int end;
   final String text;
   final int createdAt;
+  final ReaderHighlightStyle style;
 
   /// Display-only marks (AI edits) can use a dotted stroke. User underlines
   /// always stay solid and are persisted without this flag.
@@ -126,6 +132,7 @@ class ReaderRangeUnderline {
     required this.end,
     required this.text,
     this.createdAt = 0,
+    this.style = ReaderHighlightStyle.underline,
     this.dashed = false,
     this.deletion = false,
     this.payload,
@@ -155,6 +162,7 @@ class ReaderRangeUnderline {
     'end': end,
     'text': text,
     'createdAt': createdAt,
+    'style': style.name,
   };
 
   static ReaderRangeUnderline? fromMap(dynamic raw) {
@@ -182,6 +190,7 @@ class ReaderRangeUnderline {
       start: start.toInt(),
       end: end.toInt(),
       text: text,
+      style: ReaderHighlightStyle.parse(raw['style']),
       createdAt: createdAt is num && createdAt.isFinite ? createdAt.toInt() : 0,
     );
   }
@@ -255,6 +264,7 @@ class ReaderUnderlineStore {
             'end': 0,
             'text': p.text,
             'created_at': p.createdAt,
+            'style': p.style.name,
           }),
         );
         entries.add(
@@ -277,6 +287,7 @@ class ReaderUnderlineStore {
             'end': r.end,
             'text': r.text,
             'created_at': r.createdAt,
+            'style': r.style.name,
           }),
         );
         entries.add(
@@ -295,6 +306,7 @@ class ReaderUnderlineStore {
         blockIndex: dto.blockIndex,
         text: dto.text,
         createdAt: dto.createdAt,
+        style: ReaderHighlightStyle.parse(dto.style),
       );
 
   static ReaderRangeUnderline _toRange(UnderlineRecordDto dto) =>
@@ -305,6 +317,7 @@ class ReaderUnderlineStore {
         end: dto.end,
         text: dto.text,
         createdAt: dto.createdAt,
+        style: ReaderHighlightStyle.parse(dto.style),
       );
 
   static String? _rustKeyFromDartKey(String dartKey) {
@@ -567,6 +580,7 @@ class ReaderUnderlineStore {
           end: 0,
           text: underline.text,
           createdAt: underline.createdAt,
+          style: underline.style.name,
         ),
       );
       changes.value++;
@@ -596,6 +610,7 @@ class ReaderUnderlineStore {
           end: underline.end,
           text: underline.text,
           createdAt: underline.createdAt,
+          style: underline.style.name,
         ),
       );
       changes.value++;

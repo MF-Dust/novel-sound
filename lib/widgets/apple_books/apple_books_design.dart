@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
@@ -19,9 +20,23 @@ class AppleBooksPalette {
     oled: oledActive(),
   );
 
-  static const accentLight = Color(0xFFE85D04);
-  static const accentStrong = Color(0xFFC44D00);
-  static const accentDark = Color(0xFFFF8A3D);
+  static const accentLight = AppTheme.accent;
+  static const accentStrong = AppTheme.accentStrong;
+  static const accentDark = AppTheme.accentDark;
+
+  Color _pair(int light, int night) =>
+      eink ? Colors.black : Color(dark ? night : light);
+  Color get brandKey => _pair(0xff000000, 0xffffffff);
+  Color get brandCharcoal => _pair(0xff262626, 0xffffffff);
+  Color get booksCyan => accent;
+  Color get booksRed => _pair(0xffc83c3c, 0xff943434);
+  Color get booksOrange => _pair(0xffff9500, 0xffb35d12);
+  Color get booksGreen => _pair(0xff369462, 0xff286346);
+  Color get booksBlue => _pair(0xff07478e, 0xff1d4675);
+  Color get booksPurple => _pair(0xff545494, 0xff3f3f6e);
+  Color get booksMagenta => _pair(0xffef274c, 0xffc93c4d);
+  Color get tableSelection => _pair(0x2604040f, 0x1febebf5);
+  Color get axSeparator => _pair(0x733c3c43, 0x59ebebf5);
 
   Color get canvas {
     if (eink) return Colors.white;
@@ -74,11 +89,141 @@ class AppleBooksPalette {
 
   Color get accentText => eink ? ink : (dark ? accentDark : accentStrong);
 
-  Color get ctaFill =>
-      eink ? Colors.black : (dark ? Colors.white : const Color(0xFF1C1C1E));
+  Color get ctaFill => brandKey;
+  Color get ctaOnFill => eink || !dark ? Colors.white : Colors.black;
+}
 
-  Color get ctaOnFill =>
-      eink ? Colors.white : (dark ? const Color(0xFF1C1C1E) : Colors.white);
+const kAppleBooksBookAspectRatio = 1 / 1.56;
+const kAppleBooksAudiobookAspectRatio = 1.0;
+
+abstract final class AppleBooksTypography {
+  static const navBarTitle = TextStyle(
+    fontFamily: 'Home Serif',
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+  );
+  static const sectionHeader = TextStyle(
+    fontFamily: 'Home Serif',
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+  );
+  static const smallSectionHeader = TextStyle(
+    fontFamily: 'Home Serif',
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+  );
+  static const chartNumber = TextStyle(
+    fontFamily: 'Home Serif',
+    fontSize: 26,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  static TextStyle largeTitle(BuildContext context) => navBarTitle.copyWith(
+    fontSize: switch (Theme.of(context).platform) {
+      TargetPlatform.linux ||
+      TargetPlatform.windows ||
+      TargetPlatform.macOS => 32,
+      _ => 34,
+    },
+    height: 1.15,
+  );
+  static TextStyle goalHeroNumber({required bool narrow}) =>
+      chartNumber.copyWith(
+        fontSize: narrow ? 56 : 72,
+        fontWeight: FontWeight.w700,
+        height: 1.1,
+      );
+}
+
+abstract final class AppleBooksSpacing {
+  static const xxxs = 2.0,
+      xxs = 4.0,
+      xs = 6.0,
+      s = 8.0,
+      m = 12.0,
+      l = 16.0,
+      xl = 20.0,
+      xxl = 24.0,
+      xxxl = 32.0,
+      xxxxl = 40.0;
+}
+
+abstract final class AppleBooksMotion {
+  static const defaultSpring = SpringDescription(
+    mass: 1,
+    stiffness: 300,
+    damping: 30,
+  );
+  static const goalCheckSpring = SpringDescription(
+    mass: 1,
+    stiffness: 200,
+    damping: 22,
+  );
+  static const readBadgeSpring = SpringDescription(
+    mass: 1,
+    stiffness: 325,
+    damping: 25,
+  );
+  static const coverPressedScale = 0.95, buttonPressedScale = 0.98;
+  static const flipCurve = Cubic(0.395, 0.005, 0.399, 1);
+  static const pushCurve = Cubic(0.497, 0, 0.498, 0.996);
+}
+
+class AppleBooksFinishedBadge extends StatefulWidget {
+  const AppleBooksFinishedBadge({super.key, this.goal = false});
+  final bool goal;
+  @override
+  State<AppleBooksFinishedBadge> createState() => _FinishedBadgeState();
+}
+
+class _FinishedBadgeState extends State<AppleBooksFinishedBadge>
+    with SingleTickerProviderStateMixin {
+  late final scale = AnimationController.unbounded(vsync: this);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
+      scale.value = 1;
+    } else if (scale.value == 0 && !scale.isAnimating) {
+      scale.animateWith(
+        SpringSimulation(
+          widget.goal
+              ? AppleBooksMotion.goalCheckSpring
+              : AppleBooksMotion.readBadgeSpring,
+          0,
+          1,
+          0,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    scale.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScaleTransition(
+    scale: scale,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppleBooksPalette.of(context).booksCyan,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Icon(
+          CupertinoIcons.check_mark,
+          semanticLabel: widget.goal ? '已达成今日阅读目标' : '已读完',
+          color: Colors.white,
+          size: 14,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Native G2 continuous superellipse geometry tokens for Apple Books.
@@ -132,12 +277,14 @@ class AppleBooksCoverFrame extends StatelessWidget {
     required this.child,
     this.radius = AppleBooksShape.coverRadius,
     this.showSpineCrease = true,
+    this.isAudiobook = false,
     this.elevated = true,
   });
 
   final Widget child;
   final double radius;
   final bool showSpineCrease;
+  final bool isAudiobook;
   final bool elevated;
 
   @override
@@ -151,7 +298,35 @@ class AppleBooksCoverFrame extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         child,
-        if (!palette.eink && showSpineCrease)
+        if (isAudiobook)
+          Positioned(
+            right: 4,
+            bottom: 4,
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: palette.ctaFill,
+                boxShadow: palette.eink
+                    ? null
+                    : const [
+                        BoxShadow(
+                          color: Colors.black54,
+                          offset: Offset(0, 2),
+                          blurRadius: 4,
+                        ),
+                      ],
+              ),
+              child: Icon(
+                CupertinoIcons.headphones,
+                semanticLabel: '有声书',
+                size: 13,
+                color: palette.ctaOnFill,
+              ),
+            ),
+          ),
+        if (!palette.eink && !isAudiobook && showSpineCrease)
           const Positioned(
             left: 0,
             top: 0,
@@ -202,10 +377,9 @@ class AppleBooksCoverFrame extends StatelessWidget {
               blurRadius: 4,
             ),
             BoxShadow(
-              color: Color(0x24000000),
+              color: Color(0x4D000000),
               offset: Offset(0, 8),
-              blurRadius: 18,
-              spreadRadius: -2,
+              blurRadius: 8,
             ),
           ];
 
@@ -261,7 +435,7 @@ class AppleBooksProgressBadge extends StatelessWidget {
   }
 }
 
-/// Apple Books 30sp bold large title bar with trailing actions.
+/// Apple Books serif large title bar with trailing actions.
 class AppleBooksLargeTitle extends StatelessWidget {
   const AppleBooksLargeTitle({
     super.key,
@@ -287,13 +461,9 @@ class AppleBooksLargeTitle extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.7,
-                height: 1.15,
-                color: palette.ink,
-              ),
+              style: AppleBooksTypography.largeTitle(
+                context,
+              ).copyWith(color: palette.ink),
             ),
           ),
           if (actions.isNotEmpty) ...actions,
@@ -344,11 +514,7 @@ class AppleBooksSectionHeader extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    height: 1.25,
+                  style: AppleBooksTypography.sectionHeader.copyWith(
                     color: palette.ink,
                   ),
                 ),

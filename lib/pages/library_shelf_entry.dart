@@ -21,6 +21,10 @@ class _ShelfEntry implements ShelfProjectable {
   /// 加入书架时间，仅书架条目有值。
   @override
   final int addedAt;
+  @override
+  final int? manualOrder;
+  @override
+  final bool? finishedOverride;
   final double? progress;
   final int? episode;
 
@@ -45,6 +49,8 @@ class _ShelfEntry implements ShelfProjectable {
     required this.item,
     required this.contentId,
     required this.addedAt,
+    this.manualOrder,
+    this.finishedOverride,
     this.readTime,
     this.progress,
     this.episode,
@@ -67,6 +73,8 @@ class _ShelfEntry implements ShelfProjectable {
     contentKey: contentKey,
     contentId: record.item.seriesId ?? record.item.id,
     addedAt: record.addedAt.millisecondsSinceEpoch,
+    manualOrder: record.manualOrder,
+    finishedOverride: record.finishedOverride,
     readTime: _timeOf(history),
     progress: _progressOf(history),
     episode: _episodeOf(history),
@@ -80,7 +88,10 @@ class _ShelfEntry implements ShelfProjectable {
     cached: cached,
   );
 
-  factory _ShelfEntry.fromHistory(Map<String, dynamic> history) {
+  factory _ShelfEntry.fromHistory(
+    Map<String, dynamic> history,
+    Map<String, bool?> overrides,
+  ) {
     final id = historyContentId(history);
     final item = MediaItem(
       id: id,
@@ -98,6 +109,12 @@ class _ShelfEntry implements ShelfProjectable {
       item: item,
       contentId: id,
       addedAt: 0,
+      finishedOverride:
+          overrides[ShelfIdentity.contentKeyFor(
+            item.kind,
+            id,
+            source: item.source,
+          )],
       readTime: _timeOf(history),
       progress: _progressOf(history),
       episode: _episodeOf(history),
@@ -139,6 +156,7 @@ class _ShelfEntry implements ShelfProjectable {
   /// 「读完了」（issue #110 第 3 条）。
   @override
   bool get finished {
+    if (finishedOverride case final value?) return value;
     final total = _totalChapterCount;
     final chapter = episode;
     if (total == null || chapter == null) return false;
@@ -170,6 +188,7 @@ class _ShelfEntry implements ShelfProjectable {
   /// （strings `bm6`）。旧历史没有总章数，回退到原来的百分比。
   String? get readingText {
     final total = _totalChapterCount;
+    if (finished && (total == null || episode == null)) return '已读完';
     final chapter = episode;
     if (total != null && chapter != null && chapter >= 0) {
       if (finished) return '共$total章·已读完';

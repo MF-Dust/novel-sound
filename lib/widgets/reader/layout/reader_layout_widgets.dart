@@ -23,13 +23,6 @@ class _MeasureScratch {
   final WidgetSpan indentSpan;
   late final List<PlaceholderDimensions> indentOnlyDims;
 
-  late final TextStyle underlinedBodyStyle = spec.bodyStyle.copyWith(
-    decoration: TextDecoration.underline,
-    decorationColor: spec.bodyStyle.color,
-    decorationStyle: TextDecorationStyle.solid,
-    decorationThickness: 1.6,
-  );
-
   void dispose() {}
 }
 

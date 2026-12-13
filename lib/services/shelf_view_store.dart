@@ -29,6 +29,7 @@ import '../models/shelf_categories.dart';
 import '../models/shelf_view_state.dart';
 import '../widgets/wenku/book_collection_layout.dart';
 import 'app_log.dart';
+import 'shelf_store.dart';
 
 /// Device-local view preferences shared by all three shelf tabs.
 class ShelfViewStore extends ChangeNotifier {
@@ -133,7 +134,32 @@ class ShelfViewStore extends ChangeNotifier {
         }
       }
 
-      final sort = ShelfSort.parseOrDefault(prefs.get(sortKey));
+      final rawSort = prefs.get(sortKey);
+      final sort = ShelfSort.parseOrDefault(rawSort);
+      if (rawSort == 'recentAdded' &&
+          ShelfStore.instance.isReady &&
+          _untouched(marks, 'sort')) {
+        try {
+          final shelf = ShelfStore.instance;
+          final rows = shelf.records()
+            ..sort((a, b) {
+              final time = b.addedAt.compareTo(a.addedAt);
+              return time != 0
+                  ? time
+                  : ShelfStore.contentKeyOf(
+                      a.item,
+                    ).compareTo(ShelfStore.contentKeyOf(b.item));
+            });
+          if (!rows.any((r) => r.manualOrder != null)) {
+            await shelf.saveOrder([for (final r in rows) r.item]);
+          }
+          if (_untouched(marks, 'sort')) {
+            await _writeString(sortKey, sort.storageValue);
+          }
+        } catch (error, stack) {
+          AppLog.w('shelf_view', '手动顺序迁移失败，下次重试', error: error, stack: stack);
+        }
+      }
       final filter = ShelfReadingFilter.parseOrDefault(prefs.get(filterKey));
       final source = ShelfSourceFilter.parseOrDefault(prefs.get(sourceKey));
       final density = BookGridDensity.parseOrAuto(prefs.get(gridDensityKey));
@@ -223,10 +249,9 @@ class ShelfViewStore extends ChangeNotifier {
 
   Future<void> setSort(ShelfSort value) async {
     _touch('sort');
-    if (_state.sort == value) return;
+    await _writeString(sortKey, value.storageValue);
     _state = _state.copyWith(sort: value);
     notifyListeners();
-    await _writeString(sortKey, value.storageValue);
   }
 
   Future<void> setFilter(ShelfReadingFilter value) async {

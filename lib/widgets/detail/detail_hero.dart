@@ -57,7 +57,7 @@ class DetailHero extends StatelessWidget {
     // A 3x accessibility scale cannot fit a cover beside the text on a narrow
     // phone, so the masthead stacks instead of squeezing both into one row.
     final stacked = MediaQuery.textScalerOf(context).scale(16) > 26;
-    final centered = desktop && !compactDesktop && !horizontalDesktop;
+    final centered = desktop;
     final tags = detail?.tags ?? const <String>[];
     final rows = _rows(
       palette,
@@ -77,6 +77,7 @@ class DetailHero extends StatelessWidget {
             textKey: const Key('detail_book_title'),
             style: TextStyle(
               color: palette.ink,
+              fontFamily: 'Home Serif',
               fontSize: horizontalDesktop
                   ? 24
                   : desktop
@@ -102,17 +103,23 @@ class DetailHero extends StatelessWidget {
               ? 142.0
               : 168.0)
         : 92.0;
-    final coverHeight = desktop ? coverWidth * 4 / 3 : 128.0;
+    final coverHeight =
+        coverWidth /
+        (item.kind == 'audio'
+            ? kAppleBooksAudiobookAspectRatio
+            : kAppleBooksBookAspectRatio);
     final cover = SizedBox(
       width: coverWidth,
       height: coverHeight,
       child: HomePressable(
+        pressedScale: AppleBooksMotion.coverPressedScale,
         key: const Key('detail_cover_button'),
         semanticLabel: '查看《${item.title}》封面',
         onTap: () => showDetailCover(context, item),
         borderRadius: BorderRadius.circular(AppleBooksShape.largeCoverRadius),
         child: ExcludeSemantics(
           child: AppleBooksCoverFrame(
+            isAudiobook: item.kind == 'audio',
             radius: AppleBooksShape.largeCoverRadius,
             elevated: !palette.eink,
             child: SizedBox(

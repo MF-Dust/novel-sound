@@ -84,9 +84,9 @@ ThemeMode themeModeFromName(String? name) {
 
 /// Unified design system and theme factory for fqapp.
 class AppTheme {
-  static const Color accent = Color(0xFFE85D04);
-  static const Color accentStrong = Color(0xFFC44D00);
-  static const Color accentDark = Color(0xFFFF8A3D);
+  static const Color accent = Color(0xFF009DDC);
+  static const Color accentStrong = Color(0xFF007DB3);
+  static const Color accentDark = Color(0xFF2E7CB8);
   static const Color deleteRed = Color(0xFFFF3B30);
 
   /// Pure black-on-white theme for e-ink (#15/#9). No tonal / seed palette,
@@ -142,7 +142,7 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     // OLED 纯黑只在深色下成立；浅色模式忽略该开关。
     final oled = oledMode && isDark;
-    final primary = isDark ? accentDark : accent;
+    final primary = isDark ? Colors.white : Colors.black;
     final canvas = oled ? Colors.black : (isDark ? Colors.black : Colors.white);
     final surface = oled
         ? const Color(0xFF121214)
@@ -165,21 +165,15 @@ class AppTheme {
     final scheme = ColorScheme(
       brightness: brightness,
       primary: primary,
-      onPrimary: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-      primaryContainer: isDark
-          ? const Color(0xFF3D220D)
-          : const Color(0xFFFFEDE0),
-      onPrimaryContainer: isDark
-          ? const Color(0xFFFFD8BD)
-          : const Color(0xFF421800),
-      secondary: isDark ? const Color(0xFFFFA366) : const Color(0xFFC44D00),
-      onSecondary: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+      onPrimary: isDark ? Colors.black : Colors.white,
+      primaryContainer: surfaceContainer,
+      onPrimaryContainer: ink,
+      secondary: isDark ? accentDark : accent,
+      onSecondary: isDark ? Colors.white : Colors.black,
       secondaryContainer: isDark
-          ? const Color(0xFF352214)
-          : const Color(0xFFFFEFE6),
-      onSecondaryContainer: isDark
-          ? const Color(0xFFFFDFC7)
-          : const Color(0xFF3B1500),
+          ? const Color(0xff10324d)
+          : const Color(0xffdcf4ff),
+      onSecondaryContainer: ink,
       tertiary: isDark ? const Color(0xFF64D2FF) : const Color(0xFF007AFF),
       onTertiary: isDark ? const Color(0xFF1C1C1E) : Colors.white,
       surface: surface,
@@ -282,8 +276,9 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
+          fontFamily: 'Home Serif',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
           color: ink,
           letterSpacing: -0.2,
         ),

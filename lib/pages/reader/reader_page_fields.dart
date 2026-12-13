@@ -78,7 +78,11 @@ mixin _ReaderPageFields on State<ReaderPage> {
   final _underlineCache =
       <
         String,
-        ({String version, Set<int> ids, List<ReaderRangeUnderline> ranges})
+        ({
+          String version,
+          Map<int, ReaderHighlightStyle> ids,
+          List<ReaderRangeUnderline> ranges,
+        })
       >{};
 
   /// True after entering a chapter backwards. Keeps the chapter end pinned
@@ -90,7 +94,6 @@ mixin _ReaderPageFields on State<ReaderPage> {
   double _lastMaxScroll = 0;
   String? _error;
   ReaderPreferences _preferences = const ReaderPreferences();
-  ReaderThemePreset _dayTheme = ReaderThemePreset.light;
   final ValueNotifier<bool> _controlsVisibility = ValueNotifier(false);
   bool get _controlsVisible => _controlsVisibility.value;
   late final AnimationController _chrome;
@@ -262,7 +265,7 @@ mixin _ReaderPageFields on State<ReaderPage> {
   bool _layoutBubblesVisible = true;
 
   /// Paragraph ids of this chapter carrying a locally saved 划线.
-  Set<int> _underlines = const {};
+  Map<int, ReaderHighlightStyle> _underlines = const {};
 
   /// Locally saved character-range 划线 of this chapter (the selection-model
   /// records; paragraph ones live in [_underlines]).

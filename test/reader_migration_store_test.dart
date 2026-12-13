@@ -107,6 +107,7 @@ void main() {
       'end': 0,
       'text': '原文段落',
       'created_at': 42,
+      'style': 'underline',
     });
 
     final rangeKey =
@@ -124,6 +125,7 @@ void main() {
       'end': 9,
       'text': '选段',
       'created_at': 43,
+      'style': 'underline',
     });
   });
 

@@ -102,7 +102,7 @@ double homeCardExtent(
   double cardWidth,
   TextScaler scaler,
 ) {
-  return cardWidth * 1.4 +
+  return cardWidth / kAppleBooksBookAspectRatio +
       8 +
       scaler.scale(homeCardTitleSize) * 1.35 * 2 +
       4 +
@@ -153,11 +153,7 @@ class HomeSectionHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 21,
-                height: 1.25,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.45,
+              style: AppleBooksTypography.sectionHeader.copyWith(
                 color: palette.ink,
               ),
             ),

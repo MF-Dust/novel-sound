@@ -104,7 +104,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         onPressed: _loading || _allChapters.isEmpty ? null : _openListening,
         style: detailOutlineButtonStyle(
           palette,
-          minimumSize: const Size(108, 44),
+          minimumSize: const Size(108, 50),
         ),
         icon: const Icon(LucideIcons.headphones, size: 16),
         label: const Text('听书'),
@@ -116,7 +116,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         onPressed: _loading || _allChapters.isEmpty ? null : _toggleDownload,
         style: detailOutlineButtonStyle(
           palette,
-          minimumSize: const Size(108, 44),
+          minimumSize: const Size(108, 50),
         ),
         icon: const Icon(LucideIcons.download, size: 16),
         label: Text(_downloadProgress == null ? '下载' : '下载中'),
@@ -133,7 +133,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
           : () => unawaited(_openLastPosition()),
       style: detailPrimaryButtonStyle(
         palette,
-        minimumSize: const Size.fromHeight(44),
+        minimumSize: const Size.fromHeight(50),
       ),
       icon: Icon(homeKindIcon(widget.item.kind), size: 18),
       label: Text(
@@ -436,7 +436,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
                   : () => unawaited(_openLastPosition()),
               style: detailPrimaryButtonStyle(
                 palette,
-                minimumSize: const Size.fromHeight(44),
+                minimumSize: const Size.fromHeight(50),
               ),
               icon: Icon(homeKindIcon(widget.item.kind), size: 18),
               label: Text(
@@ -457,7 +457,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
                           : _openListening,
                       style: detailOutlineButtonStyle(
                         palette,
-                        minimumSize: const Size.fromHeight(44),
+                        minimumSize: const Size.fromHeight(50),
                       ),
                       icon: const Icon(LucideIcons.headphones, size: 16),
                       label: const Text('听书'),
@@ -472,7 +472,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
                           : _toggleDownload,
                       style: detailOutlineButtonStyle(
                         palette,
-                        minimumSize: const Size.fromHeight(44),
+                        minimumSize: const Size.fromHeight(50),
                       ),
                       icon: const Icon(LucideIcons.download, size: 16),
                       label: Text(_downloadProgress == null ? '下载' : '下载中'),

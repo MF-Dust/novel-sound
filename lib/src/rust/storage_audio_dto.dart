@@ -266,6 +266,7 @@ class UnderlineRecordDto {
   final PlatformInt64 start;
   final PlatformInt64 end;
   final String text;
+  final String? style;
   final PlatformInt64 createdAt;
 
   const UnderlineRecordDto({
@@ -277,6 +278,7 @@ class UnderlineRecordDto {
     required this.start,
     required this.end,
     required this.text,
+    this.style,
     required this.createdAt,
   });
 
@@ -290,6 +292,7 @@ class UnderlineRecordDto {
       start.hashCode ^
       end.hashCode ^
       text.hashCode ^
+      style.hashCode ^
       createdAt.hashCode;
 
   @override
@@ -305,6 +308,7 @@ class UnderlineRecordDto {
           start == other.start &&
           end == other.end &&
           text == other.text &&
+          style == other.style &&
           createdAt == other.createdAt;
 }
 

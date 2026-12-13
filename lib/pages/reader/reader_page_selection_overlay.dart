@@ -44,6 +44,10 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
       washColor: preset.selectionWashColor,
       handleColor: preset.selectionHandleColor,
       underlineColor: preset.selectionUnderlineColor,
+      preset: preset,
+      customBackground: _preferences.customBackgroundColor == null
+          ? null
+          : _effectiveBackgroundColor,
       narrationColor: narration,
       narrationUnderline: narrationUnderline,
       dialogueRangesByBlock: dialogueRanges,

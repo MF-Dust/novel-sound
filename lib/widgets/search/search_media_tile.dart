@@ -7,7 +7,7 @@ import '../../models/shuqi_book.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
 import '../media_card.dart';
-import '../wenku/wenku_glass.dart';
+import '../home/home_design.dart';
 
 String searchMediaMeta(MediaItem item) => joinMetaSegments([
   if (item.author.isNotEmpty) item.author,
@@ -33,7 +33,8 @@ class SearchNovelRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: item.title,
-      child: JellyTapSurface(
+      child: HomePressable(
+        pressedScale: AppleBooksMotion.coverPressedScale,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 13),
@@ -48,14 +49,15 @@ class SearchNovelRow extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 56,
-                height: 78,
+                width: 52,
+                height: item.kind == 'audio' ? 52 : 78,
                 child: AppleBooksCoverFrame(
+                  isAudiobook: item.kind == 'audio',
                   radius: 8,
                   elevated: !palette.eink,
                   child: StoryCover(
                     item: item,
-                    cacheWidth: math.max(1, (56 * pixelRatio).ceil()),
+                    cacheWidth: math.max(1, (52 * pixelRatio).ceil()),
                   ),
                 ),
               ),
@@ -120,12 +122,17 @@ class SearchBookGridTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: item.title,
-      child: JellyTapSurface(
+      child: HomePressable(
+        pressedScale: AppleBooksMotion.coverPressedScale,
         onTap: onTap,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
-            final coverHeight = width / (30 / 41);
+            final coverHeight =
+                width /
+                (item.kind == 'audio'
+                    ? kAppleBooksAudiobookAspectRatio
+                    : kAppleBooksBookAspectRatio);
             final pixelRatio = MediaQuery.devicePixelRatioOf(context);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,6 +141,7 @@ class SearchBookGridTile extends StatelessWidget {
                 SizedBox(
                   height: coverHeight,
                   child: AppleBooksCoverFrame(
+                    isAudiobook: item.kind == 'audio',
                     radius: 8,
                     elevated: !palette.eink,
                     child: StoryCover(

@@ -31,6 +31,7 @@ import '../../services/app_theme.dart' show einkModeNotifier;
 import '../apple_books/apple_books_design.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart';
+import '../home/home_design.dart';
 import '../wenku/book_collection_layout.dart';
 import '../wenku/src/app_text.dart';
 import '../wenku/wenku_glass.dart';
@@ -111,6 +112,7 @@ class ShelfNovelRow extends StatelessWidget {
     this.meta,
     this.cached = false,
     this.fanqieImported = false,
+    this.finished = false,
     this.editing = false,
     this.selected = false,
   });
@@ -119,13 +121,15 @@ class ShelfNovelRow extends StatelessWidget {
   final VoidCallback? onLongPress;
   final Widget? trailing;
   final String? badge, progress, meta;
-  final bool cached, fanqieImported, editing, selected;
+  final bool cached, fanqieImported, editing, selected, finished;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = AppleBooksPalette.of(context);
     final eink = palette.eink;
+    final small = MediaQuery.sizeOf(context).width < 380;
+    final width = small ? 52.0 : 65.0;
     final metaText = joinMetaSegments([
       if (cached) '缓存',
       if (meta != null && meta!.isNotEmpty) meta!,
@@ -156,15 +160,20 @@ class ShelfNovelRow extends StatelessWidget {
                       label: item.title,
                       image: true,
                       child: AppleBooksCoverFrame(
+                        isAudiobook: item.kind == 'audio',
                         radius: 7,
                         elevated: !eink,
                         child: ShelfCoverImage(
                           item: item,
-                          width: 56,
-                          height: 76,
+                          width: width,
+                          height: item.kind == 'audio'
+                              ? width
+                              : small
+                              ? 78
+                              : 97,
                           radius: 0,
                           decodeWidth: shelfCoverDecodeWidth(
-                            56,
+                            width,
                             MediaQuery.devicePixelRatioOf(context),
                           ),
                         ),
@@ -175,6 +184,12 @@ class ShelfNovelRow extends StatelessWidget {
                         top: 3,
                         right: 3,
                         child: ShelfCoverBadge(text: badge!),
+                      ),
+                    if (!editing && finished)
+                      const Positioned(
+                        left: 3,
+                        bottom: 3,
+                        child: AppleBooksFinishedBadge(),
                       ),
                     if (editing)
                       Positioned.fill(
@@ -257,6 +272,7 @@ class ShelfBookGridTile extends StatelessWidget {
     this.meta,
     this.cached = false,
     this.fanqieImported = false,
+    this.finished = false,
     this.editing = false,
     this.selected = false,
   });
@@ -265,7 +281,7 @@ class ShelfBookGridTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onLongPress;
   final String? badge, progress, meta;
-  final bool cached, fanqieImported, editing, selected;
+  final bool cached, fanqieImported, editing, selected, finished;
 
   String? _progressBadgeLabel() {
     final raw = progress?.trim();
@@ -280,7 +296,8 @@ class ShelfBookGridTile extends StatelessWidget {
 
   Widget _cover(BuildContext context, double width, double height) {
     final eink = einkModeNotifier.value;
-    final badgeLabel = !editing ? _progressBadgeLabel() : null;
+    final badgeLabel = !editing && !finished ? _progressBadgeLabel() : null;
+    if (item.kind == 'audio') height = width;
     return SizedBox(
       height: height,
       child: Center(
@@ -294,6 +311,7 @@ class ShelfBookGridTile extends StatelessWidget {
                 label: item.title,
                 image: true,
                 child: AppleBooksCoverFrame(
+                  isAudiobook: item.kind == 'audio',
                   radius: AppleBooksShape.coverRadius,
                   elevated: !eink,
                   child: ShelfCoverImage(
@@ -314,9 +332,15 @@ class ShelfBookGridTile extends StatelessWidget {
                   right: 4,
                   child: ShelfCoverBadge(text: badge!),
                 ),
+              if (!editing && finished)
+                const Positioned(
+                  left: 4,
+                  bottom: 4,
+                  child: AppleBooksFinishedBadge(),
+                ),
               if (badgeLabel != null)
                 Positioned(
-                  right: 5,
+                  left: 5,
                   bottom: 5,
                   child: AppleBooksProgressBadge(label: badgeLabel),
                 ),
@@ -510,7 +534,8 @@ class ShelfBookGridTile extends StatelessWidget {
       children: [
         GestureDetector(
           onLongPress: onLongPress,
-          child: JellyTapSurface(
+          child: HomePressable(
+            pressedScale: AppleBooksMotion.coverPressedScale,
             onTap: onTap,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

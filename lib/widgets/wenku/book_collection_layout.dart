@@ -34,6 +34,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import '../apple_books/apple_books_design.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 /// A collection's presentation is independent from its current device budget.
@@ -51,10 +52,10 @@ enum BookCollectionMode {
   String get storageValue => this == shelfList ? 'shelf' : name;
 
   String get label => switch (this) {
-    list => '纯列表',
+    list => '列表',
     shelfList => '立体书架 + 列表',
-    shelfGrid => '立体书架 + 宫格',
-    grid => '纯宫格',
+    shelfGrid => '立体书架 + 网格',
+    grid => '网格',
   };
 
   static BookCollectionMode? tryParse(Object? value) => switch (value) {
@@ -138,7 +139,8 @@ class BookGridViewport {
        retryHeight = math.max(48.0, textScaler.scale(12) * 1.4 + 16),
        statusHeight = textScaler.scale(12) * 1.4 * 2 + 8;
 
-  static const gap = 16.0, coverAspectRatio = 30 / 41;
+  double get gap => BookCollectionLayout.gridGapFor(width);
+  static const coverAspectRatio = kAppleBooksBookAspectRatio;
   // Cover artwork and the metadata action lane have separate hit areas.
   static const minimumCoverWidth = 48.0;
   final double width, height;
@@ -217,12 +219,12 @@ class BookGridGeometry {
   bool get adjusted =>
       requested.size == null && !requested.automatic && requested != effective;
   double get cellWidth =>
-      (viewport.width - (columns! - 1) * BookGridViewport.gap) / columns!;
+      (viewport.width - (columns! - 1) * viewport.gap) / columns!;
   double get rowHeight => responsiveColumns != null
       ? viewport.metadataHeight + cellWidth / BookGridViewport.coverAspectRatio
       : (viewport.height -
                 viewport.statusHeight -
-                (effective!.rows - 1) * BookGridViewport.gap) /
+                (effective!.rows - 1) * viewport.gap) /
             effective!.rows;
   double get coverWidth => math.min(
     cellWidth,
@@ -263,18 +265,20 @@ class BookGridScope extends InheritedWidget {
 abstract final class BookCollectionLayout {
   static const gap = 24.0;
   static const gridGap = 16.0;
-  static const gridCoverAspectRatio = 30 / 41;
+  static const gridCoverAspectRatio = kAppleBooksBookAspectRatio;
   // Experimental: pixel parity passed, but matched device runs have not shown
   // a repeatable frame-time benefit. Keep ordinary builds on independent inputs.
   static const rowGlassSharingEnabled = bool.fromEnvironment('GLASS_ROW_BATCH');
   static int columnsFor(double width) =>
       ((width + gap) / (272 + gap)).floor().clamp(1, 3);
-  static int gridColumnsFor(double width) {
-    if (width < 720) {
-      return ((width + gridGap) / (100 + gridGap)).floor().clamp(1, 5);
-    }
-    return ((width + gridGap) / (156 + gridGap)).floor().clamp(4, 8);
-  }
+  static double gridGapFor(double width) => width < 500 ? gridGap : gap;
+  static int gridColumnsFor(double width) => switch (width) {
+    < 500 => 2,
+    < 700 => 3,
+    < 1000 => 4,
+    < 1200 => 5,
+    _ => 6,
+  };
 
   // Preserve visible books and network prefetch. A wider list must not also
   // multiply its speculative offscreen widget/image work by its column count.
@@ -330,11 +334,7 @@ class _BookCollectionSliverState extends State<BookCollectionSliver> {
     final item = widget.itemBuilder(context, index);
     return widget.grid
         ? Padding(
-            padding: EdgeInsets.only(
-              bottom: _geometry?.fixed == true
-                  ? BookCollectionLayout.gridGap
-                  : BookCollectionLayout.gap,
-            ),
+            padding: EdgeInsets.only(bottom: _geometry!.viewport.gap),
             child: item,
           )
         : item;
@@ -380,10 +380,15 @@ class _BookCollectionSliverState extends State<BookCollectionSliver> {
       }
       final columns = widget.grid
           ? _geometry?.columns ??
-                BookCollectionLayout.gridColumnsFor(constraints.crossAxisExtent)
+                math.min(
+                  math.max(1, _geometry!.viewport.maximumColumns),
+                  BookCollectionLayout.gridColumnsFor(
+                    constraints.crossAxisExtent,
+                  ),
+                )
           : BookCollectionLayout.columnsFor(constraints.crossAxisExtent);
       final gap = widget.grid
-          ? BookCollectionLayout.gridGap
+          ? _geometry!.viewport.gap
           : BookCollectionLayout.gap;
       // SliverConstraints include scrollOffset, so this builder is called on
       // every fling frame. Replacing the delegate here rebuilds all mounted

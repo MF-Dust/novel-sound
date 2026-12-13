@@ -79,7 +79,7 @@ class ShelfViewOptions extends StatelessWidget {
         title: switch (target) {
           ShelfViewTarget.all => '整体布局',
           ShelfViewTarget.shelf => '立体书架视图',
-          ShelfViewTarget.collection => '列表与宫格',
+          ShelfViewTarget.collection => '列表与网格',
         },
         padding: const EdgeInsets.only(bottom: 6),
       ),
@@ -98,9 +98,9 @@ class ShelfViewOptions extends StatelessWidget {
       if (target == ShelfViewTarget.collection)
         GlassChoiceGroup<bool>(
           name: 'collection-region-view',
-          label: '显示方式',
+          label: '显示为',
           value: mode.isGrid,
-          options: const {false: '列表', true: '宫格'},
+          options: const {false: '列表', true: '网格'},
           leading: (grid) => ArchiveIcon(
             grid ? CupertinoIcons.square_grid_2x2 : CupertinoIcons.list_bullet,
             size: 16,
@@ -264,12 +264,13 @@ class ShelfFilterOptions extends StatelessWidget {
         ),
         GlassChoiceGroup<ShelfSort>(
           name: 'shelf-filter-sort',
-          label: '排列顺序',
+          label: '排序方式',
           value: sort,
           options: const {
             ShelfSort.recentRead: '最近阅读',
-            ShelfSort.recentAdded: '最近加入',
-            ShelfSort.title: '书名',
+            ShelfSort.title: '标题',
+            ShelfSort.author: '作者',
+            ShelfSort.manual: '手动',
           },
           optionName: (value) => value.storageValue,
           onChanged: onSort,

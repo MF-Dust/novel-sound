@@ -33,6 +33,8 @@ abstract interface class ShelfProjectable {
   int? get readTime;
   int get addedAt;
   bool get finished;
+  int? get manualOrder;
+  bool? get finishedOverride;
 }
 
 /// Facts about the offline-cache scan, computed once per shelf rebuild.
@@ -54,7 +56,7 @@ class ShelfFilterFacts {
 
 abstract final class ShelfProjection {
   /// `readTime desc (null/0 last) -> addedAt desc -> contentKey asc` for
-  /// [ShelfSort.recentRead]; `recentAdded`/`title` share the same final
+  /// [ShelfSort.recentRead]; `manual`/`title` share the same final
   /// tie-break.
   static int compare(ShelfSort sort, ShelfProjectable a, ShelfProjectable b) {
     switch (sort) {
@@ -63,8 +65,16 @@ abstract final class ShelfProjection {
         final readB = _readAt(b);
         if (readA != readB) return readB.compareTo(readA);
         return _addedThenKey(a, b);
-      case ShelfSort.recentAdded:
-        return _addedThenKey(a, b);
+      case ShelfSort.manual:
+        final rank = (a.manualOrder ?? 0x7fffffff).compareTo(
+          b.manualOrder ?? 0x7fffffff,
+        );
+        return rank == 0 ? _addedThenKey(a, b) : rank;
+      case ShelfSort.author:
+        final x = a.author.trim(), y = b.author.trim();
+        if (x.isEmpty != y.isEmpty) return x.isEmpty ? 1 : -1;
+        final result = x.compareTo(y);
+        return result == 0 ? compare(ShelfSort.title, a, b) : result;
       case ShelfSort.title:
         final title = a.title.compareTo(b.title);
         return title != 0 ? title : a.contentKey.compareTo(b.contentKey);
@@ -96,8 +106,11 @@ abstract final class ShelfProjection {
   static bool matchesReading(ShelfReadingFilter filter, ShelfProjectable row) =>
       switch (filter) {
         ShelfReadingFilter.all => true,
-        ShelfReadingFilter.unread => row.readTime == null,
-        ShelfReadingFilter.reading => row.readTime != null && !row.finished,
+        ShelfReadingFilter.unread =>
+          row.readTime == null && row.finishedOverride == null && !row.finished,
+        ShelfReadingFilter.reading =>
+          (row.readTime != null || row.finishedOverride == false) &&
+              !row.finished,
         ShelfReadingFilter.finished => row.finished,
       };
 

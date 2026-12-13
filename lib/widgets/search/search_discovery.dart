@@ -41,7 +41,7 @@ class SearchSuggestionList extends StatelessWidget {
           key: ValueKey('search_suggestion_${suggestion.text}'),
           onTap: () => onSelect(suggestion.text),
           child: SizedBox(
-            height: 48,
+            height: 42,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: _searchGutter),
               child: Row(
@@ -421,19 +421,17 @@ class _RecentSearches extends StatelessWidget {
                               ? Colors.white
                               : palette.secondarySurface,
                           shape: AppleBooksShape.superellipse(
-                            AppleBooksShape.pillRadius,
-                            side: palette.eink
-                                ? const BorderSide(
-                                    color: Colors.black,
-                                    width: 1,
-                                  )
-                                : BorderSide.none,
+                            20,
+                            side: BorderSide(
+                              color: palette.separator,
+                              width: 1,
+                            ),
                           ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 9,
+                            horizontal: 12,
+                            vertical: 6,
                           ),
                           child: Text(
                             query,

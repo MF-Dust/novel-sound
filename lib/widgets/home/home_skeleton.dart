@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'home_archive.dart';
+import '../apple_books/apple_books_design.dart';
 import 'home_design.dart';
 import 'home_shelf.dart';
 
@@ -165,7 +166,7 @@ class _CardSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AspectRatio(
-          aspectRatio: 5 / 7,
+          aspectRatio: kAppleBooksBookAspectRatio,
           child: _Bar(radius: homeCoverRadius),
         ),
         SizedBox(height: 8),

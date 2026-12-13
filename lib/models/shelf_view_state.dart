@@ -28,14 +28,16 @@ enum ShelfTabScope { shelf, history, collection }
 /// 排序。默认最近阅读；同值按加入时间、再按内容键稳定排序。
 enum ShelfSort {
   recentRead,
-  recentAdded,
-  title;
+  title,
+  author,
+  manual;
 
   String get storageValue => name;
 
   static ShelfSort? tryParse(Object? value) => switch (value) {
     'recentRead' => recentRead,
-    'recentAdded' => recentAdded,
+    'recentAdded' || 'manual' => manual,
+    'author' => author,
     'title' => title,
     _ => null,
   };

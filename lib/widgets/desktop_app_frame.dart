@@ -18,8 +18,8 @@ class DesktopAppFrame extends StatelessWidget {
   final Widget child;
 
   static const _destinations = <({IconData icon, String label})>[
-    (icon: LucideIcons.house, label: '首页'),
-    (icon: LucideIcons.library_big, label: '书架'),
+    (icon: LucideIcons.house, label: '主页'),
+    (icon: LucideIcons.library_big, label: '书库'),
     (icon: LucideIcons.circle_user_round, label: '我的'),
   ];
 

@@ -43,7 +43,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
   );
 
   Widget _fontSizeStepper(ReaderThemePreset preset) {
-    final idx = ReaderPreferences.fontSizeIndex(value.fontSize);
+    final idx = value.fontStep;
     final canDecrease = idx > 0;
     final canIncrease = idx < ReaderPreferences.fontSizes.length - 1;
     final eink = preset.isEink;
@@ -55,7 +55,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
         0,
         ReaderPreferences.fontSizes.length - 1,
       );
-      _apply(value.copyWith(fontSize: ReaderPreferences.fontSizeAt(nextIndex)));
+      _apply(value.copyWith(fontSize: value.sizeAt(nextIndex)));
     }
 
     return Padding(
@@ -151,14 +151,16 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
       child: LayoutBuilder(
         builder: (context, constraints) {
           const spacing = 10.0;
-          final columns = constraints.maxWidth >= 440 ? 6 : 3;
+          const columns = 3;
           final cardWidth =
               (constraints.maxWidth - spacing * (columns - 1)) / columns;
           return Wrap(
             spacing: spacing,
             runSpacing: 12,
             children: [
-              for (final choice in ReaderThemePreset.values)
+              for (final choice in ReaderThemeStyle.values.map(
+                (s) => s.preset(value.darkPaper),
+              ))
                 _buildThemeCard(
                   choice: choice,
                   preset: preset,
@@ -178,9 +180,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     required bool eink,
     required double width,
   }) {
-    final selected =
-        choice == _displayPreset &&
-        (_backgroundLocked || value.customBackgroundColor == null);
+    final selected = choice.style == value.themeStyle;
     final ringColor = eink ? Colors.black : preset.accentColor;
     final borderSide = selected
         ? BorderSide(color: ringColor, width: 2.2)
@@ -202,12 +202,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
             customBorder: AppleBooksShape.superellipse(14),
             onTap: _backgroundLocked
                 ? null
-                : () => _apply(
-                    value.copyWith(
-                      themePreset: choice,
-                      clearCustomBackground: true,
-                    ),
-                  ),
+                : () => _apply(value.selectTheme(choice.style)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -215,7 +210,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                   height: 56,
                   width: double.infinity,
                   decoration: ShapeDecoration(
-                    color: choice.backgroundColor,
+                    color: eink ? Colors.white : choice.backgroundColor,
                     shape: AppleBooksShape.superellipse(14, side: borderSide),
                   ),
                   child: Stack(
@@ -227,7 +222,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.4,
-                            color: choice.textColor,
+                            color: eink ? Colors.black : choice.textColor,
                           ),
                         ),
                       ),

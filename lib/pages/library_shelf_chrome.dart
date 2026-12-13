@@ -60,7 +60,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
           ? _editBar(context)
           : wideHeader
           ? AppleBooksLargeTitle(
-              title: '书架',
+              title: '书库',
               actions: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 230),
@@ -74,7 +74,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppleBooksLargeTitle(title: '书架', actions: actionButtons),
+                AppleBooksLargeTitle(title: '书库', actions: actionButtons),
                 const SizedBox(height: 8),
                 _tabSegments(context),
               ],
@@ -177,13 +177,10 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
                 return Row(
                   children: [
                     Text(
-                      '书架',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.5,
-                        color: palette.ink,
-                      ),
+                      '书库',
+                      style: AppleBooksTypography.largeTitle(
+                        context,
+                      ).copyWith(color: palette.ink),
                     ),
                     const SizedBox(width: 20),
                     Expanded(

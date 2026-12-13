@@ -135,7 +135,7 @@ class _PreparedChapterEntry {
   final AiChapterView? aiView;
   final ReaderChapterLayout? layout;
   final ChapterIdeas ideas;
-  final Set<int> underlines;
+  final Map<int, ReaderHighlightStyle> underlines;
   final ReaderLayoutSpec? spec;
   final bool bubblesVisible;
   final int displayRevision;

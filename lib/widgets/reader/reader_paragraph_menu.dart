@@ -10,6 +10,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../wenku/wenku_ui.dart';
+import '../../services/reader_preferences.dart';
+import 'reader_theme.dart';
 
 /// What the reader can do with a long-pressed paragraph.
 enum ReaderParagraphAction {
@@ -64,10 +66,16 @@ class ReaderParagraphMenu extends StatelessWidget {
   /// reader page (the official one is a non-modal PopupWindow), so there is
   /// no route result to pop — the page owns the selection lifecycle.
   final ValueChanged<ReaderParagraphAction> onAction;
+  final ValueChanged<ReaderHighlightStyle>? onStyle;
+  final ReaderThemePreset preset;
+  final Color? customBackground;
 
   const ReaderParagraphMenu({
     super.key,
     required this.onAction,
+    this.onStyle,
+    this.preset = ReaderThemePreset.light,
+    this.customBackground,
     this.underlined = false,
     this.isDark = false,
     this.paragraphScoped = true,
@@ -125,7 +133,7 @@ class ReaderParagraphMenu extends StatelessWidget {
       0.0,
       (view.width - _margin * 2).clamp(0.0, double.infinity),
     );
-    const barHeight = _itemHeight + _arrowHeight;
+    const barHeight = _itemHeight * 2 + _arrowHeight;
 
     final minLeft = _margin;
     final maxLeft = (view.width - barWidth - _margin).clamp(
@@ -159,54 +167,112 @@ class ReaderParagraphMenu extends StatelessWidget {
         preserveOptics: true,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: _multiPadding),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (paragraphScoped && showListening)
-                  _Item(
-                    key: const ValueKey('reader-action-listen'),
-                    icon: CupertinoIcons.headphones,
-                    label: '从本段听',
-                    onTap: () => onAction(ReaderParagraphAction.listen),
-                  ),
-                _Item(
-                  key: const ValueKey('reader-action-copy'),
-                  icon: CupertinoIcons.doc_on_doc,
-                  label: '复制',
-                  onTap: () => onAction(ReaderParagraphAction.copy),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onStyle != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final style in ReaderHighlightStyle.values)
+                      Flexible(
+                        child: Semantics(
+                          button: true,
+                          label: style.label,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onStyle!(style),
+                            child: SizedBox.square(
+                              dimension: 44,
+                              child: Center(
+                                child: preset.isEink
+                                    ? Text(
+                                        style.label.substring(0, 1),
+                                        style: const TextStyle(
+                                          color: CupertinoColors.black,
+                                        ),
+                                      )
+                                    : Container(
+                                        width: 22,
+                                        height:
+                                            style ==
+                                                ReaderHighlightStyle.underline
+                                            ? 3
+                                            : 22,
+                                        decoration: BoxDecoration(
+                                          color:
+                                              AppleBooksHighlightColors.resolve(
+                                                style,
+                                                preset,
+                                                customBackground:
+                                                    customBackground,
+                                              ),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          border: Border.all(
+                                            color: preset.borderColor,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                if (showBookmark)
-                  _Item(
-                    key: const ValueKey('reader-action-bookmark'),
-                    icon: CupertinoIcons.bookmark,
-                    label: '书签',
-                    onTap: () => onAction(ReaderParagraphAction.bookmark),
-                  ),
-                if (showAi)
-                  _Item(
-                    key: const ValueKey('reader-action-missed'),
-                    icon: CupertinoIcons.sparkles,
-                    label: '漏改了',
-                    onTap: () => onAction(ReaderParagraphAction.missedChange),
-                  ),
-                _Item(
-                  key: const ValueKey('reader-action-underline'),
-                  icon: underlined
-                      ? CupertinoIcons.delete
-                      : CupertinoIcons.pencil,
-                  label: underlined
-                      ? (paragraphScoped ? '取消划线' : '删除划线')
-                      : '划线',
-                  onTap: () => onAction(
-                    underlined
-                        ? ReaderParagraphAction.removeUnderline
-                        : ReaderParagraphAction.underline,
-                  ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (paragraphScoped && showListening)
+                      _Item(
+                        key: const ValueKey('reader-action-listen'),
+                        icon: CupertinoIcons.headphones,
+                        label: '从本段听',
+                        onTap: () => onAction(ReaderParagraphAction.listen),
+                      ),
+                    _Item(
+                      key: const ValueKey('reader-action-copy'),
+                      icon: CupertinoIcons.doc_on_doc,
+                      label: '拷贝',
+                      onTap: () => onAction(ReaderParagraphAction.copy),
+                    ),
+                    if (showBookmark)
+                      _Item(
+                        key: const ValueKey('reader-action-bookmark'),
+                        icon: CupertinoIcons.bookmark,
+                        label: '书签',
+                        onTap: () => onAction(ReaderParagraphAction.bookmark),
+                      ),
+                    if (showAi)
+                      _Item(
+                        key: const ValueKey('reader-action-missed'),
+                        icon: CupertinoIcons.sparkles,
+                        label: '漏改了',
+                        onTap: () =>
+                            onAction(ReaderParagraphAction.missedChange),
+                      ),
+                    _Item(
+                      key: const ValueKey('reader-action-underline'),
+                      icon: underlined
+                          ? CupertinoIcons.delete
+                          : CupertinoIcons.pencil,
+                      label: underlined
+                          ? (paragraphScoped ? '取消划线' : '删除划线')
+                          : '重点',
+                      onTap: () => onAction(
+                        underlined
+                            ? ReaderParagraphAction.removeUnderline
+                            : ReaderParagraphAction.underline,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

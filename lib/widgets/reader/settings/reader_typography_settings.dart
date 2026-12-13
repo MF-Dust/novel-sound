@@ -122,15 +122,13 @@ class ReaderTypographySettings extends StatelessWidget {
             label: '字号',
             // 官方滑条走档位表下标（`TextSectionSeekBar.setIntText` +
             // `getTextValue`），不是连续 dp：每格一档，顶部 32/36/40/44。
-            current: ReaderPreferences.fontSizeIndex(value.fontSize).toDouble(),
+            current: value.fontStep.toDouble(),
             min: 0,
             max: (ReaderPreferences.fontSizes.length - 1).toDouble(),
             divisions: ReaderPreferences.fontSizes.length - 1,
-            format: (n) =>
-                '${ReaderPreferences.fontSizeAt(n.round()).round()} pt',
-            apply: (prefs, n) => prefs.copyWith(
-              fontSize: ReaderPreferences.fontSizeAt(n.round()),
-            ),
+            format: (n) => '${value.sizeAt(n.round()).round()} pt',
+            apply: (prefs, n) =>
+                prefs.copyWith(fontSize: value.sizeAt(n.round())),
           ),
           _item(_weightRow()),
           _slider(
@@ -166,7 +164,7 @@ class ReaderTypographySettings extends StatelessWidget {
           _slider(
             id: 'reader-line-height',
             label: '行距',
-            current: value.lineHeight,
+            current: value.effectiveLineHeight,
             min: 1.2,
             max: 2.4,
             divisions: 12,
@@ -278,15 +276,25 @@ class ReaderTypographySettings extends StatelessWidget {
             ),
           ),
           onPressed: () => onChanged(
-            ReaderPreferences(
-              brightness: value.brightness,
-              followSystemBrightness: value.followSystemBrightness,
-              themePreset: backgroundLocked
-                  ? value.themePreset
-                  : const ReaderPreferences().themePreset,
+            value.copyWith(
+              fontSize: 24,
+              fontWeight: 400,
+              lineHeight: 1.8,
+              autoLineHeightCurve: true,
+              paragraphSpacing: 12,
+              horizontalPadding: 20,
+              verticalPadding: 16,
+              letterSpacing: 0,
+              justifyText: true,
+              titleSize: 26,
+              fontPath: '',
+              fontName: '',
+              builtinSerifFont: false,
+              clearCustomBackground: !backgroundLocked,
+              themeStyle: ReaderThemeStyle.original,
             ),
           ),
-          child: const Text('恢复默认排版', style: TextStyle(fontSize: 12)),
+          child: const Text('还原主题', style: TextStyle(fontSize: 12)),
         ),
       ),
     );

@@ -67,7 +67,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
   ReaderPreferences get _displayPreferences {
     if (einkModeNotifier.value) {
       return _preferences.copyWith(
-        themePreset: ReaderThemePreset.eink,
         // 墨水屏最低 500 字重：Flutter 没有关亚像素抗锯齿的 API，
         // 加粗是唯一能用的笔画加深手段。
         fontWeight: einkEffectiveFontWeight(
@@ -78,9 +77,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     }
     // OLED：正文 / 标题颜色同样要走夜间，否则排版层会继续用保存预设的浅色
     // 纸面正文色，在纯黑底上既刺眼又和背景对不上。
-    if (oledActive()) {
-      return _preferences.copyWith(themePreset: ReaderThemePreset.dark);
-    }
+
     return _preferences;
   }
 
@@ -136,9 +133,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
     _setState(() {
       _preferences = preferences;
       _preferencesReady = true;
-      if (preferences.themePreset != ReaderThemePreset.dark) {
-        _dayTheme = preferences.themePreset;
-      }
     });
     _syncDesktopShell();
     if (_controlsVisible) _loadReaderMenuData();
@@ -336,9 +330,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
     _setState(() {
       if (joinChanged) _chapterLayout = null;
       _preferences = preferences.normalized();
-      if (_preferences.themePreset != ReaderThemePreset.dark) {
-        _dayTheme = _preferences.themePreset;
-      }
       // 刷新间隔改变时清零计数，避免沿用旧阈值导致久不刷新或立刻刷新。
       if (intervalChanged) _einkPageCounter = 0;
     });
@@ -450,13 +441,11 @@ extension _ReaderPagePreferences on _ReaderPageState {
       _showMessage('全局 OLED 纯黑已开启，先在 设置 → 外观 关闭它再切换背景');
       return;
     }
-    final nextPreset = _preferences.themePreset == ReaderThemePreset.dark
-        ? _dayTheme
-        : ReaderThemePreset.dark;
     _previewPreferences(
       _preferences.copyWith(
-        themePreset: nextPreset,
-        clearCustomBackground: true,
+        appearanceMode: _preferences.darkPaper
+            ? ReaderAppearanceMode.light
+            : ReaderAppearanceMode.dark,
       ),
     );
     unawaited(_savePreferences());

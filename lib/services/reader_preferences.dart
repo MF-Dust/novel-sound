@@ -4,10 +4,69 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'reader_tap_zones.dart';
+import 'app_theme.dart';
+import 'apple_books_zh_font_curves.dart';
 
 part 'reader_preferences_codec.dart';
 
-enum ReaderThemePreset { light, eyeCare, parchment, dark, eink, mistBlue }
+enum ReaderAppearanceMode {
+  auto('自动'),
+  light('浅色'),
+  dark('深色');
+
+  const ReaderAppearanceMode(this.label);
+  final String label;
+}
+
+enum ReaderThemeStyle {
+  original('原始'),
+  quiet('安静'),
+  paper('纸张'),
+  bold('粗体'),
+  calm('平静'),
+  focus('专注');
+
+  const ReaderThemeStyle(this.label);
+  final String label;
+
+  ReaderThemePreset preset(bool dark) =>
+      ReaderThemePreset.values[index * 2 + (dark ? 1 : 0)];
+}
+
+enum ReaderHighlightStyle {
+  yellow('黄色'),
+  green('绿色'),
+  blue('蓝色'),
+  pink('粉色'),
+  purple('紫色'),
+  underline('下划线');
+
+  const ReaderHighlightStyle(this.label);
+  final String label;
+  static ReaderHighlightStyle parse(Object? raw) =>
+      values.firstWhere((s) => s.name == raw, orElse: () => underline);
+}
+
+/// Resolved surfaces only: persisted style and appearance are independent.
+enum ReaderThemePreset {
+  light,
+  dark,
+  quiet,
+  quietDark,
+  parchment,
+  paperDark,
+  bold,
+  boldDark,
+  eyeCare,
+  calmDark,
+  mistBlue,
+  focusDark,
+  eink;
+
+  ReaderThemeStyle get style => this == eink
+      ? ReaderThemeStyle.original
+      : ReaderThemeStyle.values[index ~/ 2];
+}
 
 enum ReaderTitleAlignment { start, center }
 
@@ -25,7 +84,7 @@ enum ReaderInfoMode { hidden, compact, detailed }
 /// the new page slides in normally (平移), slides over a pinned outgoing page
 /// (覆盖), or appears instantly (无). See
 /// .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
-enum ReaderPageTurnStyle { cover, slide, curl, none }
+enum ReaderPageTurnStyle { cover, slide, curl, none, fastFade }
 
 /// Column layout for paged reading:
 /// [auto] switches to a two-column spread on tablet/desktop landscape
@@ -48,56 +107,31 @@ enum ReaderColumnMode {
 class ReaderPreferences {
   static Future<void>? _writes;
 
-  /// 正文字号档位表，照抄官方主阅读器（7.0.9.32 `rm4.e` 的 `k` 数组）：
-  /// 13 起，13~29 多为 1dp 一档，之后 32/36/40/44 每档跳 4。
-  ///
-  /// 官方不做连续字号：滑条拖的是这份表的**下标**（`TextSectionSeekBar`
-  /// 的 `setIntText` + `getTextValue`），A+/A− 也按下标走一格。
-  static const List<double> fontSizes = <double>[
-    13,
-    15,
-    17,
-    18,
-    19,
-    20,
-    21,
-    22,
-    23,
-    24,
-    25,
-    26,
-    27,
-    28,
-    29,
-    32,
-    36,
-    40,
-    44,
-  ];
-
-  /// 官方 `rm4.c` 读 `reader_font_dp_size` 的缺省档（该字段 `m = 24`）。
   static const double defaultFontSize = 24;
-
-  static double get minFontSize => fontSizes.first;
-
-  static double get maxFontSize => fontSizes.last;
-
-  /// 官方 `rm4/c.z()`：不在档位表里的字号对齐到**最近的 ≥ 档**，超过最大档
-  /// 一律落回 44；非有限值退回默认档。
-  static double snapFontSize(double value) {
-    if (!value.isFinite) return defaultFontSize;
-    for (final size in fontSizes) {
-      if (size >= value) return size;
+  static const double minFontSize = 13, maxFontSize = 44;
+  static final fontSizes = List<double>.unmodifiable(
+    AppleBooksZhFontCurves.sans.map((p) => p.$1),
+  );
+  static int _nearest(List<(double, double)> curve, double size) {
+    if (!size.isFinite) return 7;
+    var best = 0;
+    for (var i = 1; i < curve.length; i++) {
+      if ((curve[i].$1 - size).abs() < (curve[best].$1 - size).abs()) best = i;
     }
-    return maxFontSize;
+    return best;
   }
 
-  /// 档位表下标；滑条在「档」上滑动，存盘仍是字号本身。
-  static int fontSizeIndex(double value) =>
-      fontSizes.indexOf(snapFontSize(value));
-
-  static double fontSizeAt(int index) =>
-      fontSizes[index.clamp(0, fontSizes.length - 1)];
+  static double snapFontSize(double size) =>
+      fontSizes[_nearest(AppleBooksZhFontCurves.sans, size)];
+  List<(double, double)> get fontCurve => AppleBooksZhFontCurves.forFont(
+    builtinSerifFont ? 'Home Serif' : fontName,
+  );
+  int get fontStep => _nearest(fontCurve, fontSize);
+  double sizeAt(int index) => fontCurve[index.clamp(0, 14)].$1;
+  double get effectiveLineHeight => autoLineHeightCurve
+      ? fontCurve[fontStep].$2 +
+            (themeStyle == ReaderThemeStyle.calm ? 0.08 : 0)
+      : lineHeight;
 
   /// 标题字号范围比正文高一档，保证大字号下章名不会比正文还小。
   static const double minTitleSize = 16;
@@ -108,6 +142,10 @@ class ReaderPreferences {
   static const _lineHeightKey = 'reader_line_height';
   static const _paragraphSpacingKey = 'reader_paragraph_spacing';
   static const _horizontalPaddingKey = 'reader_horizontal_padding';
+  static const _themeStyleKey = 'reader_theme_style';
+  static const _appearanceKey = 'reader_appearance';
+  static const _classicKey = 'reader_classic_bottom_bar';
+  static const _autoLineKey = 'reader_auto_line_height';
   static const _themePresetKey = 'reader_theme_preset';
   static const _customBackgroundKey = 'reader_custom_background';
   static const _letterSpacingKey = 'reader_letter_spacing';
@@ -152,7 +190,45 @@ class ReaderPreferences {
   final double lineHeight;
   final double paragraphSpacing;
   final double horizontalPadding;
-  final ReaderThemePreset themePreset;
+  final ReaderThemeStyle themeStyle;
+  final ReaderAppearanceMode appearanceMode;
+  final bool useClassicBottomBar;
+  final bool autoLineHeightCurve;
+  bool get darkPaper =>
+      appearanceMode == ReaderAppearanceMode.dark ||
+      (appearanceMode == ReaderAppearanceMode.auto && isDarkAppearance());
+  ReaderThemePreset get themePreset {
+    if (einkModeNotifier.value) return ReaderThemePreset.eink;
+    if (oledActive()) return ReaderThemePreset.dark;
+    return themeStyle.preset(darkPaper);
+  }
+
+  ReaderPreferences selectTheme(ReaderThemeStyle next) {
+    if (next == themeStyle) return this;
+    // Only replace attributes that still match the previous theme's defaults.
+    final weight = themeStyle == ReaderThemeStyle.bold ? 600 : 400;
+    final margin = themeStyle == ReaderThemeStyle.calm ? 24 : 20;
+    final size = themeStyle == ReaderThemeStyle.focus
+        ? sizeAt(8)
+        : defaultFontSize;
+    return copyWith(
+      themeStyle: next,
+      fontWeight: fontWeight == weight
+          ? (next == ReaderThemeStyle.bold ? 600 : 400)
+          : fontWeight,
+      horizontalPadding: horizontalPadding == margin
+          ? (next == ReaderThemeStyle.calm ? 24 : 20)
+          : horizontalPadding,
+      fontSize: fontSize == size
+          ? (next == ReaderThemeStyle.focus ? sizeAt(8) : defaultFontSize)
+          : fontSize,
+      builtinSerifFont:
+          fontPath.isEmpty &&
+          (next == ReaderThemeStyle.paper ||
+              (builtinSerifFont && themeStyle != ReaderThemeStyle.paper)),
+    );
+  }
+
   final int? customBackgroundColor;
   final double letterSpacing;
   final double verticalPadding;
@@ -266,7 +342,10 @@ class ReaderPreferences {
     this.lineHeight = 1.8,
     this.paragraphSpacing = 12,
     this.horizontalPadding = 20,
-    this.themePreset = ReaderThemePreset.light,
+    this.themeStyle = ReaderThemeStyle.original,
+    this.appearanceMode = ReaderAppearanceMode.auto,
+    this.useClassicBottomBar = false,
+    this.autoLineHeightCurve = true,
     this.customBackgroundColor,
     this.letterSpacing = 0,
     this.verticalPadding = 16,
@@ -313,7 +392,10 @@ class ReaderPreferences {
     double? lineHeight,
     double? paragraphSpacing,
     double? horizontalPadding,
-    ReaderThemePreset? themePreset,
+    ReaderThemeStyle? themeStyle,
+    ReaderAppearanceMode? appearanceMode,
+    bool? useClassicBottomBar,
+    bool? autoLineHeightCurve,
     int? customBackgroundColor,
     bool clearCustomBackground = false,
     double? letterSpacing,
@@ -365,7 +447,12 @@ class ReaderPreferences {
       lineHeight: lineHeight ?? this.lineHeight,
       paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
       horizontalPadding: horizontalPadding ?? this.horizontalPadding,
-      themePreset: themePreset ?? this.themePreset,
+      themeStyle: themeStyle ?? this.themeStyle,
+      appearanceMode: appearanceMode ?? this.appearanceMode,
+      useClassicBottomBar: useClassicBottomBar ?? this.useClassicBottomBar,
+      autoLineHeightCurve:
+          autoLineHeightCurve ??
+          (lineHeight == null && this.autoLineHeightCurve),
       customBackgroundColor: clearCustomBackground
           ? null
           : customBackgroundColor ?? this.customBackgroundColor,
@@ -423,7 +510,7 @@ class ReaderPreferences {
     final normalizedWeight = ((fontWeight.clamp(300, 700) / 100).round() * 100)
         .clamp(300, 700);
     return ReaderPreferences(
-      fontSize: snapFontSize(fontSize),
+      fontSize: sizeAt(fontStep),
       fontWeight: normalizedWeight,
       lineHeight: lineHeight.isFinite ? lineHeight.clamp(1.2, 2.4) : 1.8,
       paragraphSpacing: paragraphSpacing.isFinite
@@ -432,7 +519,10 @@ class ReaderPreferences {
       horizontalPadding: horizontalPadding.isFinite
           ? horizontalPadding.clamp(8, 48)
           : 20,
-      themePreset: themePreset,
+      themeStyle: themeStyle,
+      appearanceMode: appearanceMode,
+      useClassicBottomBar: useClassicBottomBar,
+      autoLineHeightCurve: autoLineHeightCurve,
       customBackgroundColor: customBackgroundColor == null
           ? null
           : 0xFF000000 | (customBackgroundColor! & 0x00FFFFFF),
@@ -483,17 +573,39 @@ class ReaderPreferences {
     await _writes;
     final preferences = await SharedPreferences.getInstance();
     final rawPreset = preferences.get(_themePresetKey);
-    final preset = ReaderThemePreset.values.firstWhere(
-      (value) => value.name == rawPreset,
-      orElse: () => ReaderThemePreset.light,
+    final legacyStyle = switch (rawPreset) {
+      'eyeCare' => ReaderThemeStyle.calm,
+      'parchment' => ReaderThemeStyle.paper,
+      'mistBlue' => ReaderThemeStyle.focus,
+      _ => ReaderThemeStyle.original,
+    };
+    final legacyAppearance = switch (rawPreset) {
+      'dark' => ReaderAppearanceMode.dark,
+      'light' ||
+      'eyeCare' ||
+      'parchment' ||
+      'mistBlue' => ReaderAppearanceMode.light,
+      _ => ReaderAppearanceMode.auto,
+    };
+    final style = ReaderThemeStyle.values.firstWhere(
+      (s) => s.name == preferences.get(_themeStyleKey),
+      orElse: () => legacyStyle,
     );
+    final lineHeight = _number(preferences, _lineHeightKey) ?? 1.8;
     return ReaderPreferences(
       fontSize: _number(preferences, _fontSizeKey) ?? defaultFontSize,
       fontWeight: (_number(preferences, _fontWeightKey) ?? 400).round(),
-      lineHeight: _number(preferences, _lineHeightKey) ?? 1.8,
+      lineHeight: lineHeight,
       paragraphSpacing: _number(preferences, _paragraphSpacingKey) ?? 12,
       horizontalPadding: _number(preferences, _horizontalPaddingKey) ?? 20,
-      themePreset: preset,
+      themeStyle: style,
+      appearanceMode: ReaderAppearanceMode.values.firstWhere(
+        (s) => s.name == preferences.get(_appearanceKey),
+        orElse: () => legacyAppearance,
+      ),
+      useClassicBottomBar: _boolean(preferences, _classicKey) ?? false,
+      autoLineHeightCurve:
+          _boolean(preferences, _autoLineKey) ?? (lineHeight == 1.8),
       customBackgroundColor: _number(
         preferences,
         _customBackgroundKey,
@@ -596,7 +708,10 @@ class ReaderPreferences {
       preferences.setDouble(_lineHeightKey, value.lineHeight),
       preferences.setDouble(_paragraphSpacingKey, value.paragraphSpacing),
       preferences.setDouble(_horizontalPaddingKey, value.horizontalPadding),
-      preferences.setString(_themePresetKey, value.themePreset.name),
+      preferences.setString(_themeStyleKey, value.themeStyle.name),
+      preferences.setString(_appearanceKey, value.appearanceMode.name),
+      preferences.setBool(_classicKey, value.useClassicBottomBar),
+      preferences.setBool(_autoLineKey, value.autoLineHeightCurve),
       if (value.customBackgroundColor == null)
         preferences.remove(_customBackgroundKey)
       else

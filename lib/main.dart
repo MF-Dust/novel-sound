@@ -182,12 +182,13 @@ Future<void> _loadLocalData() async {
     LibraryStore.instance.init(),
     // The 加入书架 collection is optional data: a failure here must not block
     // startup, which is why it shares the retryable bootstrap with the history.
-    ShelfStore.instance.init(),
+    ShelfStore.instance.init().then(
+      (_) => optional(ShelfViewStore.instance.load),
+    ),
     // 书架分组与视图偏好都在书架数据之后装配：页面首帧就能读到版式，
     // 分组只在就绪后参与筛选（未就绪时读 API 安全降级）。两者都是可选数据，
     // 打不开时页面退化为「全部 / 默认版式」而不是拖住启动。
     optional(ShelfGroupStore.instance.init),
-    optional(ShelfViewStore.instance.load),
     // 首页 feed 的冷启动缓存也是可选数据：打不开就当没有缓存，
     // 首页退化为先加载再显示，其余行为不变。
     optional(() async {

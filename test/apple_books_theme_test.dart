@@ -63,8 +63,8 @@ void main() {
       expect(palette.secondaryInk, const Color(0xFF6E6E73));
       expect(palette.tertiaryInk, const Color(0xFF8E8E93));
       expect(palette.separator, const Color(0x1F3C3C43));
-      expect(palette.accent, const Color(0xFFE85D04));
-      expect(palette.ctaFill, const Color(0xFF1C1C1E));
+      expect(palette.accent, const Color(0xFF009DDC));
+      expect(palette.ctaFill, Colors.black);
       expect(palette.ctaOnFill, Colors.white);
     });
 
@@ -79,9 +79,9 @@ void main() {
       expect(palette.ink, const Color(0xFFF5F5F7));
       expect(palette.secondaryInk, const Color(0xFF98989D));
       expect(palette.separator, const Color(0x2E545458));
-      expect(palette.accent, const Color(0xFFFF8A3D));
+      expect(palette.accent, const Color(0xFF2E7CB8));
       expect(palette.ctaFill, Colors.white);
-      expect(palette.ctaOnFill, const Color(0xFF1C1C1E));
+      expect(palette.ctaOnFill, Colors.black);
     });
 
     test(
@@ -606,11 +606,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const ValueKey('liquid-dock')), findsOneWidget);
-        expect(find.text('首页'), findsOneWidget);
-        expect(find.text('书架'), findsOneWidget);
+        expect(find.text('主页'), findsOneWidget);
+        expect(find.text('书库'), findsOneWidget);
         expect(find.text('我的'), findsOneWidget);
 
-        await tester.tap(find.text('书架'));
+        await tester.tap(find.text('书库'));
         await tester.pumpAndSettle();
 
         expect(selected, 1);
@@ -639,8 +639,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const ValueKey('liquid-dock')), findsOneWidget);
-        expect(find.text('首页'), findsOneWidget);
-        expect(find.text('书架'), findsOneWidget);
+        expect(find.text('主页'), findsOneWidget);
+        expect(find.text('书库'), findsOneWidget);
         expect(find.text('我的'), findsOneWidget);
         expect(
           find.descendant(
@@ -650,7 +650,7 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.text('书架'));
+        await tester.tap(find.text('书库'));
         await tester.pumpAndSettle();
 
         expect(selected, 1);

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/app_theme.dart';
 import '../../services/reader_preferences.dart';
+export '../../services/apple_books_zh_font_curves.dart';
 
 /// 阅读页右下角两颗动作钮（看 / 听）的直径。
 ///
@@ -12,51 +13,37 @@ import '../../services/reader_preferences.dart';
 const double kReaderActionSize = 42;
 
 extension ReaderThemeColors on ReaderThemePreset {
-  bool get isDark => this == ReaderThemePreset.dark;
-
-  /// #15/#9 墨水屏：纯黑白，不走任何色调推导，墨水屏量化时不产生灰阶。
+  bool get isDark => index.isOdd;
   bool get isEink => this == ReaderThemePreset.eink;
-
-  /// 全局 OLED 纯黑：只给夜间底色降为 #000000 省电，面板 / 字段仍用近黑
-  /// + 描边，避免纯黑把正文、弹层边界一起吞掉。只在深色外观下生效；
-  /// 生效时阅读页被强制到夜间预设（见 reader_page 的 _effectivePreset），
-  /// 与墨水屏一致。
   bool get isOled => isDark && oledActive();
+  String get label => isEink ? '墨水屏' : style.label;
 
-  String get label => switch (this) {
-    ReaderThemePreset.light => '米白',
-    ReaderThemePreset.eyeCare => '青绿',
-    ReaderThemePreset.parchment => '纸张',
-    ReaderThemePreset.dark => '夜间',
-    ReaderThemePreset.eink => '墨水屏',
-    ReaderThemePreset.mistBlue => '雾蓝',
-  };
-
-  Color get backgroundColor => switch (this) {
-    ReaderThemePreset.light => const Color(0xFFFBFBF9),
-    ReaderThemePreset.eyeCare => const Color(0xFFE8F1DF),
-    ReaderThemePreset.parchment => const Color(0xFFF5EFE0),
-    ReaderThemePreset.dark => isOled ? Colors.black : const Color(0xFF141414),
-    ReaderThemePreset.eink => Colors.white,
-    ReaderThemePreset.mistBlue => const Color(0xFFD8E4F0),
-  };
-
+  // Modern variants are design estimates where noted in spec §2.2.
+  Color get backgroundColor => isOled
+      ? Colors.black
+      : switch (this) {
+          ReaderThemePreset.dark || ReaderThemePreset.boldDark => Colors.black,
+          ReaderThemePreset.quiet => const Color(0xffebebeb),
+          ReaderThemePreset.quietDark => const Color(0xff48484a),
+          ReaderThemePreset.parchment => const Color(0xfff7f1e4),
+          ReaderThemePreset.paperDark => const Color(0xff24211d),
+          ReaderThemePreset.eyeCare => const Color(0xffefe9dc),
+          ReaderThemePreset.calmDark => const Color(0xff2b2823),
+          ReaderThemePreset.mistBlue => const Color(0xfffffcf5),
+          ReaderThemePreset.focusDark => const Color(0xff18181a),
+          _ => Colors.white,
+        };
   Color get textColor => switch (this) {
-    ReaderThemePreset.light => const Color(0xFF1C1C1E),
-    ReaderThemePreset.eyeCare => const Color(0xFF222E24),
-    ReaderThemePreset.parchment => const Color(0xFF3D3122),
-    ReaderThemePreset.dark => const Color(0xFFD8D8DC),
-    ReaderThemePreset.eink => Colors.black,
-    ReaderThemePreset.mistBlue => const Color(0xFF1E2D3D),
+    ReaderThemePreset.quietDark => const Color(0xc4ffffff),
+    ReaderThemePreset.parchment => const Color(0xff4a3320),
+    ReaderThemePreset.paperDark => const Color(0xffd9d2c5),
+    _ => isDark ? Colors.white : Colors.black,
   };
-
-  Color get accentColor => switch (this) {
-    ReaderThemePreset.mistBlue => const Color(0xFF3D668C),
-    ReaderThemePreset.eyeCare => const Color(0xFF4F6F52),
-    ReaderThemePreset.dark => const Color(0xFFFF8A3D),
-    ReaderThemePreset.eink => Colors.black,
-    _ => const Color(0xFFE85D04),
-  };
+  Color get accentColor => isEink
+      ? Colors.black
+      : isDark
+      ? AppTheme.accentDark
+      : AppTheme.accent;
 
   Color get mutedTextColor {
     if (isEink) return Colors.black;
@@ -65,29 +52,12 @@ extension ReaderThemeColors on ReaderThemePreset {
     return textColor.withValues(alpha: 0.6);
   }
 
-  /// 官方每个阅读主题一个选区强调色(un4.j.t / ReaderCommonColor.getHighlightColor
-  /// 的 b4e-b4i 资源表):light #FA6725、parchment(纸) #CC8114、eyeCare(绿)
-  /// #65992E;官方另有蓝色主题 #3D85CC,我们暂无对应预设。夜间走同一橙。
-  Color get selectionAccentColor => switch (this) {
-    ReaderThemePreset.mistBlue => const Color(0xFF3D85CC),
-    ReaderThemePreset.parchment => const Color(0xFFCC8114),
-    ReaderThemePreset.eyeCare => const Color(0xFF65992E),
-    ReaderThemePreset.eink => Colors.black,
-    _ => const Color(0xFFFA6725),
-  };
-
-  /// The wash behind a text selection. 官方 markingConfig.b()(ReaderViewLayout
-  /// 的 ie5.a 实现)= un4.j.C(theme, 0.16f) —— 强调色 @ 16%,C 会整体重设
-  /// alpha,所以夜间也是 16% 橙。
-  Color get selectionWashColor => selectionAccentColor.withValues(alpha: 0.16);
-
-  /// 控点实色(un4.j.t):夜间降到 60% 的橙,其余主题用强调色原色。
-  Color get selectionHandleColor =>
-      isDark ? const Color(0x99FA6725) : selectionAccentColor;
-
-  /// 划线下划线 = 强调色实色(官方 markingConfig.d() = un4.j.B(theme)),
-  /// 不是正文色;夜间自带 60% alpha。
-  Color get selectionUnderlineColor => selectionHandleColor;
+  Color get selectionAccentColor => accentColor;
+  Color get selectionWashColor =>
+      isEink ? Colors.transparent : accentColor.withValues(alpha: 0.16);
+  Color get selectionHandleColor => accentColor;
+  Color get selectionUnderlineColor =>
+      isEink ? Colors.black : const Color(0xffff0000);
 
   /// 朗读句高亮底色（默认值）：取**当前背景加深**，而不是固定暖黄。
   ///
@@ -110,7 +80,7 @@ extension ReaderThemeColors on ReaderThemePreset {
   Color get panelColor {
     if (isEink) return Colors.white;
     // OLED：纯黑页面上的浮层必须比底色亮一档，否则面板边界消失。
-    if (isOled) return const Color(0xFF0C0C0E);
+    if (isOled) return const Color(0xFF121214);
     return Color.alphaBlend(
       isDark ? const Color(0x0DFFFFFF) : const Color(0x99FFFFFF),
       backgroundColor,
@@ -128,7 +98,7 @@ extension ReaderThemeColors on ReaderThemePreset {
 
   Color get borderColor {
     if (isEink) return Colors.black;
-    if (isOled) return const Color(0xFF2E2E34);
+    if (isOled) return const Color(0xFF2C2C2E);
     return textColor.withValues(alpha: 0.09);
   }
 
@@ -201,11 +171,11 @@ extension ReaderThemeColors on ReaderThemePreset {
             // OLED：种子推导出的棕灰在纯黑上会发亮；表面层次换成与全局
             // OLED 色板一致的近黑档，弹层 / 插图占位不再冒出一块暖灰。
             surfaceContainerLowest: isOled ? Colors.black : null,
-            surfaceContainerLow: isOled ? const Color(0xFF0C0C0E) : null,
-            surfaceContainer: isOled ? const Color(0xFF121215) : null,
+            surfaceContainerLow: isOled ? const Color(0xFF121214) : null,
+            surfaceContainer: isOled ? const Color(0xFF121214) : null,
             surfaceContainerHigh: isOled ? const Color(0xFF17171A) : null,
             surfaceContainerHighest: isOled ? const Color(0xFF1F1F23) : null,
-            outlineVariant: isOled ? const Color(0xFF2E2E34) : null,
+            outlineVariant: isOled ? const Color(0xFF2C2C2E) : null,
           );
     return base.copyWith(
       colorScheme: scheme,
@@ -290,6 +260,59 @@ extension ReaderThemeColors on ReaderThemePreset {
         dragHandleColor: mutedTextColor.withValues(alpha: 0.3),
       ),
     );
+  }
+}
+
+abstract final class AppleBooksHighlightColors {
+  static const _matrix = <List<Color>>[
+    [
+      Color(0xFFFCDC3F),
+      Color(0xFFF7D83E),
+      Color(0xFFB39D4D),
+      Color(0xFF82611A),
+    ],
+    [
+      Color(0xFF99DC82),
+      Color(0xFF95D67F),
+      Color(0xFF7CB36A),
+      Color(0xFF3D6621),
+    ],
+    [
+      Color(0xFF95B9FF),
+      Color(0xFF93B7FC),
+      Color(0xFF7DD6FF),
+      Color(0xFF335191),
+    ],
+    [
+      Color(0xFFFF9BB4),
+      Color(0xFFF796AF),
+      Color(0xFFD17F94),
+      Color(0xFF7A3D58),
+    ],
+    [
+      Color(0xFFC5AFFB),
+      Color(0xFFC0ABF5),
+      Color(0xFFA08ECC),
+      Color(0xFF5E4582),
+    ],
+  ];
+  static Color resolve(
+    ReaderHighlightStyle style,
+    ReaderThemePreset preset, {
+    Color? customBackground,
+  }) {
+    if (preset.isEink) return Colors.black;
+    if (style == ReaderHighlightStyle.underline) return const Color(0xffff0000);
+    final column = preset.isOled
+        ? 3
+        : customBackground != null
+        ? (customBackground.computeLuminance() > 0.179 ? 0 : 3)
+        : switch (preset) {
+            ReaderThemePreset.parchment || ReaderThemePreset.eyeCare => 1,
+            ReaderThemePreset.quietDark => 2,
+            _ => preset.isDark ? 3 : 0,
+          };
+    return _matrix[style.index][column];
   }
 }
 

@@ -7,6 +7,7 @@ import '../../models/chapter_ideas.dart';
 import '../../services/ai_reading/ai_controller.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/reader_underline_store.dart';
+import '../../services/reader_preferences.dart';
 import '../../services/text_replacement_engine.dart';
 import 'reader_chapter_layout.dart';
 import 'reader_scroll_anchor.dart';
@@ -35,7 +36,7 @@ class JoinedReaderChapter {
   final TextReplacementResult? replacement;
   final ReaderChapterLayout layout;
   final ChapterIdeas ideas;
-  final Set<int> underlines;
+  final Map<int, ReaderHighlightStyle> underlines;
   final List<ReaderRangeUnderline> rangeUnderlines;
 
   /// Content-derived AI display revision (mode + formal result + protection +

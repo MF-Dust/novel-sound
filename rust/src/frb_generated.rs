@@ -1414,8 +1414,9 @@ let mut var_blockIndex = <i64>::sse_decode(deserializer);
 let mut var_start = <i64>::sse_decode(deserializer);
 let mut var_end = <i64>::sse_decode(deserializer);
 let mut var_text = <String>::sse_decode(deserializer);
+let mut var_style = <Option<String>>::sse_decode(deserializer);
 let mut var_createdAt = <i64>::sse_decode(deserializer);
-return crate::storage_audio_dto::UnderlineRecordDto{book_id: var_bookId, chapter_id: var_chapterId, is_range: var_isRange, para_index: var_paraIndex, block_index: var_blockIndex, start: var_start, end: var_end, text: var_text, created_at: var_createdAt};}
+return crate::storage_audio_dto::UnderlineRecordDto{book_id: var_bookId, chapter_id: var_chapterId, is_range: var_isRange, para_index: var_paraIndex, block_index: var_blockIndex, start: var_start, end: var_end, text: var_text, style: var_style, created_at: var_createdAt};}
                 }
                 
                 impl SseDecode for () {
@@ -2130,6 +2131,7 @@ self.block_index.into_into_dart().into_dart(),
 self.start.into_into_dart().into_dart(),
 self.end.into_into_dart().into_dart(),
 self.text.into_into_dart().into_dart(),
+self.style.into_into_dart().into_dart(),
 self.created_at.into_into_dart().into_dart()
                 ].into_dart()
                 }
@@ -2734,6 +2736,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ZipEntryInputDt
 <i64>::sse_encode(self.start, serializer);
 <i64>::sse_encode(self.end, serializer);
 <String>::sse_encode(self.text, serializer);
+<Option<String>>::sse_encode(self.style, serializer);
 <i64>::sse_encode(self.created_at, serializer);}
                 }
                 

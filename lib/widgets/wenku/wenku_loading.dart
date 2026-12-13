@@ -25,13 +25,7 @@ import 'book_collection_layout.dart';
 import 'src/app_text.dart';
 import 'wenku_archive.dart';
 
-enum SkeletonLayout {
-  detail,
-  bookRow,
-  actions,
-  inline,
-  cover,
-}
+enum SkeletonLayout { detail, bookRow, actions, inline, cover }
 
 /// Static placeholders: no shimmer, repeating ticker, filter or loading mascot.
 /// Decorative shapes have one accessible loading label, not separate controls.
@@ -84,7 +78,8 @@ class _SkeletonPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final fill = _fillPaint..color = ink.withValues(alpha: dark ? .0825 : .0625);
+    final fill = _fillPaint
+      ..color = ink.withValues(alpha: dark ? .0825 : .0625);
     void block(double x, double y, double w, double h, [double radius = 2]) {
       if (w <= 0 || h <= 0) return;
       canvas.drawRRect(
@@ -327,7 +322,8 @@ class BookGridSkeleton extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final coverHeight =
-            constraints.maxWidth / BookCollectionLayout.gridCoverAspectRatio;
+            (constraints.maxWidth / BookCollectionLayout.gridCoverAspectRatio)
+                .clamp(0.0, constraints.maxHeight);
         final captionHeight = constraints.maxHeight - coverHeight;
         return Semantics(
           label: label,

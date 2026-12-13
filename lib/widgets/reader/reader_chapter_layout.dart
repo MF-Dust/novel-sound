@@ -67,7 +67,7 @@ class ReaderChapterLayout {
     TextReplacementResult? replacement,
     Map<int, int> paragraphBubbles = const {},
     Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
-    Set<int> underlinedParagraphs = const {},
+    Map<int, ReaderHighlightStyle> underlinedParagraphs = const {},
     Widget Function(int paraIndex, int count, ParagraphBubbleVariant variant)?
     bubbleBuilder,
   }) {
@@ -144,8 +144,7 @@ class ReaderChapterLayout {
               blockIndex: blockIndex - 1,
             )
           : null;
-      final underlined =
-          textId != null && underlinedParagraphs.contains(textId);
+      final underlined = underlinedParagraphs[textId];
       inputs.add(
         _PreparedBlockInput(
           element: element,
@@ -270,7 +269,7 @@ class ReaderChapterLayout {
     TextReplacementResult? replacement,
     Map<int, int> paragraphBubbles = const {},
     Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
-    Set<int> underlinedParagraphs = const {},
+    Map<int, ReaderHighlightStyle> underlinedParagraphs = const {},
     Widget Function(int paraIndex, int count, ParagraphBubbleVariant variant)?
     bubbleBuilder,
     Map<int, List<(int, int)>>? precomputedDialogueRanges,
@@ -314,7 +313,7 @@ class ReaderChapterLayout {
     TextReplacementResult? replacement,
     Map<int, int> paragraphBubbles = const {},
     Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
-    Set<int> underlinedParagraphs = const {},
+    Map<int, ReaderHighlightStyle> underlinedParagraphs = const {},
     Widget Function(int paraIndex, int count, ParagraphBubbleVariant variant)?
     bubbleBuilder,
     Map<int, List<(int, int)>>? precomputedDialogueRanges,
@@ -538,21 +537,26 @@ class ReaderChapterLayout {
     int? bubbleCount,
     ParagraphBubbleVariant? bubbleVariant,
     Widget? bubble,
-    bool underlined = false,
+    ReaderHighlightStyle? underlined,
     _MeasureScratch? scratch,
   }) {
     final title = index == 0;
     final style = title ? spec.titleStyle : spec.bodyStyle;
-    final effectiveStyle = underlined && !title
-        ? (scratch != null
-              ? scratch.underlinedBodyStyle
-              : style.copyWith(
-                  decoration: TextDecoration.underline,
-                  decorationColor: style.color,
-                  decorationStyle: TextDecorationStyle.solid,
-                  decorationThickness: 1.6,
-                ))
-        : style;
+    final effectiveStyle = underlined == null || title
+        ? style
+        : underlined == ReaderHighlightStyle.underline || spec.preset.isEink
+        ? style.copyWith(
+            decoration: TextDecoration.underline,
+            decorationColor: spec.preset.selectionUnderlineColor,
+            decorationThickness: 1.6,
+          )
+        : style.copyWith(
+            backgroundColor: AppleBooksHighlightColors.resolve(
+              underlined,
+              spec.preset,
+              customBackground: spec.customBackground,
+            ),
+          );
     final align = title
         ? spec.titleAlign
         : (scratch?.bodyAlign ??
@@ -591,7 +595,7 @@ class ReaderChapterLayout {
         blkSpans: blkSpans,
         bubbleCount: bubbleCount,
         bubbleVariant: bubbleVariant,
-        underlined: underlined,
+        underlined: underlined != null,
       );
     }
     final ownsPainter = true;

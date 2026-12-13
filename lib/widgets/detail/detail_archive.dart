@@ -37,6 +37,8 @@ import '../wenku/wenku_ui.dart';
 import 'detail_cover_tile.dart' show showDetailCover;
 import 'detail_style.dart'
     show
+        detailPrimaryButtonStyle,
+        detailOutlineButtonStyle,
         detailNumericFeatures,
         detailProgressFill,
         detailProgressTrack,
@@ -89,23 +91,13 @@ class DetailArchiveIdentity extends StatelessWidget {
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final wide = constraints.maxWidth >= 650;
-        final coverWidth = wide ? 148.0 : 114.0;
+        final coverWidth = wide ? 168.0 : 148.0;
         final cover = _cover(context, coverWidth);
         final metadata = _metadata(context, wide: wide);
         final metricBar = _metricBar(context, stackedScale: scale >= 1.45);
-        final top = (scale >= 1.45 && !wide)
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [cover, const SizedBox(height: 20), metadata],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  cover,
-                  SizedBox(width: wide ? 28 : 18),
-                  Expanded(child: metadata),
-                ],
-              );
+        final top = Column(
+          children: [cover, const SizedBox(height: 20), metadata],
+        );
         if (metricBar == null) return top;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,7 +109,11 @@ class DetailArchiveIdentity extends StatelessWidget {
 
   Widget _cover(BuildContext context, double width) {
     final applePalette = AppleBooksPalette.of(context);
-    final height = width * 1.4;
+    final height =
+        width /
+        (item.kind == 'audio'
+            ? kAppleBooksAudiobookAspectRatio
+            : kAppleBooksBookAspectRatio);
     final fallback = ColoredBox(
       key: const ValueKey('detail-cover-placeholder'),
       color: applePalette.secondarySurface,
@@ -125,12 +121,14 @@ class DetailArchiveIdentity extends StatelessWidget {
     return Semantics(
       button: true,
       label: '查看小说封面',
-      child: GestureDetector(
+      child: HomePressable(
+        pressedScale: AppleBooksMotion.coverPressedScale,
         key: const Key('detail_cover_button'),
         // fqapp's viewer also shows the generated fallback artwork, so the
         // cover stays tappable even when the payload has no image URL.
         onTap: () => showDetailCover(context, item),
         child: AppleBooksCoverFrame(
+          isAudiobook: item.kind == 'audio',
           radius: AppleBooksShape.largeCoverRadius,
           elevated: !applePalette.eink,
           child: SizedBox(
@@ -160,7 +158,7 @@ class DetailArchiveIdentity extends StatelessWidget {
     final updated = _updateLabel;
     final rank = detail?.rankLabel ?? '';
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // #477：书名与作者可长按复制（交互取舍见 CopyableText）。
         CopyableText(
@@ -169,6 +167,7 @@ class DetailArchiveIdentity extends StatelessWidget {
           style: TextStyle(
             color: applePalette.ink,
             fontWeight: FontWeight.w700,
+            fontFamily: 'Home Serif',
             fontSize: wide ? 28 : 23,
             height: 1.22,
             letterSpacing: -0.5,
@@ -773,26 +772,31 @@ class DetailArchiveDock extends StatelessWidget {
       primary: primaryLabel,
       secondary: secondaryLabel ?? '',
     );
-    final primary = GlassPillButton(
+    final palette = HomePalette.of(context);
+    final primary = FilledButton.icon(
       key: const Key('detail_read_button'),
-      icon: primaryIcon,
-      label: primaryLabel,
-      onPressed: onPrimary,
-      loading: primaryLoading,
-      height: DockLayout.heightOf(context),
-      iconSize: DockLayout.iconSize,
-      fontSize: DockLayout.labelFontSize,
+      style: detailPrimaryButtonStyle(palette),
+      onPressed: primaryLoading ? null : onPrimary,
+      icon: primaryLoading && !palette.eink
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(primaryIcon, size: 18),
+      label: Text(primaryLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
     final secondary = secondaryLabel == null
         ? null
-        : GlassPillButton(
+        : OutlinedButton.icon(
             key: const Key('detail_shelf_button'),
-            icon: secondaryIcon ?? CupertinoIcons.bookmark,
-            label: secondaryLabel,
+            style: detailOutlineButtonStyle(palette),
             onPressed: onSecondary,
-            height: DockLayout.heightOf(context),
-            iconSize: DockLayout.iconSize,
-            fontSize: DockLayout.labelFontSize,
+            icon: Icon(secondaryIcon ?? CupertinoIcons.bookmark, size: 18),
+            label: Text(
+              secondaryLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           );
     return Column(
       mainAxisSize: MainAxisSize.min,

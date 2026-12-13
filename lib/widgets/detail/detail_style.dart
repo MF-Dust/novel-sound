@@ -28,13 +28,12 @@ Color detailRankFill(HomePalette palette) {
 Color detailProgressTrack(HomePalette palette) => palette.soft;
 
 /// Progress bar fill: brand accent, solid black on e-ink.
-Color detailProgressFill(HomePalette palette) =>
-    palette.eink ? palette.ink : HomePalette.accent;
+Color detailProgressFill(HomePalette palette) => palette.books.booksCyan;
 
 /// Primary action: high-contrast Apple Books pill CTA.
 ButtonStyle detailPrimaryButtonStyle(
   HomePalette palette, {
-  Size minimumSize = const Size(110, 46),
+  Size minimumSize = const Size(110, 50),
 }) => FilledButton.styleFrom(
   backgroundColor: detailAccentFill(palette),
   foregroundColor: detailOnAccent(palette),
@@ -43,20 +42,20 @@ ButtonStyle detailPrimaryButtonStyle(
   elevation: 0,
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
-  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(999)),
+  shape: const StadiumBorder(),
 );
 
-/// Secondary action: soft pill on light/dark, 1px hairline outline on e-ink.
+/// Secondary action: outlined pill, 1dp on e-ink.
 ButtonStyle detailOutlineButtonStyle(
   HomePalette palette, {
-  Size minimumSize = const Size(110, 46),
+  Size minimumSize = const Size(110, 50),
 }) => OutlinedButton.styleFrom(
   backgroundColor: palette.eink ? palette.surface : palette.soft,
   foregroundColor: palette.ink,
   disabledForegroundColor: palette.muted,
   elevation: 0,
-  side: palette.eink ? BorderSide(color: palette.ink) : BorderSide.none,
+  side: BorderSide(color: palette.ctaFill, width: palette.eink ? 1 : 2),
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
-  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(999)),
+  shape: const StadiumBorder(),
 );

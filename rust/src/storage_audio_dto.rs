@@ -14,6 +14,7 @@ pub struct UnderlineRecordDto {
     pub start: i64,
     pub end: i64,
     pub text: String,
+    pub style: Option<String>,
     pub created_at: i64,
 }
 
@@ -32,6 +33,7 @@ impl From<UnderlineRecordDto> for fqapi_storage::UnderlineRecord {
             start: v.start,
             end: v.end,
             text: v.text,
+            style: v.style,
             created_at: v.created_at,
         }
     }
@@ -48,6 +50,7 @@ impl From<fqapi_storage::UnderlineRecord> for UnderlineRecordDto {
             start: v.start,
             end: v.end,
             text: v.text,
+            style: v.style,
             created_at: v.created_at,
         }
     }

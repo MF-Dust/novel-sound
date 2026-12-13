@@ -261,12 +261,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
     );
     if (result != null && mounted) {
       _apply(
-        (preferences) => preferences.copyWith(
-          customBackgroundColor: result,
-          themePreset: Color(result).computeLuminance() <= 0.179
-              ? ReaderThemePreset.dark
-              : ReaderThemePreset.light,
-        ),
+        (preferences) => preferences.copyWith(customBackgroundColor: result),
       );
     }
   }
@@ -326,6 +321,18 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
           children: [
             _card([
               _heading('阅读外观', '纸色、翻页与字体', icon: LucideIcons.book_open),
+              _choiceRow(
+                label: '外观',
+                choices: [
+                  for (final mode in ReaderAppearanceMode.values)
+                    _Choice(mode.label, _value.appearanceMode == mode),
+                ],
+                onSelected: (i) => _apply(
+                  (value) => value.copyWith(
+                    appearanceMode: ReaderAppearanceMode.values[i],
+                  ),
+                ),
+              ),
               _themeChoices(),
               _readingPreview(),
               if (_backgroundLocked)
@@ -340,7 +347,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
               _choiceRow(
                 label: '阅读方式',
                 choices: [
-                  _Choice('上下滚动', _value.pageMode == ReaderPageMode.scroll),
+                  _Choice('垂直滚动', _value.pageMode == ReaderPageMode.scroll),
                   _Choice('左右翻页', _value.pageMode == ReaderPageMode.paged),
                 ],
                 onSelected: (index) => _apply(
@@ -363,7 +370,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
                   label: '翻页动画',
                   choices: [
                     _Choice(
-                      '平移',
+                      '滑动',
                       _value.pageTurnStyle == ReaderPageTurnStyle.slide,
                     ),
                     _Choice(
@@ -371,12 +378,16 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
                       _value.pageTurnStyle == ReaderPageTurnStyle.cover,
                     ),
                     _Choice(
-                      '仿真',
+                      '卷页',
                       _value.pageTurnStyle == ReaderPageTurnStyle.curl,
                     ),
                     _Choice(
                       '无动画',
                       _value.pageTurnStyle == ReaderPageTurnStyle.none,
+                    ),
+                    _Choice(
+                      '快速淡入淡出',
+                      _value.pageTurnStyle == ReaderPageTurnStyle.fastFade,
                     ),
                   ],
                   onSelected: (index) => _apply(
@@ -386,6 +397,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
                           0 => style == ReaderPageTurnStyle.slide,
                           1 => style == ReaderPageTurnStyle.cover,
                           2 => style == ReaderPageTurnStyle.curl,
+                          4 => style == ReaderPageTurnStyle.fastFade,
                           _ => style == ReaderPageTurnStyle.none,
                         },
                       ),
@@ -531,17 +543,14 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
               _sliderRow(
                 label: '字号',
                 // 官方滑条走档位表下标（每格一档），存盘仍是字号本身。
-                value: ReaderPreferences.fontSizeIndex(
-                  _value.fontSize,
-                ).toDouble(),
+                value: _value.fontStep.toDouble(),
                 min: 0,
                 max: (ReaderPreferences.fontSizes.length - 1).toDouble(),
                 divisions: ReaderPreferences.fontSizes.length - 1,
-                format: (value) =>
-                    '${ReaderPreferences.fontSizeAt(value.round()).round()}',
+                format: (value) => '${_value.sizeAt(value.round()).round()}',
                 onChanged: (value) => _apply(
                   (preferences) => preferences.copyWith(
-                    fontSize: ReaderPreferences.fontSizeAt(value.round()),
+                    fontSize: _value.sizeAt(value.round()),
                   ),
                 ),
               ),
@@ -563,9 +572,21 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
                   ),
                 ),
               ),
+              _switchRow(
+                '自动中文行高',
+                _value.autoLineHeightCurve,
+                (enabled) =>
+                    _apply((v) => v.copyWith(autoLineHeightCurve: enabled)),
+              ),
+              _switchRow(
+                '经典底栏',
+                _value.useClassicBottomBar,
+                (enabled) =>
+                    _apply((v) => v.copyWith(useClassicBottomBar: enabled)),
+              ),
               _sliderRow(
-                label: '行距',
-                value: _value.lineHeight,
+                label: '行间距',
+                value: _value.effectiveLineHeight,
                 min: 1.2,
                 max: 2.4,
                 divisions: 12,

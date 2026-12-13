@@ -4,6 +4,8 @@ part of '../reader_chapter_layout.dart';
 @immutable
 class ReaderLayoutSpec {
   final Size viewport;
+  final ReaderThemePreset preset;
+  final Color? customBackground;
   final TextScaler textScaler;
   final TextStyle bodyStyle;
   final TextStyle titleStyle;
@@ -20,7 +22,11 @@ class ReaderLayoutSpec {
     required this.textScaler,
     required ReaderPreferences preferences,
     required String? fontFamily,
-  }) : horizontalPadding = preferences.horizontalPadding,
+  }) : preset = preferences.themePreset,
+       customBackground = preferences.customBackgroundColor == null
+           ? null
+           : Color(preferences.customBackgroundColor!),
+       horizontalPadding = preferences.horizontalPadding,
        verticalPadding = preferences.verticalPadding,
        paragraphSpacing = preferences.paragraphSpacing,
        firstLineIndent = preferences.firstLineIndent,
@@ -37,7 +43,7 @@ class ReaderLayoutSpec {
          fontFamily: fontFamily,
          fontSize: preferences.fontSize,
          fontWeight: FontWeight.values[preferences.fontWeight ~/ 100 - 1],
-         height: preferences.lineHeight,
+         height: preferences.effectiveLineHeight,
          letterSpacing: preferences.letterSpacing,
          textBaseline: TextBaseline.alphabetic,
        ),
@@ -68,6 +74,8 @@ class ReaderLayoutSpec {
   bool operator ==(Object other) =>
       other is ReaderLayoutSpec &&
       viewport == other.viewport &&
+      preset == other.preset &&
+      customBackground == other.customBackground &&
       textScaler == other.textScaler &&
       bodyStyle == other.bodyStyle &&
       titleStyle == other.titleStyle &&
@@ -82,6 +90,8 @@ class ReaderLayoutSpec {
   @override
   int get hashCode => Object.hash(
     viewport,
+    preset,
+    customBackground,
     textScaler,
     bodyStyle,
     titleStyle,
@@ -397,7 +407,7 @@ class _PreparedBlockInput {
   final int? bubbleCount;
   final ParagraphBubbleVariant bubbleVariant;
   final Widget? bubble;
-  final bool underlined;
+  final ReaderHighlightStyle? underlined;
 }
 
 class _PreparedLayoutInputs {

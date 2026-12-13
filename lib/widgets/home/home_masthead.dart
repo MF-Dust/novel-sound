@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 书城顶栏：Apple Books 大标题 + 右端两个轻量胶囊入口（搜索 / 分类）。
 ///
@@ -40,13 +41,9 @@ class HomeMasthead extends StatelessWidget {
               brand,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 30,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.7,
-                color: palette.ink,
-              ),
+              style: AppleBooksTypography.largeTitle(
+                context,
+              ).copyWith(color: palette.ink),
             ),
           ),
           const SizedBox(width: 12),

@@ -171,8 +171,8 @@ class WenkuTonalColors extends ThemeExtension<WenkuTonalColors> {
 
 abstract final class WenkuTheme {
   static const ink = Color(0xFF1C1C1E);
-  static const accent = Color(0xFFE85D04);
-  static const accentDark = Color(0xFFFF8A3D);
+  static const accent = Color(0xFF009DDC);
+  static const accentDark = Color(0xFF2E7CB8);
   static const canvas = ArchiveDesign.background;
   static const hairline = Color(0x1F3C3C43);
 

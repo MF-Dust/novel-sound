@@ -103,7 +103,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
         loadedMarks ?? (ids: base.underlines, ranges: base.rangeUnderlines);
     if (!valid() ||
         (_sameChapterIdeas(base.ideas, ideas) &&
-            setEquals(base.underlines, marks.ids) &&
+            mapEquals(base.underlines, marks.ids) &&
             _sameRangeUnderlines(base.rangeUnderlines, marks.ranges))) {
       return null;
     }
@@ -143,7 +143,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
     ReaderLayoutSpec spec,
     String text,
     ChapterIdeas ideas,
-    Set<int> ids,
+    Map<int, ReaderHighlightStyle> ids,
     List<ReaderRangeUnderline> ranges,
   ) async {
     if (!mounted) throw StateError('Reader disposed');
@@ -187,9 +187,10 @@ extension _ReaderJoinedContent on _ReaderPageState {
     }
   }
 
-  Future<({Set<int> ids, List<ReaderRangeUnderline> ranges})?> _joinedMarks(
-    Chapter chapter,
-  ) async {
+  Future<
+    ({Map<int, ReaderHighlightStyle> ids, List<ReaderRangeUnderline> ranges})?
+  >
+  _joinedMarks(Chapter chapter) async {
     if (widget.underlineStore == null && !ReaderUnderlineStore.hiveReady) {
       return null;
     }
@@ -197,7 +198,10 @@ extension _ReaderJoinedContent on _ReaderPageState {
     try {
       final saved = await store.load(widget.bookId, chapter.itemId);
       final ranges = await store.loadRanges(widget.bookId, chapter.itemId);
-      return (ids: {for (final mark in saved.values) mark.id}, ranges: ranges);
+      return (
+        ids: {for (final mark in saved.values) mark.id: mark.style},
+        ranges: ranges,
+      );
     } catch (_) {
       return null;
     }

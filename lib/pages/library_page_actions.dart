@@ -106,17 +106,153 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
         listenable: view,
         builder: (context, _) => SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: ShelfFilterOptions(
-            sort: view.state.sort,
-            reading: view.state.filter,
-            source: view.state.source,
-            cachedAvailable: _cacheScanComplete,
-            onSort: (value) => _persist(() => view.setSort(value)),
-            onReading: (value) => _persist(() => view.setFilter(value)),
-            onSource: (value) => _persist(() => view.setSource(value)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShelfFilterOptions(
+                sort: view.state.sort,
+                reading: view.state.filter,
+                source: view.state.source,
+                cachedAvailable: _cacheScanComplete,
+                onSort: (value) => _persist(() async {
+                  if (value == ShelfSort.manual &&
+                      !_shelf.any((row) => row.manualOrder != null)) {
+                    final all = [..._shelf]
+                      ..sort(
+                        (a, b) =>
+                            ShelfProjection.compare(view.state.sort, a, b),
+                      );
+                    await ShelfStore.instance.saveOrder([
+                      for (final row in all) row.item,
+                    ]);
+                  }
+                  await view.setSort(value);
+                }, message: '排序保存失败，请重试'),
+                onReading: (value) => _persist(() => view.setFilter(value)),
+                onSource: (value) => _persist(() => view.setSource(value)),
+              ),
+              if (view.state.sort == ShelfSort.manual)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    _adjustOrder();
+                  },
+                  icon: const Icon(Icons.reorder),
+                  label: const Text('调整顺序'),
+                ),
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _adjustOrder() async {
+    final visible = [..._visibleEntries];
+    final keys = visible.map((row) => row.contentKey).toSet();
+    final save = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, refresh) => Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(sheet),
+                  child: const Text('取消'),
+                ),
+                const Text('调整顺序'),
+                TextButton(
+                  onPressed: () => Navigator.pop(sheet, true),
+                  child: const Text('完成'),
+                ),
+              ],
+            ),
+            Expanded(
+              child: ReorderableListView.builder(
+                itemCount: visible.length,
+                buildDefaultDragHandles: false,
+                onReorderItem: (from, to) => refresh(() {
+                  visible.insert(to, visible.removeAt(from));
+                }),
+                itemBuilder: (context, index) => ListTile(
+                  key: ValueKey(visible[index].contentKey),
+                  title: Text(
+                    visible[index].title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: ReorderableDragStartListener(
+                    index: index,
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || save != true) return;
+    final all = [..._shelf]
+      ..sort((a, b) => ShelfProjection.compare(ShelfSort.manual, a, b));
+    if (!all.map((e) => e.contentKey).toSet().containsAll(keys)) {
+      _showSnack('书库已变化，请重试');
+      return;
+    }
+    var i = 0;
+    await _persist(
+      () => ShelfStore.instance.saveOrder([
+        for (final row in all)
+          keys.contains(row.contentKey) ? visible[i++].item : row.item,
+      ]),
+      message: '排序保存失败，请重试',
+    );
+  }
+
+  Widget? _entryMenu(_ShelfEntry entry) {
+    if (_editing || _tab != 0) return null;
+    return IconButton(
+      tooltip: '更多操作',
+      icon: const Icon(CupertinoIcons.ellipsis, size: 18),
+      onPressed: () async {
+        final action = await showAppleBooksSheet<int>(
+          context: context,
+          builder: (sheet) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: const Text('打开详情'),
+                  onTap: () => Navigator.pop(sheet, 0),
+                ),
+                ListTile(
+                  title: Text(entry.finished ? '标记为仍在阅读中' : '标记为已读完'),
+                  onTap: () => Navigator.pop(sheet, 1),
+                ),
+                ListTile(
+                  title: const Text('多选整理'),
+                  onTap: () => Navigator.pop(sheet, 2),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (action == 0) _tap(entry);
+        if (action == 1) {
+          await _persist(
+            () => ShelfStore.instance.setFinished(entry.item, !entry.finished),
+            message: '标记保存失败，请重试',
+          );
+        }
+        if (action == 2) _longPress(entry);
+      },
     );
   }
 
@@ -586,6 +722,8 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
         ShelfRecord(
           item: entry.item,
           addedAt: DateTime.fromMillisecondsSinceEpoch(entry.addedAt),
+          manualOrder: entry.manualOrder,
+          finishedOverride: entry.finishedOverride,
         ),
     ];
     final keys = [for (final entry in selected) ShelfStore.keyOf(entry.item)];

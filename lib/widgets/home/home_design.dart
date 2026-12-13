@@ -2,15 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 
 import '../../services/app_theme.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// Home colours follow the device modes (dark, e-ink, OLED) in Apple Books style.
 class HomePalette {
-  static const accent = Color(0xFFE85D04);
-  static const accentStrong = Color(0xFFC44D00);
+  static const accent = AppleBooksPalette.accentLight;
+  static const accentStrong = AppleBooksPalette.accentStrong;
   final bool dark;
-
-  /// #15/#9：墨水屏时所有纸面 / 文字 / 线条退化为纯黑白。accent 静态常量
-  /// 仍为品牌橙（93 处直接引用），本轮不全量替换，见收尾未验项。
   final bool eink;
 
   /// OLED 纯黑：画布用纯黑省电，卡片 / 弹层保持近黑，靠描边维持层次。
@@ -25,49 +23,17 @@ class HomePalette {
     oled: oledActive(),
   );
 
-  Color get canvas {
-    if (eink) return Colors.white;
-    if (oled && dark) return Colors.black;
-    return dark ? Colors.black : Colors.white;
-  }
-
-  Color get groupedCanvas {
-    if (eink) return Colors.white;
-    return dark ? Colors.black : const Color(0xFFF2F2F7);
-  }
-
-  Color get sidebar {
-    if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF0C0C0E);
-    return dark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7);
-  }
-
-  Color get surface {
-    if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF121214);
-    return dark ? const Color(0xFF1C1C1E) : Colors.white;
-  }
-
-  Color get ink => eink
-      ? Colors.black
-      : (dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E));
-  Color get muted => eink
-      ? Colors.black
-      : (dark ? const Color(0xFF98989D) : const Color(0xFF6E6E73));
-  Color get accentText =>
-      eink ? Colors.black : (dark ? const Color(0xFFFF8A3D) : accentStrong);
-
-  Color get soft {
-    if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF1C1C1F);
-    return dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
-  }
-
-  Color get line {
-    if (eink) return Colors.black;
-    if (oled && dark) return const Color(0xFF2C2C2E);
-    return dark ? const Color(0x2E545458) : const Color(0x1F3C3C43);
-  }
+  AppleBooksPalette get books =>
+      AppleBooksPalette(dark, eink: eink, oled: oled);
+  Color get canvas => books.canvas;
+  Color get groupedCanvas => books.groupedCanvas;
+  Color get sidebar => books.sidebar;
+  Color get surface => books.surface;
+  Color get ink => books.ink;
+  Color get muted => books.secondaryInk;
+  Color get accentText => books.accentText;
+  Color get soft => books.secondarySurface;
+  Color get line => books.separator;
 
   /// Kept for caller compatibility; Apple Books canvas uses clean negative space.
   Color get grid => Colors.transparent;
@@ -85,15 +51,9 @@ class HomePalette {
       ? Colors.black
       : (dark ? const Color(0xFF98989D) : const Color(0xFF8E8E93));
 
-  Color get body => eink
-      ? Colors.black
-      : (dark ? const Color(0xFF98989D) : const Color(0xFF6E6E73));
-
-  Color get ctaFill =>
-      eink ? Colors.black : (dark ? Colors.white : const Color(0xFF1C1C1E));
-
-  Color get ctaOnFill =>
-      eink ? Colors.white : (dark ? const Color(0xFF1C1C1E) : Colors.white);
+  Color get body => muted;
+  Color get ctaFill => books.ctaFill;
+  Color get ctaOnFill => books.ctaOnFill;
 }
 
 /// 底部弹层（bottom sheet）的底色。
@@ -133,6 +93,7 @@ class HomePressable extends StatefulWidget {
   final VoidCallback? onLongPress;
   final BorderRadius borderRadius;
   final String? semanticLabel;
+  final double pressedScale;
 
   const HomePressable({
     super.key,
@@ -141,6 +102,7 @@ class HomePressable extends StatefulWidget {
     this.onLongPress,
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
     this.semanticLabel,
+    this.pressedScale = AppleBooksMotion.buttonPressedScale,
   });
 
   @override
@@ -159,9 +121,9 @@ class _HomePressableState extends State<HomePressable>
     }
     _scale.animateWith(
       SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 420, damping: 30),
+        AppleBooksMotion.defaultSpring,
         _scale.value,
-        pressed ? 0.978 : 1,
+        pressed ? widget.pressedScale : 1,
         0,
       ),
     );

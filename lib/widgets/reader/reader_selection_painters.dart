@@ -109,6 +109,8 @@ class ReaderBlockMarkPainter extends CustomPainter {
   final List<ReaderRangeUnderline> rangeUnderlines;
   final Color washColor;
   final Color underlineColor;
+  final ReaderThemePreset preset;
+  final Color? customBackground;
   final (int, int)? narrationRange;
   final Color narrationColor;
   final bool narrationUnderline;
@@ -127,6 +129,8 @@ class ReaderBlockMarkPainter extends CustomPainter {
     required this.rangeUnderlines,
     required this.washColor,
     required this.underlineColor,
+    this.preset = ReaderThemePreset.light,
+    this.customBackground,
     required this.narrationRange,
     required this.narrationColor,
     this.narrationUnderline = false,
@@ -255,7 +259,19 @@ class ReaderBlockMarkPainter extends CustomPainter {
           rects = range == null ? const [] : _lineRects(range.$1, range.$2);
         }
         for (final rect in rects) {
-          if (underline.dashed) {
+          if (!underline.dashed &&
+              !preset.isEink &&
+              underline.style != ReaderHighlightStyle.underline) {
+            canvas.drawRect(
+              rect,
+              _fillPaint
+                ..color = AppleBooksHighlightColors.resolve(
+                  underline.style,
+                  preset,
+                  customBackground: customBackground,
+                ),
+            );
+          } else if (underline.dashed) {
             _strokeDashedRow(canvas, rect, dashed);
           } else {
             _strokeRow(canvas, rect, line);
@@ -314,6 +330,8 @@ class ReaderBlockMarkPainter extends CustomPainter {
       !listEquals(old.rangeUnderlines, rangeUnderlines) ||
       old.washColor != washColor ||
       old.underlineColor != underlineColor ||
+      old.preset != preset ||
+      old.customBackground != customBackground ||
       old.narrationRange != narrationRange ||
       old.narrationColor != narrationColor ||
       old.narrationUnderline != narrationUnderline;

@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/reading_stats.dart';
@@ -27,6 +26,7 @@ import '../widgets/mine/mine_recent_reading.dart';
 import '../widgets/mine/reading_goal_sheet.dart';
 import '../widgets/responsive_layout.dart';
 import '../widgets/wenku/wenku_ui.dart';
+import '../widgets/wenku/reading_charts.dart';
 import 'detail_page.dart';
 import 'fanqie_account_page.dart';
 import 'reading_statistics_page.dart';
@@ -575,7 +575,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                       goalMinutes: goalMinutes,
                       onTap: onTapGoal,
                     );
-                    if (constraints.maxWidth < 210) {
+                    if (constraints.maxWidth < 420) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -587,10 +587,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: goalRing,
-                          ),
+                          Align(alignment: Alignment.center, child: goalRing),
                         ],
                       );
                     }
@@ -605,6 +602,16 @@ class _LocalIdentityPanel extends StatelessWidget {
                       ],
                     );
                   },
+                ),
+                const SizedBox(height: 14),
+                ReadingGoalWeek(
+                  minutes: [
+                    for (var i = 6; i >= 0; i--)
+                      stats.minutesOn(
+                        DateTime(today.year, today.month, today.day - i),
+                      ),
+                  ],
+                  goal: goalMinutes,
                 ),
                 const SizedBox(height: 14),
                 Divider(
@@ -792,7 +799,7 @@ class _DailyGoalRing extends StatelessWidget {
         palette.eink || MediaQuery.disableAnimationsOf(context);
 
     final trackColor = palette.eink
-        ? Colors.black.withValues(alpha: 0.16)
+        ? Colors.white
         : palette.ink.withValues(alpha: 0.10);
     final ringColor = palette.eink ? Colors.black : palette.accent;
 
@@ -814,7 +821,7 @@ class _DailyGoalRing extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox.square(
-                dimension: 54,
+                dimension: MediaQuery.sizeOf(context).width < 380 ? 130 : 156,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: ratio),
                   duration: reduceMotion
@@ -828,47 +835,38 @@ class _DailyGoalRing extends StatelessWidget {
                       trackColor: trackColor,
                     ),
                     child: Center(
-                      child: active
-                          ? Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (reached)
-                                  Icon(
-                                    LucideIcons.check,
-                                    size: 16,
-                                    color: ringColor,
-                                  )
-                                else
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${todayMinutes.round()}',
+                                style: AppleBooksTypography.goalHeroNumber(
+                                  narrow:
+                                      MediaQuery.sizeOf(context).width < 380,
+                                ).copyWith(color: palette.ink),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (reached)
+                                    const AppleBooksFinishedBadge(goal: true),
                                   Text(
-                                    '${todayMinutes.round()}',
+                                    active ? ' / $goalMinutes 分钟' : '分钟',
                                     style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1.05,
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.ink,
-                                      fontFeatures: const [
-                                        ui.FontFeature.tabularFigures(),
-                                      ],
+                                      fontSize: 14,
+                                      color: palette.secondaryInk,
                                     ),
                                   ),
-                                Text(
-                                  '/${goalMinutes}m',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    height: 1.1,
-                                    color: palette.secondaryInk,
-                                    fontFeatures: const [
-                                      ui.FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Icon(
-                              LucideIcons.target,
-                              size: 18,
-                              color: palette.secondaryInk,
-                            ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -878,7 +876,7 @@ class _DailyGoalRing extends StatelessWidget {
                 !active
                     ? '设目标'
                     : reached
-                    ? '已达标'
+                    ? '已达成今日阅读目标'
                     : '今日目标',
                 style: TextStyle(
                   fontSize: 10.5,

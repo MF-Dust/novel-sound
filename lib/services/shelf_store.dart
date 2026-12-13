@@ -10,8 +10,15 @@ import 'encrypted_hive.dart';
 class ShelfRecord {
   final MediaItem item;
   final DateTime addedAt;
+  final int? manualOrder;
+  final bool? finishedOverride;
 
-  const ShelfRecord({required this.item, required this.addedAt});
+  const ShelfRecord({
+    required this.item,
+    required this.addedAt,
+    this.manualOrder,
+    this.finishedOverride,
+  });
 }
 
 /// The device-local 加入书架 collection.
@@ -149,7 +156,16 @@ class ShelfStore {
       // heal its source instead of being read as a 番茄 book.
       final item = _itemFrom(raw, storageKey: key.toString());
       if (item == null) continue;
-      records.add(ShelfRecord(item: item, addedAt: _addedAt(raw)));
+      records.add(
+        ShelfRecord(
+          item: item,
+          addedAt: _addedAt(raw),
+          manualOrder: raw['manualOrder'] is int ? raw['manualOrder'] : null,
+          finishedOverride: raw['finishedOverride'] is bool
+              ? raw['finishedOverride']
+              : null,
+        ),
+      );
     }
     records.sort((a, b) => b.addedAt.compareTo(a.addedAt));
     return records;
@@ -228,7 +244,10 @@ class ShelfStore {
     final restored = records.toList(growable: false);
     var wrote = false;
     for (final record in restored) {
-      await box.put(keyOf(record.item), _recordOf(record.item, record.addedAt));
+      await box.put(
+        keyOf(record.item),
+        _recordOf(record.item, record.addedAt, record),
+      );
       wrote = true;
     }
     if (wrote) {
@@ -252,7 +271,7 @@ class ShelfStore {
     final missing = {
       for (final record in records)
         if (box.get(keyOf(record.item)) is! Map)
-          keyOf(record.item): _recordOf(record.item, record.addedAt),
+          keyOf(record.item): _recordOf(record.item, record.addedAt, record),
     };
     if (missing.isEmpty) {
       // A retry after a failed flush must still retry durable persistence.
@@ -279,7 +298,7 @@ class ShelfStore {
       for (final record in records) {
         final key = keyOf(record.item);
         final old = box.get(key);
-        final next = _recordOf(record.item, record.addedAt);
+        final next = _recordOf(record.item, record.addedAt, record);
         if (old is Map) {
           next['addedAt'] = old['addedAt'];
           for (final field in ['title', 'cover', 'author', 'badge', 'ep']) {
@@ -311,7 +330,7 @@ class ShelfStore {
     final writes = <String, dynamic>{
       for (final record in incoming)
         if (record.item.source == ShelfIdentity.fanqie)
-          keyOf(record.item): _recordOf(record.item, record.addedAt),
+          keyOf(record.item): _recordOf(record.item, record.addedAt, record),
     };
     for (final record in current) {
       if (record.item.source != ShelfIdentity.fanqie ||
@@ -326,24 +345,63 @@ class ShelfStore {
     return true;
   }
 
-  static Map<String, dynamic> _recordOf(MediaItem item, DateTime addedAt) => {
-    'id': item.id,
-    'kind': item.kind,
-    'title': item.title,
-    'cover': item.cover,
-    'author': item.author,
-    'badge': item.badge,
-    'ep': item.ep,
-    // 番茄是默认来源，省略字段让旧记录形状保持不变。
-    if (item.source != 'fanqie') 'source': item.source,
-    if (item.intro.isNotEmpty) 'intro': item.intro,
-    if (item.categories.isNotEmpty) 'categories': item.categories,
-    if (item.creationStatus >= 0) 'creationStatus': item.creationStatus,
-    if (item.wordNumber > 0) 'wordNumber': item.wordNumber,
-    'seriesId': item.seriesId,
-    'episodeId': item.episodeId,
-    'addedAt': addedAt.millisecondsSinceEpoch,
-  };
+  Future<void> setFinished(MediaItem item, bool value) => _patch({
+    keyOf(item): {'finishedOverride': value},
+  });
+
+  Future<void> saveOrder(List<MediaItem> items) => _patch({
+    for (var i = 0; i < items.length; i++) keyOf(items[i]): {'manualOrder': i},
+  });
+
+  // Local presentation only: never emit a remote membership change.
+  Future<void> _patch(Map<String, Map<String, dynamic>> changes) async {
+    final box = _openBox;
+    if (box == null) throw StateError('书架尚未初始化');
+    final updates = <String, dynamic>{};
+    for (final entry in changes.entries) {
+      final current = box.get(entry.key);
+      if (current is! Map) throw StateError('书架已变化，请重试');
+      if (entry.value.entries.any(
+        (field) => current[field.key] != field.value,
+      )) {
+        updates[entry.key] = {...current, ...entry.value};
+      }
+    }
+    if (updates.isEmpty) return;
+    await box.putAll(updates);
+    _revision.value++;
+  }
+
+  Map<String, dynamic> _recordOf(
+    MediaItem item,
+    DateTime addedAt, [
+    ShelfRecord? snapshot,
+  ]) {
+    final existing = _openBox?.get(keyOf(item));
+    return {
+      'manualOrder': ?snapshot?.manualOrder,
+      'finishedOverride': ?snapshot?.finishedOverride,
+      if (existing is Map)
+        for (final key in ['manualOrder', 'finishedOverride'])
+          if (existing.containsKey(key)) key: existing[key],
+      'id': item.id,
+      'kind': item.kind,
+      'title': item.title,
+      'cover': item.cover,
+      'author': item.author,
+      'badge': item.badge,
+      'ep': item.ep,
+      // 番茄是默认来源，省略字段让旧记录形状保持不变。
+      if (item.source != 'fanqie') 'source': item.source,
+      if (item.intro.isNotEmpty) 'intro': item.intro,
+      if (item.categories.isNotEmpty) 'categories': item.categories,
+      if (item.creationStatus >= 0) 'creationStatus': item.creationStatus,
+      if (item.wordNumber > 0) 'wordNumber': item.wordNumber,
+      'seriesId': item.seriesId,
+      'episodeId': item.episodeId,
+      'addedAt': addedAt.millisecondsSinceEpoch,
+    };
+  }
 
   static DateTime _addedAt(Map<dynamic, dynamic> raw) {
     final value = raw['addedAt'];

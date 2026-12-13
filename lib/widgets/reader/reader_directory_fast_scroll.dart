@@ -265,14 +265,7 @@ class _ReaderDirectoryFastScrollState extends State<ReaderDirectoryFastScroll>
     },
   );
 
-  Color get _handleColor => switch (widget.preset) {
-    ReaderThemePreset.light => const Color(0xCCD2D2D3),
-    ReaderThemePreset.eyeCare => const Color(0xCCB4BDAB),
-    ReaderThemePreset.parchment => const Color(0xCCBFB69F),
-    ReaderThemePreset.dark => const Color(0xCC5E5E5E),
-    ReaderThemePreset.eink => Colors.black,
-    ReaderThemePreset.mistBlue => const Color(0xCC9FB6CB),
-  };
+  Color get _handleColor => widget.preset.mutedTextColor;
 
   Widget _overlay(BoxConstraints constraints, Widget handle) {
     if (!_canScroll || constraints.maxHeight <= _handleHeight) {

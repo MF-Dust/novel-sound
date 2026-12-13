@@ -112,7 +112,7 @@ void main() {
             body: Stack(
               children: [
                 ReaderControls(
-                  preferences: const ReaderPreferences(),
+                  preferences: const ReaderPreferences(useClassicBottomBar:true),
                   chapterIndex: 0,
                   chapterTitle: '第一章',
                   fractionListenable: fraction,
@@ -400,7 +400,7 @@ void main() {
                     ideas: const ChapterIdeas(
                       paragraphs: [ParagraphIdeas(paraIndex: 1, count: 3)],
                     ),
-                    underlines: const {1},
+                    underlines: const {1: ReaderHighlightStyle.underline},
                   );
                 },
                 onPosition: (_) {},
@@ -428,7 +428,7 @@ void main() {
       final oldStart = state.chapterStart(2);
       comments.complete();
       await tester.pumpAndSettle();
-      expect(state.chapterAt(1)!.underlines, {1});
+      expect(state.chapterAt(1)!.underlines, {1:ReaderHighlightStyle.underline});
       expect(state.chapterStart(2), greaterThan(oldStart));
       expect(state.position!.index, 2);
       expect(state.position!.scroll, closeTo(73.5, 0.01));

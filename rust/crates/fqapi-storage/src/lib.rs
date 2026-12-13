@@ -293,6 +293,7 @@ mod tests {
             block_index: 3,
             start: 0,
             end: 0,
+            style: None,
             text: "第一段落".to_string(),
             created_at: 100,
         };
@@ -314,6 +315,7 @@ mod tests {
             para_index: None,
             start: 12,
             end: 40,
+            style: Some("green".to_string()),
             text: "范围划线".to_string(),
             created_at: 200,
             ..para.clone()
@@ -400,6 +402,7 @@ mod tests {
                     block_index: index,
                     start: 0,
                     end: 0,
+                    style: None,
                     text: format!("划线 {index}"),
                     created_at: index,
                 };
@@ -425,6 +428,7 @@ mod tests {
             block_index: 9_999,
             start: 0,
             end: 0,
+            style: None,
             text: "最新划线".to_string(),
             created_at: 10_000,
         };

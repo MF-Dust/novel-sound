@@ -83,6 +83,8 @@ pub struct UnderlineRecord {
     /// Display offset where the range ends (0 for whole-paragraph marks).
     pub end: i64,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
     pub created_at: i64,
 }
 

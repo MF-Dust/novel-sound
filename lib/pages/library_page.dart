@@ -379,11 +379,14 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     };
     setState(() {
       _shelf = _shelfEntries(ShelfStore.instance.records(), byIdentity);
+      final overrides = {
+        for (final row in _shelf) row.contentKey: row.finishedOverride,
+      };
       _browseHistory = [
         for (final entry in history)
           if (entry['kind'] != 'manga' &&
               !isVideoKind(entry['kind']?.toString() ?? ''))
-            _ShelfEntry.fromHistory(entry),
+            _ShelfEntry.fromHistory(entry, overrides),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
       // 「已选择 N 本」，也不该把全选判定带偏。

@@ -15,7 +15,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     ReaderLayoutSpec? spec,
     bool? bubblesVisible,
     ChapterIdeas? ideas,
-    Set<int>? underlines,
+    Map<int, ReaderHighlightStyle>? underlines,
   }) {
     final entry = _preparedLayoutCache[chapterId];
     if (entry == null) return null;
@@ -32,7 +32,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       return null;
     }
     if (ideas != null && !_sameChapterIdeas(entry.ideas, ideas)) return null;
-    if (underlines != null && !setEquals(entry.underlines, underlines)) {
+    if (underlines != null && !mapEquals(entry.underlines, underlines)) {
       return null;
     }
     // Reuse should keep a chapter hot when neighboring prefetches arrive.
@@ -154,7 +154,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     required String text,
     required ReaderLayoutSpec spec,
     required ChapterIdeas ideas,
-    required Set<int> underlines,
+    required Map<int, ReaderHighlightStyle> underlines,
     required bool bubblesVisible,
     required bool isCurrentChapter,
     required bool Function() isCancelled,
@@ -749,7 +749,11 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
   (
     ChapterIdeas,
-    ({String version, Set<int> ids, List<ReaderRangeUnderline> ranges})?,
+    ({
+      String version,
+      Map<int, ReaderHighlightStyle> ids,
+      List<ReaderRangeUnderline> ranges,
+    })?,
   )
   _cachedDecorations(Chapter chapter) {
     final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
