@@ -404,13 +404,16 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
           ),
           Expanded(
             child: Center(
-              child: AppText(
-                '已选择 ${_selected.length} 本',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: palette.ink,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              child: ListenableBuilder(
+                listenable: _selectionRevision,
+                builder: (_, _) => AppText(
+                  '已选择 ${_selected.length} 本',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),

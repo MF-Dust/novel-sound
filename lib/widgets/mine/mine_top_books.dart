@@ -89,22 +89,25 @@ Future<void> showMineRankSheet(
     context: context,
     title: '全部 ${rank.length} 本',
     backgroundColor: palette.groupedCanvas,
-    builder: (sheetContext) => SingleChildScrollView(
+    builder: (sheetContext) => AppleBooksGroupedList(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      child: AppleBooksGroupedCard(
-        dividerIndent: 52,
-        children: [
-          for (var i = 0; i < rank.length; i++)
-            MineRankRow(
-              rank: i + 1,
-              item: rank[i],
-              onTap: () {
-                Navigator.pop(sheetContext);
-                onOpen(rank[i].entry);
-              },
-            ),
-        ],
-      ),
+      shrinkWrap: true,
+      dividerIndent: 52,
+      itemCount: rank.length,
+      itemBuilder: (_, index) {
+        final item = rank[index];
+        return Material(
+          type: MaterialType.transparency,
+          child: MineRankRow(
+            rank: index + 1,
+            item: item,
+            onTap: () {
+              Navigator.pop(sheetContext);
+              onOpen(item.entry);
+            },
+          ),
+        );
+      },
     ),
   );
 }

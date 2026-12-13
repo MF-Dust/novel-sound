@@ -38,7 +38,8 @@ class _ShelfEntry implements ShelfProjectable {
   /// 历史条目的身份以 `LibraryStore._historyIdentity`（contentId ?? id）为准；
   /// 书架条目直接由 [MediaItem] 推导。两者在短剧 seriesId 与 contentId
   /// 不一致时可能不同，历史侧必须与历史索引保持同一把键。
-  final String? contentKeyOverride;
+  @override
+  final String contentKey;
 
   const _ShelfEntry({
     required this.item,
@@ -52,16 +53,18 @@ class _ShelfEntry implements ShelfProjectable {
     this.importedResume = false,
     this.fanqieImported = false,
     this.cached = false,
-    this.contentKeyOverride,
+    required this.contentKey,
   });
 
   factory _ShelfEntry.fromRecord(
     ShelfRecord record,
     Map<String, dynamic>? history, {
+    required String contentKey,
     int? latestChapterCount,
     bool cached = false,
   }) => _ShelfEntry(
     item: record.item,
+    contentKey: contentKey,
     contentId: record.item.seriesId ?? record.item.id,
     addedAt: record.addedAt.millisecondsSinceEpoch,
     readTime: _timeOf(history),
@@ -78,8 +81,9 @@ class _ShelfEntry implements ShelfProjectable {
   );
 
   factory _ShelfEntry.fromHistory(Map<String, dynamic> history) {
+    final id = historyContentId(history);
     final item = MediaItem(
-      id: historyContentId(history),
+      id: id,
       title: history['title']?.toString() ?? '未知作品',
       cover: history['cover']?.toString() ?? '',
       author: history['author']?.toString() ?? '',
@@ -92,7 +96,7 @@ class _ShelfEntry implements ShelfProjectable {
     );
     return _ShelfEntry(
       item: item,
-      contentId: historyContentId(history),
+      contentId: id,
       addedAt: 0,
       readTime: _timeOf(history),
       progress: _progressOf(history),
@@ -103,18 +107,13 @@ class _ShelfEntry implements ShelfProjectable {
           history['fanqieImported'] == true &&
           history['chapterId'] != null,
       fanqieImported: history['fanqieImported'] == true,
-      contentKeyOverride: ShelfIdentity.contentKeyFor(
+      contentKey: ShelfIdentity.contentKeyFor(
         item.kind,
-        historyContentId(history),
+        id,
         source: item.source,
       ),
     );
   }
-
-  /// 源限定身份键：番茄 `book:123`，书旗 `shuqi/book:123`。
-  @override
-  String get contentKey =>
-      contentKeyOverride ?? ShelfIdentity.contentKeyOf(item);
 
   /// 行 / 选中 / 立体书架共用的稳定键。
   String get selectionKey => contentKey;

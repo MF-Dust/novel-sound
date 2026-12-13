@@ -4,12 +4,8 @@ part of 'library_page.dart';
 /// 移出书架 / 删除历史。原来都写在 `library_page.dart` 的状态类里，把那个
 /// 文件推过了行数预算，按职责挪到这里。
 mixin _LibraryPageActions on _LibraryPageStateBase {
-  ShelfTabScope get _scope => _scopeForTab(_tab);
-
-  ShelfTabScope _scopeForTab(int tab) => switch (tab) {
-    1 => ShelfTabScope.history,
-    _ => ShelfTabScope.shelf,
-  };
+  ShelfTabScope get _scope =>
+      _tab == 1 ? ShelfTabScope.history : ShelfTabScope.shelf;
 
   /// 当前 tab 持久化的分类原值；只给分类弹层的选中态用。
   String get _rawCategory => ShelfViewStore.instance.categoryOf(_scope);
@@ -18,12 +14,8 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   /// 返回 null：此时必须降级成「全部」，否则持久化的组 id 在
   /// [ShelfGroupStore.matchesKey] 里永远匹配不到（未就绪时 `groupOfKey` 恒为
   /// `_unfiled`），书架 / 收藏 / 历史会整页为空（design D-M4）。
-  String get _category => _categoryForTab(_tab);
-
-  String _categoryForTab(int tab) =>
-      ShelfGroupStore.instance.resolveCategory(
-        ShelfViewStore.instance.categoryOf(_scopeForTab(tab)),
-      ) ??
+  String get _category =>
+      ShelfGroupStore.instance.resolveCategory(_rawCategory) ??
       ShelfCategory.all;
 
   /// 分类弹层的选中值：就绪时用解析后的分类（已删除的组回落到全部），
@@ -31,10 +23,8 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   String get _categoryForSheet =>
       ShelfGroupStore.instance.resolveCategory(_rawCategory) ?? _rawCategory;
 
-  int get _activeFilters => _activeFiltersForTab(_tab);
-
-  int _activeFiltersForTab(int tab) {
-    if (tab == 1) return 0;
+  int get _activeFilters {
+    if (_tab == 1) return 0;
     final state = ShelfViewStore.instance.state;
     return (state.sort != ShelfSort.recentRead ? 1 : 0) +
         (state.filter != ShelfReadingFilter.all ? 1 : 0) +
@@ -385,69 +375,77 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     _ => _shelf,
   };
 
-  /// 当前 tab 的可见条目：历史只按分类过滤、保持时间倒序；书架走排序 / 阅读状态 / 来源 / 分类投影。
-  List<_ShelfEntry> get _visibleEntries => _visibleEntriesForTab(_tab);
+  // Rows and cache keys are replaced, not mutated. Selection and presentation
+  // changes can reuse the current ordering without sorting the shelf again.
+  ({Record inputs, List<_ShelfEntry> entries})? _lastProjection;
 
-  /// 邻页预览只读取目标 tab 的投影，不提前切换当前索引或触发副作用。
-  List<_ShelfEntry> _visibleEntriesForTab(int tab) {
-    final category = _categoryForTab(tab);
-    final view = ShelfViewStore.instance.state;
-    final facts = ShelfFilterFacts(
-      cachedContentKeys: _cachedContentKeys,
-      cacheScanComplete: _cacheScanComplete,
-    );
+  List<_ShelfEntry> get _visibleEntries {
+    final rows = _entriesForScope(_scope);
+    final category = _category;
     final store = ShelfGroupStore.instance;
-    switch (tab) {
-      case 1:
-        return [
-          for (final entry in _browseHistory)
-            if (store.matchesKey(entry.contentKey, entry.author, category))
-              entry,
-        ];
-      default:
-        return ShelfProjection.apply(
-          _shelfKindFilter == null
-              ? _shelf
-              : [
-                  for (final entry in _shelf)
-                    if (entry.item.kind == _shelfKindFilter) entry,
-                ],
-          sort: view.sort,
-          reading: view.filter,
-          source: view.source,
-          category: category,
-          facts: facts,
-          categories: store,
-        );
-    }
-  }
+    final view = ShelfViewStore.instance.state;
+    final inputs = (
+      _tab,
+      rows,
+      category,
+      store.listenable.value,
+      _shelfKindFilter,
+      view.sort,
+      view.filter,
+      view.source,
+      _cacheScanComplete,
+      _cachedContentKeys,
+    );
+    final previous = _lastProjection;
+    if (previous != null && previous.inputs == inputs) return previous.entries;
 
-  bool get _allSelected {
-    final entries = _visibleEntries;
-    return entries.isNotEmpty &&
-        entries.every((entry) => _selected.contains(entry.selectionKey));
+    final List<_ShelfEntry> entries;
+    if (_tab == 1) {
+      // History is already sorted newest first.
+      entries = category == ShelfCategory.all
+          ? rows
+          : [
+              for (final entry in rows)
+                if (store.matchesKey(entry.contentKey, entry.author, category))
+                  entry,
+            ];
+    } else {
+      final kind = _shelfKindFilter;
+      entries = ShelfProjection.apply(
+        kind == null ? rows : rows.where((entry) => entry.kind == kind),
+        sort: view.sort,
+        reading: view.filter,
+        source: view.source,
+        category: category,
+        facts: ShelfFilterFacts(
+          cachedContentKeys: _cachedContentKeys,
+          cacheScanComplete: _cacheScanComplete,
+        ),
+        categories: store,
+      );
+    }
+    _lastProjection = (inputs: inputs, entries: entries);
+    return entries;
   }
 
   void _toggleSelected(_ShelfEntry entry) {
-    setState(() {
-      if (!_selected.add(entry.selectionKey)) {
-        _selected.remove(entry.selectionKey);
-      }
-    });
+    if (!_selected.add(entry.selectionKey)) {
+      _selected.remove(entry.selectionKey);
+    }
+    _selectionRevision.value++;
   }
 
   void _toggleSelectAll() {
     final entries = _visibleEntries;
-    final keys = [for (final entry in entries) entry.selectionKey];
-    final allSelected = _allSelected;
-    setState(() {
-      // 取消只作用于当前可见条目：筛选态下不悄悄清掉看不见的选择。
-      if (allSelected) {
-        _selected.removeAll(keys);
-      } else {
-        _selected.addAll(keys);
-      }
-    });
+    if (entries.isEmpty) return;
+    final keys = entries.map((entry) => entry.selectionKey);
+    // 取消只作用于当前可见条目：筛选态下不悄悄清掉看不见的选择。
+    if (keys.every(_selected.contains)) {
+      _selected.removeAll(keys);
+    } else {
+      _selected.addAll(keys);
+    }
+    _selectionRevision.value++;
   }
 
   void _enterEdit([_ShelfEntry? entry]) {

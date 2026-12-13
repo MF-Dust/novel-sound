@@ -115,6 +115,9 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   bool _openingBook = false;
   bool _assigningCategory = false;
   final Set<String> _selected = {};
+  // Selection changes alone don't need a page rebuild. Mode and data
+  // changes already rebuild the page and reconcile the selected keys.
+  final _selectionRevision = ValueNotifier<int>(0);
   int _todayMinutes = 0;
   List<_ShelfEntry> _shelf = const [];
   List<_ShelfEntry> _browseHistory = const [];
@@ -375,12 +378,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
         ): entry,
     };
     setState(() {
-      final records = ShelfStore.instance.records();
-      _shelf = _shelfEntries([
-        for (final record in records)
-          if (record.item.kind != 'manga' && !isVideoKind(record.item.kind))
-            record,
-      ], byIdentity);
+      _shelf = _shelfEntries(ShelfStore.instance.records(), byIdentity);
       _browseHistory = [
         for (final entry in history)
           if (entry['kind'] != 'manga' &&
@@ -405,22 +403,28 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   List<_ShelfEntry> _shelfEntries(
     List<ShelfRecord> records,
     Map<String, Map<String, dynamic>> byIdentity,
-  ) => [
-    for (final record in records)
-      _ShelfEntry.fromRecord(
-        record,
-        byIdentity[ShelfIdentity.contentKeyOf(record.item)],
-        latestChapterCount:
-            _latestChapterCounts[ShelfIdentity.contentKeyOf(record.item)],
-        cached: _isCached(record.item),
-      ),
-  ];
-
-  bool _isCached(MediaItem item) =>
-      _cacheScanComplete &&
-      item.kind == 'book' &&
-      item.source == ShelfIdentity.fanqie &&
-      _cachedContentKeys.contains(ShelfIdentity.contentKeyOf(item));
+  ) {
+    final entries = <_ShelfEntry>[];
+    for (final record in records) {
+      final item = record.item;
+      if (item.kind == 'manga' || isVideoKind(item.kind)) continue;
+      final key = ShelfIdentity.contentKeyOf(item);
+      entries.add(
+        _ShelfEntry.fromRecord(
+          record,
+          byIdentity[key],
+          contentKey: key,
+          latestChapterCount: _latestChapterCounts[key],
+          cached:
+              _cacheScanComplete &&
+              item.kind == 'book' &&
+              item.source == ShelfIdentity.fanqie &&
+              _cachedContentKeys.contains(key),
+        ),
+      );
+    }
+    return entries;
+  }
 
   int _todayReadMinutes() =>
       LibraryStore.instance.readMinutesOn(DateTime.now());
@@ -436,6 +440,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     _groupChanges.removeListener(_presentationChanged);
     _chapterCacheChanges.removeListener(_onCacheChanged);
     _shelfDirectReader.removeListener(_presentationChanged);
+    _selectionRevision.dispose();
     super.dispose();
   }
 }
@@ -494,7 +499,12 @@ class _LibraryPageState extends State<LibraryPage>
       },
       child: Scaffold(
         backgroundColor: palette.canvas,
-        bottomNavigationBar: _editing ? _editBottomBar(context) : null,
+        bottomNavigationBar: _editing
+            ? ListenableBuilder(
+                listenable: _selectionRevision,
+                builder: (context, _) => _editBottomBar(context),
+              )
+            : null,
         body: inDesktopFrame
             ? archiveContent
             : SafeArea(bottom: false, child: archiveContent),

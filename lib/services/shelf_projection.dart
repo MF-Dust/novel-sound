@@ -106,7 +106,7 @@ abstract final class ShelfProjection {
     ShelfProjectable row,
     ShelfFilterFacts facts,
   ) {
-    final local = ShelfIdentity.isLocalContentKey(row.contentKey);
+    late final local = ShelfIdentity.isLocalContentKey(row.contentKey);
     return switch (source) {
       ShelfSourceFilter.all => true,
       ShelfSourceFilter.local => local,

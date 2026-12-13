@@ -58,27 +58,32 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
         _carouselEntrancePlayed = true;
       });
     }
-    return ArchiveFileCarousel(
-      key: const ValueKey('archive-shelf-carousel'),
-      entries: [for (final entry in entries.take(count)) entry.toArchive()],
-      onOpen: (entry) => _tapItem(entry.item),
-      onLongPress: (entry) => _longPressItem(entry.item),
-      directReading: BookOpenPreferences.instance.shelfDirectReader.value,
-      reduceMotion: _reduceMotion,
-      animateEntrance: !_carouselEntrancePlayed,
-      repeatFill: preferences.repeatFill,
-      interactive: !_editing,
-      selecting: _editing,
-      selected: _selected,
+    final featured = [
+      for (final entry in entries.take(count)) entry.toArchive(),
+    ];
+    return ListenableBuilder(
+      listenable: _selectionRevision,
+      builder: (_, _) => ArchiveFileCarousel(
+        key: const ValueKey('archive-shelf-carousel'),
+        entries: featured,
+        onOpen: (entry) => _tapItem(entry.item),
+        onLongPress: (entry) => _longPressItem(entry.item),
+        directReading: BookOpenPreferences.instance.shelfDirectReader.value,
+        reduceMotion: _reduceMotion,
+        animateEntrance: !_carouselEntrancePlayed,
+        repeatFill: preferences.repeatFill,
+        interactive: !_editing,
+        selecting: _editing,
+        selected: _selected,
+      ),
     );
   }
 
   Widget _tile(_ShelfEntry entry, BookCollectionMode mode, int index) {
-    final selected = _selected.contains(entry.selectionKey);
     final meta = _tab == 0 && _shelfKindFilter == null
         ? entry.mixedShelfMetaText
         : entry.metaText;
-    final tile = mode.isGrid
+    Widget tile(bool selected) => mode.isGrid
         ? ShelfBookGridTile(
             key: ValueKey('shelf-grid-book-${entry.contentKey}'),
             item: entry.item,
@@ -105,13 +110,22 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
             onTap: () => _tap(entry),
             onLongPress: () => _longPress(entry),
           );
+    // Reuse the same widget for each unchanged row, including its cover.
+    late final checked = tile(true);
+    late final unchecked = tile(false);
     return LoadedContentItem(
       key: ValueKey('shelf-entrance-${entry.contentKey}'),
       index: index,
       placeholder: mode.isGrid
           ? const BookGridSkeleton()
           : const BookRowSkeleton(),
-      child: tile,
+      child: _editing
+          ? ListenableBuilder(
+              listenable: _selectionRevision,
+              builder: (_, _) =>
+                  _selected.contains(entry.selectionKey) ? checked : unchecked,
+            )
+          : unchecked,
     );
   }
 
