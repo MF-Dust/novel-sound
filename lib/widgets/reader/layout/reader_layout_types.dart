@@ -244,8 +244,8 @@ class ReaderContentBlock {
   int? startElementIndex,
   int? startElementOffset,
 }) {
-  final from = _blockByParaId(layout, startPara);
-  final to = endPara == startPara ? from : _blockByParaId(layout, endPara);
+  final from = layout._audioParagraphs[startPara];
+  final to = endPara == startPara ? from : layout._audioParagraphs[endPara];
   if (from == null || to == null) return null;
 
   final fromSource = layout._sourceBlocks[from.index];
@@ -271,15 +271,6 @@ class ReaderContentBlock {
           endInPara);
   if (end <= start) return null;
   return (start: start, end: end);
-}
-
-/// The block whose upstream paragraph id is [paraId], if this layout renders it.
-ReaderContentBlock? _blockByParaId(ReaderChapterLayout layout, int paraId) {
-  for (final block in layout.blocks) {
-    if (block.isImage) continue;
-    if (block.paraIndex == paraId) return block;
-  }
-  return null;
 }
 
 /// Paragraph offset for a point, preferring the `positionV2` element when the

@@ -35,6 +35,10 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     if (underlines != null && !setEquals(entry.underlines, underlines)) {
       return null;
     }
+    // Reuse should keep a chapter hot when neighboring prefetches arrive.
+    if (_preparedLayoutCache.keys.last != chapterId) {
+      _rememberPreparedLayout(chapterId, entry);
+    }
     return entry;
   }
 
@@ -58,8 +62,9 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     required Chapter chapter,
     required String text,
     required bool isCurrentChapter,
+    bool Function()? isCancelled,
   }) async {
-    await _replacementStore.load();
+    // Both callers load the store before checking the layout revision.
     final snapshot = _replacementStore.snapshot;
     final aiController = AiReadingController.instance;
     final aiEnabled = aiController.settings.resolve(widget.bookId).enabled;
@@ -102,6 +107,9 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
             computeAiSnapshot: aiEnabled,
             computeDialogueRanges: wantDialogue,
           );
+    if (isCancelled?.call() == true) {
+      throw const ReaderLayoutCancelledException();
+    }
     final content =
         bundle?.source ?? preParsed ?? ChapterContent.fromCacheText(text);
 
@@ -122,6 +130,9 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       precomputedSnapshot: bundle?.aiSnapshot,
       precomputedCustomReplacement: bundle?.replacement,
     );
+    if (isCancelled?.call() == true) {
+      throw const ReaderLayoutCancelledException();
+    }
     final dialogueRanges = !view.composition.hasAiLayer
         ? bundle?.dialogueRanges
         : (wantDialogue
@@ -149,6 +160,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     required bool Function() isCancelled,
   }) async {
     await _replacementStore.load();
+    if (isCancelled()) throw const ReaderLayoutCancelledException();
     final snapshotRevision = _replacementStore.snapshot.revision;
     final previewStart = isCurrentChapter ? _aiPreviewSourceStart : null;
     final previewEnd = isCurrentChapter ? _aiPreviewSourceEnd : null;
@@ -175,6 +187,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       chapter: chapter,
       text: text,
       isCurrentChapter: isCurrentChapter,
+      isCancelled: isCancelled,
     );
     if (isCancelled()) throw const ReaderLayoutCancelledException();
     final layout = await ReaderChapterLayout.buildAsync(
@@ -341,6 +354,10 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
           TextReplacementCancellation();
       late ChapterContent content;
       late TextReplacementResult replacement;
+      await _replacementStore.load();
+      if (cancellation.cancelled || !mounted || generation != _loadGeneration) {
+        return;
+      }
       while (true) {
         final expectedRevision = _replacementStore.snapshot.revision;
         final prepared = await _prepareChapterData(

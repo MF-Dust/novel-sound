@@ -302,25 +302,23 @@ class RustReaderBridge {
     required String chapterTitle,
   }) async {
     if (!isReady) return null;
+    // The native scanner reads only text, image/caption flags and block order.
+    // Keep image slots for offsets without serializing URLs or timing metadata.
     final blocks = <ParsedChapterBlock>[
       for (final block in content.blocks)
         if (block is ChapterImage)
-          ParsedChapterBlock(
+          const ParsedChapterBlock(
             isImage: true,
             text: '',
             isImageCaption: false,
-            blkSpans: const [],
-            url: block.url,
-            alt: block.alt,
-            width: block.width,
-            height: block.height,
+            blkSpans: [],
+            url: '',
+            alt: '',
           )
         else if (block is ChapterParagraph)
           ParsedChapterBlock(
             isImage: false,
             text: block.text,
-            paraIndex: block.paraIndex,
-            startMs: block.startMs,
             isImageCaption: block.isImageCaption,
             blkSpans: const [],
             url: '',

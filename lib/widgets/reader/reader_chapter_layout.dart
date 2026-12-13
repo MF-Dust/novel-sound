@@ -37,6 +37,13 @@ class ReaderChapterLayout {
 
   int get legacyTextLength => _legacyMapping.length;
 
+  // Only synchronized listening needs the index. Earlier blocks win when
+  // upstream repeats an ID, just as in a forward scan.
+  late final Map<int, ReaderContentBlock> _audioParagraphs = {
+    for (final block in blocks.reversed)
+      if (!block.isImage && block.paraIndex != null) block.paraIndex!: block,
+  };
+
   /// Lazy, presentation-only ranges: toggling marks never reflows the text.
   late final Map<int, List<(int, int)>> dialogueRangesByBlock =
       _dialogueRangesByBlock();
@@ -781,13 +788,14 @@ class ReaderChapterLayout {
       used = 0;
     }
 
+    final limit = spec.pageHeight + .001;
     for (final block in blocks) {
-      if (block.lines.isEmpty) continue;
-      for (var i = 0; i < block.lines.length; i++) {
-        final line = block.lines[i];
-        if (block.start + line.start == pageStart) finishPage();
-        if (fragments.isNotEmpty &&
-            used + line.height > spec.pageHeight + .001) {
+      final lines = block.lines;
+      if (lines.isEmpty) continue;
+      var i = 0;
+      while (i < lines.length) {
+        if (block.start + lines[i].start == pageStart) finishPage();
+        if (fragments.isNotEmpty && used + lines[i].height > limit) {
           if (column + 1 < spec.columns) {
             column++;
             used = 0;
@@ -795,31 +803,25 @@ class ReaderChapterLayout {
             finishPage();
           }
         }
-        if (fragments.isNotEmpty &&
-            identical(fragments.last.block, block) &&
-            fragments.last.column == column) {
-          final previous = fragments.removeLast();
-          fragments.add(
-            ReaderPageFragment(
-              block: block,
-              firstLine: previous.firstLine,
-              lastLine: i,
-              top: previous.top,
-              column: column,
-            ),
-          );
-        } else {
-          fragments.add(
-            ReaderPageFragment(
-              block: block,
-              firstLine: i,
-              lastLine: i,
-              top: used,
-              column: column,
-            ),
-          );
-        }
-        used += line.height;
+
+        // Emit one fragment per run, rather than replacing it on every line.
+        // Always consume the first line, even if it exceeds an empty column.
+        final first = i;
+        final top = used;
+        do {
+          used += lines[i++].height;
+        } while (i < lines.length &&
+            block.start + lines[i].start != pageStart &&
+            used + lines[i].height <= limit);
+        fragments.add(
+          ReaderPageFragment(
+            block: block,
+            firstLine: first,
+            lastLine: i - 1,
+            top: top,
+            column: column,
+          ),
+        );
       }
       used += spec.paragraphSpacing;
     }

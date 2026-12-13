@@ -148,24 +148,30 @@ class CueIndex {
       final block = layout.blocks[i];
       if (block.isImage || block.text.isEmpty) continue;
       final base = block.start;
+      text.write(block.text);
       for (var c = 0; c < block.text.length; c++) {
-        text.write(block.text[c]);
         origin.add(base + c);
       }
     }
     if (origin.isEmpty) return empty;
     final combined = text.toString();
 
-    // 剥噪版：只留实字，同样记一份原串下标。
-    final strippedText = StringBuffer();
+    // Only pay for the second text and offset table on a punctuation mismatch.
     final strippedOrigin = <int>[];
-    for (var k = 0; k < combined.length; k++) {
-      final ch = combined[k];
-      if (cueNoise.hasMatch(ch)) continue;
-      strippedText.write(ch);
-      strippedOrigin.add(origin[k]);
-    }
-    final stripped = strippedText.toString();
+    late final String stripped = () {
+      final buffer = StringBuffer();
+      var cursor = 0;
+      for (final match in cueNoise.allMatches(combined)) {
+        if (cursor < match.start) {
+          buffer.write(combined.substring(cursor, match.start));
+          strippedOrigin.addAll(origin.getRange(cursor, match.start));
+        }
+        cursor = match.end;
+      }
+      buffer.write(combined.substring(cursor));
+      strippedOrigin.addAll(origin.getRange(cursor, origin.length));
+      return buffer.toString();
+    }();
 
     final spans = <CueSpan>[];
     // 游标：上一句命中的正文终点。下一句只能从这里往后找。
@@ -432,10 +438,19 @@ class CueIndex {
   /// 落在 `[blockStart, blockEnd)` 里、第一个「从段内起」的片；整段都是上一
   /// 段续行时返回 null（这时不该用字幕寻址，得换段落锚）。
   CueSpan? firstSpanIn(int blockStart, int blockEnd) {
-    for (final span in spans) {
-      if (span.start >= blockStart && span.start < blockEnd) return span;
+    var low = 0;
+    var high = spans.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (spans[mid].start < blockStart) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
     }
-    return null;
+    return low < spans.length && spans[low].start < blockEnd
+        ? spans[low]
+        : null;
   }
 
   /// [offset] 所在、且**确实与本段重叠**的片。

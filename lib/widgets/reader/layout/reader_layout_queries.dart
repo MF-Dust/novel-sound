@@ -110,7 +110,13 @@ extension ReaderChapterLayoutQueries on ReaderChapterLayout {
 
   String sourceTextInRange(int start, int end) {
     final out = StringBuffer();
-    for (final block in _sourceBlocks) {
+    final first = _floorIndex(
+      _sourceBlocks.length,
+      (i) => _sourceBlocks[i].start <= start,
+    );
+    for (var i = first; i < _sourceBlocks.length; i++) {
+      final block = _sourceBlocks[i];
+      if (block.start >= end) break;
       final from = math.max(start, block.start) - block.start;
       final to = math.min(end, block.end) - block.start;
       if (to > from) {
