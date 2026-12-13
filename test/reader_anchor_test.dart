@@ -23,6 +23,53 @@ void main() {
     ),
   );
 
+  test('indexed lookups match a linear scan across gaps and images', () {
+    for (final title in ['', 'Title']) {
+      final chapter = ReaderChapterLayout(
+        title: title,
+        content: ChapterContent(
+          blocks: const [
+            ChapterParagraph('第一段'),
+            ChapterImage(url: 'https://example.org/image'),
+            ChapterParagraph(''),
+            ChapterParagraph('末段'),
+          ],
+        ),
+        spec: layout.spec,
+      );
+      for (var i = -1; i <= chapter.textLength + 1; i++) {
+        ReaderContentBlock? holding, before, after;
+        for (final block in chapter.blocks) {
+          if (block.start <= i && i < block.end) holding = block;
+          if (block.isTitle || block.isImage || block.lines.isEmpty) continue;
+          if (block.start < i) {
+            before = block;
+          } else {
+            after ??= block;
+          }
+        }
+        expect(chapter.blockAtOffset(i), holding);
+        expect(
+          chapter.blockForAnchor(i, isStart: true),
+          holding ?? after ?? before,
+        );
+        expect(chapter.blockForAnchor(i, isStart: false), holding ?? before);
+        for (var end = i; end <= chapter.textLength + 1; end++) {
+          final expected = StringBuffer();
+          for (final block in chapter.blocks) {
+            if (block.isImage) continue;
+            for (var j = block.start; j < block.end; j++) {
+              if (j >= i && j < end) {
+                expected.write(block.text[j - block.start]);
+              }
+            }
+          }
+          expect(chapter.textInRange(i, end), expected.toString());
+        }
+      }
+    }
+  });
+
   test('restored page begins at the saved line without losing any lines', () {
     final fragment = layout.pages.first.fragments.firstWhere(
       (fragment) => fragment.lastLine > fragment.firstLine,

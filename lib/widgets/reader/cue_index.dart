@@ -215,10 +215,7 @@ class CueIndex {
       // 字符、不越过本块），高亮才不会截在「被它镇」这种位置。
       if (at < 0 && segStart != null && segEnd != null) {
         final segTail = segEnd;
-        final block = layout.blocks.firstWhere(
-          (b) => end - 1 >= b.start && end - 1 < b.end,
-          orElse: () => layout.blocks[1],
-        );
+        final block = layout.blockAtOffset(end - 1) ?? layout.blocks[1];
         var probe = segTail;
         while (probe < combined.length &&
             origin[probe] < block.end &&

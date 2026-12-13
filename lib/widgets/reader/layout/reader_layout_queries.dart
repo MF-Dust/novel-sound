@@ -292,7 +292,8 @@ extension ReaderChapterLayoutQueries on ReaderChapterLayout {
   /// are dropped so copied or underlined text is what a reader would quote.
   String textInRange(int start, int end) {
     final buffer = StringBuffer();
-    for (final block in blocks) {
+    for (var i = _blockIndexAtOrBefore(start); i < blocks.length; i++) {
+      final block = blocks[i];
       if (block.start >= end) break;
       if (block.end <= start) continue;
       final from = math.max(start, block.start) - block.start;
@@ -322,12 +323,15 @@ extension ReaderChapterLayoutQueries on ReaderChapterLayout {
     return null;
   }
 
+  // The empty title can share offset zero with the first paragraph. Prefer
+  // the last matching start, and check the end separately for separators.
+  int _blockIndexAtOrBefore(int offset) =>
+      _floorIndex(blocks.length, (i) => blocks[i].start <= offset);
+
   /// The text block holding [offset], or null past the last block.
   ReaderContentBlock? blockAtOffset(int offset) {
-    for (final block in blocks) {
-      if (block.start <= offset && offset < block.end) return block;
-    }
-    return null;
+    final block = blocks[_blockIndexAtOrBefore(offset)];
+    return block.start <= offset && offset < block.end ? block : null;
   }
 
   /// The text block a selection bound at [offset] anchors its handle to: the
@@ -335,14 +339,25 @@ extension ReaderChapterLayoutQueries on ReaderChapterLayout {
   /// between two blocks — the next block for a start bound, the previous one
   /// for an end bound.
   ReaderContentBlock? blockForAnchor(int offset, {required bool isStart}) {
-    final holding = blockAtOffset(offset);
-    if (holding != null) return holding;
-    ReaderContentBlock? previous;
-    for (final block in blocks) {
-      if (block.isTitle || block.isImage || block.lines.isEmpty) continue;
-      if (block.start >= offset) return isStart ? block : previous;
-      previous = block;
+    final index = _blockIndexAtOrBefore(offset);
+    final holding = blocks[index];
+    if (holding.start <= offset && offset < holding.end) return holding;
+    final next = holding.start >= offset ? index : index + 1;
+    if (isStart) {
+      for (var i = next; i < blocks.length; i++) {
+        final block = blocks[i];
+        if (!block.isTitle && !block.isImage && block.lines.isNotEmpty) {
+          return block;
+        }
+      }
     }
-    return previous;
+    // A start beyond the last selectable paragraph also anchors to the left.
+    for (var i = next - 1; i >= 0; i--) {
+      final block = blocks[i];
+      if (!block.isTitle && !block.isImage && block.lines.isNotEmpty) {
+        return block;
+      }
+    }
+    return null;
   }
 }
