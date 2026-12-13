@@ -13,7 +13,8 @@ class HomeSheetFrame extends StatelessWidget {
   const HomeSheetFrame({
     super.key,
     required this.title,
-    required this.children,
+    this.children = const [],
+    this.scrollable,
     this.closeTooltip = '关闭',
     this.closeKey,
     this.onClose,
@@ -31,6 +32,9 @@ class HomeSheetFrame extends StatelessWidget {
 
   final String title;
   final List<Widget> children;
+
+  /// A lazy list that owns its scrolling, padding and scroll key.
+  final Widget? scrollable;
   final String closeTooltip;
 
   /// 关闭按钮的 key：面板原有的测试 / 无障碍契约（如
@@ -50,6 +54,7 @@ class HomeSheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(scrollable == null || children.isEmpty);
     final palette = HomePalette.of(context);
     // 键盘 + 手势条：内容不压在输入法或系统导航条下面。
     final bottomInset =
@@ -79,14 +84,16 @@ class HomeSheetFrame extends StatelessWidget {
               if (showHandle) _handle(palette),
               _header(context, palette),
               Flexible(
-                child: SingleChildScrollView(
-                  key: scrollKey,
-                  padding: contentPadding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
-                  ),
-                ),
+                child:
+                    scrollable ??
+                    SingleChildScrollView(
+                      key: scrollKey,
+                      padding: contentPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
+                    ),
               ),
             ],
           ),
@@ -141,7 +148,8 @@ class HomeSheetFrame extends StatelessWidget {
 Future<T?> showHomeSheet<T>({
   required BuildContext context,
   required String title,
-  required List<Widget> children,
+  List<Widget> children = const [],
+  Widget? scrollable,
   String? closeTooltip,
   double maxHeightFactor = 0.82,
   EdgeInsetsGeometry contentPadding = const EdgeInsets.fromLTRB(20, 4, 20, 16),
@@ -163,6 +171,7 @@ Future<T?> showHomeSheet<T>({
       contentPadding: contentPadding,
       showHandle: showHandle,
       scrollKey: scrollKey,
+      scrollable: scrollable,
       children: children,
     ),
   );

@@ -66,23 +66,25 @@ Future<void> showMineRecentReadingSheet(
   await showHomeSheet<void>(
     context: context,
     title: '最近阅读 (${history.length})',
-    contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-    children: [
-      AppleBooksGroupedCard(
-        radius: 16,
-        dividerIndent: 64,
-        children: [
-          for (final entry in history)
-            _RecentReadingRow(
-              entry: entry,
-              onTap: () {
-                Navigator.pop(context);
-                onOpen(entry);
-              },
-            ),
-        ],
-      ),
-    ],
+    scrollable: AppleBooksGroupedList(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      shrinkWrap: true,
+      dividerIndent: 64,
+      itemCount: history.length,
+      itemBuilder: (context, index) {
+        final entry = history[index];
+        return Material(
+          type: MaterialType.transparency,
+          child: _RecentReadingRow(
+            entry: entry,
+            onTap: () {
+              Navigator.pop(context);
+              onOpen(entry);
+            },
+          ),
+        );
+      },
+    ),
   );
 }
 

@@ -421,6 +421,80 @@ class AppleBooksGroupedCard extends StatelessWidget {
   }
 }
 
+/// Scrollable version of [AppleBooksGroupedCard] for unbounded collections.
+/// Keep the header and rows in one viewport so only nearby rows are mounted.
+class AppleBooksGroupedList extends StatelessWidget {
+  const AppleBooksGroupedList({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.padding,
+    this.header = const [],
+    this.dividerIndent = 16,
+    this.shrinkWrap = false,
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final EdgeInsetsGeometry padding;
+  final List<Widget> header;
+  final double dividerIndent;
+  final bool shrinkWrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    final thickness = palette.eink ? 1.0 : 0.5;
+    const radius = Radius.circular(AppleBooksShape.cardRadius);
+    return CustomScrollView(
+      shrinkWrap: shrinkWrap,
+      slivers: [
+        SliverPadding(
+          padding: padding,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (header.isNotEmpty) SliverList.list(children: header),
+              if (itemCount > 0)
+                DecoratedSliver(
+                  decoration: ShapeDecoration(
+                    color: palette.surface,
+                    shape: AppleBooksShape.superellipse(
+                      AppleBooksShape.cardRadius,
+                      side: BorderSide(
+                        color: palette.eink ? Colors.black : palette.separator,
+                        width: thickness,
+                      ),
+                    ),
+                  ),
+                  sliver: SliverList.separated(
+                    itemCount: itemCount,
+                    separatorBuilder: (_, _) => Divider(
+                      height: thickness,
+                      thickness: thickness,
+                      indent: dividerIndent,
+                      color: palette.separator,
+                    ),
+                    itemBuilder: (context, index) {
+                      final row = itemBuilder(context, index);
+                      if (index != 0 && index != itemCount - 1) return row;
+                      return ClipRSuperellipse(
+                        borderRadius: BorderRadius.vertical(
+                          top: index == 0 ? radius : Radius.zero,
+                          bottom: index == itemCount - 1 ? radius : Radius.zero,
+                        ),
+                        child: row,
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Presents an Apple Books modal sheet using `smooth_sheets` physics and
 /// native G2 top superellipse corners, respecting e-ink and reduced motion.
 Future<T?> showAppleBooksSheet<T>({
@@ -584,19 +658,20 @@ class CoverFlowTransformLayer extends SingleChildRenderObjectWidget {
   final double clampMinScale;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderCoverFlowLayer(
-    controller: controller,
-    pageIndex: pageIndex,
-    initialPage: initialPage,
-    scaleDrop: scaleDrop,
-    rotationRadians: rotationRadians,
-    perspective: perspective,
-    fadeDrop: fadeDrop,
-    minOpacity: minOpacity,
-    maxFadeDistance: maxFadeDistance,
-    opacityThreshold: opacityThreshold,
-    clampMinScale: clampMinScale,
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCoverFlowLayer(
+        controller: controller,
+        pageIndex: pageIndex,
+        initialPage: initialPage,
+        scaleDrop: scaleDrop,
+        rotationRadians: rotationRadians,
+        perspective: perspective,
+        fadeDrop: fadeDrop,
+        minOpacity: minOpacity,
+        maxFadeDistance: maxFadeDistance,
+        opacityThreshold: opacityThreshold,
+        clampMinScale: clampMinScale,
+      );
 
   @override
   void updateRenderObject(

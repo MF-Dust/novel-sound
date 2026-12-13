@@ -453,18 +453,23 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
       );
     }
 
-    final count = _books.fold(0, (sum, item) => sum + item.stats.chapterCount);
-    final bytes = _books.fold(0, (sum, item) => sum + item.stats.byteCount);
+    final books = _books;
+    final count = books.fold(0, (sum, item) => sum + item.stats.chapterCount);
+    final bytes = books.fold(0, (sum, item) => sum + item.stats.byteCount);
     final deleteColor = _deleteColor(palette);
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
+        child: AppleBooksGroupedList(
           key: const ValueKey('cached-books-scroll'),
           padding: _listPadding(context),
-          children: [
+          dividerIndent: 68,
+          itemCount: books.length,
+          itemBuilder: (_, index) =>
+              _cachedBookRow(books[index], palette, deleteColor),
+          header: [
             AppleBooksSectionHeader(
               title: '本地存储',
               subtitle: _books.isEmpty
@@ -523,15 +528,6 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
                       ],
                     ),
                   ),
-                ],
-              )
-            else
-              AppleBooksGroupedCard(
-                radius: AppleBooksShape.cardRadius,
-                dividerIndent: 68,
-                children: [
-                  for (final item in _books)
-                    _cachedBookRow(item, palette, deleteColor),
                 ],
               ),
           ],

@@ -216,6 +216,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
 
   List<_NoteEntry> get _filteredNotes {
     final query = _query.trim().toLowerCase();
+    if (query.isEmpty && _filter == _NotesFilter.all) return _notes;
     return _notes
         .where((note) {
           if (_filter == _NotesFilter.bookmarks && !note.isBookmark) {
@@ -353,10 +354,21 @@ class _MyNotesPageState extends State<MyNotesPage> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
+          child: AppleBooksGroupedList(
             key: const ValueKey('my-notes-list'),
             padding: _listPadding(context),
-            children: [
+            itemCount: filtered.length,
+            itemBuilder: (_, index) {
+              final note = filtered[index];
+              return _NoteRow(
+                note: note,
+                bookTitle: _bookItemFor(note.bookId).title,
+                onOpen: () => _openBook(note),
+                onCopy: () => _copy(note),
+                onDelete: () => _delete(note),
+              );
+            },
+            header: [
               TextField(
                 key: const ValueKey('my-notes-search'),
                 controller: _searchController,
@@ -474,21 +486,6 @@ class _MyNotesPageState extends State<MyNotesPage> {
                         ],
                       ),
                     ),
-                  ],
-                )
-              else
-                AppleBooksGroupedCard(
-                  radius: AppleBooksShape.cardRadius,
-                  dividerIndent: 16,
-                  children: [
-                    for (final note in filtered)
-                      _NoteRow(
-                        note: note,
-                        bookTitle: _bookItemFor(note.bookId).title,
-                        onOpen: () => _openBook(note),
-                        onCopy: () => _copy(note),
-                        onDelete: () => _delete(note),
-                      ),
                   ],
                 ),
             ],
