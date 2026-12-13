@@ -235,7 +235,7 @@ class ShelfNovelRow extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             height: 1.4,
-                            color: eink ? Colors.black : scheme.primary,
+                            color: eink ? Colors.black : palette.accentText,
                           ),
                         ),
                       ],
@@ -501,7 +501,7 @@ class ShelfBookGridTile extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.4,
-                            color: Theme.of(context).colorScheme.primary,
+                            color: AppleBooksPalette.of(context).accentText,
                           ),
                         ),
                       ],

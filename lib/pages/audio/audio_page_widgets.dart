@@ -106,8 +106,8 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
       );
     }
     if (page == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: HomePalette.accent),
+      return Center(
+        child: CircularProgressIndicator(color: palette.books.accentGraphic),
       );
     }
     if (_comments.isEmpty) {
@@ -135,11 +135,11 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Center(
       child: _loadingMore
-          ? const SizedBox.square(
+          ? SizedBox.square(
               dimension: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: HomePalette.accent,
+                color: palette.books.accentGraphic,
               ),
             )
           : TextButton(

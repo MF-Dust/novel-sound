@@ -14,18 +14,31 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
     final custom = _preferences.narrationHighlightColor;
     // 样式：显式选了就用它，否则墨水屏下划线、其余背景色块。
     final narrationUnderline = _preferences.narrationUnderlineFor(preset);
+    final effectiveText = _displayPreferences.effectiveTextColor;
+    final effectiveAccent = _displayPreferences.effectiveAccentColor;
+    final effectiveIsDark = _displayPreferences.effectiveIsDark;
     // 下划线要看得见：色块用的派生色（背景 + 10% 文字）画线几乎不可见，
     // 这里改成显式色不透明化、自动时直接用正文色（墨水屏即黑线）。
     final narration = switch ((narrationUnderline, custom)) {
       (true, final int? c) =>
-        c == null ? preset.textColor : Color(c).withValues(alpha: 1),
+        c == null ? effectiveText : Color(c).withValues(alpha: 1),
       (false, final int? c) =>
-        c == null ? preset.narrationHighlightColor : Color(c),
+        c == null
+            ? (preset.isEink
+                  ? preset.narrationHighlightColor
+                  : Color.alphaBlend(
+                      effectiveText.withValues(alpha: 0.10),
+                      _effectiveBackgroundColor,
+                    ))
+            : Color(c),
     };
     final dialogueUnderline = _preferences.dialogueUnderlineFor(preset);
     final dialogueColor = dialogueUnderline
-        ? preset.accentColor
-        : preset.dialogueHighlightColor;
+        ? effectiveAccent
+        : Color.alphaBlend(
+            effectiveAccent.withValues(alpha: effectiveIsDark ? 0.18 : 0.12),
+            _effectiveBackgroundColor,
+          );
     final dialogueRanges = _preferences.dialogueHighlight
         ? layout.dialogueRangesByBlock
         : const <int, List<(int, int)>>{};
@@ -41,8 +54,10 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
     }
     final scope = ReaderSelectionScope(
       geometry: ReaderSelectionGeometry(),
-      washColor: preset.selectionWashColor,
-      handleColor: preset.selectionHandleColor,
+      washColor: preset.isEink
+          ? Colors.transparent
+          : effectiveAccent.withValues(alpha: 0.16),
+      handleColor: preset.isEink ? Colors.black : effectiveAccent,
       underlineColor: preset.selectionUnderlineColor,
       preset: preset,
       customBackground: _preferences.customBackgroundColor == null
@@ -259,7 +274,10 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
           children: [
             Text(
               '本章完',
-              style: TextStyle(color: preset.mutedTextColor, fontSize: 13),
+              style: TextStyle(
+                color: _displayPreferences.effectiveMutedTextColor,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 20),
             if (commentCount > 0 && endBucket != null)

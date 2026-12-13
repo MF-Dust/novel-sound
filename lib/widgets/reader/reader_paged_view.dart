@@ -710,6 +710,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: (details) {
+        widget.onDragStart();
         _swipeStartDx = details.globalPosition.dx;
         _swipeLastDx = details.globalPosition.dx;
       },

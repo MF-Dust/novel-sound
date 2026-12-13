@@ -104,10 +104,12 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
               ),
               border: Border(
                 top: BorderSide(
-                  color: preset.isDark
+                  color: preset.isEink
+                      ? Colors.black
+                      : preset.isDark
                       ? Colors.white.withValues(alpha: 0.08)
                       : Colors.black.withValues(alpha: 0.06),
-                  width: 0.8,
+                  width: preset.isEink ? 1.0 : 0.8,
                 ),
               ),
             ),

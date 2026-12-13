@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/audio_playback_choice.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_design.dart';
 
 /// 更多面板里的「跳过片头 / 跳过片尾」两行。
@@ -127,7 +128,10 @@ class AudioSkipPointsRows extends StatelessWidget {
                 ListTile(
                   title: Text(value == 0 ? '关闭（不跳过）' : '$value 秒'),
                   trailing: value == current
-                      ? const Icon(LucideIcons.check, color: HomePalette.accent)
+                      ? Icon(
+                          LucideIcons.check,
+                          color: AppleBooksPalette.of(context).accentGraphic,
+                        )
                       : null,
                   onTap: () => Navigator.pop(context, value),
                 ),
@@ -136,7 +140,10 @@ class AudioSkipPointsRows extends StatelessWidget {
                 subtitle: options.contains(current) ? null : Text('$current 秒'),
                 trailing: options.contains(current)
                     ? null
-                    : const Icon(LucideIcons.check, color: HomePalette.accent),
+                    : Icon(
+                        LucideIcons.check,
+                        color: AppleBooksPalette.of(context).accentGraphic,
+                      ),
                 onTap: () => Navigator.pop(context, -1),
               ),
               const SizedBox(height: 8),

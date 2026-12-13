@@ -270,6 +270,14 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             ),
           ];
 
+    // 迷你条里封面是 44 高的书脊比例竖版；阅读菜单内保持 38 方形。
+    final coverRadius = widget.inReaderMenu ? AppleBooksShape.coverRadius : 5.0;
+    final coverHeight = widget.inReaderMenu ? 38.0 : _miniBarCoverHeight;
+    final coverWidth = widget.inReaderMenu
+        ? 38.0
+        : coverHeight * kAppleBooksBookAspectRatio;
+    final decodeW = (coverHeight * MediaQuery.devicePixelRatioOf(context))
+        .ceil();
     final placeholder = ColoredBox(color: palette.secondarySurface);
     final coverArt = widget.cover.isEmpty
         ? placeholder
@@ -277,19 +285,13 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             imageUrl: widget.cover,
             cacheManager: PosterCache.instance,
             fit: BoxFit.cover,
-            memCacheWidth: (38 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+            memCacheWidth: decodeW,
             fadeInDuration: Duration.zero,
             placeholder: (_, _) => placeholder,
             errorWidget: (_, _, _) => placeholder,
             color: palette.dark && !eink ? const Color(0x1A000000) : null,
             colorBlendMode: BlendMode.darken,
           );
-    // 迷你条里封面是 44 高的书脊比例竖版；阅读菜单内保持 38 方形。
-    final coverRadius = widget.inReaderMenu ? AppleBooksShape.coverRadius : 5.0;
-    final coverHeight = widget.inReaderMenu ? 38.0 : _miniBarCoverHeight;
-    final coverWidth = widget.inReaderMenu
-        ? 38.0
-        : coverHeight * kAppleBooksBookAspectRatio;
     final cover = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: ShapeDecoration(

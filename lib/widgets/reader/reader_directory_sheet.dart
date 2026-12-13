@@ -554,7 +554,7 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
       minTileHeight: _itemExtent - 4,
       titleAlignment: ListTileTitleAlignment.center,
       selected: current,
-      selectedColor: preset.accentColor,
+      selectedColor: preset.accentTextColor,
       selectedTileColor: preset.textColor.withValues(alpha: 0.06),
       textColor: preset.textColor,
       shape: RoundedRectangleBorder(

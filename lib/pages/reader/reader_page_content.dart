@@ -23,9 +23,11 @@ extension _ReaderPageContent on _ReaderPageState {
         onTap: _toggleControls,
         child: _loading
             ? Center(
-                child: CircularProgressIndicator(color: preset.accentColor),
+                child: CircularProgressIndicator(
+                  color: _displayPreferences.effectiveAccentColor,
+                ),
               )
-            : _errorView(textColor: preset.textColor),
+            : _errorView(textColor: _displayPreferences.effectiveTextColor),
       );
     }
     if (_replacement?.bodyIsEmpty(_chapter.title) == true) {

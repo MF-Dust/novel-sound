@@ -294,13 +294,13 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
       elevated: false,
       showSpineCrease: cover.isNotEmpty,
       child: SizedBox(
-        width: 38,
-        height: 50,
+        width: 40,
+        height: 62,
         child: cover.isEmpty
             ? placeholder
             : Image.network(
                 cover,
-                cacheWidth: (38 * MediaQuery.devicePixelRatioOf(context))
+                cacheWidth: (40 * MediaQuery.devicePixelRatioOf(context))
                     .ceil(),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => placeholder,
@@ -552,12 +552,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
           ),
           title: AppText(
             '小说离线缓存',
-            style: TextStyle(
-              color: palette.ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-            ),
+            style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
           ),
           actions: [
             IconButton(

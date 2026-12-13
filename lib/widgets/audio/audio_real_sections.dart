@@ -3,6 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/audio_extra.dart';
 import '../../services/audio_page_theme.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_design.dart';
 import 'audio_cover_card.dart';
 import 'audio_subtitle_scroller.dart';
@@ -12,9 +13,9 @@ class AudioRealBookRow extends StatelessWidget {
   /// 书籍行总高（样稿）。
   static const double rowHeight = 72;
 
-  /// 封面宽高（样稿；官方 `bjo.xml` 是 48×48，这里按样稿用竖版）。
-  static const double coverWidth = 48;
-  static const double coverHeight = 64;
+  /// 封面宽高（Apple Books 1:1.56 竖版比例）。
+  static const double coverWidth = 46;
+  static const double coverHeight = 72;
 
   /// 封面 URL；空串时渲染占位图标。
   final String cover;
@@ -68,7 +69,7 @@ class AudioRealBookRow extends StatelessWidget {
                     key: const Key('audio_chapter_title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: AppleBooksTypography.navBarTitle.copyWith(
                       color: theme.ink,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -81,7 +82,11 @@ class AudioRealBookRow extends StatelessWidget {
                       key: const Key('audio_real_book_title'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: theme.muted, fontSize: 14),
+                      style: AppleBooksTypography.navBarTitle.copyWith(
+                        color: theme.muted,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ],
                 ],

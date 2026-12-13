@@ -36,21 +36,26 @@ class MineTopBookCover extends StatelessWidget {
     required this.placeholderColor,
     required this.iconColor,
     this.borderRadius = 3,
+    this.isAudiobook = false,
   });
 
   final String url;
   final Color placeholderColor;
   final Color iconColor;
   final double borderRadius;
+  final bool isAudiobook;
 
-  static const _width = 36.0;
-  static const _height = 48.0;
+  static const _bookWidth = 40.0;
+  static const _bookHeight = 62.0;
+  static const _audioSize = 46.0;
 
   @override
   Widget build(BuildContext context) {
+    final width = isAudiobook ? _audioSize : _bookWidth;
+    final height = isAudiobook ? _audioSize : _bookHeight;
     final placeholder = Container(
-      width: _width,
-      height: _height,
+      width: width,
+      height: height,
       color: placeholderColor,
       child: Icon(LucideIcons.book_open, size: 16, color: iconColor),
     );
@@ -61,11 +66,11 @@ class MineTopBookCover extends StatelessWidget {
           : CachedNetworkImage(
               cacheManager: PosterCache.instance,
               imageUrl: url,
-              width: _width,
-              height: _height,
+              width: width,
+              height: height,
               fit: BoxFit.cover,
-              memCacheWidth: 108,
-              memCacheHeight: 144,
+              memCacheWidth: (width * 2).ceil(),
+              memCacheHeight: (height * 2).ceil(),
               errorWidget: (_, _, _) => placeholder,
             ),
     );

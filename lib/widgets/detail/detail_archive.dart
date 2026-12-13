@@ -888,7 +888,7 @@ class _RankLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: Alignment.center,
       child: Container(
         key: const Key('detail_rank_pill'),
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),

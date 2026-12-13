@@ -25,6 +25,8 @@ class _CoverFlowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final item = entry.item;
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final isAudio = item.kind == 'audio';
+    final effectiveHeight = isAudio ? coverWidth : coverHeight;
     return Semantics(
       label: '${item.title}，${item.author}',
       button: true,
@@ -33,36 +35,39 @@ class _CoverFlowCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onLongPress,
-        child: SizedBox(
-          width: coverWidth,
-          height: coverHeight,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              AppleBooksCoverFrame(
-                radius: AppleBooksShape.largeCoverRadius,
-                elevated: elevated,
-                child: ShelfCoverImage(
-                  item: item,
-                  width: coverWidth,
-                  height: coverHeight,
-                  radius: 0,
-                  decodeWidth: shelfCoverDecodeWidth(coverWidth, dpr),
+        child: Center(
+          child: SizedBox(
+            width: coverWidth,
+            height: effectiveHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                AppleBooksCoverFrame(
+                  isAudiobook: isAudio,
+                  radius: AppleBooksShape.largeCoverRadius,
+                  elevated: elevated,
+                  child: ShelfCoverImage(
+                    item: item,
+                    width: coverWidth,
+                    height: effectiveHeight,
+                    radius: 0,
+                    decodeWidth: shelfCoverDecodeWidth(coverWidth, dpr),
+                  ),
                 ),
-              ),
-              if (entry.sourceLabel case final label?)
-                Positioned(top: 6, right: 6, child: BookSourceBadge(label)),
-              if (!selecting && (entry.updated || entry.cached))
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: BookSourceBadge(entry.updated ? '更新' : '缓存'),
-                ),
-              if (selecting)
-                Positioned.fill(
-                  child: _ArchiveSelectionMark(selected: selected),
-                ),
-            ],
+                if (entry.sourceLabel case final label?)
+                  Positioned(top: 6, right: 6, child: BookSourceBadge(label)),
+                if (!selecting && (entry.updated || entry.cached))
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: BookSourceBadge(entry.updated ? '更新' : '缓存'),
+                  ),
+                if (selecting)
+                  Positioned.fill(
+                    child: _ArchiveSelectionMark(selected: selected),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

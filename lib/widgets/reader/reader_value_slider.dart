@@ -257,7 +257,8 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
         fontSize: widget.inline ? 13 : 12,
         fontWeight: widget.inline ? FontWeight.w600 : null,
         color:
-            widget.preset?.accentColor ?? Theme.of(context).colorScheme.primary,
+            widget.preset?.accentTextColor ??
+            Theme.of(context).colorScheme.primary,
       ),
     );
     if (widget.inline) {

@@ -10,12 +10,13 @@ class AudioRelatedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
+    final eink = AudioPageThemeScope.einkOf(context);
     if (works.isEmpty) return const SizedBox.shrink();
     final textScaler = MediaQuery.textScalerOf(context);
     // A horizontal list forces a tight height on its cards, so derive the row
     // height from the scaled title/label instead of a fixed 76px.
     final rowHeight = math.max(
-      76.0,
+      82.0,
       textScaler.scale(12.5) * 1.35 * 2 +
           textScaler.scale(11) * 1.4 +
           5 +
@@ -42,7 +43,10 @@ class AudioRelatedRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: theme.card,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: theme.line.withValues(alpha: 0.8)),
+                border: Border.all(
+                  color: eink ? Colors.black : theme.line.withValues(alpha: 0.8),
+                  width: eink ? 1 : 0.8,
+                ),
               ),
               child: Row(
                 children: [
@@ -50,7 +54,7 @@ class AudioRelatedRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                     child: SizedBox(
                       width: 44,
-                      height: 58,
+                      height: 68,
                       child: work.cover.isEmpty
                           ? ColoredBox(
                               color: theme.card,

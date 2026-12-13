@@ -55,22 +55,31 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                                   : null,
                             ),
                             child: Center(
-                              child: Text(
-                                text,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  color: eink
-                                      ? (selected ? Colors.white : Colors.black)
-                                      : onTap == null
-                                      ? preset.mutedTextColor.withValues(
-                                          alpha: .5,
-                                        )
-                                      : preset.textColor,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    text,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: eink
+                                          ? (selected
+                                                ? Colors.white
+                                                : Colors.black)
+                                          : onTap == null
+                                          ? preset.mutedTextColor.withValues(
+                                              alpha: .5,
+                                            )
+                                          : preset.textColor,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -327,6 +336,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
   Widget _backgroundChoices() {
     final preset = _displayPreset;
     final eink = preset.isEink;
+    final darkCards = value.darkPaper || widget.oledOverride;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: LayoutBuilder(
@@ -340,7 +350,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
             runSpacing: 12,
             children: [
               for (final choice in ReaderThemeStyle.values.map(
-                (s) => s.preset(value.darkPaper),
+                (s) => s.preset(darkCards),
               ))
                 _buildThemeCard(
                   choice: choice,
@@ -361,7 +371,10 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     required bool eink,
     required double width,
   }) {
-    final selected = choice.style == value.themeStyle;
+    final selected = _backgroundLocked
+        ? choice.style == ReaderThemeStyle.original
+        : value.customBackgroundColor == null &&
+              choice.style == value.themeStyle;
     final ringColor = eink ? Colors.black : preset.accentColor;
     final borderSide = selected
         ? BorderSide(color: ringColor, width: 2.2)
@@ -369,6 +382,39 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
             color: eink ? Colors.black : choice.borderColor,
             width: eink ? 1.0 : 0.8,
           );
+    final previewStyle = switch (choice.style) {
+      ReaderThemeStyle.paper => TextStyle(
+        fontFamily: 'Home Serif',
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
+        color: eink ? Colors.black : choice.textColor,
+      ),
+      ReaderThemeStyle.bold => TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
+        color: eink ? Colors.black : choice.textColor,
+      ),
+      ReaderThemeStyle.focus => TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w500,
+        letterSpacing: -0.4,
+        color: eink ? Colors.black : choice.textColor,
+      ),
+      ReaderThemeStyle.calm => TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.4,
+        color: eink ? Colors.black : choice.textColor,
+      ),
+      _ => TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
+        color: eink ? Colors.black : choice.textColor,
+      ),
+    };
     final card = SizedBox(
       width: width,
       child: Semantics(
@@ -391,22 +437,17 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                   height: 56,
                   width: double.infinity,
                   decoration: ShapeDecoration(
-                    color: eink ? Colors.white : choice.backgroundColor,
+                    color: eink
+                        ? Colors.white
+                        : widget.oledOverride &&
+                              choice.style == ReaderThemeStyle.original
+                        ? Colors.black
+                        : choice.backgroundColor,
                     shape: AppleBooksShape.superellipse(14, side: borderSide),
                   ),
                   child: Stack(
                     children: [
-                      Center(
-                        child: Text(
-                          'Aa',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.4,
-                            color: eink ? Colors.black : choice.textColor,
-                          ),
-                        ),
-                      ),
+                      Center(child: Text('Aa', style: previewStyle)),
                       if (selected)
                         Positioned(
                           top: 6,
@@ -446,7 +487,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                     fontSize: 12,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     color: selected
-                        ? (eink ? Colors.black : preset.accentColor)
+                        ? (eink ? Colors.black : preset.accentTextColor)
                         : preset.mutedTextColor,
                   ),
                 ),
@@ -460,5 +501,66 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
       return Opacity(opacity: 0.48, child: card);
     }
     return card;
+  }
+
+  Widget _customBackgroundSection() {
+    final preset = _displayPreset;
+    final eink = preset.isEink;
+    final current = value.customBackgroundColor;
+    const swatches = <int>[
+      0xFFFDFBF7,
+      0xFFF3E4C2,
+      0xFFE8F1DF,
+      0xFFD8E4F0,
+      0xFF23252A,
+    ];
+    return ReaderSettingsRow(
+      label: '自定义背景色',
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final hex in swatches)
+            GestureDetector(
+              key: ValueKey('reader-custom-bg-${hex.toRadixString(16)}'),
+              onTap: _backgroundLocked
+                  ? null
+                  : () => _apply(value.copyWith(customBackgroundColor: hex)),
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: ShapeDecoration(
+                  color: Color(hex),
+                  shape: AppleBooksShape.superellipse(
+                    14,
+                    side: BorderSide(
+                      color: current == hex
+                          ? (eink ? Colors.black : preset.accentColor)
+                          : (eink ? Colors.black : preset.borderColor),
+                      width: current == hex ? 2.2 : 0.8,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ReaderSettingsChip(
+            key: const ValueKey('reader-custom-bg-hex'),
+            label: current != null
+                ? '#${(current & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}'
+                : '自定颜色',
+            selected: current != null,
+            onTap: _backgroundLocked ? null : _editCustomBackground,
+          ),
+          if (current != null && !_backgroundLocked)
+            ReaderSettingsChip(
+              key: const ValueKey('reader-custom-bg-clear'),
+              label: '清除',
+              selected: false,
+              onTap: () => _apply(value.copyWith(clearCustomBackground: true)),
+            ),
+        ],
+      ),
+    );
   }
 }

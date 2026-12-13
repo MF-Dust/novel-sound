@@ -292,7 +292,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
         final coverWidth = wide
             ? 140.0
             : (constraints.maxWidth < 400 ? 130.0 : 138.0);
-        final coverHeight = coverWidth * 166 / 118;
+        final coverHeight = coverWidth / kAppleBooksBookAspectRatio;
         final stageHeight = coverHeight + 28;
 
         Widget buildStage() => SizedBox(
@@ -506,10 +506,9 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: AppleBooksTypography.navBarTitle.copyWith(
                   fontSize: 19,
                   height: 1.25,
-                  fontWeight: FontWeight.w700,
                   letterSpacing: -0.35,
                   color: palette.ink,
                 ),
@@ -621,10 +620,9 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
               key: const ValueKey('archive-shelf-wide-title'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: AppleBooksTypography.sectionHeader.copyWith(
                 fontSize: 24,
                 height: 1.22,
-                fontWeight: FontWeight.w700,
                 letterSpacing: -0.5,
                 color: palette.ink,
               ),

@@ -20,6 +20,7 @@ import 'reader_theme.dart';
 
 class ReaderStatusBar extends StatelessWidget {
   final ReaderThemePreset preset;
+  final Color? textColor;
   final ReaderDeviceStatus status;
   final double progress;
   final int chapterIndex;
@@ -34,6 +35,7 @@ class ReaderStatusBar extends StatelessWidget {
   const ReaderStatusBar({
     super.key,
     required this.preset,
+    this.textColor,
     required this.status,
     required this.progress,
     required this.chapterIndex,
@@ -52,11 +54,8 @@ class ReaderStatusBar extends StatelessWidget {
         '${status.time.hour.toString().padLeft(2, '0')}:'
         '${status.time.minute.toString().padLeft(2, '0')}';
     final size = compact ? 13.0 : 11.0;
-    final textStyle = TextStyle(
-      color: preset.mutedTextColor,
-      fontSize: size,
-      height: 1.3,
-    );
+    final muted = textColor ?? preset.mutedTextColor;
+    final textStyle = TextStyle(color: muted, fontSize: size, height: 1.3);
     return DefaultTextStyle(
       style: textStyle,
       maxLines: 1,
@@ -139,45 +138,44 @@ class ReaderStatusBar extends StatelessWidget {
   /// Upstream footer leading group: time, charging bolt, battery icon and
   /// percentage, all mute so they never compete with the article. Narrow /
   /// large-text viewports drop the battery group instead of overflowing.
-  Widget _clockLine(String time, TextStyle textStyle) => LayoutBuilder(
-    builder: (context, constraints) {
-      final showBattery =
-          status.battery != null &&
-          constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(80);
-      return Row(
-        children: [
-          Flexible(
-            child: Text(
-              time,
-              key: const ValueKey('reader-clock'),
-              style: textStyle,
-            ),
-          ),
-          if (showBattery) ...[
-            if (status.charging)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Icon(
-                  CupertinoIcons.bolt_fill,
-                  size: 11,
-                  color: preset.mutedTextColor,
-                ),
+  Widget _clockLine(String time, TextStyle textStyle) {
+    final muted = textColor ?? preset.mutedTextColor;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showBattery =
+            status.battery != null &&
+            constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(80);
+        return Row(
+          children: [
+            Flexible(
+              child: Text(
+                time,
+                key: const ValueKey('reader-clock'),
+                style: textStyle,
               ),
-            const SizedBox(width: 5),
-            Icon(
-              CupertinoIcons.battery_100,
-              size: 15,
-              color: preset.mutedTextColor,
             ),
-            const SizedBox(width: 4),
-            Text(
-              '${status.battery}%',
-              key: const ValueKey('reader-battery'),
-              style: textStyle,
-            ),
+            if (showBattery) ...[
+              if (status.charging)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Icon(
+                    CupertinoIcons.bolt_fill,
+                    size: 11,
+                    color: muted,
+                  ),
+                ),
+              const SizedBox(width: 5),
+              Icon(CupertinoIcons.battery_100, size: 15, color: muted),
+              const SizedBox(width: 4),
+              Text(
+                '${status.battery}%',
+                key: const ValueKey('reader-battery'),
+                style: textStyle,
+              ),
+            ],
           ],
-        ],
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }

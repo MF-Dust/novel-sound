@@ -535,7 +535,7 @@ class _RailNavItemState extends State<RailNavItem> {
     final palette = widget.palette;
     final selectedBg = palette.eink
         ? Colors.black
-        : palette.accent.withValues(alpha: palette.dark ? 0.18 : 0.12);
+        : palette.brandKey.withValues(alpha: palette.dark ? 0.14 : 0.08);
     final hoverBg = palette.eink
         ? Colors.white
         : (palette.dark
@@ -545,10 +545,10 @@ class _RailNavItemState extends State<RailNavItem> {
         ? selectedBg
         : (_hovered ? hoverBg : Colors.transparent);
     final iconColor = widget.selected
-        ? (palette.eink ? Colors.white : palette.accentGraphic)
+        ? (palette.eink ? Colors.white : palette.brandKey)
         : palette.secondaryInk;
     final labelColor = widget.selected
-        ? (palette.eink ? Colors.white : palette.ink)
+        ? (palette.eink ? Colors.white : palette.brandKey)
         : palette.secondaryInk;
 
     final visualWidth = ui.lerpDouble(

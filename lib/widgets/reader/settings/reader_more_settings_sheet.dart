@@ -193,6 +193,13 @@ class _ReaderMoreSettingsSheetState
           value: _noAnimation,
           onChanged: _setNoAnimation,
         ),
+        ReaderSettingsSwitchRow(
+          key: const ValueKey('reader-use-classic-bottom-bar'),
+          label: '使用经典底部工具栏',
+          value: value.useClassicBottomBar,
+          onChanged: (on) =>
+              _apply((p) => p.copyWith(useClassicBottomBar: on)),
+        ),
       ],
       if (_shows(ReaderBehaviorCategory.page)) ...[
         const ReaderSettingsSectionHeader(title: '显示'),

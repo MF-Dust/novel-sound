@@ -854,10 +854,12 @@ class _DailyGoalRing extends StatelessWidget {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (reached)
+                                  if (reached) ...[
                                     const AppleBooksFinishedBadge(goal: true),
+                                    const SizedBox(width: 4),
+                                  ],
                                   Text(
-                                    active ? ' / $goalMinutes 分钟' : '分钟',
+                                    active ? '/ $goalMinutes 分钟' : '分钟',
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: palette.secondaryInk,

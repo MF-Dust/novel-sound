@@ -19,6 +19,8 @@ class ReaderControls extends StatelessWidget {
     required this.preferences,
     required this.chapterIndex,
     required this.chapterTitle,
+    this.currentPage,
+    this.totalPages,
     this.fraction,
     this.fractionListenable,
     required this.animation,
@@ -40,6 +42,8 @@ class ReaderControls extends StatelessWidget {
   final ReaderPreferences preferences;
   final int chapterIndex;
   final String chapterTitle;
+  final int? currentPage;
+  final int? totalPages;
   final double? fraction;
   final ValueListenable<double?>? fractionListenable;
   final Animation<double> animation;
@@ -73,6 +77,8 @@ class ReaderControls extends StatelessWidget {
       preset: preset,
       fraction: value,
       chapterLabel: chapterTitle,
+      currentPage: currentPage,
+      totalPages: totalPages,
       onPreview: onPreview,
       onCommitted: onCommitted,
       onPreviewChanged: onPreviewChanged,

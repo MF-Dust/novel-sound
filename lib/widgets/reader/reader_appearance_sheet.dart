@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
@@ -291,6 +292,61 @@ class _ReaderAppearanceSheetState
     );
   }
 
+  Future<void> _editCustomBackground() async {
+    if (_backgroundLocked) return;
+    _flushAll();
+    final initial = value.customBackgroundColor == null
+        ? ''
+        : '#${(value.customBackgroundColor! & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    var hex = initial.isEmpty ? '#F3E4C2' : initial;
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('自定义背景色'),
+        scrollable: true,
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: hex,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
+              LengthLimitingTextInputFormatter(7),
+            ],
+            onChanged: (v) => hex = v,
+            validator: (v) =>
+                RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(v ?? '')
+                ? null
+                : '请输入 6 位颜色值，例如 #F3E4C2',
+            decoration: const InputDecoration(
+              labelText: 'HEX',
+              hintText: '#F3E4C2',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() != true) return;
+              final raw = hex.replaceFirst('#', '');
+              Navigator.pop(dialogContext, int.parse('FF$raw', radix: 16));
+            },
+            child: const Text('使用'),
+          ),
+        ],
+      ),
+    );
+    if (result != null && _alive) {
+      _apply(value.copyWith(customBackgroundColor: result));
+    }
+  }
+
   @override
   void dispose() {
     _flushAll();
@@ -455,7 +511,102 @@ class _ReaderAppearanceSheetState
   List<Widget> _items(BuildContext context) => switch (_category) {
     null when _isRoot => _rootItems(),
     'customize' => [
-      for (final id in const ['font', 'paragraph', 'page', 'theme', 'turn'])
+      _adjustment(
+        ReaderSettingsNavRow(
+          key: const ValueKey('reader-font-picker'),
+          label: value.builtinSerifFont
+              ? '字体 · 宋体'
+              : value.fontName.isEmpty
+              ? '字体'
+              : '字体 · ${value.fontName}',
+          onTap: _openFontPicker,
+        ),
+      ),
+      _adjustment(
+        ReaderSettingsSwitchRow(
+          key: const ValueKey('reader-customize-bold-text'),
+          label: '粗体文本',
+          value: value.fontWeight >= 600,
+          onChanged: (on) => _apply(value.copyWith(fontWeight: on ? 600 : 400)),
+        ),
+      ),
+      if (!_backgroundLocked) _adjustment(_customBackgroundSection()),
+      _adjustment(
+        ReaderSettingsSwitchRow(
+          key: const ValueKey('reader-customize-auto-curve'),
+          label: '自动中文行高曲线',
+          value: value.autoLineHeightCurve,
+          onChanged: (on) => _apply(value.copyWith(autoLineHeightCurve: on)),
+        ),
+      ),
+      _typography(ReaderTypographyCategory.paragraph),
+      _slider(
+        id: 'reader-letter-spacing',
+        label: '字符间距',
+        current: value.letterSpacing,
+        min: -0.5,
+        max: 3,
+        divisions: 35,
+        format: (n) => n.toStringAsFixed(1),
+        apply: (prefs, n) => prefs.copyWith(letterSpacing: n),
+      ),
+      _typography(ReaderTypographyCategory.page),
+      _adjustment(
+        ReaderSettingsSwitchRow(
+          key: const ValueKey('reader-customize-justify'),
+          label: '两端对齐',
+          value: value.justifyText,
+          onChanged: (on) => _apply(value.copyWith(justifyText: on)),
+        ),
+      ),
+      _adjustment(
+        ReaderSettingsSwitchRow(
+          key: const ValueKey('reader-customize-indent'),
+          label: '首行缩进',
+          value: value.firstLineIndent,
+          onChanged: (on) => _apply(value.copyWith(firstLineIndent: on)),
+        ),
+      ),
+      _adjustment(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Center(
+            child: TextButton(
+              key: const ValueKey('reader-customize-restore'),
+              onPressed: () => _apply(
+                value.copyWith(
+                  fontSize: 24,
+                  fontWeight: value.themeStyle == ReaderThemeStyle.bold
+                      ? 600
+                      : 400,
+                  lineHeight: 1.8,
+                  autoLineHeightCurve: true,
+                  paragraphSpacing: 12,
+                  horizontalPadding: value.themeStyle == ReaderThemeStyle.calm
+                      ? 24
+                      : 20,
+                  verticalPadding: 16,
+                  letterSpacing: 0,
+                  justifyText: true,
+                  firstLineIndent: true,
+                  fontPath: '',
+                  fontName: '',
+                  builtinSerifFont: value.themeStyle == ReaderThemeStyle.paper,
+                  clearCustomBackground: !_backgroundLocked,
+                ),
+              ),
+              child: Text(
+                '还原主题',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: _displayPreset.accentTextColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      for (final id in const ['font', 'page', 'turn'])
         _adjustment(
           ReaderSettingsNavRow(
             key: ValueKey('reader-customize-$id'),

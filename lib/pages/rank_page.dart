@@ -243,12 +243,7 @@ class _RankPageState extends State<RankPage> {
         titleSpacing: inDesktopFrame ? homeGutter : null,
         title: Text(
           '排行榜',
-          style: TextStyle(
-            color: palette.ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
+          style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
         ),
         bottom: !hasFilters
             ? PreferredSize(
@@ -479,22 +474,21 @@ class _RankRow extends StatelessWidget {
                   '#${entry.position}',
                   textAlign: TextAlign.center,
                   maxLines: 1,
-                  style: TextStyle(
+                  style: AppleBooksTypography.chartNumber.copyWith(
                     color: top ? palette.accentText : palette.secondaryInk,
-                    fontSize: top ? 15.5 : 13.5,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontSize: top ? 20 : 16,
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             AppleBooksCoverFrame(
+              isAudiobook: entry.toMediaItem().kind == 'audio',
               radius: AppleBooksShape.coverRadius,
               elevated: !palette.eink,
               child: SizedBox(
                 width: 56,
-                height: 78,
+                height: entry.toMediaItem().kind == 'audio' ? 56 : 87,
                 child: StoryCover(
                   item: entry.toMediaItem(),
                   cacheWidth: (56 * MediaQuery.devicePixelRatioOf(context))

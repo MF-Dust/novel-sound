@@ -65,6 +65,7 @@ class ReaderParagraphMenu extends StatelessWidget {
   /// no route result to pop — the page owns the selection lifecycle.
   final ValueChanged<ReaderParagraphAction> onAction;
   final ValueChanged<ReaderHighlightStyle>? onStyle;
+  final ReaderHighlightStyle? activeStyle;
   final ReaderThemePreset preset;
   final Color? customBackground;
 
@@ -72,6 +73,7 @@ class ReaderParagraphMenu extends StatelessWidget {
     super.key,
     required this.onAction,
     this.onStyle,
+    this.activeStyle,
     this.preset = ReaderThemePreset.light,
     this.customBackground,
     this.underlined = false,
@@ -114,6 +116,7 @@ class ReaderParagraphMenu extends StatelessWidget {
     required bool underlined,
     bool showListening = true,
     bool showBookmark = false,
+    bool showStyles = true,
     double avoidBottom = 0,
   }) {
     const flipClearance = 10.0;
@@ -127,7 +130,8 @@ class ReaderParagraphMenu extends StatelessWidget {
       0.0,
       (view.width - _margin * 2).clamp(0.0, double.infinity),
     );
-    const barHeight = _itemHeight * 2 + _arrowHeight;
+    final barHeight =
+        (showStyles ? _itemHeight * 2 : _itemHeight) + _arrowHeight;
 
     final minLeft = _margin;
     final maxLeft = (view.width - barWidth - _margin).clamp(
@@ -172,6 +176,7 @@ class ReaderParagraphMenu extends StatelessWidget {
                       Flexible(
                         child: Semantics(
                           button: true,
+                          selected: activeStyle == style,
                           label: style.label,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -180,32 +185,63 @@ class ReaderParagraphMenu extends StatelessWidget {
                               dimension: 44,
                               child: Center(
                                 child: preset.isEink
-                                    ? Text(
-                                        style.label.substring(0, 1),
-                                        style: const TextStyle(
-                                          color: CupertinoColors.black,
+                                    ? Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: activeStyle == style
+                                            ? BoxDecoration(
+                                                border: Border.all(
+                                                  color: CupertinoColors.black,
+                                                  width: 1.5,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              )
+                                            : null,
+                                        child: Text(
+                                          style.label.substring(0, 1),
+                                          style: TextStyle(
+                                            color: CupertinoColors.black,
+                                            fontWeight: activeStyle == style
+                                                ? FontWeight.w700
+                                                : FontWeight.w400,
+                                          ),
                                         ),
                                       )
                                     : Container(
-                                        width: 22,
-                                        height:
-                                            style ==
-                                                ReaderHighlightStyle.underline
-                                            ? 3
-                                            : 22,
-                                        decoration: BoxDecoration(
-                                          color:
-                                              AppleBooksHighlightColors.resolve(
-                                                style,
-                                                preset,
-                                                customBackground:
-                                                    customBackground,
-                                              ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          border: Border.all(
-                                            color: preset.borderColor,
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: activeStyle == style
+                                            ? BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: preset.textColor,
+                                                  width: 1.5,
+                                                ),
+                                              )
+                                            : null,
+                                        child: Container(
+                                          width: 22,
+                                          height:
+                                              style ==
+                                                  ReaderHighlightStyle.underline
+                                              ? 3
+                                              : 22,
+                                          decoration: BoxDecoration(
+                                            color:
+                                                AppleBooksHighlightColors.resolve(
+                                                  style,
+                                                  preset,
+                                                  customBackground:
+                                                      customBackground,
+                                                ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            border: Border.all(
+                                              color: preset.borderColor,
+                                            ),
                                           ),
                                         ),
                                       ),

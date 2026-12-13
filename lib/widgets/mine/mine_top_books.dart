@@ -134,21 +134,20 @@ class MineRankRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 24,
+              width: 28,
               child: Text(
                 '$rank',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                style: AppleBooksTypography.chartNumber.copyWith(
+                  fontSize: 18,
                   color: palette.eink
                       ? Colors.black
                       : (rank <= 3 ? palette.accentText : palette.tertiaryInk),
-                  fontFeatures: const [ui.FontFeature.tabularFigures()],
                 ),
               ),
             ),
             const SizedBox(width: 8),
             AppleBooksCoverFrame(
+              isAudiobook: item.entry['kind'] == 'audio',
               radius: 7,
               elevated: !palette.eink,
               child: MineTopBookCover(
@@ -156,6 +155,7 @@ class MineRankRow extends StatelessWidget {
                 placeholderColor: palette.secondarySurface,
                 iconColor: palette.tertiaryInk,
                 borderRadius: 0,
+                isAudiobook: item.entry['kind'] == 'audio',
               ),
             ),
             const SizedBox(width: 12),

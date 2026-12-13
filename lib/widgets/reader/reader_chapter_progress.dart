@@ -18,6 +18,8 @@ class ReaderChapterProgress extends StatefulWidget {
     required this.preset,
     required this.fraction,
     required this.chapterLabel,
+    this.currentPage,
+    this.totalPages,
     required this.onPreview,
     required this.onCommitted,
     required this.onPreviewChanged,
@@ -28,6 +30,8 @@ class ReaderChapterProgress extends StatefulWidget {
   final ReaderThemePreset preset;
   final double? fraction;
   final String chapterLabel;
+  final int? currentPage;
+  final int? totalPages;
   final ValueChanged<double> onPreview;
   final ValueChanged<double> onCommitted;
   final ValueChanged<bool> onPreviewChanged;
@@ -141,7 +145,9 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
           ),
           const SizedBox(height: 2),
           Text(
-            '${(value * 100).round()}%',
+            widget.totalPages != null && widget.totalPages! > 0
+                ? '第 ${((value * widget.totalPages!).floor() + 1).clamp(1, widget.totalPages!)} / ${widget.totalPages} 页'
+                : '${(value * 100).round()}%',
             style: TextStyle(
               color: text,
               fontSize: 15,

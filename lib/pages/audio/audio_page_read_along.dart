@@ -281,7 +281,10 @@ extension _AudioPageReadAlong on _AudioPageState {
               toneId: c._toneId,
               refreshSource: true,
             ),
-            style: FilledButton.styleFrom(backgroundColor: HomePalette.accent),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.ctaFill,
+              foregroundColor: palette.ctaOnFill,
+            ),
             icon: const Icon(LucideIcons.refresh_cw, size: 16),
             label: const Text('重试'),
           ),
@@ -292,11 +295,11 @@ extension _AudioPageReadAlong on _AudioPageState {
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox.square(
+          SizedBox.square(
             dimension: 13,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: HomePalette.accent,
+              color: palette.books.accentGraphic,
             ),
           ),
           const SizedBox(width: 8),

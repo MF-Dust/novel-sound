@@ -288,6 +288,7 @@ extension _ReaderPageSelection on _ReaderPageState {
       top: position.dy,
       child: ReaderParagraphMenu(
         preset: preset,
+        activeStyle: _selectionHighlightStyle,
         customBackground: _preferences.customBackgroundColor == null
             ? null
             : _effectiveBackgroundColor,
@@ -330,19 +331,21 @@ extension _ReaderPageSelection on _ReaderPageState {
             selection.end;
   }
 
-  bool get _selectionUnderlined {
+  bool get _selectionUnderlined => _selectionHighlightStyle != null;
+
+  ReaderHighlightStyle? get _selectionHighlightStyle {
     final selection = _selection;
-    if (selection == null) return false;
+    if (selection == null) return null;
+    for (final underline in _rangeUnderlines) {
+      if (_markMatchesSelection(underline, selection)) {
+        return underline.style;
+      }
+    }
     if (selection.isWholeParagraph) {
       final textId = _chapterLayout?.blockAtOffset(selection.start)?.textId;
-      if (textId != null && _underlines.containsKey(textId)) return true;
+      if (textId != null) return _underlines[textId];
     }
-    // A range record spanning exactly this selection outranks the paragraph
-    // identity: a whole-paragraph drag can produce one, and only the range
-    // store can ever remove it again.
-    return _rangeUnderlines.any(
-      (underline) => _markMatchesSelection(underline, selection),
-    );
+    return null;
   }
 
   Future<void> _applySelectionAction(ReaderParagraphAction action) async {

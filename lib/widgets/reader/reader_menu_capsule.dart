@@ -50,7 +50,7 @@ class ReaderMenuCapsule extends StatelessWidget {
           _CapsuleButton(
             key: const ValueKey('reader-settings'),
             icon: CupertinoIcons.textformat,
-            label: '外观与设置',
+            label: '主题与设置',
             color: preset.textColor,
             disabledColor: preset.mutedTextColor.withValues(alpha: .4),
             onPressed: onAppearance,

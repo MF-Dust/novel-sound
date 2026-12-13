@@ -30,7 +30,7 @@ class SearchNovelRow extends StatelessWidget {
       button: true,
       label: item.title,
       child: HomePressable(
-        pressedScale: AppleBooksMotion.coverPressedScale,
+        pressedScale: AppleBooksMotion.buttonPressedScale,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 13),
@@ -119,7 +119,7 @@ class SearchBookGridTile extends StatelessWidget {
       button: true,
       label: item.title,
       child: HomePressable(
-        pressedScale: AppleBooksMotion.coverPressedScale,
+        pressedScale: AppleBooksMotion.buttonPressedScale,
         onTap: onTap,
         child: LayoutBuilder(
           builder: (context, constraints) {

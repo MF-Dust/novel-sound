@@ -40,7 +40,7 @@ class ReaderTurnSettings extends StatelessWidget {
         children: [
           ReaderSettingsChip(
             key: const ValueKey('reader-turn-curl'),
-            label: '仿真',
+            label: '卷页',
             selected: style(ReaderPageTurnStyle.curl),
             onTap: () => _selectPagedStyle(ReaderPageTurnStyle.curl),
           ),
@@ -52,7 +52,7 @@ class ReaderTurnSettings extends StatelessWidget {
           ),
           ReaderSettingsChip(
             key: const ValueKey('reader-turn-slide'),
-            label: '平移',
+            label: '滑动',
             selected: style(ReaderPageTurnStyle.slide),
             onTap: () => _selectPagedStyle(ReaderPageTurnStyle.slide),
           ),

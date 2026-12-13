@@ -18,17 +18,17 @@ Color detailStarColor(HomePalette palette) =>
 /// No font family is set: the detail page keeps the app's own font.
 const List<FontFeature> detailNumericFeatures = [FontFeature.tabularFigures()];
 
-/// Rank pill fill (`--m-cur`): the current-chapter tint, black/white on e-ink.
+/// Rank pill fill (`--m-cur`): neutral soft surface, black/white on e-ink.
 Color detailRankFill(HomePalette palette) {
   if (palette.eink) return palette.surface;
-  return palette.dark ? const Color(0xFF2C221C) : const Color(0xFFFFF1E8);
+  return palette.soft;
 }
 
 /// Progress track fill (`--m-soft`).
 Color detailProgressTrack(HomePalette palette) => palette.soft;
 
-/// Progress bar fill: brand accent, solid black on e-ink.
-Color detailProgressFill(HomePalette palette) => palette.books.booksCyan;
+/// Progress bar fill: contrast-fitted Apple Books cyan, solid black on e-ink.
+Color detailProgressFill(HomePalette palette) => palette.books.accentGraphic;
 
 /// Primary action: high-contrast Apple Books pill CTA.
 ButtonStyle detailPrimaryButtonStyle(

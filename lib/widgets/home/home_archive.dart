@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
+import '../apple_books/apple_books_design.dart';
 import 'home_design.dart';
 
 /// 封面圆角。
@@ -148,11 +149,7 @@ class HomeSectionLabel extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 20,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
+                  style: AppleBooksTypography.sectionHeader.copyWith(
                     color: palette.ink,
                   ),
                 ),

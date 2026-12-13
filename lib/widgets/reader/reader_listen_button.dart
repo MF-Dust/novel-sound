@@ -20,12 +20,13 @@ class ReaderListenButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final asset = switch (preset) {
-      ReaderThemePreset.eyeCare => 'listen_eye_care',
-      ReaderThemePreset.parchment => 'listen_parchment',
-      ReaderThemePreset.dark => 'listen_dark',
-      _ => 'listen_light',
-    };
+    final asset = preset.isDark
+        ? 'listen_dark'
+        : switch (preset) {
+            ReaderThemePreset.eyeCare ||
+            ReaderThemePreset.parchment => 'listen_parchment',
+            _ => 'listen_light',
+          };
     final reducedMotion =
         preset.isEink ||
         MediaQuery.disableAnimationsOf(context) ||

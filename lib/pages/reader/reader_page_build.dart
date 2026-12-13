@@ -352,7 +352,7 @@ extension _ReaderPageBuild on _ReaderPageState {
   Widget _buildReaderSurface(BuildContext context) {
     final preset = _effectivePreset;
     final windowPadding = MediaQuery.paddingOf(context);
-    final overlayStyle = preset.isDark
+    final overlayStyle = _displayPreferences.effectiveIsDark
         ? SystemUiOverlayStyle.light
         : SystemUiOverlayStyle.dark;
     final surface = PopScope<Object?>(
@@ -391,7 +391,8 @@ extension _ReaderPageBuild on _ReaderPageState {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: preset.mutedTextColor,
+                                      color: _displayPreferences
+                                          .effectiveMutedTextColor,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -404,7 +405,8 @@ extension _ReaderPageBuild on _ReaderPageState {
                                     overflow: TextOverflow.ellipsis,
                                     textAlign: TextAlign.end,
                                     style: TextStyle(
-                                      color: preset.mutedTextColor,
+                                      color: _displayPreferences
+                                          .effectiveMutedTextColor,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -459,6 +461,8 @@ extension _ReaderPageBuild on _ReaderPageState {
                                               'reader-status-bar',
                                             ),
                                             preset: preset,
+                                            textColor: _displayPreferences
+                                                .effectiveMutedTextColor,
                                             compact:
                                                 _preferences.readingInfoMode ==
                                                 ReaderInfoMode.compact,
@@ -567,7 +571,7 @@ extension _ReaderPageBuild on _ReaderPageState {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: preset.textColor,
+                  color: _displayPreferences.effectiveTextColor,
                   fontSize: 16,
                   height: 1.25,
                   fontWeight: FontWeight.w700,
@@ -716,7 +720,9 @@ extension _ReaderPageBuild on _ReaderPageState {
       case 'detail':
         await _openBookDetail();
       case 'settings':
-        await _showAppearanceSettings();
+        await _showAppearanceSettings(
+          section: ReaderSettingsSection.appearance,
+        );
       case 'hide':
         _setControlsVisible(false);
       case 'operations':
@@ -752,6 +758,8 @@ extension _ReaderPageBuild on _ReaderPageState {
         preferences: _displayPreferences,
         chapterIndex: _index,
         chapterTitle: _chapter.title,
+        currentPage: _paged && _chapterLayout != null ? _pageIndex + 1 : null,
+        totalPages: _paged ? _chapterLayout?.pages.length : null,
         fraction: _chapterLocalFraction,
         fractionListenable: _controlsFractionNotifier,
         animation: _settingsPreviewActive

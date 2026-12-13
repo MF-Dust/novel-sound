@@ -531,7 +531,6 @@ class _HeroTags extends StatelessWidget {
     );
     return SizedBox(
       key: const Key('detail_hero_tags'),
-      height: 21,
       child: centered
           ? Center(child: row)
           : ClipRect(

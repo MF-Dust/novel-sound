@@ -319,6 +319,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
                                 index: index,
                                 label: '#${index + 1} 排行榜',
                                 palette: palette,
+                                compact: true,
                               ),
                               const Spacer(),
                               Semantics(
@@ -576,11 +577,13 @@ class _RankPill extends StatelessWidget {
     required this.index,
     required this.label,
     required this.palette,
+    this.compact = false,
   });
 
   final int index;
   final String label;
   final AppleBooksPalette palette;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -604,14 +607,25 @@ class _RankPill extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 8 : 8,
+          vertical: compact ? 3 : 3.5,
+        ),
         child: Text(
           label,
           maxLines: 1,
-          style: AppleBooksTypography.chartNumber.copyWith(
-            height: 1.15,
-            color: textColor,
-          ),
+          style: compact
+              ? TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  color: textColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                )
+              : AppleBooksTypography.chartNumber.copyWith(
+                  height: 1.15,
+                  color: textColor,
+                ),
         ),
       ),
     );

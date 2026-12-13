@@ -340,19 +340,41 @@ abstract final class AppleBooksHighlightColors {
 }
 
 extension ReaderPreferencesThemeColors on ReaderPreferences {
+  bool get _hasCustomBackground =>
+      customBackgroundColor != null &&
+      !themePreset.isEink &&
+      !themePreset.isOled;
+
   Color get effectiveBackgroundColor =>
-      customBackgroundColor == null || themePreset.isEink || themePreset.isOled
-      ? themePreset.backgroundColor
-      : Color(customBackgroundColor!);
+      _hasCustomBackground ? Color(customBackgroundColor!) : themePreset.backgroundColor;
+
+  bool get effectiveIsDark => _hasCustomBackground
+      ? effectiveBackgroundColor.computeLuminance() <= 0.179
+      : themePreset.isDark;
 
   Color get effectiveTextColor {
-    if (customBackgroundColor == null ||
-        themePreset.isEink ||
-        themePreset.isOled) {
-      return themePreset.textColor;
-    }
-    return effectiveBackgroundColor.computeLuminance() > 0.179
-        ? Colors.black
-        : Colors.white;
+    if (!_hasCustomBackground) return themePreset.textColor;
+    return effectiveIsDark ? Colors.white : Colors.black;
+  }
+
+  Color get effectiveMutedTextColor => _hasCustomBackground
+      ? effectiveTextColor.withValues(alpha: 0.6)
+      : themePreset.mutedTextColor;
+
+  Color get effectiveAccentColor {
+    if (!_hasCustomBackground) return themePreset.accentColor;
+    return contrastSafe(
+      effectiveIsDark ? AppTheme.accentDark : AppTheme.accent,
+      effectiveBackgroundColor,
+      minRatio: 3,
+    );
+  }
+
+  Color get effectiveAccentTextColor {
+    if (!_hasCustomBackground) return themePreset.accentTextColor;
+    return contrastSafe(
+      effectiveIsDark ? AppTheme.accentDark : AppTheme.accentStrong,
+      effectiveBackgroundColor,
+    );
   }
 }

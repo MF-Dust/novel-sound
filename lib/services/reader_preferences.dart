@@ -204,7 +204,7 @@ class ReaderPreferences {
   }
 
   ReaderPreferences selectTheme(ReaderThemeStyle next) {
-    if (next == themeStyle) return this;
+    if (next == themeStyle && customBackgroundColor == null) return this;
     // Only replace attributes that still match the previous theme's defaults.
     final weight = themeStyle == ReaderThemeStyle.bold ? 600 : 400;
     final margin = themeStyle == ReaderThemeStyle.calm ? 24 : 20;
@@ -213,6 +213,7 @@ class ReaderPreferences {
         : defaultFontSize;
     return copyWith(
       themeStyle: next,
+      clearCustomBackground: true,
       fontWeight: fontWeight == weight
           ? (next == ReaderThemeStyle.bold ? 600 : 400)
           : fontWeight,
@@ -267,10 +268,10 @@ class ReaderPreferences {
   /// 设置入口：设置 → 听书 → 高亮颜色。
   final int? narrationHighlightColor;
 
-  /// 可选的高亮色（ARGB，半透明）：暖黄/橙/绿/蓝/紫。
+  /// 可选的高亮色（ARGB，半透明）：黄/粉/绿/蓝/紫（对齐 AEAnnotationThemeLegacy）。
   static const narrationHighlightPresets = <int>[
     0x47FFC107,
-    0x47FA6725,
+    0x47FF9BB4,
     0x4716A34A,
     0x472F6FED,
     0x477C3AED,

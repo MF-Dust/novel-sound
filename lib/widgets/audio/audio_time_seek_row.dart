@@ -1,16 +1,34 @@
 part of 'audio_control_rows.dart';
 
+/// Apple Books variable-speed fine scrubbing sensitivity multiplier based
+/// on vertical pointer offset while dragging horizontally.
+double audioScrubSpeedMultiplier(double verticalDragDistance) {
+  final dy = verticalDragDistance.abs();
+  if (dy >= 120) return 0.1;
+  if (dy >= 80) return 0.25;
+  if (dy >= 40) return 0.5;
+  return 1.0;
+}
+
+/// Human-readable scrub rate tag shown in the time pill when slowed down.
+String? audioScrubSpeedLabel(double multiplier) {
+  if (multiplier <= 0.15) return '精细';
+  if (multiplier <= 0.3) return '1/4 速';
+  if (multiplier <= 0.6) return '半速';
+  return null;
+}
+
 /// `layout/bjg.xml` + `AudioLabelSeekBar`：`-15 s` / 轨道 / 时间药丸 / `+15 s`。
 ///
 /// 官方在轨道的播放头位置挂一枚深色药丸显示 `08:01/11:40`（截图 2.jpg）。
-class AudioTimeSeekRow extends StatelessWidget {
+class AudioTimeSeekRow extends StatefulWidget {
   /// 真人讲书模式的行高（样稿 `.seek { height: 44px }`）。
   static const realHeight = 44.0;
 
-  /// 真人模式时间药丸：高 18dp、圆角 6dp、10.5sp、左右 6dp 内边距。
+  /// 真人模式时间药丸：高 18dp、圆角 6dp、11sp、左右 6dp 内边距。
   static const realPillHeight = 18.0;
   static const realPillRadius = 6.0;
-  static const realPillFontSize = 10.5;
+  static const realPillFontSize = 11.0;
   static const realPillPadding = 6.0;
 
   final Duration position;
@@ -40,24 +58,44 @@ class AudioTimeSeekRow extends StatelessWidget {
   });
 
   @override
+  State<AudioTimeSeekRow> createState() => _AudioTimeSeekRowState();
+}
+
+class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
+  double? _pointerStartY;
+  double? _lastPointerX;
+  double _scrubSpeed = 1.0;
+  double? _fineValue;
+
+  void _resetScrub() {
+    if (_pointerStartY == null && _scrubSpeed == 1.0 && _fineValue == null) {
+      return;
+    }
+    setState(() {
+      _pointerStartY = null;
+      _lastPointerX = null;
+      _scrubSpeed = 1.0;
+      _fineValue = null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
     final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
-    final maximum = duration.inMilliseconds.toDouble();
-    final value = (preview ?? position.inMilliseconds.toDouble()).clamp(
-      0.0,
-      maximum > 0 ? maximum : 1.0,
-    );
-    final active = enabled && maximum > 0;
+    final maximum = widget.duration.inMilliseconds.toDouble();
+    final value = (_fineValue ?? widget.preview ?? widget.position.inMilliseconds.toDouble())
+        .clamp(0.0, maximum > 0 ? maximum : 1.0);
+    final active = widget.enabled && maximum > 0;
     final row = Row(
       children: [
         _SkipLabel(
           text: '-15 s',
-          onTap: onBack15,
+          onTap: widget.onBack15,
           theme: theme,
           palette: palette,
-          real: real,
+          real: widget.real,
         ),
         Expanded(
           child: _buildTrack(
@@ -72,14 +110,14 @@ class AudioTimeSeekRow extends StatelessWidget {
         ),
         _SkipLabel(
           text: '+15 s',
-          onTap: onForward15,
+          onTap: widget.onForward15,
           theme: theme,
           palette: palette,
-          real: real,
+          real: widget.real,
         ),
       ],
     );
-    return real ? SizedBox(height: realHeight, child: row) : row;
+    return widget.real ? SizedBox(height: AudioTimeSeekRow.realHeight, child: row) : row;
   }
 
   Widget _buildTrack(
@@ -96,44 +134,102 @@ class AudioTimeSeekRow extends StatelessWidget {
         final width = constraints.maxWidth;
         final max = maximum > 0 ? maximum : 1.0;
         final ratio = (value / max).clamp(0.0, 1.0);
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: real ? 2 : 2.5,
-                activeTrackColor: eink ? Colors.black : theme.accent,
-                inactiveTrackColor: eink ? Colors.black26 : theme.line,
-                thumbColor: eink ? Colors.black : theme.accent,
-                // 官方把播放头画成药丸，滑块本身不可见。
-                thumbShape: const RoundSliderThumbShape(
-                  enabledThumbRadius: 0,
-                  disabledThumbRadius: 0,
+        return Listener(
+          onPointerDown: active
+              ? (event) {
+                  _pointerStartY = event.position.dy;
+                  _lastPointerX = event.position.dx;
+                  _scrubSpeed = 1.0;
+                  _fineValue = null;
+                }
+              : null,
+          onPointerMove: active
+              ? (event) {
+                  final startY = _pointerStartY;
+                  if (startY == null) return;
+                  final nextSpeed = audioScrubSpeedMultiplier(
+                    event.position.dy - startY,
+                  );
+                  final prevX = _lastPointerX ?? event.position.dx;
+                  final dx = event.position.dx - prevX;
+                  _lastPointerX = event.position.dx;
+                  if (nextSpeed != _scrubSpeed) {
+                    setState(() {
+                      _scrubSpeed = nextSpeed;
+                      _fineValue ??= value;
+                    });
+                  }
+                  if (nextSpeed < 1.0 && width > 0) {
+                    final base = _fineValue ?? value;
+                    final nextVal = (base + (dx / width) * max * nextSpeed)
+                        .clamp(0.0, max);
+                    _fineValue = nextVal;
+                    widget.onChanged?.call(nextVal);
+                  } else if (nextSpeed >= 1.0 && _fineValue != null) {
+                    _fineValue = null;
+                  }
+                }
+              : null,
+          onPointerUp: (_) => _resetScrub(),
+          onPointerCancel: (_) => _resetScrub(),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: widget.real ? 2 : 2.5,
+                  activeTrackColor: eink ? Colors.black : theme.accent,
+                  inactiveTrackColor: eink ? Colors.black : theme.line,
+                  thumbColor: eink ? Colors.black : theme.accent,
+                  // 官方把播放头画成药丸，滑块本身不可见。
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 0,
+                    disabledThumbRadius: 0,
+                  ),
+                  overlayShape:
+                      const RoundSliderOverlayShape(overlayRadius: 14),
                 ),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                child: Slider(
+                  key: const ValueKey('audio-seek'),
+                  value: value,
+                  max: maximum > 0 ? maximum : 1,
+                  label: widget.real
+                      ? formatAudioProgress(
+                          Duration(milliseconds: value.round()),
+                          widget.duration,
+                        )
+                      : _time(value),
+                  onChanged: active
+                      ? (next) {
+                          if (_scrubSpeed < 1.0) return;
+                          widget.onChanged?.call(next);
+                        }
+                      : null,
+                  onChangeEnd: active
+                      ? (next) {
+                          final committed = _fineValue ?? next;
+                          _resetScrub();
+                          widget.onChangeEnd?.call(committed);
+                        }
+                      : null,
+                ),
               ),
-              child: Slider(
-                key: const ValueKey('audio-seek'),
-                value: value,
-                max: maximum > 0 ? maximum : 1,
-                label: real
-                    ? formatAudioProgress(
-                        Duration(milliseconds: value.round()),
-                        duration,
-                      )
-                    : _time(value),
-                onChanged: active ? onChanged : null,
-                onChangeEnd: active ? onChangeEnd : null,
-              ),
-            ),
-            // 药丸压在滑轨上、跟着进度走。IgnorePointer 保证拖拽仍然落在 Slider。
-            if (real)
-              _realPill(context, palette, eink, ratio, width, value)
-            else
-              IgnorePointer(
-                child: _legacyPill(palette, eink, ratio, width, value, maximum),
-              ),
-          ],
+              // 药丸压在滑轨上、跟着进度走。IgnorePointer 保证拖拽仍然落在 Slider。
+              if (widget.real)
+                _realPill(context, palette, eink, ratio, width, value)
+              else
+                IgnorePointer(
+                  child: _legacyPill(
+                    palette,
+                    eink,
+                    ratio,
+                    width,
+                    value,
+                    maximum,
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -148,17 +244,19 @@ class AudioTimeSeekRow extends StatelessWidget {
     double width,
     double value,
   ) {
-    final text = formatAudioProgress(
+    final baseText = formatAudioProgress(
       Duration(milliseconds: value.round()),
-      duration,
+      widget.duration,
     );
+    final rateTag = audioScrubSpeedLabel(_scrubSpeed);
+    final text = rateTag == null ? baseText : '$baseText · $rateTag';
     final pillWidth = _measurePillWidth(context, text);
     final left = (ratio * width - pillWidth / 2)
         .clamp(0.0, math.max(0.0, width - pillWidth))
         .toDouble();
     return Positioned(
       left: left,
-      top: (realHeight - realPillHeight) / 2,
+      top: (AudioTimeSeekRow.realHeight - AudioTimeSeekRow.realPillHeight) / 2,
       child: IgnorePointer(
         child: _TimePill(text: text, palette: palette, eink: eink, real: true),
       ),
@@ -174,7 +272,10 @@ class AudioTimeSeekRow extends StatelessWidget {
     double value,
     double maximum,
   ) {
-    final pillWidth = math.min(112.0, width * 0.4);
+    final pillWidth = math.min(128.0, width * 0.45);
+    final baseText = '${_time(value)}/${_time(maximum.toInt().toDouble())}';
+    final rateTag = audioScrubSpeedLabel(_scrubSpeed);
+    final text = rateTag == null ? baseText : '$baseText · $rateTag';
     // Align 自身会把子项宽度算进可用行程，所以 -1..1 正好
     // 覆盖「左端贴边 → 右端贴边」，不用另算 travel。
     return Align(
@@ -184,7 +285,7 @@ class AudioTimeSeekRow extends StatelessWidget {
         height: 24,
         child: Center(
           child: _TimePill(
-            text: '${_time(value)}/${_time(maximum.toInt().toDouble())}',
+            text: text,
             palette: palette,
             eink: eink,
           ),
@@ -205,7 +306,7 @@ class AudioTimeSeekRow extends StatelessWidget {
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    final width = painter.width + realPillPadding * 2;
+    final width = painter.width + AudioTimeSeekRow.realPillPadding * 2;
     painter.dispose();
     return width;
   }

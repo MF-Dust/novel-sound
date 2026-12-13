@@ -143,13 +143,14 @@ class HomeContinueRow extends StatelessWidget {
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 48,
-                        height: 68,
+                        width: now.item.kind == 'audio' ? 56 : 46,
+                        height: now.item.kind == 'audio' ? 56 : 72,
                         child: AppleBooksCoverFrame(
+                          isAudiobook: now.item.kind == 'audio',
                           radius: 6,
                           showSpineCrease: true,
                           elevated: false,
-                          child: StoryCover(item: now.item, cacheWidth: 144),
+                          child: StoryCover(item: now.item, cacheWidth: 168),
                         ),
                       ),
                       const SizedBox(width: 12),

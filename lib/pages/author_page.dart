@@ -122,12 +122,7 @@ class _AuthorPageState extends State<AuthorPage> {
         ),
         title: AppText(
           '作者作品',
-          style: TextStyle(
-            color: palette.ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.2,
-          ),
+          style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(hairline),
@@ -414,12 +409,12 @@ class _AuthorPageState extends State<AuthorPage> {
                                 key: const Key('author_name'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: palette.ink,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.3,
-                                ),
+                                style: AppleBooksTypography.sectionHeader
+                                    .copyWith(
+                                      color: palette.ink,
+                                      fontSize: 20,
+                                      letterSpacing: -0.3,
+                                    ),
                               ),
                             ),
                             if (profile.level.isNotEmpty) ...[
@@ -489,11 +484,12 @@ class _AuthorPageState extends State<AuthorPage> {
           child: Row(
             children: [
               AppleBooksCoverFrame(
+                isAudiobook: item.kind == 'audio',
                 radius: AppleBooksShape.coverRadius,
                 elevated: !palette.eink,
                 child: SizedBox(
                   width: 56,
-                  height: 76,
+                  height: item.kind == 'audio' ? 56 : 87,
                   child: work.cover.isEmpty
                       ? ColoredBox(color: palette.secondarySurface)
                       : StoryCover(item: item, cacheWidth: 168),

@@ -414,7 +414,13 @@ extension _ReaderPageProgress on _ReaderPageState {
   /// Captures the page on screen so a chapter boundary can animate. Returns
   /// null when paging is off or the reader is set to turn without animation.
   ReaderChapterTurn? _captureChapterTurn(int direction) {
-    if (!_paged || _preferences.pageTurnStyle == ReaderPageTurnStyle.none) {
+    if (!_paged ||
+        einkEffectiveTurnStyle(
+              eink: einkModeNotifier.value,
+              instantSwipeTurn: _preferences.instantSwipeTurn,
+              pageTurnStyle: _preferences.pageTurnStyle,
+            ) ==
+            ReaderPageTurnStyle.none) {
       return null;
     }
     final layout = _chapterLayout;

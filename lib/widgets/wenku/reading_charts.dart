@@ -59,7 +59,7 @@ class ReadingGoalWeek extends StatelessWidget {
                           : value > 0
                           ? 1
                           : 0,
-                      child: ColoredBox(color: p.booksCyan),
+                      child: ColoredBox(color: p.accentGraphic),
                     ),
                   ),
                 ),
@@ -544,19 +544,22 @@ class ReadingActivityRing extends StatelessWidget {
           ? Duration.zero
           : const Duration(milliseconds: 400),
       curve: WenkuMotion.settle,
-      builder: (context, value, _) => CustomPaint(
-        painter: _ActivityRingPainter(
-          value,
-          Theme.of(context).colorScheme.primary,
-          Theme.of(context).colorScheme.onSurface,
-        ),
-        child: Center(
-          child: AppText(
-            ratio == null ? '—' : '${(ratio! * 100).round()}%',
-            style: TextStyle(fontSize: size * .21, fontWeight: FontWeight.w600),
+      builder: (context, value, _) {
+        final palette = AppleBooksPalette.of(context);
+        return CustomPaint(
+          painter: _ActivityRingPainter(
+            value,
+            palette.accentGraphic,
+            palette.ink,
           ),
-        ),
-      ),
+          child: Center(
+            child: AppText(
+              ratio == null ? '—' : '${(ratio! * 100).round()}%',
+              style: TextStyle(fontSize: size * .21, fontWeight: FontWeight.w600),
+            ),
+          ),
+        );
+      },
     ),
   );
 }

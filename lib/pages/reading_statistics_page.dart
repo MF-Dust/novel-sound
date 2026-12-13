@@ -138,12 +138,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
             : null,
         title: Text(
           '统计',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.2,
-            color: palette.ink,
-          ),
+          style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(palette.eink ? 1 : 0.5),

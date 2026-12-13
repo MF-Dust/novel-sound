@@ -7,7 +7,7 @@ import '../wenku/wenku_ui.dart';
 
 const double _searchGutter = 20;
 
-/// Query suggestions follow Apple Books' clean 48dp result rows.
+/// Query suggestions follow Apple Books' clean 42dp result rows.
 class SearchSuggestionList extends StatelessWidget {
   final List<SearchSuggestion> suggestions;
   final ValueChanged<String> onSelect;
@@ -361,10 +361,7 @@ class _RecentSearches extends StatelessWidget {
               Expanded(
                 child: Text(
                   '最近搜索',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
+                  style: AppleBooksTypography.smallSectionHeader.copyWith(
                     color: palette.ink,
                   ),
                 ),

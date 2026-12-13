@@ -85,10 +85,9 @@ class MineSummary extends StatelessWidget {
                       child: Text(
                         formatReadingDuration(stats.totalMinutes),
                         key: const ValueKey('mine-total-minutes'),
-                        style: TextStyle(
+                        style: AppleBooksTypography.largeTitle(context).copyWith(
                           fontSize: 36,
                           height: 1.1,
-                          fontWeight: FontWeight.w700,
                           letterSpacing: -0.9,
                           color: palette.ink,
                           fontFeatures: const [ui.FontFeature.tabularFigures()],

@@ -19,9 +19,9 @@ abstract final class WenkuMotion {
   );
 }
 
-/// The archive uses a neutral palette instead of fqapp's orange product accent.
-/// The surrounding app keeps its own theme; this extension only changes the
-/// ported Wenku8 surfaces below [WenkuScope].
+/// The archive uses a clean Apple Books palette. The surrounding app keeps
+/// its own theme; this extension only changes the ported Wenku8 surfaces below
+/// [WenkuScope].
 @immutable
 class WenkuAppearance extends ThemeExtension<WenkuAppearance> {
   const WenkuAppearance({
@@ -233,8 +233,8 @@ abstract final class WenkuTheme {
     final baseScheme = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: requestedBrightness,
-      primary: dark ? accentDark : accent,
-      onPrimary: dark ? const Color(0xFF1C1C1E) : Colors.white,
+      primary: dark ? Colors.white : Colors.black,
+      onPrimary: dark ? Colors.black : Colors.white,
       surface: dark ? ArchiveDesign.darkSurface : ArchiveDesign.surface,
       onSurface: dark ? ArchiveDesign.darkInk : ink,
       onSurfaceVariant: dark

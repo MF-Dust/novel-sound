@@ -95,7 +95,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
   /// 听书图），而详情页封面 3:4、信息流 5:7 用的也是这张图。原先的
   /// 293/313 近正方形框把竖版图上下裁掉约两成，对应 issue #85
   /// 「书籍封面显示不完整」。
-  static const double _coverAspect = 3 / 4;
+  static const double _coverAspect = kAppleBooksBookAspectRatio;
 
   Widget _cover(HomePalette palette) {
     final real = widget.realAudio;
@@ -142,10 +142,9 @@ class _AudioBookCardState extends State<AudioBookCard> {
                     key: const Key('audio_chapter_title'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: AppleBooksTypography.navBarTitle.copyWith(
                       color: Colors.white,
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
                       height: 1.3,
                     ),
                   ),
@@ -242,7 +241,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
             key: const Key('audio_chapter_title'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: AppleBooksTypography.navBarTitle.copyWith(
               color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -261,10 +260,9 @@ class _AudioBookCardState extends State<AudioBookCard> {
                 widget.bookTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: AppleBooksTypography.navBarTitle.copyWith(
                   color: Colors.white,
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
                   height: 1.3,
                 ),
               ),

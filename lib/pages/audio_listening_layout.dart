@@ -191,11 +191,11 @@ extension _AudioListeningLayout on _AudioPageState {
       children: [
         SizedBox(
           key: const Key('audio_real_book_cover'),
-          width: 64,
-          height: 86,
+          width: 56,
+          height: 87,
           child: AudioCoverImage(
             url: c._cover,
-            radius: 14,
+            radius: 10,
             elevated: !palette.eink,
           ),
         ),

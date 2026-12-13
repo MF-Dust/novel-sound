@@ -11,11 +11,13 @@ import '../services/chapter_cache_store.dart';
 import '../services/library_store.dart';
 import '../services/media_history_store.dart';
 import '../services/reader_bookmark_store.dart';
+import '../services/reader_preferences.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
+import '../widgets/reader/reader_theme.dart';
 import '../widgets/responsive_layout.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
@@ -39,6 +41,7 @@ class _NoteEntry {
     required this.isBookmark,
     required this.storageKey,
     this.chapterTitle = '',
+    this.highlightStyle,
   });
 
   final String bookId;
@@ -48,6 +51,7 @@ class _NoteEntry {
   final bool isBookmark;
   final String storageKey;
   final String chapterTitle;
+  final ReaderHighlightStyle? highlightStyle;
 }
 
 /// 跨书籍查看与管理本地保存的阅读书签和划线笔记。
@@ -119,18 +123,24 @@ class _MyNotesPageState extends State<MyNotesPage> {
             bookId: ul.bookId,
             text: ul.text,
             createdAt: ul.createdAt,
-            typeLabel: '段落划线',
+            typeLabel: ul.style == ReaderHighlightStyle.underline
+                ? '红色下划线'
+                : '${ul.style.label}重点',
             isBookmark: false,
             storageKey: ul.key,
+            highlightStyle: ul.style,
           ),
         for (final range in underlines.ranges)
           _NoteEntry(
             bookId: range.bookId,
             text: range.text,
             createdAt: range.createdAt,
-            typeLabel: '选文划线',
+            typeLabel: range.style == ReaderHighlightStyle.underline
+                ? '红色下划线'
+                : '${range.style.label}重点',
             isBookmark: false,
             storageKey: range.key,
+            highlightStyle: range.style,
           ),
       ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -504,12 +514,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
             : null,
         title: AppText(
           '书签与划线',
-          style: TextStyle(
-            color: palette.ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.2,
-          ),
+          style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(hairline),
@@ -600,6 +605,26 @@ class _NoteRow extends StatelessWidget {
     final date = _formatTimestamp(note.createdAt);
     final deleteColor = palette.eink ? Colors.black : AppTheme.deleteRed;
 
+    final style = note.highlightStyle;
+    final highlightColor = style == null
+        ? null
+        : palette.eink
+        ? Colors.black
+        : AppleBooksHighlightColors.resolve(
+            style,
+            palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light,
+          );
+    final badgeFill = palette.eink
+        ? Colors.white
+        : (highlightColor ?? palette.accent).withValues(alpha: 0.16);
+    final badgeTextColor = palette.eink
+        ? Colors.black
+        : highlightColor != null
+        ? contrastSafe(highlightColor, Color.alphaBlend(badgeFill, palette.surface))
+        : palette.accentText;
+    final barColor = palette.eink
+        ? Colors.black
+        : (highlightColor ?? palette.accentGraphic);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -630,9 +655,7 @@ class _NoteRow extends StatelessWidget {
                   const SizedBox(width: 8),
                   DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: palette.eink
-                          ? Colors.white
-                          : palette.accent.withValues(alpha: 0.12),
+                      color: badgeFill,
                       shape: AppleBooksShape.superellipse(
                         AppleBooksShape.pillRadius,
                         side: palette.eink
@@ -650,9 +673,7 @@ class _NoteRow extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: palette.eink
-                              ? Colors.black
-                              : palette.accentText,
+                          color: badgeTextColor,
                         ),
                       ),
                     ),
@@ -682,8 +703,8 @@ class _NoteRow extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border(
                     left: BorderSide(
-                      color: palette.eink ? Colors.black : palette.accentText,
-                      width: 2,
+                      color: barColor,
+                      width: style != null ? 3 : 2,
                     ),
                   ),
                 ),
@@ -695,6 +716,11 @@ class _NoteRow extends StatelessWidget {
                     fontSize: 14,
                     height: 1.55,
                     color: palette.ink,
+                    decoration: style == ReaderHighlightStyle.underline
+                        ? TextDecoration.underline
+                        : null,
+                    decorationColor: barColor,
+                    decorationThickness: 1.8,
                   ),
                 ),
               ),

@@ -426,10 +426,12 @@ extension _SearchPageView on _SearchPageState {
   }) {
     final palette = AppleBooksPalette.of(context);
     final fill = active
-        ? (palette.eink ? Colors.black : palette.accent.withValues(alpha: 0.14))
+        ? (palette.eink
+              ? Colors.black
+              : palette.brandKey.withValues(alpha: palette.dark ? 0.16 : 0.09))
         : (palette.eink ? Colors.white : palette.secondarySurface);
     final fg = active
-        ? (palette.eink ? Colors.white : palette.accentText)
+        ? (palette.eink ? Colors.white : palette.brandKey)
         : palette.secondaryInk;
     return InkWell(
       customBorder: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
@@ -513,7 +515,7 @@ extension _SearchPageView on _SearchPageState {
                                       ? FontWeight.w600
                                       : FontWeight.w400,
                                   color: entry.key == current
-                                      ? sheetPalette.accentText
+                                      ? sheetPalette.brandKey
                                       : sheetPalette.ink,
                                 ),
                               ),
@@ -522,7 +524,7 @@ extension _SearchPageView on _SearchPageState {
                               Icon(
                                 CupertinoIcons.checkmark_alt,
                                 size: 18,
-                                color: sheetPalette.accentText,
+                                color: sheetPalette.brandKey,
                               ),
                           ],
                         ),
@@ -566,9 +568,9 @@ extension _SearchPageView on _SearchPageState {
                       ? '已显示 $count 个结果'
                       : '找到 $count 个结果',
                   maxLines: 1,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
+                  style: AppleBooksTypography.smallSectionHeader.copyWith(
                     fontSize: 19,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
                     color: palette.ink,
                   ),

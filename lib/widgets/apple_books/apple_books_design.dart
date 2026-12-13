@@ -235,7 +235,7 @@ class _FinishedBadgeState extends State<AppleBooksFinishedBadge>
     child: DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppleBooksPalette.of(context).booksCyan,
+        color: AppleBooksPalette.of(context).accentGraphic,
       ),
       child: Padding(
         padding: const EdgeInsets.all(3),
@@ -762,12 +762,8 @@ Future<T?> showAppleBooksSheet<T>({
                                   title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.3,
-                                    color: palette.ink,
-                                  ),
+                                  style: AppleBooksTypography.navBarTitle
+                                      .copyWith(color: palette.ink),
                                 )
                               : const SizedBox.shrink(),
                         ),

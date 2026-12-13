@@ -142,14 +142,19 @@ class _NarratorRow extends StatelessWidget {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: selected
-              ? HomePalette.accent.withValues(alpha: 0.10)
+          color: palette.eink
+              ? Colors.white
+              : selected
+              ? palette.books.accentGraphic.withValues(alpha: 0.12)
               : palette.soft,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected
-                ? HomePalette.accent.withValues(alpha: 0.55)
+            color: palette.eink
+                ? Colors.black
+                : selected
+                ? palette.books.accentGraphic.withValues(alpha: 0.55)
                 : Colors.transparent,
+            width: palette.eink && selected ? 1.5 : 1,
           ),
         ),
         alignment: Alignment.centerLeft,
@@ -236,14 +241,19 @@ class _VoiceCard extends StatelessWidget {
         height: 64,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: selected
-              ? HomePalette.accent.withValues(alpha: 0.10)
+          color: palette.eink
+              ? Colors.white
+              : selected
+              ? palette.books.accentGraphic.withValues(alpha: 0.12)
               : palette.soft,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected
-                ? HomePalette.accent.withValues(alpha: 0.55)
+            color: palette.eink
+                ? Colors.black
+                : selected
+                ? palette.books.accentGraphic.withValues(alpha: 0.55)
                 : Colors.transparent,
+            width: palette.eink && selected ? 1.5 : 1,
           ),
         ),
         child: Stack(
@@ -314,7 +324,12 @@ class _VoiceCard extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: HomePalette.accent.withValues(alpha: 0.12),
+                    color: palette.eink
+                        ? Colors.white
+                        : palette.books.accentGraphic.withValues(alpha: 0.14),
+                    border: palette.eink
+                        ? Border.all(color: Colors.black, width: 1)
+                        : null,
                     borderRadius: const BorderRadius.only(
                       topRight: Radius.circular(8),
                       bottomLeft: Radius.circular(6),

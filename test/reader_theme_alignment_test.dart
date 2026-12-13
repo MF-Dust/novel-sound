@@ -354,6 +354,61 @@ void main() {
         isTrue,
       );
     });
+
+    test('selecting any theme clears customBackgroundColor', () {
+      const custom = ReaderPreferences(
+        themeStyle: ReaderThemeStyle.paper,
+        customBackgroundColor: 0xFF112233,
+      );
+      final same = custom.selectTheme(ReaderThemeStyle.paper);
+      expect(same.customBackgroundColor, isNull);
+      expect(same.themeStyle, ReaderThemeStyle.paper);
+
+      final other = custom.selectTheme(ReaderThemeStyle.calm);
+      expect(other.customBackgroundColor, isNull);
+      expect(other.themeStyle, ReaderThemeStyle.calm);
+    });
+  });
+
+  group('customBackgroundColor chrome contrast', () {
+    test('effectiveIsDark and chrome colours adapt to dark and light custom bg', () {
+      const darkCustom = ReaderPreferences(
+        themeStyle: ReaderThemeStyle.original,
+        appearanceMode: ReaderAppearanceMode.light,
+        customBackgroundColor: 0xFF111111,
+      );
+      expect(darkCustom.effectiveIsDark, isTrue);
+      expect(darkCustom.effectiveTextColor, Colors.white);
+      expect(
+        contrastRatio(
+          darkCustom.effectiveMutedTextColor,
+          darkCustom.effectiveBackgroundColor,
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(
+          darkCustom.effectiveAccentTextColor,
+          darkCustom.effectiveBackgroundColor,
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+
+      const lightCustom = ReaderPreferences(
+        themeStyle: ReaderThemeStyle.original,
+        appearanceMode: ReaderAppearanceMode.dark,
+        customBackgroundColor: 0xFFF3E4C2,
+      );
+      expect(lightCustom.effectiveIsDark, isFalse);
+      expect(lightCustom.effectiveTextColor, Colors.black);
+    });
+
+    test('narrationHighlightPresets contains no retired orange', () {
+      expect(
+        ReaderPreferences.narrationHighlightPresets,
+        isNot(contains(0x47FA6725)),
+      );
+    });
   });
 
   group('ReaderHighlightStyle.parse', () {
