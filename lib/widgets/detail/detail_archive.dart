@@ -78,7 +78,7 @@ class DetailArchiveIdentity extends StatelessWidget {
   /// Newest chapter for the `更新于 …` line.
   final String? lastChapterTitle;
 
-  /// Where this work comes from. Supplied by the page (书旗 uses 书旗小说);
+  /// Where this work comes from. Supplied by the page;
   /// null hides the segment instead of guessing a source.
   final String? sourceLabel;
 
@@ -756,7 +756,7 @@ class DetailArchiveDock extends StatelessWidget {
   final IconData primaryIcon;
   final VoidCallback? onPrimary;
 
-  /// Read-only sources (书旗) have no shelf entry; the dock then shows the
+  /// Read-only sources have no shelf entry; the dock then shows the
   /// primary action alone.
   final String? secondaryLabel;
   final IconData? secondaryIcon;

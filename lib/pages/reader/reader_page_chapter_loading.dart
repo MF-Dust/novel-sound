@@ -361,8 +361,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   }
 
   bool get _usesChapterDiskCache =>
-      !ImportedBookStore.isLocalBookId(widget.bookId) &&
-      (!widget.localOnly || widget.bookId.startsWith('shuqi:'));
+      !widget.localOnly && !ImportedBookStore.isLocalBookId(widget.bookId);
 
   Future<String?> _readChapterDiskCache(Chapter chapter) async {
     if (!_usesChapterDiskCache) return null;
@@ -398,8 +397,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     final loader = widget.chapterLoader;
     final ChapterContent content;
     if (loader == null) {
-      if (widget.bookId.startsWith('shuqi:') ||
-          ImportedBookStore.isLocalBookId(widget.bookId)) {
+      if (ImportedBookStore.isLocalBookId(widget.bookId)) {
         throw const ApiException('此来源的章节未缓存，请从书籍详情重新打开');
       }
       final request = _chapterRequestHandles.start(chapter.itemId);

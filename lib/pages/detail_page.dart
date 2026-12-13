@@ -11,7 +11,6 @@ import '../models/book_comment.dart';
 import '../models/book_detail.dart';
 import '../models/media_item.dart';
 import '../models/media_description.dart';
-import '../models/shuqi_book.dart';
 import '../services/api_client.dart';
 import '../services/audio_page_theme.dart' show fetchCoverPaletteHue;
 import '../services/fanqie_account_service.dart';
@@ -47,7 +46,6 @@ import 'author_page.dart';
 import 'cached_book_reader.dart';
 import 'fanqie_account_page.dart';
 import 'reader_page.dart';
-import 'shuqi_detail_page.dart';
 
 part 'detail/detail_desktop_workspace.dart';
 part 'detail/detail_phone_layout.dart';
@@ -838,21 +836,6 @@ Future<void> openBookDetail(
       context,
       MaterialPageRoute<void>(
         builder: (_) => AuthorPage(authorId: item.id, fallbackName: item.title),
-      ),
-    );
-    return;
-  }
-  // 书旗条目走自己的详情页：它的 bookId 是另一套命名空间，番茄的 DetailPage
-  // 会拿这个 id 去查番茄接口，必然查不到。
-  if (isShuqiItem(item)) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ShuqiDetailPage(
-          bookId: item.id,
-          initialTitle: item.title,
-          initialCover: item.cover,
-        ),
       ),
     );
     return;

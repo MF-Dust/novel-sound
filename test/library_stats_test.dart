@@ -167,7 +167,6 @@ void main() {
           {'id': 'a', 'title': 'second'},
           {'id': 'old', 'time': date.millisecondsSinceEpoch},
           {'id': 'old', 'time': date.millisecondsSinceEpoch},
-          {'id': 'ignored', 'source': 'shuqi'},
           {'id': 'm', 'kind': 'manga', 'time': date.millisecondsSinceEpoch},
         ],
         readTime: {

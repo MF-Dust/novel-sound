@@ -28,7 +28,7 @@ pub fn wipe(buf: &mut [u8]) {
 }
 
 /// Lowercase hex MD5 of `s`: Go's `md5Hex`, the `sig_hash` input of device
-/// registration and the shuqi request signature.
+/// registration.
 pub fn md5_hex(s: &str) -> String {
     use md5::{Digest, Md5};
     let mut hasher = Md5::new();

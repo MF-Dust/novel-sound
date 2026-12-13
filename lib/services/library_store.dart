@@ -5,7 +5,6 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/shelf_identity.dart';
-import '../models/shuqi_book.dart';
 import 'encrypted_hive.dart';
 import 'reader_bookmark_store.dart';
 import 'reader_underline_store.dart';
@@ -22,19 +21,9 @@ String historySource(Map<String, dynamic> entry) =>
 
 /// Rebuilds the physical Hive key from a portable content ID.
 ///
-/// Fanqie books keep their historical bare key. Audio and manga retain their
-/// kind scope, while Shuqi books use a source prefix to avoid colliding with a
-/// Fanqie book that has the same numeric ID.
-String historyStorageKeyFor(
-  String contentId,
-  String kind, {
-  String source = ShelfIdentity.fanqie,
-}) {
+/// 小说保留历史键；听书与漫画保留 kind 作用域。
+String historyStorageKeyFor(String contentId, String kind) {
   if (kind == 'audio' || kind == 'manga') return '$kind:$contentId';
-  if (ShelfIdentity.normalizeSource(source) == shuqiSourceId &&
-      kind == 'book') {
-    return 'shuqi:$contentId';
-  }
   return contentId;
 }
 
@@ -415,7 +404,7 @@ class LibraryStore implements ReaderStore {
         final contentId = (entry['contentId'] ?? entry['id']).toString();
         final source = historySource(entry);
         final identity = (source, kind, contentId);
-        final key = historyStorageKeyFor(contentId, kind, source: source);
+        final key = historyStorageKeyFor(contentId, kind);
         // Bare video/book keys may also be occupied by another kind. Do not
         // overwrite it or invoke legacy statistics migration during restore.
         if (identities.contains(identity) || _histBox.containsKey(key)) {
@@ -426,8 +415,6 @@ class LibraryStore implements ReaderStore {
           'id': key,
           'source': source,
           if (key != contentId) 'contentId': contentId,
-          if (source == shuqiSourceId && kind == 'book')
-            if (entry['bookId'] != null) 'bookId': key,
         });
         identities.add(identity);
         addedHistory++;

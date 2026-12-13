@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../models/media_item.dart';
-import '../../models/shuqi_book.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
 import '../media_card.dart';
@@ -13,10 +12,7 @@ String searchMediaMeta(MediaItem item) => joinMetaSegments([
   if (item.author.isNotEmpty) item.author,
   kindLabels[item.kind] ?? item.kind,
   mediaLengthLabel(item),
-  if (item.score != null)
-    '${item.score!.toStringAsFixed(1)}分'
-  else if (!isShuqiItem(item))
-    '暂无评分',
+  if (item.score != null) '${item.score!.toStringAsFixed(1)}分' else '暂无评分',
 ]);
 
 /// MediaItem adapter for the Apple Books search result row.

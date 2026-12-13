@@ -7,7 +7,6 @@ import '../services/api_client.dart';
 import '../services/app_theme.dart';
 import '../services/book_txt_export.dart';
 import '../services/chapter_cache_store.dart';
-import '../services/shuqi_reader_source.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/responsive_layout.dart';
@@ -115,7 +114,6 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   Future<String> _loadExportChapter(
     CachedBook book,
     Chapter chapter, {
-    String? shuqiId,
     required bool Function() isActive,
   }) async {
     if (!isActive()) throw StateError('导出已取消');
@@ -136,33 +134,21 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     // network request after this export has been cancelled or replaced.
     if (!isActive()) throw StateError('导出已取消');
     if (cachedBody != null) return cachedBody;
-    if (shuqiId == null) {
-      return ApiClient.instance.contentText(chapter.itemId);
-    }
-    return loadShuqiChapter(shuqiId, chapter);
+    return ApiClient.instance.contentText(chapter.itemId);
   }
 
   /// Starts one whole-book export at a time. Its row can cancel fetching, but
   /// must wait for the platform result once saving begins.
   void _startExport(CachedBook book) {
     if (_export != null) return;
-    final shuqiId = shuqiBookIdFromReaderId(book.id);
-    if (book.id.startsWith('shuqi:') && shuqiId == null) {
-      _snack('书旗缓存标识无效，请删除后重新缓存');
-      return;
-    }
     late final BookTxtExport export;
     export = BookTxtExport(
       cachedChapters: book.chapters,
-      directoryLoader: shuqiId == null
-          ? _loadExportDirectory
-          : (_) => loadShuqiDirectory(shuqiId),
-      // Both sources reuse only their own readable cache; a fresh TOC includes
-      // new chapters, whose requests still pass through ApiClient's funnel.
+      directoryLoader: _loadExportDirectory,
+      // 新目录可能带新章，缺章请求仍走 ApiClient 的取文入口。
       chapterLoader: (chapter) => _loadExportChapter(
         book,
         chapter,
-        shuqiId: shuqiId,
         isActive: () => identical(_export, export) && export.value.running,
       ),
       sink: const PlatformTxtSink(),
@@ -198,9 +184,6 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
       SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
     );
   }
-
-  String _sourceLabel(CachedBook book) =>
-      book.id.startsWith('shuqi:') ? '书旗' : '番茄';
 
   Color _deleteColor(AppleBooksPalette palette) =>
       palette.eink ? Colors.black : AppTheme.deleteRed;
@@ -367,7 +350,6 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
                         ),
                         const SizedBox(height: 5),
                         AppText(
-                          '${_sourceLabel(item.book)} · '
                           '${item.stats.chapterCount}/'
                           '${item.book.chapters.length} 章'
                           ' · ${formatCacheBytes(item.stats.byteCount)}',

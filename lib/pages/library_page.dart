@@ -16,7 +16,6 @@ import '../widgets/settings/settings_widgets.dart'
 import '../models/shelf_categories.dart';
 import '../models/shelf_identity.dart';
 import '../models/shelf_view_state.dart';
-import '../models/shuqi_book.dart';
 import '../services/app_log.dart';
 import '../services/book_open_preferences.dart';
 import '../services/book_updates.dart';
@@ -308,7 +307,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
 
   Future<void> _checkUpdates() async {
     final cache = ChapterCacheStore.instance;
-    // 更新检测只处理番茄小说：书旗走只读会话、本地导入没有上游目录。
+    // 更新检测只处理番茄小说：本地导入没有上游目录。
     final books = [
       for (final entry in _shelf)
         if (entry.item.kind == 'book' &&
@@ -385,7 +384,8 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       _browseHistory = [
         for (final entry in history)
           if (entry['kind'] != 'manga' &&
-              !isVideoKind(entry['kind']?.toString() ?? ''))
+              !isVideoKind(entry['kind']?.toString() ?? '') &&
+              historySource(entry) == ShelfIdentity.fanqie)
             _ShelfEntry.fromHistory(entry, overrides),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
@@ -402,7 +402,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   }
 
   /// 书架条目（关联阅读历史取进度/时间），按 contentKey 关联历史，避免
-  /// 同数字 id 的番茄 / 书旗互相串进度（design D-M6）。
+  /// 同数字 id 的不同来源互相串进度（design D-M6）。
   List<_ShelfEntry> _shelfEntries(
     List<ShelfRecord> records,
     Map<String, Map<String, dynamic>> byIdentity,

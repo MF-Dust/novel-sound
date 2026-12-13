@@ -38,7 +38,7 @@ class ArchiveShelfEntry {
 
   final int? totalChapters;
 
-  /// 番茄 / 书旗 / 本地 / 短剧 / 漫剧 / …
+  /// 番茄 / 本地 / 短剧 / 漫剧 / …
   final String? sourceLabel;
   final bool local;
   final bool cached;
@@ -90,15 +90,14 @@ class ArchiveShelfEntry {
   /// The narrow caption's second line. Always carries reading progress.
   String get detailLine => chapterLabel ?? subtitleLine;
 
-  /// FQ-/SQ- file code, matching the search result tiles' convention.
+  /// FQ- file code, matching the search result tiles' convention.
   String get fileCode {
-    final prefix = item.source == 'shuqi' ? 'SQ' : 'FQ';
     final id = item.id.trim();
     final numeric = int.tryParse(id);
     if (numeric != null) {
-      return '$prefix-${numeric.toString().padLeft(5, '0')}';
+      return 'FQ-${numeric.toString().padLeft(5, '0')}';
     }
-    return id.isEmpty ? '$prefix-UNFILED' : '$prefix-$id';
+    return id.isEmpty ? 'FQ-UNFILED' : 'FQ-$id';
   }
 
   /// 尚未开始阅读 / 已读完 / chapterLabel / 共 N 章.
@@ -121,7 +120,6 @@ final RegExp _episodeCountPattern = RegExp(r'^[0-9]+$');
 /// The source/kinds label shown on the cover and in the wide information pane.
 String? archiveSourceLabel(MediaItem item, {required bool local}) {
   if (local) return '本地';
-  if (item.source == 'shuqi') return '书旗';
   return switch (item.kind) {
     'video' => '短剧',
     'manju' => '漫剧',

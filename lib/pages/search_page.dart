@@ -22,7 +22,6 @@ import '../widgets/search/search_media_tile.dart';
 import '../widgets/search/search_score_filter.dart';
 import '../widgets/wenku/wenku_ui.dart';
 import 'detail_page.dart';
-import 'search_shuqi.dart';
 
 part 'search/search_page_view.dart';
 
@@ -68,16 +67,12 @@ class SearchPage extends StatefulWidget {
   /// 搜索落「漫剧」，其余频道落「短剧」；缺省仍是「综合」。
   final SearchCategory initialCategory;
 
-  /// 书旗搜索。留空走后端。
-  final ShuqiSearchLoader? shuqiSearchLoader;
-
   const SearchPage({
     super.key,
     this.initialQuery,
     this.initialTag,
     this.idSearchLoader,
     this.historyStore,
-    this.shuqiSearchLoader,
     this.initialCategory = SearchCategory.general,
   });
 
@@ -125,18 +120,6 @@ class _SearchPageState extends State<SearchPage> {
   /// Upstream search results are always `NovelRow` lists; the cover grid is
   /// an opt-in that fqapp persists.
   bool _listView = true;
-
-  /// 搜索来源：false = 番茄（默认），true = 书旗。
-  ///
-  /// 书旗没有番茄那套综合/小说/短剧分类，切到书旗时结果落在第一个 feed 里，
-  /// 分类页签置灰并停止响应点击；退出书旗只能点「番茄」。
-  bool _shuqiSource = false;
-
-  /// The 书旗 source is the segmented control's last value.
-  static const _shuqiSegment = -1;
-
-  /// 进入书旗前停留的番茄分类；点「番茄」时回到这里，而不是重置到综合。
-  int _fanqieTab = 0;
 
   bool _layoutChosen = false;
 
@@ -290,19 +273,16 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  /// 书旗和作者卡片没有上游评分；阈值不能过滤这两类结果。
+  /// 作者卡片没有上游评分；阈值不能过滤作者结果。
   bool _matchesScore(MediaItem item) =>
       item.kind == 'author' ||
       _idQuery != null ||
-      _shuqiSource ||
       _minimumScore == 0 ||
       (item.score != null && item.score! >= _minimumScore);
 
-  /// 状态 / 分类词二次筛选只作用于番茄作品结果；作者和书旗结果没有这些字段。
+  /// 状态 / 分类词二次筛选只作用于番茄作品结果；作者结果没有这些字段。
   bool get _filtersEnabled =>
-      _idQuery == null &&
-      !_shuqiSource &&
-      _categories[_tabIndex].kind != 'author';
+      _idQuery == null && _categories[_tabIndex].kind != 'author';
 
   /// 当前结果视口的完整过滤：评分 + 仅作品结果适用的二次筛选。
   bool _matchesFilters(MediaItem item) =>
@@ -326,10 +306,8 @@ class _SearchPageState extends State<SearchPage> {
     _setFilters(const SearchFilters());
   }
 
-  /// 结果条目的来源限定身份。书旗和番茄各自有自己的 id 命名空间，不能只按
-  /// id 或 kind 匹配。
-  String _resultIdentity(MediaItem item) =>
-      '${_shuqiSource ? 'shuqi' : 'fanqie'}:${item.kind}:${item.id}';
+  /// 结果条目的 kind:id 身份。
+  String _resultIdentity(MediaItem item) => '${item.kind}:${item.id}';
 
   /// [KeyedSubtree] 的类型在两种主题、列表/网格之间保持一致，GlobalKey 才能
   /// 在同一帧里跟着内容移动；行/卡片自身仍保留原来的 ValueKey。
@@ -530,8 +508,6 @@ class _SearchPageState extends State<SearchPage> {
       _showHistory();
       return;
     }
-    // 书旗没有番茄的联想词接口；未提交的文字只用来过滤本地历史。
-    if (_shuqiSource) return;
     _suggestDebounce = Timer(
       const Duration(milliseconds: 250),
       () => unawaited(_fetchSuggestions(query, generation)),
@@ -586,73 +562,11 @@ class _SearchPageState extends State<SearchPage> {
       _query = query;
       _draft = query;
       _suggestions = const [];
-      // 书旗 id 是另一套命名空间，按 id 直查不适用。
-      _idQuery = (_shuqiSource || asKeyword) ? null : mediaIdFromSearch(query);
+      _idQuery = asKeyword ? null : mediaIdFromSearch(query);
       _feeds = [for (final _ in _categories) _SearchFeed()];
       _resultKeys.clear();
     });
-    if (_shuqiSource) {
-      _activeRequest?.cancel();
-      await _searchShuqi(query, _requestGeneration);
-      return;
-    }
     await _loadTab(_tabIndex);
-  }
-
-  /// 切换搜索来源。进入书旗时记住当前番茄分类并清掉作品 ID 状态；点回
-  /// 「番茄」恢复那个分类，避免用户被悄悄重置到综合。
-  void _selectSource(bool shuqi) {
-    if (shuqi == _shuqiSource) return;
-    setState(() {
-      if (shuqi) _fanqieTab = _tabIndex;
-      _shuqiSource = shuqi;
-      _tabIndex = shuqi ? 0 : _fanqieTab;
-      // 书旗 id 是另一套命名空间，切来源后 ID 提示与 ID 结果都失效。
-      _idQuery = null;
-      _suggestions = const [];
-      ++_suggestGeneration;
-      _feeds = [for (final _ in _categories) _SearchFeed()];
-      _resultKeys.clear();
-    });
-    // 未提交的联想词请求属于番茄，切来源后不该再回来。
-    _suggestDebounce?.cancel();
-    _activeRequest?.cancel();
-    ++_requestGeneration;
-    if (_query.isEmpty) return;
-    unawaited(
-      shuqi ? _searchShuqi(_query, _requestGeneration) : _loadTab(_tabIndex),
-    );
-  }
-
-  /// 书旗搜索：单次返回、服务端不支持分页，结果全量落在第一个 feed。
-  Future<void> _searchShuqi(String query, int generation) async {
-    final feed = _feeds[0];
-    setState(() {
-      feed.loading = true;
-      feed.error = null;
-    });
-    try {
-      final loader = widget.shuqiSearchLoader ?? ApiClient.instance.shuqiSearch;
-      final items = await loadShuqiSearch(loader, query);
-      if (!mounted || generation != _requestGeneration) return;
-      setState(() {
-        feed.items
-          ..clear()
-          ..addAll(items);
-        feed.seen
-          ..clear()
-          ..addAll(items.map((item) => '${item.kind}:${item.id}'));
-        feed.hasMore = false;
-        feed.initialized = true;
-        feed.loading = false;
-      });
-    } catch (error) {
-      if (!mounted || generation != _requestGeneration) return;
-      setState(() {
-        feed.loading = false;
-        feed.error = userFacingError(error);
-      });
-    }
   }
 
   void _rememberQuery(String query) {
@@ -732,14 +646,7 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  Future<void> _loadMore() {
-    if (_shuqiSource) {
-      return _feeds[0].error != null
-          ? _searchShuqi(_query, _requestGeneration)
-          : Future<void>.value();
-    }
-    return _loadTab(_tabIndex);
-  }
+  Future<void> _loadMore() => _loadTab(_tabIndex);
 
   Future<void> _loadId(String id) async {
     if (_feeds.first.loading || _feeds.first.initialized) return;
@@ -786,7 +693,6 @@ class _SearchPageState extends State<SearchPage> {
 
   // Note: 分类来源、游标与请求隔离见 .agents/notes/implemented/bug-fix/2026-09-10-search-categories.md
   Future<void> _loadTab(int index) async {
-    if (_shuqiSource) return;
     if (_idQuery != null) return _loadId(_idQuery!);
     final feed = _feeds[index];
     if (_query.isEmpty || feed.loading || (feed.initialized && !feed.hasMore)) {
@@ -939,7 +845,7 @@ class _SearchPageState extends State<SearchPage> {
     4: '300 万字以上',
   };
   void _selectTab(int index) {
-    if (_shuqiSource || index == _tabIndex) return;
+    if (index == _tabIndex) return;
     setState(() => _tabIndex = index);
     if (_query.isEmpty) return;
     final feed = _feeds[index];

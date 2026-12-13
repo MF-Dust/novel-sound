@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/media_item.dart';
 import '../models/shelf_identity.dart';
-import '../models/shuqi_book.dart';
 import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
@@ -15,7 +14,6 @@ import '../services/media_history_store.dart';
 import '../services/reader_bookmark_store.dart';
 import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
-import '../services/shuqi_reader_source.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/home/home_design.dart';
@@ -160,25 +158,23 @@ class _MyNotesPageState extends State<MyNotesPage> {
         final title = '${entry['title'] ?? ''}'.trim();
         if (contentId.isEmpty || title.isEmpty) continue;
         final item = mediaItemFromHistory(entry, title: title);
-        map[historyStorageKeyFor(item.id, item.kind, source: item.source)] =
-            item;
+        map[historyStorageKeyFor(item.id, item.kind)] = item;
       }
       try {
         final cached = await ChapterCacheStore.instance.books();
         for (final summary in cached) {
           final book = summary.book;
-          final shuqiId = shuqiBookIdFromReaderId(book.id);
           map.putIfAbsent(
             book.id,
             () => MediaItem(
-              id: shuqiId ?? book.id,
+              id: book.id,
               title: book.title,
               cover: book.cover,
               author: '',
               badge: '',
               ep: '',
               kind: 'book',
-              source: shuqiId != null ? shuqiSourceId : ShelfIdentity.fanqie,
+              source: ShelfIdentity.fanqie,
             ),
           );
         }
@@ -187,11 +183,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
     if (ShelfStore.instance.isReady) {
       for (final record in ShelfStore.instance.records()) {
         final item = record.item;
-        final key = historyStorageKeyFor(
-          item.id,
-          item.kind,
-          source: item.source,
-        );
+        final key = historyStorageKeyFor(item.id, item.kind);
         map.putIfAbsent(key, () => item);
       }
     }
@@ -201,16 +193,15 @@ class _MyNotesPageState extends State<MyNotesPage> {
   MediaItem _bookItemFor(String bookId) {
     final found = _booksById[bookId];
     if (found != null) return found;
-    final shuqiId = shuqiBookIdFromReaderId(bookId);
     return MediaItem(
-      id: shuqiId ?? bookId,
+      id: bookId,
       title: '书籍 $bookId',
       cover: '',
       author: '',
       badge: '',
       ep: '',
       kind: 'book',
-      source: shuqiId != null ? shuqiSourceId : ShelfIdentity.fanqie,
+      source: ShelfIdentity.fanqie,
     );
   }
 

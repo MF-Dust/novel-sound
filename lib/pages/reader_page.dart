@@ -21,7 +21,6 @@ import '../models/audio_extra.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
 import '../models/book_detail.dart';
-import '../models/shuqi_book.dart';
 import '../services/backend_transport.dart' show BackendRequest;
 import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
@@ -53,7 +52,6 @@ import '../services/audio_preferences.dart';
 import '../services/reader_preferences.dart';
 import '../services/reader_tap_zones.dart';
 import '../services/reader_underline_store.dart';
-import '../services/shuqi_reader_source.dart';
 import '../services/shelf_toggle.dart';
 import '../services/system_tts.dart';
 import '../widgets/chapter_cache_sheet.dart';
@@ -134,8 +132,7 @@ class ReaderPage extends StatefulWidget {
 
   /// Disable Fanqie-specific online reader actions (comments, listening/video,
   /// manual downloads and share). This is not a source identifier or a blanket
-  /// disk-cache switch: imported files stay local, while Shuqi uses its own
-  /// loader and source-scoped encrypted automatic cache.
+  /// disk-cache switch: imported files stay local.
   final bool localOnly;
   final ChapterTextLoader? chapterLoader;
   final ReaderStore? readerStore;

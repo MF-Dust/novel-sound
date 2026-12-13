@@ -382,8 +382,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   /// 优先用缓存续读；未命中时保留离线阅读与详情页加载入口。
-  ///
-  /// 书旗离线缓存使用独立命名空间；未命中时仍进书旗详情，不进入番茄续读。
   Future<void> _open(MediaItem item, {bool importedResume = false}) async {
     // Hold through both the lookup and the lifetime of the pushed route.
     if (_openingBook) return;
@@ -399,20 +397,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     MediaItem item, {
     required bool importedResume,
   }) async {
-    if (isShuqiItem(item)) {
-      if (await _openCached(item) || !mounted) return;
-      if (await openRecentBook(
-        context,
-        item,
-        readerStore: widget.readerStore,
-        directoryLoader: widget.directoryLoader,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-      await openBookDetail(context, item, entry: BookOpenEntry.shelf);
-      return;
-    }
     if (ImportedBookStore.isLocalBookId(item.id)) {
       await _openLocalBook(item);
       return;
@@ -483,7 +467,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
 
   /// 仅无网且来源对应的章节缓存可用时，才抢在联网详情页前面。
   Future<bool> _openCached(MediaItem item) async {
-    if (item.source != ShelfIdentity.fanqie && !isShuqiItem(item)) return false;
+    if (item.source != ShelfIdentity.fanqie) return false;
     final cache = ChapterCacheStore.instance;
     final book = await cachedBookForOfflineOpen(
       item,

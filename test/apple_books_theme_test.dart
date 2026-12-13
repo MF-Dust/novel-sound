@@ -375,7 +375,6 @@ void main() {
         expect(find.text('爱潜水的乌贼'), findsOneWidget);
         expect(find.text('已读 68%'), findsOneWidget);
         expect(find.textContaining('FQ-'), findsNothing);
-        expect(find.textContaining('SQ-'), findsNothing);
 
         await tester.tap(find.byType(ShelfNovelRow));
         await tester.pumpAndSettle();
@@ -493,18 +492,6 @@ void main() {
       ),
       ArchiveShelfEntry(
         item: _sampleBook(
-          id: '2002',
-          title: '庆余年',
-          source: 'shuqi',
-          intro: '积善之家，必有余庆。',
-        ),
-        read: true,
-        fraction: 0.62,
-        chapterLabel: '第62章',
-        sourceLabel: '书旗',
-      ),
-      ArchiveShelfEntry(
-        item: _sampleBook(
           id: '2003',
           title: '剑来',
           source: 'fanqie',
@@ -515,7 +502,7 @@ void main() {
     ];
 
     testWidgets(
-      'renders focused title and 1 / 3 scrubber in narrow mode without FQ-/SQ- codes',
+      'renders focused title and 1 / 2 scrubber in narrow mode without FQ- codes',
       (tester) async {
         final prevEink = einkModeNotifier.value;
         einkModeNotifier.value = false;
@@ -538,15 +525,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('雪中悍刀行'), findsWidgets);
-        expect(find.text('1 / 3'), findsOneWidget);
+        expect(find.text('1 / 2'), findsOneWidget);
         expect(find.textContaining('FQ-'), findsNothing);
-        expect(find.textContaining('SQ-'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'renders wide info panel with ValueKey(archive-shelf-wide-open), 1 / 3 scrubber, and no FQ-/SQ- codes',
+      'renders wide info panel with ValueKey(archive-shelf-wide-open), 1 / 2 scrubber, and no FQ- codes',
       (tester) async {
         final prevEink = einkModeNotifier.value;
         einkModeNotifier.value = false;
@@ -573,13 +559,12 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('雪中悍刀行'), findsWidgets);
-        expect(find.text('1 / 3'), findsOneWidget);
+        expect(find.text('1 / 2'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('archive-shelf-wide-open')),
           findsOneWidget,
         );
         expect(find.textContaining('FQ-'), findsNothing);
-        expect(find.textContaining('SQ-'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

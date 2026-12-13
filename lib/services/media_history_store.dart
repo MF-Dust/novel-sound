@@ -1,5 +1,4 @@
 import '../models/media_item.dart';
-import '../models/shuqi_book.dart';
 import 'library_store.dart';
 
 final _scopedStores = Expando<Map<String, ReaderStore>>('media history stores');
@@ -39,11 +38,8 @@ MediaItem mediaItemFromHistory(
 String historyStatisticsId(Map<String, dynamic> entry) {
   final contentId = historyContentId(entry);
   final kind = entry['kind']?.toString() ?? 'book';
-  final source = historySource(entry);
-  if (kind == 'audio' ||
-      kind == 'manga' ||
-      (source == shuqiSourceId && kind == 'book')) {
-    return historyStorageKeyFor(contentId, kind, source: source);
+  if (kind == 'audio' || kind == 'manga') {
+    return historyStorageKeyFor(contentId, kind);
   }
   return (entry['contentId'] != null
               ? entry['id']

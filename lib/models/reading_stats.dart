@@ -1,6 +1,5 @@
 import '../services/media_history_store.dart';
 import '../services/library_store.dart';
-import 'shuqi_book.dart';
 
 /// Pre-tracking history entries have no measured time; each one counts as a
 /// flat estimate until the book records real reading time.
@@ -71,7 +70,6 @@ class ReadingStats {
 
     // Older entries without measured time contribute a flat estimate.
     for (final entry in history) {
-      if (historySource(entry) == shuqiSourceId) continue;
       final id = historyStatisticsId(entry);
       if (summary.secondsById.containsKey(id)) continue;
       final time = (entry['time'] as num?)?.toInt() ?? 0;

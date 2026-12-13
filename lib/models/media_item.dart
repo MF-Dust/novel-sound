@@ -70,11 +70,8 @@ class MediaItem {
   /// （`rec_reason_style` 的番茄金是当前线上的统一样式）。
   final List<MediaRecTag> recTags;
 
-  /// 数据源标识：`fanqie`（默认）或 `shuqi`。
-  ///
-  /// 书旗的 bookId 与番茄同为纯数字，光看 id 无法区分来源，所以来源必须随条目
-  /// 一起传递；否则点击书旗结果会被送到番茄详情页去查一本不存在的书。
-  /// 见 `models/shuqi_book.dart` 的 `shuqiSourceId`。
+  /// 数据源标识：`fanqie`（默认）。来源随条目一起传递，让身份键、缓存和
+  /// 备份能按来源隔离；空串或非法值一律按 `fanqie` 处理。
   final String source;
 
   MediaItem({

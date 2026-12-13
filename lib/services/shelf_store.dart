@@ -3,7 +3,6 @@ import 'package:hive_ce/hive.dart';
 
 import '../models/media_item.dart';
 import '../models/shelf_identity.dart';
-import '../models/shuqi_book.dart';
 import 'encrypted_hive.dart';
 
 /// One 加入书架 record.
@@ -69,9 +68,9 @@ class ShelfStore {
   /// the same reason the detail page prefers it: a short drama can be opened
   /// from a single episode and must still land on the series.
   ///
-  /// The source is part of the identity: a 书旗 book shares numeric ids with
-  /// 番茄 books, and without the prefix one would look like the other. The
-  /// fanqie prefix is omitted so every existing record keeps its exact key.
+  /// The source is part of the identity: it is carried on every record so a
+  /// restored entry can never be read as a different source. The default
+  /// prefix is omitted so every existing record keeps its exact key.
   static String keyFor(String kind, String id, {String source = 'fanqie'}) =>
       ShelfIdentity.storageKeyFor(kind, id, source: source);
 
@@ -84,55 +83,8 @@ class ShelfStore {
   Future<void> init() async {
     if (_openBox != null) return;
     final box = await EncryptedHive.openBox<dynamic>(Hive, boxName);
-    await _migrateShuqiReaderEntries(box);
     _box = box;
     _revision.value++;
-  }
-
-  Future<void> _migrateShuqiReaderEntries(Box<dynamic> box) async {
-    final readerId = RegExp(r'^shuqi:([0-9]+)$');
-    final additions = <String, dynamic>{};
-    final oldKeys = <String>[];
-    for (final key in box.keys) {
-      final raw = box.get(key);
-      if (key is! String || raw is! Map || raw['kind'] != 'book') continue;
-      final id = raw['id'];
-      if (id is! String || key != keyFor('book', id)) continue;
-      final bookId = readerId.firstMatch(id)?.group(1);
-      if (bookId == null || !ShelfIdentity.isValidContentId(bookId)) continue;
-      if ((raw['source'] != null && raw['source'] != ShelfIdentity.fanqie) ||
-          raw['seriesId'] != null ||
-          raw['episodeId'] != null) {
-        continue;
-      }
-      final target = keyFor('book', bookId, source: shuqiSourceId);
-      if (box.containsKey(target)) {
-        final existing = box.get(target);
-        final item = existing is Map
-            ? _itemFrom(existing, storageKey: target)
-            : null;
-        if (item == null ||
-            item.id != bookId ||
-            item.kind != 'book' ||
-            !isShuqiItem(item) ||
-            item.seriesId != null ||
-            item.episodeId != null) {
-          continue;
-        }
-      } else {
-        additions[target] = {...raw, 'id': bookId, 'source': shuqiSourceId};
-      }
-      oldKeys.add(key);
-    }
-    if (oldKeys.isNotEmpty) {
-      // Older readers saved their session ID as a fanqie shelf entry (#270).
-      // Keep addedAt and any canonical record; flush before removing old keys
-      // so an interrupted migration can retry without losing the book.
-      if (additions.isNotEmpty) await box.putAll(additions);
-      await box.flush();
-      await box.deleteAll(oldKeys);
-    }
-    await box.flush();
   }
 
   bool contains(String kind, String id, {String source = 'fanqie'}) {
@@ -156,6 +108,9 @@ class ShelfStore {
       // heal its source instead of being read as a 番茄 book.
       final item = _itemFrom(raw, storageKey: key.toString());
       if (item == null) continue;
+      // 书旗来源已移除；它的遗留条目不再属于任何可打开的来源，
+      // 原记录仍在 box 里，只是不再展示。
+      if (item.source != ShelfIdentity.fanqie) continue;
       records.add(
         ShelfRecord(
           item: item,
@@ -215,8 +170,8 @@ class ShelfStore {
 
   /// 把一次书架变动交给上行的推送（见 [onRemoteChange]）。
   ///
-  /// 只报**番茄来源**的书：本地导入书在番茄没有记录，推过去只会 404；
-  /// 书旗等其他来源同理。推送失败不能影响本地写入，所以这里不 await 也不抛。
+  /// 只报**番茄来源**的书：本地导入书在番茄没有记录，推过去只会 404。
+  /// 推送失败不能影响本地写入，所以这里不 await 也不抛。
   static void _notifyRemote(List<MediaItem> added, List<MediaItem> removed) {
     final notify = onRemoteChange;
     if (notify == null) return;

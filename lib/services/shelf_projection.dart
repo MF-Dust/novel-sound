@@ -45,8 +45,7 @@ class ShelfFilterFacts {
     this.cacheScanComplete = false,
   });
 
-  /// Source-qualified keys (`book:123`, never bare `123`). A shuqi book with
-  /// the same numeric id therefore cannot match a fanqie cache entry.
+  /// Source-qualified keys (`book:123`, never bare `123`).
   final Set<String> cachedContentKeys;
 
   /// Until the scan completes, the cached filter matches nothing rather than

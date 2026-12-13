@@ -20,7 +20,6 @@ base64 = "0.22"
 hex = "0.4"
 percent-encoding = "2"
 zeroize = { version = "1", features = ["derive"] }
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 url = "2"
 futures = { version = "0.3", default-features = false, features = ["std", "alloc"] }
 log = "0.4"

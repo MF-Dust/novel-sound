@@ -5,7 +5,6 @@ pub mod client;
 pub mod cm;
 pub mod dh;
 pub mod http;
-pub mod shuqi;
 
 pub use client::{ClientError, PinnedDevice, UpstreamClient, UpstreamRequest};
 

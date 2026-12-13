@@ -665,7 +665,6 @@ dependencies = [
  "num-traits",
  "percent-encoding",
  "rand",
- "regex",
  "reqwest",
  "rustls",
  "serde",

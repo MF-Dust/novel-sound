@@ -5,7 +5,6 @@ import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
 import 'media_item.dart';
 import 'shelf_identity.dart';
-import 'shuqi_book.dart';
 
 /// A portable allowlist, never a dump of Hive boxes or device preferences.
 // Note: 范围、合并规则与非事务恢复见
@@ -18,7 +17,6 @@ class LibraryBackup {
   static const _format = 'fqapp.library-backup';
   static const _kinds = {'book', 'audio', 'manga', 'video', 'manju'};
   static final _idPattern = RegExp(r'^[a-zA-Z0-9_-]{1,128}$');
-  static final _shuqiBookIdPattern = RegExp(r'^[0-9]{1,20}$');
 
   final DateTime createdAt;
   final List<ShelfRecord> shelf;
@@ -96,6 +94,7 @@ class LibraryBackup {
 
     final portableHistory = <Map<String, dynamic>>[];
     for (final record in history) {
+      if (_historySource(record) != ShelfIdentity.fanqie) continue;
       if (!include(_portableHistoryContentId(record)?.toString() ?? '')) {
         continue;
       }
@@ -109,7 +108,7 @@ class LibraryBackup {
     // The same validation is used before export and before any restore writes.
     return LibraryBackup._fromJson({
       'format': _format,
-      'version': _versionFor(portableHistory),
+      'version': 1,
       'createdAt': (createdAt ?? DateTime.now()).millisecondsSinceEpoch,
       'shelf': [
         for (final record in shelf)
@@ -192,28 +191,13 @@ class LibraryBackup {
     for (final value in _list(raw['history'])) {
       final record = _map(value);
       final source = _historySource(record);
-      if (source != ShelfIdentity.fanqie && source != shuqiSourceId) {
-        throw const FormatException('备份中的历史来源不受支持');
-      }
-      if (source != ShelfIdentity.fanqie && version != 3) {
-        throw const FormatException('旧版备份不能携带来源限定的历史进度');
-      }
+      // 已移除的来源不再可恢复；跳过而不是拒掉整份备份。
+      if (source != ShelfIdentity.fanqie) continue;
       final clean = _common(record);
       for (final key in ['bookId', 'chapterId', 'toneId', 'requestedToneId']) {
         if (record[key] != null && record[key] != '') {
           clean[key] = _id(record[key]);
         }
-      }
-      if (source == shuqiSourceId) {
-        final id = clean['id'] as String;
-        final bookId = clean['bookId'] as String? ?? id;
-        if (clean['kind'] != 'book' ||
-            !_shuqiBookIdPattern.hasMatch(id) ||
-            bookId != id) {
-          throw const FormatException('备份中的书旗进度标识无效');
-        }
-        clean['source'] = source;
-        clean['bookId'] = id;
       }
       if (!historyKeys.add(historyIdentity(clean))) {
         throw const FormatException('备份中有重复的进度');
@@ -300,10 +284,9 @@ class LibraryBackup {
   }
 
   Map<String, dynamic> toJson() {
-    final version = _versionFor(history);
     final payload = <String, dynamic>{
       'format': _format,
-      'version': version,
+      'version': 1,
       'createdAt': createdAt.millisecondsSinceEpoch,
       'shelf': shelf.map(_shelfJson).toList(),
       'history': history,
@@ -325,23 +308,12 @@ class LibraryBackup {
     return bytes;
   }
 
-  /// Stable identity for one portable history record.
-  ///
-  /// Fanqie keeps the historical `kind:id` spelling. Source-qualified records
-  /// include the source so equal numeric Shuqi and Fanqie book IDs cannot
-  /// overwrite each other during merge or cloud synchronization.
+  /// Stable identity for one portable history record: `kind:id`.
   static String historyIdentity(Map<String, dynamic> record) {
     final source = _historySource(record);
     final id = _portableHistoryContentId(record)?.toString() ?? '';
     final kind = record['kind']?.toString() ?? 'book';
     return ShelfIdentity.contentKeyFor(kind, id, source: source);
-  }
-
-  static int _versionFor(List<Map<String, dynamic>> history) {
-    final sourceQualified = history.any(
-      (record) => _historySource(record) != ShelfIdentity.fanqie,
-    );
-    return sourceQualified ? 3 : 1;
   }
 
   static String _historySource(Map<String, dynamic> record) =>
@@ -356,21 +328,10 @@ class LibraryBackup {
   static Map<String, dynamic> _portableHistoryRecord(
     Map<String, dynamic> record,
   ) {
-    final source = _historySource(record);
     final contentId = _portableHistoryContentId(record);
-    final result = <String, dynamic>{...record, 'id': contentId}
-      ..remove('contentId');
-    result.remove('source');
-    if (source != ShelfIdentity.fanqie) result['source'] = source;
-    final storedBookId = record['bookId'];
-    if (storedBookId is String && storedBookId.isNotEmpty) {
-      final prefix = '$source:';
-      result['bookId'] =
-          source != ShelfIdentity.fanqie && storedBookId.startsWith(prefix)
-          ? storedBookId.substring(prefix.length)
-          : storedBookId;
-    }
-    return result;
+    return <String, dynamic>{...record, 'id': contentId}
+      ..remove('contentId')
+      ..remove('source');
   }
 
   static Map<String, dynamic> _shelfJson(ShelfRecord record) => {

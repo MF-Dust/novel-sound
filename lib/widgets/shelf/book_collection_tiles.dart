@@ -26,7 +26,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 import '../../models/media_item.dart';
-import '../../models/shuqi_book.dart';
 import '../../services/app_theme.dart' show einkModeNotifier;
 import '../apple_books/apple_books_design.dart';
 import '../cover_tag_chip.dart';
@@ -47,14 +46,13 @@ String archiveFileCode(
   bool cached = false,
   bool fanqieImported = false,
 }) {
-  final prefix = isShuqiItem(item) ? 'SQ' : 'FQ';
   final numeric = int.tryParse(item.id);
   final id = item.id.trim();
   final code = numeric != null
-      ? '$prefix-${numeric.toString().padLeft(5, '0')}'
+      ? 'FQ-${numeric.toString().padLeft(5, '0')}'
       : id.isEmpty
-      ? '$prefix-UNFILED'
-      : '$prefix-$id';
+      ? 'FQ-UNFILED'
+      : 'FQ-$id';
   final marks = [if (cached) '缓存', if (fanqieImported) '番茄导入'];
   return marks.isEmpty ? code : '$code · ${marks.join(' · ')}';
 }

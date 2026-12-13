@@ -76,10 +76,7 @@ extension _SearchPageView on _SearchPageState {
                         _search(value);
                       },
                       decoration: InputDecoration(
-                        hintText: appText(
-                          context,
-                          _shuqiSource ? '搜索书旗书名或作者' : '搜索名称、作者或作品 ID',
-                        ),
+                        hintText: appText(context, '搜索名称、作者或作品 ID'),
                         hintStyle: TextStyle(
                           fontSize: 15,
                           height: 1.25,
@@ -148,9 +145,7 @@ extension _SearchPageView on _SearchPageState {
     );
   }
 
-  /// Upstream search tabs: one full-width archive segmented control. fqapp's
-  /// content categories and the 书旗 source share it; 书旗 has no categories,
-  /// so it is the last segment rather than a separate switch.
+  /// Upstream search tabs: one full-width archive segmented control.
   Widget _tabs(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 4, bottom: 4),
     child: LayoutBuilder(
@@ -159,7 +154,6 @@ extension _SearchPageView on _SearchPageState {
         // longer fits, instead of wrapping characters.
         final labels = [
           for (final category in _SearchPageState._categories) category.title,
-          '书旗',
         ];
         final scaler = MediaQuery.textScalerOf(context);
         var widest = 0.0;
@@ -193,24 +187,14 @@ extension _SearchPageView on _SearchPageState {
   Widget _segments(BuildContext context) => WenkuControls.segments<int>(
     context,
     key: const Key('search-category-tabs'),
-    groupValue: _shuqiSource ? _SearchPageState._shuqiSegment : _tabIndex,
+    groupValue: _tabIndex,
     children: {
       for (var index = 0; index < _SearchPageState._categories.length; index++)
         index: Text(_SearchPageState._categories[index].title),
-      _SearchPageState._shuqiSegment: const Text('书旗'),
     },
     onValueChanged: (value) {
       if (value == null) return;
-      if (value == _SearchPageState._shuqiSegment) {
-        _selectSource(true);
-        return;
-      }
-      if (_shuqiSource) {
-        _fanqieTab = value;
-        _selectSource(false);
-      } else {
-        _selectTab(value);
-      }
+      _selectTab(value);
     },
   );
 
@@ -225,9 +209,7 @@ extension _SearchPageView on _SearchPageState {
     // 输入框里的文字还没执行：只留过滤后的历史，不闪回热搜。
     if (_refining || _query.isEmpty) return _discoveryView(context);
     return LoadedContentSequence(
-      generation: feed.initialized
-          ? (_requestGeneration, _tabIndex, _shuqiSource)
-          : null,
+      generation: feed.initialized ? (_requestGeneration, _tabIndex) : null,
       child: _resultsView(context, feed),
     );
   }
@@ -311,7 +293,7 @@ extension _SearchPageView on _SearchPageState {
   /// 空查询时的发现区：最近搜索在前、热搜在后（版式在 [SearchDiscoveryView]）。
   Widget _discoveryView(BuildContext context) => SearchDiscoveryView(
     topInset: _bodyTopInset(context),
-    hot: _shuqiSource ? HotSearch.empty : _hot,
+    hot: _hot,
     history: _history,
     historyLoading: _historyLoading,
     filter: normalizeSearchQuery(_ctrl.text).toLowerCase(),
@@ -333,7 +315,6 @@ extension _SearchPageView on _SearchPageState {
       'search-results',
       _requestGeneration,
       _tabIndex,
-      _shuqiSource,
       _minimumScore,
       _listView,
     )),
@@ -596,14 +577,11 @@ extension _SearchPageView on _SearchPageState {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (_shuqiSource)
-                    AppText('不提供评分', style: secondary)
-                  else
-                    SearchScoreFilter(
-                      enabled: _filtersEnabled,
-                      minimumScore: _minimumScore,
-                      onChanged: _selectMinimumScore,
-                    ),
+                  SearchScoreFilter(
+                    enabled: _filtersEnabled,
+                    minimumScore: _minimumScore,
+                    onChanged: _selectMinimumScore,
+                  ),
                   ArchiveIconButton(
                     key: const Key('search-layout-toggle'),
                     tooltip: _listView ? '切换为封面视图' : '切换为列表视图',

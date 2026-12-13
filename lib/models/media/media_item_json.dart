@@ -9,8 +9,8 @@ extension MediaItemJson on MediaItem {
     'badge': badge,
     'ep': ep,
     'kind': kind,
-    // 书旗 bookId 与番茄同为纯数字，来源必须随条目一起落盘，否则恢复后会被
-    // 当成番茄书。`fanqie` 省略，旧缓存数据保持原样。
+    // 来源随条目一起落盘，否则恢复后会被当成默认来源。`fanqie` 省略，
+    // 旧缓存数据保持原样。
     if (source != 'fanqie') 'source': source,
     if (wordNumber > 0) 'wordNumber': wordNumber,
     if (score != null) 'score': score,

@@ -23,13 +23,6 @@ Future<void> _mountShelf(WidgetTester tester) async {
         'kind': 'book',
         'addedAt': 3,
       },
-      ShelfStore.keyFor('book', '1', source: 'shuqi'): {
-        'id': '1',
-        'title': 'C',
-        'kind': 'book',
-        'source': 'shuqi',
-        'addedAt': 2,
-      },
       ShelfStore.keyFor('audio', '1'): {
         'id': '1',
         'title': 'A',
@@ -58,7 +51,7 @@ void main() {
   ) async {
     await _mountShelf(tester);
     final first = find.byKey(const ValueKey('shelf-book-book:1'));
-    final other = find.byKey(const ValueKey('shelf-book-shuqi/book:1'));
+    final other = find.byKey(const ValueKey('shelf-book-audio:1'));
     final selectAll = find.byKey(const Key('shelf-select-all'));
     final remove = find.byKey(const Key('shelf-remove-action'));
     await tester.longPress(first);
@@ -66,26 +59,20 @@ void main() {
     final original = tester.widget<ShelfNovelRow>(first);
     expect(original.selected, isTrue);
     expect(tester.widget<ShelfNovelRow>(other).selected, isFalse);
-    await tester.tap(other);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ShelfNovelRow>(first), same(original));
-    expect(tester.widget<ShelfNovelRow>(other).selected, isTrue);
-    expect(find.text('已选择 2 本'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('library-shelf-kind-audio')));
     await tester.pumpAndSettle();
     expect(first, findsNothing);
     await tester.tap(selectAll);
     await tester.pumpAndSettle();
-    expect(find.text('已选择 3 本'), findsOneWidget);
+    expect(find.text('已选择 2 本'), findsOneWidget);
     await tester.tap(selectAll);
     await tester.pumpAndSettle();
-    expect(find.text('已选择 2 本'), findsOneWidget);
+    expect(find.text('已选择 1 本'), findsOneWidget);
     await tester.tap(find.byKey(const Key('library-shelf-kind-all')));
     await tester.pumpAndSettle();
     expect(tester.widget<ShelfNovelRow>(first).selected, isTrue);
     await tester.tap(first);
-    await tester.tap(other);
     await tester.pumpAndSettle();
     expect(find.text('已选择 0 本'), findsOneWidget);
     expect(tester.widget<OutlinedButton>(remove).onPressed, isNull);
@@ -146,10 +133,10 @@ void main() {
     Iterable<String> titles() => tester
         .widgetList<ShelfNovelRow>(find.byType(ShelfNovelRow))
         .map((row) => row.item.title);
-    expect(titles(), ['B', 'C', 'A']);
+    expect(titles(), ['B', 'A']);
     await tester.runAsync(() => view.setSort(ShelfSort.title));
     await tester.pumpAndSettle();
-    expect(titles(), ['A', 'B', 'C']);
+    expect(titles(), ['A', 'B']);
     await tester.runAsync(
       () => view.setCategoryOf(ShelfTabScope.shelf, ShelfGroupStore.unfiled),
     );
@@ -159,12 +146,12 @@ void main() {
       await groups.assignKeys(['book:1'], id);
     });
     await tester.pumpAndSettle();
-    expect(titles(), ['A', 'C']);
+    expect(titles(), ['A']);
     await tester.runAsync(
       () => ShelfStore.instance.removeKeys([ShelfStore.keyFor('audio', '1')]),
     );
     await tester.pumpAndSettle();
-    expect(titles(), ['C']);
+    expect(titles(), isEmpty);
 
     await tester.runAsync(
       () => LibraryStore.instance.historyListenable.value.putAll({
@@ -184,6 +171,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(titles(), ['C']);
+    expect(titles(), isEmpty);
   });
 }
