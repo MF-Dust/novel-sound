@@ -110,8 +110,10 @@ jobs:
               echo "### 预览发布已跳过"
               echo
               echo "- 未签名 ABI：$unsigned"
-              echo "- 原因：仓库没有 RELEASE_KEYSTORE_BASE64 / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD，"
-              echo "  Android 侧只能产出未签名包（装不上，也不能覆盖正式版）。"
+              echo "- 原因：仓库没有 RELEASE_KEYSTORE_BASE64 / RELEASE_STORE_PASSWORD /"
+              echo "  RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD（见 android-apk.yml 的"
+              echo "  Restore the release signing identity），Android 侧只能产出未签名包"
+              echo "  （装不上，也不能覆盖正式版）。"
               echo "- 补上这四个 secrets 后，下一次 master 构建会自动发布预览。"
             } >> "$GITHUB_STEP_SUMMARY"
             echo "published=false" >> "$GITHUB_OUTPUT"
