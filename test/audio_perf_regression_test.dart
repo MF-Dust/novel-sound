@@ -170,9 +170,16 @@ void main() {
               ),
         );
 
+        // A status-only observer must see the new queue on its first read.
+        final oldSnapshot = downloader.value;
+        List<AudioDownloadTask>? observed;
+        downloader.statusChanges.addListener(() => observed = downloader.value);
         await store.removeChapter('legacy-1', toneId: 't1');
         await _waitUntil(() => downloader.value.length == 1);
         expect(downloader.value.single.itemId, 'legacy-2');
+        expect(observed, same(downloader.value));
+        expect(oldSnapshot, hasLength(2));
+        expect(() => observed!.clear(), throwsUnsupportedError);
       },
     );
   });

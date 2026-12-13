@@ -716,21 +716,21 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
       _progressTimer?.cancel();
       _progressTimer = null;
     }
-    _snapshotDirty = false;
-    _snapshot = List<AudioDownloadTask>.unmodifiable([
-      for (final task in _tasks.values) task.snapshot,
-    ]);
-    super.value = _snapshot;
+    // Background and single-task listeners don't need a full queue copy.
+    // A status listener reading value will materialize it on demand.
+    _snapshotDirty = true;
+    if (hasListeners) {
+      super.value = value;
+    } else {
+      _snapshot = const [];
+      super.value = _snapshot;
+    }
     _statusChanges.notify();
   }
 
   void _flushListProgress() {
     if (_disposed || !_snapshotDirty) return;
-    _snapshotDirty = false;
-    _snapshot = List<AudioDownloadTask>.unmodifiable([
-      for (final task in _tasks.values) task.snapshot,
-    ]);
-    super.value = _snapshot;
+    super.value = value;
   }
 
   void _recordTaskProgress(

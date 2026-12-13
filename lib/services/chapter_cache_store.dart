@@ -505,14 +505,20 @@ class ChapterCacheStore implements ChapterCache {
     required String keepBook,
   }) async {
     if (_unpinned.length <= maxEntries && _unpinnedBytes <= maxBytes) return;
-    final oldest = _unpinned.values.toList()
-      ..sort((a, b) {
-        if (a.bookId != b.bookId) {
-          if (a.bookId == keepBook) return 1;
-          if (b.bookId == keepBook) return -1;
-        }
-        return a.accessedAt.compareTo(b.accessedAt);
-      });
+    int evictionOrder(_CachedChapter a, _CachedChapter b) {
+      if (a.bookId != b.bookId) {
+        if (a.bookId == keepBook) return 1;
+        if (b.bookId == keepBook) return -1;
+      }
+      return a.accessedAt.compareTo(b.accessedAt);
+    }
+
+    // At capacity a normal insert displaces just one chapter. Find it in
+    // one pass instead of copying and sorting the entire cache on every write.
+    final oldest =
+        _unpinned.length == maxEntries + 1 && _unpinnedBytes <= maxBytes
+        ? [_unpinned.values.reduce((a, b) => evictionOrder(a, b) <= 0 ? a : b)]
+        : (_unpinned.values.toList()..sort(evictionOrder));
     final removed = <_CachedChapter>[];
     var count = _unpinned.length;
     var bytes = _unpinnedBytes;
