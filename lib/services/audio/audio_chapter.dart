@@ -314,26 +314,13 @@ extension _AudioChapter on _AudioPlaybackController {
           _timeTrack = track;
           _timeTrackReady = true;
           timeTrackReady = true;
-          final ms = RustLib.instance.initialized
-              ? await rust.audioEstimateStartMsNative(
-                  points: [
-                    for (final point in track.points)
-                      AudioTimePointInputDto(
-                        startTimeMs: point.startTime,
-                        startPara: point.startPara,
-                        isTitle: point.isTitle,
-                      ),
-                  ],
-                  paraIndex: paragraph.paraIndex,
-                  ordinal: paragraph.ordinal,
-                  fraction: fraction,
-                  durationMs: duration.inMilliseconds,
-                )
-              : startMsForParagraph(
-                  track,
-                  paraIndex: paragraph.paraIndex,
-                  ordinal: paragraph.ordinal,
-                );
+          // The timeline is already in Dart. Avoid serializing every point for
+          // one lookup; restoredPosition below handles the fraction fallback.
+          final ms = startMsForParagraph(
+            track,
+            paraIndex: paragraph.paraIndex,
+            ordinal: paragraph.ordinal,
+          );
           if (ms != null) anchorPosition = Duration(milliseconds: ms);
         } catch (_) {
           // 没有映射不是错误：这本书没生成过时间轴，或请求超时。

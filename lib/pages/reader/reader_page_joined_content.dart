@@ -76,10 +76,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
           widget.chapters[index].itemId == base.chapterId) {
         return index;
       }
-      final found = widget.chapters.indexWhere(
-        (c) => c.itemId == base.chapterId,
-      );
-      return found < 0 ? null : found;
+      return _catalogIndexById[base.chapterId];
     }
 
     final chapterIndex = liveIndex();

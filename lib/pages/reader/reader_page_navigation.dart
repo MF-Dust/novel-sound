@@ -232,10 +232,8 @@ extension _ReaderPageNavigation on _ReaderPageState {
   }
 
   Future<void> _navigateBookmark(ReaderBookmark mark, int generation) async {
-    final target = widget.chapters.indexWhere(
-      (c) => c.itemId == mark.chapterId,
-    );
-    if (target < 0) {
+    final target = _catalogIndexById[mark.chapterId];
+    if (target == null) {
       _showMessage('目录中已找不到这条书签的章节');
       return;
     }

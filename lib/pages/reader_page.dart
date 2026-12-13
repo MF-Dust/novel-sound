@@ -344,9 +344,7 @@ class _ReaderPageState extends State<ReaderPage>
     if (!session.matchesChapter(_chapter.itemId)) {
       // 真人讲书会按时间轴把当前音频章节别名成原著章节；跟随要翻到的是
       // 原著那一章，而不是音频章节 id。
-      final next = widget.chapters.indexWhere(
-        (c) => c.itemId == session.readerChapterId,
-      );
+      final next = _catalogIndexById[session.readerChapterId] ?? -1;
       // 控制栏展开 / 自动翻页中的闸门由 [_jumpToChapter] 自己再查一遍。
       if (next >= 0) unawaited(_jumpToChapter(next, followListening: true));
     }
@@ -423,14 +421,11 @@ class _ReaderPageState extends State<ReaderPage>
   @override
   void didUpdateWidget(covariant ReaderPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.chapters, widget.chapters) ||
-        widget.chapters.isEmpty ||
-        oldWidget.chapters.isEmpty) {
-      return;
-    }
+    if (identical(oldWidget.chapters, widget.chapters)) return;
     _refreshCatalogIndex();
+    if (widget.chapters.isEmpty || oldWidget.chapters.isEmpty) return;
     final chapterId = oldWidget.chapters[_index].itemId;
-    final next = widget.chapters.indexWhere((c) => c.itemId == chapterId);
+    final next = _catalogIndexById[chapterId] ?? -1;
     _index = next < 0 ? _index.clamp(0, widget.chapters.length - 1) : next;
     _savedCatalogEpoch = null;
     if (_usesChapterDiskCache) _queueCatalog();

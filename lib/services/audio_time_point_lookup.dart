@@ -15,18 +15,20 @@ int? startMsForParagraph(
   int? paraIndex,
   required int ordinal,
 }) {
-  if (track.isEmpty) return null;
-  // 同一段会有多个点（按句切），起播只要最早的那个：points 已按时间升序。
-  final starts = <int, int>{};
+  // Match Rust's lookup_start_ms_for_paragraph even for unsorted input.
+  // Only these three paragraph IDs can win, so no per-track map is needed.
+  int? exact, direct, shifted;
   for (final point in track.points) {
-    if (!point.isBody) continue;
-    starts.putIfAbsent(point.startPara, () => point.startTime);
+    final id = point.startPara;
+    final ms = point.startTime;
+    if (!point.isBody || id < 0 || ms < 0) continue;
+    if (id == paraIndex) {
+      if (exact == null || ms < exact) exact = ms;
+    } else if (ordinal >= 0 && id == ordinal) {
+      if (direct == null || ms < direct) direct = ms;
+    } else if (ordinal >= 0 && id == ordinal + 1) {
+      if (shifted == null || ms < shifted) shifted = ms;
+    }
   }
-  if (starts.isEmpty) return null;
-  if (paraIndex != null) {
-    final exact = starts[paraIndex];
-    if (exact != null) return exact;
-  }
-  if (ordinal < 0) return null;
-  return starts[ordinal] ?? starts[ordinal + 1];
+  return exact ?? direct ?? shifted;
 }

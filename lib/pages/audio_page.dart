@@ -35,7 +35,6 @@ import '../services/chapter_text_formatter.dart';
 import '../services/fair_memory.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
-import '../src/rust/storage_audio_dto.dart';
 import '../services/library_store.dart';
 import '../services/listening_session.dart';
 import '../services/media_history_store.dart';

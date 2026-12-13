@@ -350,7 +350,7 @@ class _AudioPlaybackController extends ChangeNotifier
     final position = preview == null
         ? _position.value
         : Duration(milliseconds: preview.round());
-    final novelChapter = _novelChapterAt(position);
+    final novelChapter = _novelChapterFor(_timeTrack.pointAt(position));
     _readAlong.value = (
       chapterTitle: _chapters[_index].title,
       track: _subtitles,
@@ -393,7 +393,8 @@ class _AudioPlaybackController extends ChangeNotifier
       _player?.position ?? _position.value,
       _duration,
     );
-    final novelChapter = _novelChapterAt(position);
+    final point = _timeTrack.pointAt(position);
+    final novelChapter = _novelChapterFor(point);
     final cueIndex = _subtitles.indexAt(position);
     ListeningSession.instance.update(
       bookId: _bookId,
@@ -412,7 +413,7 @@ class _AudioPlaybackController extends ChangeNotifier
       // 整条字幕轨换个引用就行，阅读页据此建索引；同一个对象不会触发通知。
       subtitles: _subtitles,
       // 官方通道：当前毫秒正在读的「第几段第几个字」。有它时高亮不用猜。
-      audioParaRange: _paraRangeAt(position),
+      audioParaRange: _paraRangeFor(point),
       // 真人讲书的阅读页别名：音频书/章节 id → 原著书/章节 id。阅读页据此
       // 继续匹配会话；没有时间轴映射时章节别名为空，阅读页退回不匹配。
       novelBookId: _linkedNovelBookId,
@@ -422,13 +423,12 @@ class _AudioPlaybackController extends ChangeNotifier
     );
   }
 
-  /// The novel chapter covered at [position]. Timeline points can span several
+  /// The novel chapter covered by [point]. Timeline points can span several
   /// novel chapters, so use the current point's alias and fall back to the
   /// track-level alias only when that point does not carry one.
-  ({String novelItemId, String novelChapterTitle}) _novelChapterAt(
-    Duration position,
+  ({String novelItemId, String novelChapterTitle}) _novelChapterFor(
+    AudioSyncPoint? point,
   ) {
-    final point = _timeTrack.pointAt(position);
     final pointItemId = point?.novelItemId.trim() ?? '';
     final pointItemTitle = point?.itemTitle.trim() ?? '';
     return (
@@ -439,7 +439,7 @@ class _AudioPlaybackController extends ChangeNotifier
     );
   }
 
-  /// The text range the backend says is spoken at [position], or null.
+  /// The text range spoken at [point], or null.
   ///
   /// Title points are dropped: the reader's title block is not a paragraph the
   /// backend numbers, so a title range would land on the wrong text.
@@ -451,8 +451,7 @@ class _AudioPlaybackController extends ChangeNotifier
     int? elemIndex,
     int? elemOff,
   })?
-  _paraRangeAt(Duration position) {
-    final point = _timeTrack.pointAt(position);
+  _paraRangeFor(AudioSyncPoint? point) {
     if (point == null || !point.isBody) return null;
     // positionV2 narrows the start to one inline `<blk>`; it is optional, and
     // the reader falls back to the paragraph offset when the chapter did not
