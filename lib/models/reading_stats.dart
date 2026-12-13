@@ -36,11 +36,51 @@ class ReadingStats {
     required List<Map<String, dynamic>> history,
     required Map<String, Map<String, double>> readTime,
     Map<String, String> readTimeKinds = const {},
-  }) => ReadingStats._(
-    _dayMinutesOf(history, readTime),
-    _rankOf(history, readTime, readTimeKinds),
-    _listeningMinutes(readTime, readTimeKinds),
-  );
+  }) {
+    final dayMinutes = <String, double>{};
+    final byBook = <String, ReadingRankItem>{};
+    final historyById = <String, Map<String, dynamic>>{};
+    for (final entry in history) {
+      historyById.putIfAbsent(historyStatisticsId(entry), () => entry);
+    }
+
+    // One pass over measured days for the heatmap, ranking and audio total.
+    var listeningSeconds = 0.0;
+    readTime.forEach((id, days) {
+      final audio = id.startsWith('audio:') || readTimeKinds[id] == 'audio';
+      var total = 0.0;
+      days.forEach((day, seconds) {
+        dayMinutes[day] = (dayMinutes[day] ?? 0) + seconds / 60;
+        total += seconds;
+        if (audio) listeningSeconds += seconds;
+      });
+      final minutes = total / 60;
+      if (minutes <= 0) return;
+      final entry =
+          historyById[id] ?? _historyForStatisticsId(id, readTimeKinds[id]);
+      if (entry['kind'] == 'manga') return;
+      byBook[id] = ReadingRankItem(entry: entry, minutes: minutes);
+    });
+
+    // Older entries without measured time contribute a flat estimate.
+    for (final entry in history) {
+      if (historySource(entry) == shuqiSourceId) continue;
+      final id = historyStatisticsId(entry);
+      if (readTime.containsKey(id)) continue;
+      final time = (entry['time'] as num?)?.toInt() ?? 0;
+      final day = readingDayKey(DateTime.fromMillisecondsSinceEpoch(time));
+      dayMinutes[day] = (dayMinutes[day] ?? 0) + flatBookMinutes;
+      if (entry['kind'] == 'manga') continue;
+      final existing = byBook[id];
+      byBook[id] = ReadingRankItem(
+        entry: existing?.entry ?? entry,
+        minutes: (existing?.minutes ?? 0) + flatBookMinutes,
+      );
+    }
+    final rank = byBook.values.toList()
+      ..sort((a, b) => b.minutes.compareTo(a.minutes));
+    return ReadingStats._(dayMinutes, rank, listeningSeconds / 60);
+  }
 
   bool get isEmpty => dayMinutes.isEmpty;
 
@@ -106,80 +146,6 @@ String formatReadingDuration(double minutes) {
     if (hours > 0) '$hours小时',
     if (mins > 0) '$mins分钟',
   ].join();
-}
-
-double _listeningMinutes(
-  Map<String, Map<String, double>> readTime,
-  Map<String, String> kinds,
-) {
-  var seconds = 0.0;
-  for (final entry in readTime.entries) {
-    if (!entry.key.startsWith('audio:') && kinds[entry.key] != 'audio') {
-      continue;
-    }
-    for (final value in entry.value.values) {
-      seconds += value;
-    }
-  }
-  return seconds / 60;
-}
-
-Map<String, double> _dayMinutesOf(
-  List<Map<String, dynamic>> history,
-  Map<String, Map<String, double>> readTime,
-) {
-  final map = <String, double>{};
-  void add(String day, double minutes) => map[day] = (map[day] ?? 0) + minutes;
-  // Real recorded reading time (seconds → minutes).
-  for (final days in readTime.values) {
-    days.forEach((day, secs) => add(day, secs / 60));
-  }
-  // Fallback estimates for books without real data yet, so older history
-  // still shows up during the transition. Drops out once real data exists.
-  for (final entry in history) {
-    if (historySource(entry) == shuqiSourceId) continue;
-    if (readTime.containsKey(historyStatisticsId(entry))) continue;
-    final time = (entry['time'] as num?)?.toInt() ?? 0;
-    add(
-      readingDayKey(DateTime.fromMillisecondsSinceEpoch(time)),
-      flatBookMinutes,
-    );
-  }
-  return map;
-}
-
-List<ReadingRankItem> _rankOf(
-  List<Map<String, dynamic>> history,
-  Map<String, Map<String, double>> readTime,
-  Map<String, String> readTimeKinds,
-) {
-  final byBook = <String, ReadingRankItem>{};
-  // One index instead of scanning the whole history for every read-time row.
-  // putIfAbsent keeps the first matching entry, like the old firstWhere.
-  final historyById = <String, Map<String, dynamic>>{};
-  for (final entry in history) {
-    historyById.putIfAbsent(historyStatisticsId(entry), () => entry);
-  }
-  readTime.forEach((bookId, days) {
-    final minutes = days.values.fold<double>(0, (a, b) => a + b) / 60;
-    if (minutes <= 0) return;
-    final entry =
-        historyById[bookId] ??
-        _historyForStatisticsId(bookId, readTimeKinds[bookId]);
-    if (entry['kind'] == 'manga') return;
-    byBook[bookId] = ReadingRankItem(entry: entry, minutes: minutes);
-  });
-  for (final entry in history) {
-    if (historySource(entry) == shuqiSourceId) continue;
-    final id = historyStatisticsId(entry);
-    if (entry['kind'] == 'manga' || readTime.containsKey(id)) continue;
-    final existing = byBook[id];
-    byBook[id] = ReadingRankItem(
-      entry: existing?.entry ?? entry,
-      minutes: (existing?.minutes ?? 0) + flatBookMinutes,
-    );
-  }
-  return byBook.values.toList()..sort((a, b) => b.minutes.compareTo(a.minutes));
 }
 
 /// A history-shaped entry for read time whose history row was cleared, so

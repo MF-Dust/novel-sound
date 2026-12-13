@@ -55,6 +55,7 @@ class _MinePageState extends State<MinePage> {
   Timer? _reloadTimer;
   bool _visible = false;
   bool _storeDirty = true;
+  bool _metricsDirty = true;
   int _asyncGeneration = 0;
 
   @override
@@ -63,10 +64,10 @@ class _MinePageState extends State<MinePage> {
     shellVisibleTab.addListener(_onShellVisibility);
     unawaited(ReadingGoalPreferences.instance.load());
     unawaited(_initAccountSession());
-    ReaderBookmarkStore.instance.changes.addListener(_scheduleReload);
-    ReaderUnderlineStore.instance.changes.addListener(_scheduleReload);
-    ChapterCacheStore.instance.changes.addListener(_scheduleReload);
-    HiveAudioDownloadStore.instance.changes.addListener(_scheduleReload);
+    ReaderBookmarkStore.instance.changes.addListener(_metricsChanged);
+    ReaderUnderlineStore.instance.changes.addListener(_metricsChanged);
+    ChapterCacheStore.instance.changes.addListener(_metricsChanged);
+    HiveAudioDownloadStore.instance.changes.addListener(_metricsChanged);
     ReadingGoalPreferences.instance.addListener(_onGoalChanged);
   }
 
@@ -124,13 +125,23 @@ class _MinePageState extends State<MinePage> {
     _visible = visible;
     if (!visible) {
       _reloadTimer?.cancel();
-    } else if (_storeDirty) {
+    } else if (_storeDirty || _metricsDirty) {
       _reload();
     }
   }
 
+  // Cache and note writes don't change the history, time or shelf snapshots.
+  void _metricsChanged() {
+    _metricsDirty = true;
+    _debounceReload();
+  }
+
   void _scheduleReload() {
     _storeDirty = true;
+    _debounceReload();
+  }
+
+  void _debounceReload() {
     _reloadTimer?.cancel();
     if (_visible) {
       _reloadTimer = Timer(const Duration(milliseconds: 250), _reload);
@@ -143,6 +154,15 @@ class _MinePageState extends State<MinePage> {
     final store = LibraryStore.instance;
     final shelf = ShelfStore.instance;
     if (!store.isInitialized && !shelf.isReady) return;
+    if (store.isInitialized &&
+        (_metricsDirty ||
+            _noteCount == null ||
+            _cachedBytes == null ||
+            _cachedBookCount == null)) {
+      _metricsDirty = false;
+      unawaited(_reloadAsyncMetrics());
+    }
+    if (!_storeDirty) return;
     _storeDirty = false;
     final history = store.isInitialized
         ? store.historySnapshot()
@@ -164,9 +184,6 @@ class _MinePageState extends State<MinePage> {
       _stats = stats;
       _shelfCount = shelfCount;
     });
-    if (store.isInitialized) {
-      unawaited(_reloadAsyncMetrics());
-    }
   }
 
   Future<void> _reloadAsyncMetrics() async {
@@ -182,10 +199,7 @@ class _MinePageState extends State<MinePage> {
             bookmarkStore.isReady
                 ? bookmarkStore
                       .loadAll(failWhenUnavailable: false)
-                      .then<int?>(
-                        (v) => v.length,
-                        onError: (_, _) => null,
-                      )
+                      .then<int?>((v) => v.length, onError: (_, _) => null)
                 : Future<int?>.value(0),
             underlineStore.isReady
                 ? underlineStore
@@ -233,6 +247,11 @@ class _MinePageState extends State<MinePage> {
     }
 
     if (!mounted || generation != _asyncGeneration) return;
+    if ((noteCount == null || noteCount == _noteCount) &&
+        (cachedBookCount == null || cachedBookCount == _cachedBookCount) &&
+        (cachedBytes == null || cachedBytes == _cachedBytes)) {
+      return;
+    }
     setState(() {
       if (noteCount != null) _noteCount = noteCount;
       if (cachedBookCount != null) _cachedBookCount = cachedBookCount;
@@ -247,10 +266,10 @@ class _MinePageState extends State<MinePage> {
     _historyChanges?.removeListener(_scheduleReload);
     _readTimeChanges?.removeListener(_scheduleReload);
     _shelfChanges?.removeListener(_scheduleReload);
-    ReaderBookmarkStore.instance.changes.removeListener(_scheduleReload);
-    ReaderUnderlineStore.instance.changes.removeListener(_scheduleReload);
-    ChapterCacheStore.instance.changes.removeListener(_scheduleReload);
-    HiveAudioDownloadStore.instance.changes.removeListener(_scheduleReload);
+    ReaderBookmarkStore.instance.changes.removeListener(_metricsChanged);
+    ReaderUnderlineStore.instance.changes.removeListener(_metricsChanged);
+    ChapterCacheStore.instance.changes.removeListener(_metricsChanged);
+    HiveAudioDownloadStore.instance.changes.removeListener(_metricsChanged);
     ReadingGoalPreferences.instance.removeListener(_onGoalChanged);
     super.dispose();
   }

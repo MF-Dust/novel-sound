@@ -163,13 +163,13 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     _readTimeChanges = LibraryStore.instance.readTimeListenable
       ..addListener(_readTimeChanged);
     _shelfChanges = ShelfStore.instance.listenable..addListener(_storeChanged);
-    _viewChanges = ShelfViewStore.instance..addListener(_storeChanged);
+    _viewChanges = ShelfViewStore.instance..addListener(_presentationChanged);
     _groupChanges = ShelfGroupStore.instance.listenable
-      ..addListener(_storeChanged);
+      ..addListener(_presentationChanged);
     _chapterCacheChanges = ChapterCacheStore.instance.changes
       ..addListener(_onCacheChanged);
     _shelfDirectReader = BookOpenPreferences.instance.shelfDirectReader
-      ..addListener(_storeChanged);
+      ..addListener(_presentationChanged);
     unawaited(BookOpenPreferences.instance.load());
     unawaited(_loadViewPreferences());
     unawaited(_scanCache());
@@ -229,6 +229,12 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     if (_visible) _load();
   }
 
+  // Grouping, layout and open preferences are read during build. No library
+  // data changed, so don't reload and sort the shelf and history here.
+  void _presentationChanged() {
+    if (_visible && mounted) setState(() {});
+  }
+
   void _readTimeChanged() {
     if (!_visible) return;
     final minutes = _todayReadMinutes();
@@ -241,7 +247,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     } catch (_) {
       // ShelfViewStore.load keeps defaults and marks itself loaded.
     }
-    if (mounted) _load();
+    _presentationChanged();
   }
 
   /// 一次扫描得到「已缓存」来源筛选需要的源限定键。扫描失败保持未完成，
@@ -383,11 +389,13 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
       // 「已选择 N 本」，也不该把全选判定带偏。
-      final available = {
-        for (final entry in _tab == 1 ? _browseHistory : _shelf)
-          entry.selectionKey,
-      };
-      _selected.removeWhere((key) => !available.contains(key));
+      if (_selected.isNotEmpty) {
+        final available = {
+          for (final entry in _tab == 1 ? _browseHistory : _shelf)
+            entry.selectionKey,
+        };
+        _selected.removeWhere((key) => !available.contains(key));
+      }
       _todayMinutes = _todayReadMinutes();
     });
   }
@@ -414,15 +422,8 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       item.source == ShelfIdentity.fanqie &&
       _cachedContentKeys.contains(ShelfIdentity.contentKeyOf(item));
 
-  int _todayReadMinutes() {
-    final now = DateTime.now();
-    final key = '${now.year}-${now.month}-${now.day}';
-    var seconds = 0.0;
-    for (final days in LibraryStore.instance.readTimeSnapshot().values) {
-      seconds += days[key] ?? 0;
-    }
-    return seconds ~/ 60;
-  }
+  int _todayReadMinutes() =>
+      LibraryStore.instance.readMinutesOn(DateTime.now());
 
   @override
   void dispose() {
@@ -431,10 +432,10 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     _historyChanges.removeListener(_storeChanged);
     _readTimeChanges.removeListener(_readTimeChanged);
     _shelfChanges.removeListener(_storeChanged);
-    _viewChanges.removeListener(_storeChanged);
-    _groupChanges.removeListener(_storeChanged);
+    _viewChanges.removeListener(_presentationChanged);
+    _groupChanges.removeListener(_presentationChanged);
     _chapterCacheChanges.removeListener(_onCacheChanged);
-    _shelfDirectReader.removeListener(_storeChanged);
+    _shelfDirectReader.removeListener(_presentationChanged);
     super.dispose();
   }
 }

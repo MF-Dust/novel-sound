@@ -731,45 +731,78 @@ class LibraryStore implements ReaderStore {
     }
   }
 
+  /// The shelf only needs one day. For migrated or over-window data use the
+  /// full normalization path, including legacy allocations and retention.
+  int readMinutesOn(DateTime date) {
+    if (!isInitialized) return 0;
+    final day = _dayKey(date);
+    var seconds = 0.0;
+    for (final key in _readTimeBox.keys) {
+      final raw = _readTimeBox.get(key);
+      if (raw is! Map) continue;
+      if (key is! String ||
+          raw.length > readTimeRetentionDays ||
+          _hasAllocation(raw)) {
+        return _normalizedMinutesOn(day);
+      }
+      final value = _finiteNumber(raw[day]);
+      if (value != null && value > 0) seconds += value.toDouble();
+    }
+    if (_legacyHistoryRecords.isNotEmpty) return _normalizedMinutesOn(day);
+    return seconds ~/ 60;
+  }
+
+  int _normalizedMinutesOn(String day) {
+    var seconds = 0.0;
+    for (final days in readTimeSnapshot().values) {
+      seconds += days[day] ?? 0;
+    }
+    return seconds ~/ 60;
+  }
+
   Map<String, Map<String, double>> readTimeSnapshot() {
     if (!isInitialized) return const {};
     final out = <String, Map<String, double>>{};
+    var hasAllocations = false;
     for (final key in _readTimeBox.keys) {
-      final days = _readTimeRecord(_readTimeBox.get(key));
+      final raw = _readTimeBox.get(key);
+      if (raw is Map && _hasAllocation(raw)) hasAllocations = true;
+      final days = _readTimeRecord(raw);
       if (days.isNotEmpty) out[key.toString()] = days;
     }
 
-    // A saved baseline assigns old seconds to their media without deleting
-    // the original data. Future novel seconds at the original ID remain its
-    // own time, and retrying migration never adds the baseline twice.
-    for (final key in _readTimeBox.keys) {
-      final allocation = _legacyTimeAllocation(_readTimeBox.get(key));
-      if (allocation == null) continue;
-      _addDays(out, key.toString(), _visibleLegacyDays(_readTimeBox.get(key)));
-    }
-    for (final entry in _allocationBaselines().entries) {
-      final sourceId = entry.key;
-      // The source may have been evicted and then recreated for a novel. Only
-      // its old component can belong to an allocation; fresh seconds survive.
-      final oldDays = _readTimeRecord(_readTimeBox.get(sourceId));
-      _subtractDays(oldDays, _newReadTime(_readTimeBox.get(sourceId)));
-      final deductible = <String, double>{
-        for (final day in entry.value.entries)
-          if ((oldDays[day.key] ?? 0) > 0)
-            day.key: day.value.clamp(0, oldDays[day.key]!).toDouble(),
-      };
-      _subtractDays(out[sourceId], deductible);
-      if (out[sourceId]?.isEmpty ?? false) out.remove(sourceId);
+    if (hasAllocations) {
+      // A saved baseline assigns old seconds to their media without deleting
+      // the original data. Future novel seconds at the original ID remain its
+      // own time, and retrying migration never adds the baseline twice.
+      for (final key in _readTimeBox.keys) {
+        final allocation = _legacyTimeAllocation(_readTimeBox.get(key));
+        if (allocation == null) continue;
+        _addDays(
+          out,
+          key.toString(),
+          _visibleLegacyDays(_readTimeBox.get(key)),
+        );
+      }
+      for (final entry in _allocationBaselines().entries) {
+        final sourceId = entry.key;
+        // The source may have been evicted and then recreated for a novel. Only
+        // its old component can belong to an allocation; fresh seconds survive.
+        final oldDays = _readTimeRecord(_readTimeBox.get(sourceId));
+        _subtractDays(oldDays, _newReadTime(_readTimeBox.get(sourceId)));
+        final deductible = <String, double>{
+          for (final day in entry.value.entries)
+            if ((oldDays[day.key] ?? 0) > 0)
+              day.key: day.value.clamp(0, oldDays[day.key]!).toDouble(),
+        };
+        _subtractDays(out[sourceId], deductible);
+        if (out[sourceId]?.isEmpty ?? false) out.remove(sourceId);
+      }
     }
 
     // Records written by an older version can exist before init's migration
     // or before their first save. Normalize their statistics immediately.
-    for (final key in _histBox.keys) {
-      final record = _historyRecord(_histBox.get(key), id: key.toString());
-      if (record == null) continue;
-      final target = _legacyMediaKey(record);
-      if (target == null) continue;
-      final id = record['id'] as String;
+    for (final (id, target) in _legacyHistoryRecords) {
       final remaining = out[id];
       if (remaining == null) continue;
       final days = Map<String, double>.from(remaining);
@@ -780,9 +813,8 @@ class LibraryStore implements ReaderStore {
     }
     // A migrated identity can merge an allocation with its own days; cap the
     // user-visible window so every identity reports at most the retention.
-    return {
-      for (final entry in out.entries) entry.key: _keepNewestDays(entry.value),
-    };
+    out.updateAll((_, days) => _keepNewestDays(days));
+    return out;
   }
 
   Future<Map<String, Map<String, double>>> readTimeMap() async =>

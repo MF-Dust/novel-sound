@@ -77,12 +77,12 @@ Map<String, double> _keepNewestDays(Map<String, double> days) {
   };
 }
 
-String? _legacyMediaKey(Map<String, dynamic> record) {
+String? _legacyMediaKey(Map<dynamic, dynamic> record, {String? id}) {
   final kind = record['kind'];
   if (record['contentId'] != null || (kind != 'audio' && kind != 'manga')) {
     return null;
   }
-  return '$kind:${record['id']}';
+  return '$kind:${id ?? record['id']}';
 }
 
 (String, Map<String, double>)? _legacyTimeAllocation(dynamic raw) {
@@ -229,17 +229,34 @@ num? _finiteNumber(dynamic value) {
 
 Map<String, double> _readTimeRecord(dynamic raw) {
   if (raw is! Map) return {};
-  return {
-    for (final entry in raw.entries)
-      // The stored media-kind is metadata, not a day counter; a numeric
-      // String kind must never be parsed into a fake reading day.
-      if (entry.key != _kindKey && entry.key != _touchedKey)
-        if (_finiteNumber(entry.value) case final seconds?)
-          if (seconds >= 0) entry.key.toString(): seconds.toDouble(),
-  };
+  final days = <String, double>{};
+  raw.forEach((key, value) {
+    // Numeric metadata is not a day counter.
+    if (key == _kindKey || key == _touchedKey) return;
+    final seconds = _finiteNumber(value);
+    if (seconds != null && seconds >= 0) {
+      days[key.toString()] = seconds.toDouble();
+    }
+  });
+  return days;
 }
 
+bool _hasAllocation(Map<dynamic, dynamic> raw) =>
+    raw[_legacyTimeKey] is Map || raw[_allocatedTimeKey] is Map;
+
 extension _LibraryReadTime on LibraryStore {
+  // Only unscoped audio/manga rows need a migration. Avoid copying and
+  // sanitizing every history row just to check the kind and identity.
+  Iterable<(String, String)> get _legacyHistoryRecords sync* {
+    for (final key in _histBox.keys) {
+      final raw = _histBox.get(key);
+      if (raw is! Map) continue;
+      final id = key.toString();
+      final target = _legacyMediaKey(raw, id: id);
+      if (id.isNotEmpty && target != null) yield (id, target);
+    }
+  }
+
   Future<void> _pruneReadTimeChunk(Iterable<dynamic> keys) async {
     final updated = <dynamic, dynamic>{};
     final empty = <dynamic>[];
