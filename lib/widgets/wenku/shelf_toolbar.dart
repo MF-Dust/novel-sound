@@ -252,7 +252,7 @@ class _ToolbarIconPill extends StatelessWidget {
         : palette.secondarySurface;
     final iconColor = palette.eink
         ? (active ? Colors.white : Colors.black)
-        : (active ? palette.accent : palette.ink);
+        : (active ? palette.accentGraphic : palette.ink);
     return Semantics(
       label: label,
       button: true,

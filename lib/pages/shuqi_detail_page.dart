@@ -332,7 +332,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
                                 dimension: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: palette.accent,
+                                  color: palette.accentGraphic,
                                 ),
                               ),
                               const SizedBox(width: 10),

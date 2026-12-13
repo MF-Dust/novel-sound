@@ -160,6 +160,21 @@ void main() {
       expect(palette.accentGraphic, isNot(Colors.black));
     });
 
+    test('filled accent pills keep their label readable', () {
+      // 排行榜前三名是「青底 + 白字」的 26sp 药丸：26pt 粗体只要 3:1，
+      // 但底色必须取自拟合过的 accentGraphic，而不是原始青蓝。
+      const light = AppleBooksPalette(false);
+      expect(
+        contrastRatio(Colors.white, light.accentGraphic),
+        greaterThanOrEqualTo(3),
+      );
+      const dark = AppleBooksPalette(true);
+      expect(
+        contrastRatio(const Color(0xFF1C1C1E), dark.accentGraphic),
+        greaterThanOrEqualTo(3),
+      );
+    });
+
     test('e-ink keeps black accents and skips the fitting', () {
       const eink = AppleBooksPalette(false, eink: true);
       expect(eink.accentText, Colors.black);

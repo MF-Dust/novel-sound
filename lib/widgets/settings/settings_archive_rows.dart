@@ -122,7 +122,9 @@ class SettingsToggleRow extends StatelessWidget {
                 value: value,
                 optimistic: optimistic,
                 semanticLabel: title,
-                accentColor: palette.eink ? Colors.black : palette.accent,
+                accentColor: palette.eink
+                    ? Colors.black
+                    : palette.accentGraphic,
                 onChanged: onChanged,
               ),
             ],

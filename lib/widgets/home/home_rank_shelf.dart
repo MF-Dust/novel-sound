@@ -587,7 +587,7 @@ class _RankPill extends StatelessWidget {
     final top3 = index < 3;
     final fill = palette.eink
         ? Colors.white
-        : (top3 ? palette.accent : palette.ctaFill);
+        : (top3 ? palette.accentGraphic : palette.ctaFill);
     final textColor = palette.eink
         ? Colors.black
         : (top3

@@ -212,7 +212,7 @@ class HomeFeedError extends StatelessWidget {
                 icon: LucideIcons.cloud_off,
                 size: 56,
                 iconSize: 26,
-                iconColor: palette.accent,
+                iconColor: palette.accentGraphic,
                 palette: palette,
               ),
               const SizedBox(height: 18),

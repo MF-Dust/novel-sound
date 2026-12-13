@@ -60,7 +60,7 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
     final inkColor = reader?.ink ?? palette.ink;
     final mutedColor = reader?.muted ?? palette.secondaryInk;
     final eink = reader?.isEink ?? palette.eink;
-    final accent = palette.accent;
+    final accent = palette.accentGraphic;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
       child: LayoutBuilder(

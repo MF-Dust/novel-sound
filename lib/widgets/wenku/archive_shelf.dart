@@ -538,7 +538,9 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 3,
-                        color: palette.eink ? Colors.black : palette.accent,
+                        color: palette.eink
+                            ? Colors.black
+                            : palette.accentGraphic,
                         backgroundColor: palette.eink
                             ? Colors.black12
                             : palette.separator,
@@ -661,7 +663,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 3,
-                  color: palette.eink ? Colors.black : palette.accent,
+                  color: palette.eink ? Colors.black : palette.accentGraphic,
                   backgroundColor: palette.eink
                       ? Colors.black12
                       : palette.separator,

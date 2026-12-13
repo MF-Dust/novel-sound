@@ -298,7 +298,9 @@ class _RankPageState extends State<RankPage> {
 
   Widget _body(AppleBooksPalette palette) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: palette.accent));
+      return Center(
+        child: CircularProgressIndicator(color: palette.accentGraphic),
+      );
     }
     if (_error != null) {
       return RankStateView(

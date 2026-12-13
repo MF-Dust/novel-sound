@@ -156,7 +156,9 @@ class MineSummary extends StatelessWidget {
                       width: 3,
                       height: 44,
                       decoration: ShapeDecoration(
-                        color: palette.eink ? Colors.black : palette.accent,
+                        color: palette.eink
+                            ? Colors.black
+                            : palette.accentGraphic,
                         shape: AppleBooksShape.superellipse(
                           AppleBooksShape.pillRadius,
                         ),

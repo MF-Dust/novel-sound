@@ -226,7 +226,7 @@ class _CoverFlowScrubberState extends State<_CoverFlowScrubber> {
                             decoration: ShapeDecoration(
                               color: palette.eink
                                   ? Colors.black
-                                  : palette.accent,
+                                  : palette.accentGraphic,
                               shape: AppleBooksShape.superellipse(
                                 AppleBooksShape.pillRadius,
                               ),
@@ -323,11 +323,11 @@ class _ArchiveSelectionMark extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: selected
-                  ? (palette.eink ? Colors.black : palette.accent)
+                  ? (palette.eink ? Colors.black : palette.accentGraphic)
                   : Colors.black.withValues(alpha: 0.28),
               border: Border.all(
                 color: selected
-                    ? (palette.eink ? Colors.black : palette.accent)
+                    ? (palette.eink ? Colors.black : palette.accentGraphic)
                     : Colors.white.withValues(alpha: 0.92),
                 width: 1.5,
               ),

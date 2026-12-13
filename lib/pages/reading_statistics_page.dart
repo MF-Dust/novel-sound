@@ -157,7 +157,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
       body: _loading
           ? Center(
               child: CircularProgressIndicator(
-                color: palette.eink ? Colors.black : palette.accent,
+                color: palette.eink ? Colors.black : palette.accentGraphic,
               ),
             )
           : ListView(

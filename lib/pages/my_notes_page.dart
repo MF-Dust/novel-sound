@@ -299,7 +299,9 @@ class _MyNotesPageState extends State<MyNotesPage> {
 
     Widget body;
     if (_loading) {
-      body = Center(child: CircularProgressIndicator(color: palette.accent));
+      body = Center(
+        child: CircularProgressIndicator(color: palette.accentGraphic),
+      );
     } else if (_error != null) {
       body = Center(
         child: Padding(
@@ -416,7 +418,9 @@ class _MyNotesPageState extends State<MyNotesPage> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                      color: palette.eink ? Colors.black : palette.accent,
+                      color: palette.eink
+                          ? Colors.black
+                          : palette.accentGraphic,
                       width: palette.eink ? 1.2 : 1.0,
                     ),
                   ),

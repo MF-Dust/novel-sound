@@ -148,7 +148,7 @@ class _AuthorPageState extends State<AuthorPage> {
   Widget _body(BuildContext context, AppleBooksPalette palette) {
     final padding = _contentPadding(context);
     return RefreshIndicator(
-      color: palette.accent,
+      color: palette.accentGraphic,
       onRefresh: _load,
       child: _scrollBody(context, padding, palette),
     );

@@ -240,7 +240,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
                     ? null
                     : progress.fraction,
                 strokeWidth: 2,
-                color: palette.accent,
+                color: palette.accentGraphic,
               ),
             ),
           )
@@ -399,7 +399,9 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
 
   Widget _body(AppleBooksPalette palette) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: palette.accent));
+      return Center(
+        child: CircularProgressIndicator(color: palette.accentGraphic),
+      );
     }
     if (_error case final error?) {
       return Align(
