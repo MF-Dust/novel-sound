@@ -87,5 +87,8 @@ _sessionzip/
 # 项目文档（含研究记录）只保留在本地，不入库不上传。
 /docs/
 
+# Apple 安装包内的原版资源（plist / css / 模板），仅本地对照，不入库。
+/dev/reverse/
+
 # 代理执行入口含本地资料路径与内部判据编号，与 docs/ 同样只保留在本地。
 /AGENTS.md
