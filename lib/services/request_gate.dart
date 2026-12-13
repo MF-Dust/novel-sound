@@ -18,7 +18,8 @@ import 'backend_transport.dart';
 ///
 /// Cancellation stays with the transport: the gate never aborts a send itself,
 /// it only refuses to start one. A joiner whose flight dies with its owner's
-/// cancellation retries standalone. Timed joiners retain their own budget
+/// cancellation can lead or join a replacement flight. Each caller sends at
+/// most once. Timed joiners retain their own budget
 /// across that retry, including when an earlier owner's deadline expires.
 class RequestGate {
   // Note: Shared-flight cancellation and queued slot ownership — see
@@ -64,13 +65,13 @@ class RequestGate {
                     (!error.timedOut || timeout != null)) ||
                 (error is TimeoutException && timeout != null);
             if (retryable && request?.isCancelled != true) {
-              // A timed caller has its own budget, not the earlier owner's.
-              // Retry only within what remains; cancellation is also local.
+              // The old flight is removed before errors reach joiners. The
+              // first survivor owns the retry; the rest share it instead of
+              // filling the queue with identical sends. Owners never retry.
               return run<T>(
                 key,
                 send: send,
                 request: request,
-                share: false,
                 timeout: remaining(),
               );
             }
@@ -98,7 +99,7 @@ class RequestGate {
       try {
         await _acquire(request, remaining());
       } on Object catch (error, stack) {
-        // Cancelled while queued: publish the abort so joiners retry alone.
+        // Cancelled while queued: let surviving joiners elect a new owner.
         completer.completeError(error, stack);
         if (share) _inflight.remove(key);
         return;
