@@ -126,8 +126,8 @@ List<Map<String, dynamic>>? _findDirectoryEntries(
 
 /// Parses search payload into tabs and preserves parent metadata when video
 /// results are nested in a `video_data` array. Search responses also contain
-/// profile cards, related-query prompts and other UI-only cells; only nodes
-/// with a real media identity belong in the media grid.
+/// author cards and UI-only cells; only media and author records with identities
+/// belong in the result list.
 /// When [tabType] is requested, select that source before splitting manju so
 /// another tab's results or pagination cannot leak into the requested page.
 List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
@@ -138,7 +138,13 @@ List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
   final tabs = data['search_tabs'];
   if (tabs is! List) return [];
 
-  final requestedTitle = const {1: '综合', 3: '书籍', 11: '短剧', 2: '听书'}[tabType];
+  final requestedTitle = const {
+    1: '综合',
+    3: '书籍',
+    11: '短剧',
+    2: '听书',
+    6: '作者',
+  }[tabType];
   final selected = tabType == null
       ? tabs
       : tabs.where((tab) {
@@ -164,6 +170,33 @@ List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
           for (final rawItem in rawItems) {
             if (rawItem is! Map) continue;
             final item = Map<String, dynamic>.from(rawItem);
+            final authors = item['search_user_data'];
+            if (authors is List) {
+              for (final rawAuthor in authors) {
+                if (rawAuthor is! Map) continue;
+                final author = Map<String, dynamic>.from(rawAuthor);
+                if (author['is_author'] != true) continue;
+                final id = (author['user_id'] ?? '').toString();
+                final name = (author['user_name'] ?? '').toString();
+                if (id.isEmpty || name.isEmpty) continue;
+                items.add(
+                  MediaItem(
+                    id: id,
+                    title: name,
+                    cover:
+                        (author['expand_user_avatar'] ??
+                                author['user_avatar'] ??
+                                '')
+                            .toString(),
+                    author: (author['recommend_text'] ?? '').toString(),
+                    badge: '',
+                    ep: '',
+                    kind: 'author',
+                  ),
+                );
+              }
+              continue;
+            }
             final videoData = item['video_data'];
             if (videoData is List && videoData.isNotEmpty) {
               for (final child in videoData) {

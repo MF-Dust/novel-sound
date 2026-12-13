@@ -290,19 +290,21 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  /// 书旗条目没有上游评分，且评分下拉在书旗模式下禁用；阈值不能过滤整批结果。
+  /// 书旗和作者卡片没有上游评分；阈值不能过滤这两类结果。
   bool _matchesScore(MediaItem item) =>
+      item.kind == 'author' ||
       _idQuery != null ||
       _shuqiSource ||
       _minimumScore == 0 ||
       (item.score != null && item.score! >= _minimumScore);
 
-  /// 二次筛选(分类词 / 状态 / 字数)只对**番茄关键词结果**生效。书旗来源
-  /// 没有这套上游字段,ID 直查只有单条命中:两者都直接放行,避免切换来源
-  /// 后看不见的番茄筛选状态把结果整批滤掉。
-  bool get _filtersEnabled => _idQuery == null && !_shuqiSource;
+  /// 状态 / 分类词二次筛选只作用于番茄作品结果；作者和书旗结果没有这些字段。
+  bool get _filtersEnabled =>
+      _idQuery == null &&
+      !_shuqiSource &&
+      _categories[_tabIndex].kind != 'author';
 
-  /// 当前结果视口的完整过滤:评分 + 只对番茄关键词结果生效的二次筛选。
+  /// 当前结果视口的完整过滤：评分 + 仅作品结果适用的二次筛选。
   bool _matchesFilters(MediaItem item) =>
       _matchesScore(item) && (!_filtersEnabled || _filters.matches(item));
 
@@ -336,7 +338,7 @@ class _SearchPageState extends State<SearchPage> {
     () => GlobalKey(debugLabel: 'search-result-${item.kind}-${item.id}'),
   );
 
-  /// 当前结果视口里真正显示的作品（已排除评分过滤和发现/联想态）。
+  /// 搜索结果视口里真正显示的条目（已排除评分过滤和发现/联想态）。
   List<MediaItem> _visibleResultItems() {
     if (_query.isEmpty || _refining || _showSuggestions) return const [];
     final feed = _feeds[_tabIndex];
@@ -957,7 +959,8 @@ class _SearchPageState extends State<SearchPage> {
 enum SearchCategory {
   general('综合', 1),
   book('小说', 3, 'book'),
-  audio('听书', 2, 'audio');
+  audio('听书', 2, 'audio'),
+  author('作者', 6, 'author');
 
   const SearchCategory(this.title, this.tabType, [this.kind]);
 

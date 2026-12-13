@@ -25,7 +25,7 @@ class MediaItem {
   final String author;
   final String badge;
   final String ep;
-  final String kind; // 'book' | 'video' | 'manju' | 'manga' | 'audio'
+  final String kind; // 'book', 'video', 'manju', 'manga', 'audio', or 'author'
 
   /// 榜单条目自带的在读人数，可能是裸数字（`"12345"`）或现成文案
   /// （`"286万人在读"`）。空串表示未知。

@@ -78,7 +78,7 @@ extension _SearchPageView on _SearchPageState {
                       decoration: InputDecoration(
                         hintText: appText(
                           context,
-                          _shuqiSource ? '搜索书旗书名或作者' : '搜索名称或作品 ID',
+                          _shuqiSource ? '搜索书旗书名或作者' : '搜索名称、作者或作品 ID',
                         ),
                         hintStyle: TextStyle(
                           fontSize: 15,
@@ -155,9 +155,8 @@ extension _SearchPageView on _SearchPageState {
     padding: const EdgeInsets.only(top: 4, bottom: 4),
     child: LayoutBuilder(
       builder: (context, constraints) {
-        // Upstream has four search fields; fqapp has seven segments. When
-        // large text no longer fits one line per cell, keep each label on one
-        // line and let the row scroll instead of wrapping characters.
+        // Keep labels on one line and let the row scroll when large text no
+        // longer fits, instead of wrapping characters.
         final labels = [
           for (final category in _SearchPageState._categories) category.title,
           '书旗',
@@ -582,9 +581,7 @@ extension _SearchPageView on _SearchPageState {
                 child: Text(
                   // Upstream says 已显示 when results are filtered locally: the
                   // count only covers loaded pages and grows while paging.
-                  _idQuery == null &&
-                          !_shuqiSource &&
-                          (_minimumScore > 0 || _filters.isActive)
+                  _filtersEnabled && (_minimumScore > 0 || _filters.isActive)
                       ? '已显示 $count 个结果'
                       : '找到 $count 个结果',
                   maxLines: 1,
@@ -603,7 +600,7 @@ extension _SearchPageView on _SearchPageState {
                     AppText('不提供评分', style: secondary)
                   else
                     SearchScoreFilter(
-                      enabled: _idQuery == null,
+                      enabled: _filtersEnabled,
                       minimumScore: _minimumScore,
                       onChanged: _selectMinimumScore,
                     ),
@@ -622,7 +619,7 @@ extension _SearchPageView on _SearchPageState {
               ),
             ],
           ),
-          if (_idQuery == null && !_shuqiSource) _filterBar(context),
+          if (_filtersEnabled) _filterBar(context),
           if (_idQuery != null)
             Row(
               children: [
@@ -634,7 +631,7 @@ extension _SearchPageView on _SearchPageState {
                 ),
               ],
             )
-          else if (!_shuqiSource && _minimumScore > 0)
+          else if (_filtersEnabled && _minimumScore > 0)
             AppText('筛选已加载结果，未评分作品不计入；可继续加载更多。', style: secondary),
         ],
       ),

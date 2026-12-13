@@ -8,7 +8,7 @@ import '../models/media_item.dart';
 /// (and its grid delegates) are gone. The two helpers below still drive the
 /// detail page's tab label and the search row's length caption, which are
 /// outside this change.
-const kindLabels = {'book': '小说', 'audio': '听书'};
+const kindLabels = {'book': '小说', 'audio': '听书', 'author': '作者'};
 
 /// Compact length caption for a search card: 「216万字」 for novels. Empty when
 /// the card carries none, so callers can drop the segment instead of rendering
