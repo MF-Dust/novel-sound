@@ -626,7 +626,8 @@ class _SettingsCategoryRow extends StatelessWidget {
 
   Color _badgeColor(String title) => switch (title) {
     '外观' => const Color(0xFF007AFF),
-    '阅读' => const Color(0xFFE85D04),
+    // 退役的品牌橙 #E85D04 归位到官方 booksOrange。
+    '阅读' => AppleBooksPalette.booksOrangeLight,
     '听书' => const Color(0xFFAF52DE),
     '老板键' => const Color(0xFF5856D6),
     '数据' => const Color(0xFF34C759),

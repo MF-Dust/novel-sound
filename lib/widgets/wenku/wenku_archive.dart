@@ -30,7 +30,7 @@ abstract final class ArchiveDesign {
 
   static TextStyle codeStyle(BuildContext context, {Color? color}) => TextStyle(
     fontFamily: 'monospace',
-    fontSize: 9,
+    fontSize: 11,
     height: 1.35,
     letterSpacing: 1.05,
     fontWeight: FontWeight.w500,

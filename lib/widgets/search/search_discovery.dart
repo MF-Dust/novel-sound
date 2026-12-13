@@ -241,7 +241,7 @@ class _HotRow extends StatelessWidget {
                       entry.badge,
                       style: TextStyle(
                         color: palette.eink ? Colors.black : palette.accentText,
-                        fontSize: 10,
+                        fontSize: 11,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
                       ),

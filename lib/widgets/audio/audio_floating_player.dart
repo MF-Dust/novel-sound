@@ -77,7 +77,9 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
   // 悬浮迷你条（C1）：64dp 高，宽度随可用宽度在 [min, max] 间取值。
   static const _miniBarHeight = 64.0;
   static const _miniBarMaxWidth = 398.0;
-  static const _miniBarMinWidth = 162.0;
+  // 内容最小需求：封面 28.2 + 书名间距 10 + 播放 44 + 关闭 44 + 间隙 10
+  // + 内边距 26 = 162.2；162 会在窄屏把书名挤成 0 并溢出 0.2dp。
+  static const _miniBarMinWidth = 168.0;
   static const _miniBarSideMargin = 16.0;
   static const _miniBarCoverHeight = 44.0;
   static const _miniBarControlWidth = 44.0;

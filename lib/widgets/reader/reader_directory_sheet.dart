@@ -381,10 +381,7 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
               padding: const EdgeInsets.fromLTRB(16, 0, 12, 2),
               child: TextButton.icon(
                 onPressed: _locateCurrent,
-                icon: const ArchiveIcon(
-                  CupertinoIcons.location_fill,
-                  size: 16,
-                ),
+                icon: const ArchiveIcon(CupertinoIcons.location_fill, size: 16),
                 label: const Text(
                   '定位当前章',
                   maxLines: 1,
@@ -392,7 +389,7 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
                   style: TextStyle(fontSize: 12),
                 ),
                 style: TextButton.styleFrom(
-                  foregroundColor: preset.accentColor,
+                  foregroundColor: preset.accentTextColor,
                 ),
               ),
             ),
@@ -646,9 +643,9 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
   ) {
     final status = _statusFor(chapter);
     final lines = <Widget>[
-      if (current) const Text('正在阅读', style: TextStyle(fontSize: 10)),
+      if (current) const Text('正在阅读', style: TextStyle(fontSize: 11)),
       if (status != null) _statusWidget(preset, status),
-      if (cached) const Text('已缓存', style: TextStyle(fontSize: 10)),
+      if (cached) const Text('已缓存', style: TextStyle(fontSize: 11)),
     ];
     if (lines.isEmpty) return null;
     return Column(

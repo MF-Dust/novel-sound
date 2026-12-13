@@ -42,7 +42,7 @@ class CoverTagChip extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white, fontSize: 9, height: 1.2),
+        style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.2),
       ),
     );
   }
@@ -77,7 +77,7 @@ class ShelfCoverBadge extends StatelessWidget {
           maxLines: 1,
           style: TextStyle(
             color: inverse ? scheme.surface : scheme.onSurface,
-            fontSize: 9,
+            fontSize: 11,
             height: 1.2,
             fontWeight: FontWeight.w600,
           ),

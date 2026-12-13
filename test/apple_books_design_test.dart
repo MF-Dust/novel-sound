@@ -92,6 +92,81 @@ void main() {
     });
   });
 
+  group('accent contrast', () {
+    test('contrastRatio matches the WCAG definition', () {
+      expect(contrastRatio(Colors.white, Colors.black), closeTo(21, 0.01));
+      expect(contrastRatio(Colors.white, Colors.white), closeTo(1, 0.001));
+      // The raw cyan is the reason this helper exists.
+      expect(
+        contrastRatio(const Color(0xFF009DDC), Colors.white),
+        closeTo(3.06, 0.02),
+      );
+    });
+
+    test('contrastSafe leaves a passing colour alone', () {
+      const ink = Color(0xFF1C1C1E);
+      expect(contrastSafe(ink, Colors.white), ink);
+      expect(contrastSafe(Colors.white, Colors.black), Colors.white);
+    });
+
+    test('contrastSafe walks the colour until it clears the floor', () {
+      const cyan = Color(0xFF009DDC);
+      for (final background in const [
+        Color(0xFFFFFFFF),
+        Color(0xFFF2F2F7),
+        Color(0xFFF7F1E4),
+        Color(0xFFEFE9DC),
+        Color(0xFF000000),
+        Color(0xFF1C1C1E),
+      ]) {
+        for (final ratio in const [3.0, 4.5]) {
+          final fitted = contrastSafe(cyan, background, minRatio: ratio);
+          expect(
+            contrastRatio(fitted, background),
+            greaterThanOrEqualTo(ratio - 0.01),
+            reason: 'cyan on $background at $ratio',
+          );
+        }
+      }
+    });
+
+    test('accentText clears 4.5:1 on every palette surface', () {
+      for (final dark in [false, true]) {
+        for (final oled in [false, true]) {
+          final palette = AppleBooksPalette(dark, oled: oled);
+          for (final surface in [
+            palette.canvas,
+            palette.groupedCanvas,
+            palette.surface,
+            palette.secondarySurface,
+          ]) {
+            expect(
+              contrastRatio(palette.accentText, surface),
+              greaterThanOrEqualTo(4.49),
+              reason: 'dark=$dark oled=$oled on $surface',
+            );
+          }
+        }
+      }
+    });
+
+    test('accentGraphic clears 3:1 and stops short of text contrast', () {
+      const palette = AppleBooksPalette(false);
+      expect(
+        contrastRatio(palette.accentGraphic, palette.groupedCanvas),
+        greaterThanOrEqualTo(2.99),
+      );
+      // Still recognisably the Apple cyan, not a near-black ink.
+      expect(palette.accentGraphic, isNot(Colors.black));
+    });
+
+    test('e-ink keeps black accents and skips the fitting', () {
+      const eink = AppleBooksPalette(false, eink: true);
+      expect(eink.accentText, Colors.black);
+      expect(eink.accentGraphic, Colors.black);
+    });
+  });
+
   group('aspect ratios', () {
     test('book covers are 1 / 1.56 and audiobooks are square', () {
       expect(kAppleBooksBookAspectRatio, 1 / 1.56);

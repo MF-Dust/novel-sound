@@ -387,10 +387,7 @@ class _ApiServicePageState extends State<ApiServicePage> {
                   if (_lanShare) ...[
                     const SizedBox(height: 10),
                     if (_lanAddresses.isEmpty)
-                      const SettingsHint(
-                        '未检测到局域网地址，请确认已连接 WiFi。',
-                        fontSize: 12,
-                      )
+                      const SettingsHint('未检测到局域网地址，请确认已连接 WiFi。', fontSize: 12)
                     else
                       for (final ip in _lanAddresses)
                         _archiveAddressRow(
@@ -547,7 +544,7 @@ class _ApiServicePageState extends State<ApiServicePage> {
                   child: AppText(
                     'GET',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),

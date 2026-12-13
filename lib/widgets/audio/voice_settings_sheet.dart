@@ -324,7 +324,7 @@ class _VoiceCard extends StatelessWidget {
                     voice.badge,
                     style: TextStyle(
                       color: palette.accentText,
-                      fontSize: 9,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

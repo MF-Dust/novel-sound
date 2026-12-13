@@ -639,7 +639,7 @@ class _UgcStoryCard extends StatelessWidget {
                           child: Text(
                             '短篇',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               height: 1.1,
                               fontWeight: FontWeight.w700,
                               color: palette.accentText,

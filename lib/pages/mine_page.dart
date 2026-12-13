@@ -801,7 +801,9 @@ class _DailyGoalRing extends StatelessWidget {
     final trackColor = palette.eink
         ? Colors.white
         : palette.ink.withValues(alpha: 0.10);
-    final ringColor = palette.eink ? Colors.black : palette.accent;
+    final ringColor = palette.eink ? Colors.black : palette.accentGraphic;
+    // 达成文案是 11sp 文字，不能用图形档的强调色（只有 3:1 档）。
+    final ringTextColor = palette.eink ? Colors.black : palette.accentText;
 
     return Semantics(
       button: true,
@@ -879,9 +881,9 @@ class _DailyGoalRing extends StatelessWidget {
                     ? '已达成今日阅读目标'
                     : '今日目标',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: reached ? ringColor : palette.secondaryInk,
+                  color: reached ? ringTextColor : palette.secondaryInk,
                 ),
               ),
             ],

@@ -609,12 +609,9 @@ class _ReaderAppearanceSheetState
                               Expanded(
                                 child: Text(
                                   _title,
-                                  style: _isRoot
-                                      ? AppleBooksTypography.navBarTitle
-                                      : const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                  // 同一张 sheet 只用一个标题字体：分类页原先换成无衬线 w600，
+                                  // 同一位置两种字形会读成两个控件，现在根级与分类页都用衬线。
+                                  style: AppleBooksTypography.navBarTitle,
                                 ),
                               ),
                               GlassIconButton(

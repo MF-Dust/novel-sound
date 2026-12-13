@@ -23,7 +23,9 @@ extension ReaderThemeColors on ReaderThemePreset {
       ? Colors.black
       : switch (this) {
           ReaderThemePreset.dark || ReaderThemePreset.boldDark => Colors.black,
-          ReaderThemePreset.quiet => const Color(0xffebebeb),
+          // 官方「安静」是柔和低眩光灰。原来的 #EBEBEB 与「专注」#FFFCF5、
+          // 白纸只差 3% 亮度，并排读不出区别；压深一档才配得上「六套主题」。
+          ReaderThemePreset.quiet => const Color(0xffe3e5e8),
           ReaderThemePreset.quietDark => const Color(0xff48484a),
           ReaderThemePreset.parchment => const Color(0xfff7f1e4),
           ReaderThemePreset.paperDark => const Color(0xff24211d),
@@ -39,11 +41,32 @@ extension ReaderThemeColors on ReaderThemePreset {
     ReaderThemePreset.paperDark => const Color(0xffd9d2c5),
     _ => isDark ? Colors.white : Colors.black,
   };
+
+  /// Accent for **graphics** (progress track, handles, dots, the goal ring).
+  /// Fitted to 3:1 against the page: the raw cyan reaches 3.06:1 on white but
+  /// only 2.53:1 on the calm paper and 2.04:1 on the gray night page.
   Color get accentColor => isEink
       ? Colors.black
-      : isDark
-      ? AppTheme.accentDark
-      : AppTheme.accent;
+      : contrastSafe(
+          isDark ? AppTheme.accentDark : AppTheme.accent,
+          backgroundColor,
+          minRatio: 3,
+        );
+
+  /// Accent for **text** (`4.5:1`) on a chip, a link or a caption: fitted
+  /// against the panel the label actually sits on, not the page behind it.
+  Color get accentTextColor {
+    if (isEink) return Colors.black;
+    // Light papers start from the app's text accent (6:1 or better on every
+    // one of them); a dark page or a custom background walks it until it fits.
+    return contrastSafe(
+      contrastSafe(
+        isDark ? AppTheme.accentDark : AppTheme.accentStrong,
+        backgroundColor,
+      ),
+      panelColor,
+    );
+  }
 
   Color get mutedTextColor {
     if (isEink) return Colors.black;

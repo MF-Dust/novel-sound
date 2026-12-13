@@ -21,6 +21,10 @@ class AppleBooksPalette {
   );
 
   static const accentLight = AppTheme.accent;
+
+  /// 官方 `booksOrange` 浅色值，给那些「一块固定底色的图标块」用：设置页的
+  /// 分类图标是 iOS 设置式的彩块，需要单一颜色，而不是跟着外观翻面。
+  static const booksOrangeLight = Color(0xFFFF9500);
   static const accentStrong = AppTheme.accentStrong;
   static const accentDark = AppTheme.accentDark;
 
@@ -87,7 +91,27 @@ class AppleBooksPalette {
 
   Color get accent => eink ? ink : (dark ? accentDark : accentLight);
 
-  Color get accentText => eink ? ink : (dark ? accentDark : accentStrong);
+  /// Accent as a perceivable **graphic** (ring, track, dot): the raw cyan is
+  /// 3.06:1 on white but only 2.74:1 on a grouped surface, so strokes are
+  /// fitted to 3:1 against the worst surface of the active appearance.
+  Color get accentGraphic => eink ? ink : _fitAccent(accent, 3);
+
+  /// Accent as **text** (4.5:1). Starts from the hand-picked text accent so the
+  /// app has one blue for labels, then fits it only where the surface demands
+  /// more: a custom or night background. A caption in the raw cyan fails on
+  /// every card background, so this cannot be the fill accent.
+  Color get accentText =>
+      eink ? ink : _fitAccent(dark ? accentDark : accentStrong, 4.5);
+
+  /// Fits the accent against both stacked surfaces, in order: light text lands
+  /// on `groupedCanvas` and dark text on `surface`, but popovers and grouped
+  /// cards sit one step lighter (`secondarySurface`), so the second pass has to
+  /// cover that too.
+  Color _fitAccent(Color preferred, double minRatio) => contrastSafe(
+    contrastSafe(preferred, dark ? surface : groupedCanvas, minRatio: minRatio),
+    secondarySurface,
+    minRatio: minRatio,
+  );
 
   Color get ctaFill => brandKey;
   Color get ctaOnFill => eink || !dark ? Colors.white : Colors.black;
@@ -423,7 +447,7 @@ class AppleBooksProgressBadge extends StatelessWidget {
           label,
           maxLines: 1,
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: 11,
             height: 1.2,
             fontWeight: FontWeight.w600,
             color: palette.eink ? Colors.black : Colors.white,

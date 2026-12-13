@@ -659,7 +659,7 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
                         child: AppText(
                           'VIP',
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: palette.eink
                                 ? Colors.black

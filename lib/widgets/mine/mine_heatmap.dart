@@ -57,7 +57,7 @@ class _MineHeatmapState extends State<MineHeatmap> {
       (value, day) => math.max(value, widget.stats.minutesOn(day)),
     );
     final weekdayStyle = TextStyle(
-      fontSize: 10.5,
+      fontSize: 11,
       height: 1.3,
       fontWeight: FontWeight.w500,
       color: palette.tertiaryInk,

@@ -267,7 +267,7 @@ class _DockSegment extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     height: 1.15,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     letterSpacing: -0.1,

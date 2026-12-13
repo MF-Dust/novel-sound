@@ -56,6 +56,63 @@ bool oledActive({Brightness? systemBrightness}) =>
     oledModeNotifier.value &&
     isDarkAppearance(systemBrightness: systemBrightness);
 
+/// WCAG 2.x contrast ratio between two opaque colours, 1..21.
+///
+/// Text up to 17 pt needs 4.5:1 and larger or bold text needs 3:1; icons,
+/// dividers and other non-text affordances need 3:1. Apple's own accent
+/// (`#009DDC`) only reaches 3.06:1 on white and 2.74:1 on a grouped surface, so
+/// every accent that carries meaning has to be fitted against the surface it
+/// lands on instead of used raw.
+double contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
+final _contrastFits = <(int, int, int), Color>{};
+
+/// Fits [foreground] against [background] until it clears [minRatio].
+///
+/// A reader can pick any custom page colour, so a fixed "text accent" cannot be
+/// right on every background: the colour is walked toward black on light
+/// surfaces and toward white on dark ones until it passes. A colour that
+/// already passes is returned untouched, so Apple's own values survive wherever
+/// they were readable. Memoised because sliders re-run it every frame.
+Color contrastSafe(
+  Color foreground,
+  Color background, {
+  double minRatio = 4.5,
+}) {
+  if (foreground.a < 1) {
+    foreground = Color.alphaBlend(foreground, background);
+  }
+  if (contrastRatio(foreground, background) >= minRatio) return foreground;
+  final key = (
+    foreground.toARGB32(),
+    background.toARGB32(),
+    (minRatio * 100).round(),
+  );
+  final cached = _contrastFits[key];
+  if (cached != null) return cached;
+  final target = background.computeLuminance() > 0.18
+      ? Colors.black
+      : Colors.white;
+  var low = 0.0, high = 1.0;
+  var best = target;
+  for (var i = 0; i < 14; i++) {
+    final mid = (low + high) / 2;
+    final candidate = Color.lerp(foreground, target, mid)!;
+    if (contrastRatio(candidate, background) >= minRatio) {
+      best = candidate;
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+  _contrastFits[key] = best;
+  return best;
+}
+
 /// No page transition: e-ink screens ghost on every animated frame, so
 /// route changes must swap instantly instead of sliding / fading.
 class _NoPageTransitionBuilder extends PageTransitionsBuilder {
@@ -85,7 +142,10 @@ ThemeMode themeModeFromName(String? name) {
 /// Unified design system and theme factory for fqapp.
 class AppTheme {
   static const Color accent = Color(0xFF009DDC);
-  static const Color accentStrong = Color(0xFF007DB3);
+
+  /// Accent as **text**: 6.8:1 on white and 6.1:1 on `#F2F2F7`, so it survives
+  /// the grouped surfaces the raw cyan (3.06:1 / 2.74:1) fails on.
+  static const Color accentStrong = Color(0xFF00618C);
   static const Color accentDark = Color(0xFF2E7CB8);
   static const Color deleteRed = Color(0xFFFF3B30);
 

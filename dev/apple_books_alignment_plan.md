@@ -125,6 +125,26 @@
 2. 新增 `test/reader_theme_alignment_test.dart`（6 大主题 × 四态、旧主题迁移、`customBackgroundColor` 保留、`AEAnnotationThemeLegacy` 6 色矩阵、`FontPresets-zh_cn` 曲线、`fastFade`）。
 3. 执行 `flutter analyze` 与 `flutter test`（确保全部现有及新增测试通过）。
 
+### Phase 7：可读性（HIG）修正
+
+按 `~/.claude/skills/apple-design`（接入为 `~/.agents/skills/apple-design`）的 Review 流程复核后回补：
+
+1. **强调色拆成三档角色**，`lib/services/app_theme.dart` 新增 `contrastRatio()` / `contrastSafe()`：
+   - `AppleBooksPalette.accent`（原 `#009DDC`）= 纯填充，不做文字；
+   - `accentGraphic` = 拟合到 **3:1**，用于进度环、滑轨、标记点；
+   - `accentText` / `ReaderThemeColors.accentTextColor` / `AppTheme.accentStrong` = 拟合到 **4.5:1**，用于链接、chip、达成文案。
+   - 依据：`accessibility.md › Vision` 的对比度表（≤17pt 需 4.5:1，≥18pt 或粗体 3:1）。原始青蓝在白底只有 3.06:1、在 `#F2F2F7` 只有 2.74:1，落在 10.5–13sp 文字上不合格；四套浅色阅读主题（纸张 2.72 / 平静 2.53 / 安静 2.57 / 专注 2.99）低于 3:1。
+   - 拟合按实际底色走，因此用户自定义阅读背景色也自动满足。
+2. **一个颜色只表达一件事**：选中 chip 的文字改回墨色（选中态由底色 + w600 承担），青蓝族只保留「进度/状态/已读完」语义。
+3. **字号下限 11pt**（`typography.md › Ensuring legibility`，iOS 最小 11pt）：仓库内 9–10.5sp 的文字统一抬到 11sp；唯一例外是进度浮窗里 10sp 的等宽章节名，它照抄官方 `BKScrubberCalloutView` 且与 15sp 页码配对。
+4. **同一张 sheet 只用一个标题字体**：`reader_appearance_sheet` 的分类页标题并入 `navBarTitle`。
+5. **「安静」主题压深一档**：`#EBEBEB` → `#E3E5E8`，与白纸、「专注」并排可分辨；官方值本身是估算，此处是有意校准。
+6. **退役品牌橙清理**：设置页 / 我的页图标块的 `#E85D04` 归位到 `AppleBooksPalette.booksOrangeLight`（`#FF9500`）。
+7. **迷你条最小宽 162 → 168**：封面 28.2 + 间距 10 + 44 + 44 + 间隙 + 内边距 26 = 162.2，原值会溢出 0.2dp。
+8. 新增测试：`test/apple_books_design_test.dart` 的 `accent contrast` 组、`test/reader_theme_alignment_test.dart` 的 `reader accent contrast` 组，逐主题断言 3:1 / 4.5:1 并锁定「安静」主题的亮度间隔。
+
+> 复核中曾判定「阅读器顶栏缺少滚动边缘效果」，核对代码后撤回：`lib/widgets/reader/reader_chrome.dart` 的 `ReaderEdgeBlur` 已经同时处理上下边缘的模糊 + 渐变，并在高对比度下关闭。
+
 ---
 
 ## 四、实施约束与注意事项

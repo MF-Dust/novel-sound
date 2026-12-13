@@ -178,7 +178,7 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
                         '效果预览',
                         style: TextStyle(
                           color: text.withValues(alpha: 0.64),
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.6,
                         ),

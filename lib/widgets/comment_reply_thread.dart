@@ -147,7 +147,7 @@ class _ReplyTile extends StatelessWidget {
             ),
             if (time.isNotEmpty) ...[
               const SizedBox(width: 6),
-              Text(time, style: TextStyle(color: muted, fontSize: 10.5)),
+              Text(time, style: TextStyle(color: muted, fontSize: 11)),
             ],
           ],
         ),

@@ -53,9 +53,10 @@ void main() {
         ReaderThemeStyle.original.preset(false).backgroundColor,
         Colors.white,
       );
+      // 比官方估算值 #EBEBEB 深一档：与白纸和「专注」并排要能分辨。
       expect(
         ReaderThemeStyle.quiet.preset(false).backgroundColor,
-        const Color(0xFFEBEBEB),
+        const Color(0xFFE3E5E8),
       );
       expect(
         ReaderThemeStyle.paper.preset(false).backgroundColor,
@@ -109,6 +110,55 @@ void main() {
       expect(ReaderThemePreset.eink.textColor, Colors.black);
       expect(ReaderThemePreset.eink.accentColor, Colors.black);
       expect(ReaderThemePreset.eink.style, ReaderThemeStyle.original);
+    });
+  });
+
+  group('reader accent contrast', () {
+    test('every preset draws a 3:1 accent on its page', () {
+      for (final preset in ReaderThemePreset.values) {
+        expect(
+          contrastRatio(preset.accentColor, preset.backgroundColor),
+          greaterThanOrEqualTo(2.99),
+          reason: '$preset',
+        );
+      }
+    });
+
+    test('accent text clears 4.5:1 on the panel it lands on', () {
+      for (final preset in ReaderThemePreset.values) {
+        expect(
+          contrastRatio(preset.accentTextColor, preset.panelColor),
+          greaterThanOrEqualTo(4.49),
+          reason: '$preset',
+        );
+      }
+    });
+
+    test('the raw cyan would have failed, so the fitting is load-bearing', () {
+      expect(
+        contrastRatio(
+          const Color(0xFF009DDC),
+          ReaderThemePreset.eyeCare.backgroundColor,
+        ),
+        lessThan(3),
+      );
+      expect(
+        contrastRatio(
+          const Color(0xFF009DDC),
+          ReaderThemePreset.parchment.backgroundColor,
+        ),
+        lessThan(3),
+      );
+    });
+
+    test('quiet sits far enough from white and from focus', () {
+      final quiet = ReaderThemePreset.quiet.backgroundColor.computeLuminance();
+      final paper = ReaderThemePreset.light.backgroundColor.computeLuminance();
+      final focus = ReaderThemePreset.mistBlue.backgroundColor
+          .computeLuminance();
+      expect(paper - quiet, greaterThan(0.04));
+      expect(paper - focus, greaterThan(0.001));
+      expect((quiet - focus).abs(), greaterThan(0.04));
     });
   });
 

@@ -44,7 +44,7 @@ class MineEntries extends StatelessWidget {
                   subtitle: _accountSubtitle(account),
                   trailingText: _accountTrailing(account),
                   icon: CupertinoIcons.person_crop_circle,
-                  badgeColor: const Color(0xFFE85D04),
+                  badgeColor: AppleBooksPalette.booksOrangeLight,
                   onTap: () => _push(context, const FanqieAccountPage()),
                 ),
                 _MineEntryRow(

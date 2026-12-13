@@ -326,8 +326,11 @@ class ReaderSettingsChip extends StatelessWidget {
       this.label,
       textAlign: TextAlign.center,
       style: TextStyle(
+        // 选中态已经由 chip 底色 + w600 表达（`color.md › Best practices`：
+        // 同一个颜色不要既表示可交互又表示状态）；把文字留在墨色上，顺便
+        // 绕开强调色 12sp 只能到 3.06:1 的对比度问题。
         color: selected
-            ? preset.accentColor
+            ? preset.textColor
             : compact
             ? preset.textColor
             : preset.mutedTextColor,
@@ -529,7 +532,7 @@ class ReaderSettingsStepper extends StatelessWidget {
                     value,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: preset.accentColor,
+                      color: preset.accentTextColor,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
