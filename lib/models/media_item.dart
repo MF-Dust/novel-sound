@@ -1,7 +1,7 @@
 /// Normalized content models used by the Flutter client.
 ///
 /// The upstream service returns different field names for novels, short
-/// dramas, comics and audio books.  Keep that compatibility code here so the
+/// media types and audio books.  Keep that compatibility code here so the
 /// pages only deal with stable, typed values.
 library;
 
@@ -25,7 +25,7 @@ class MediaItem {
   final String author;
   final String badge;
   final String ep;
-  final String kind; // 'book', 'video', 'manju', 'manga', 'audio', or 'author'
+  final String kind; // 'book', 'audio', 'author' (video/manju/manga are filtered)
 
   /// 榜单条目自带的在读人数，可能是裸数字（`"12345"`）或现成文案
   /// （`"286万人在读"`）。空串表示未知。
@@ -46,13 +46,8 @@ class MediaItem {
   /// `爆款`. Null when the card carries none.
   final MediaTag? tag;
 
-  /// For short dramas, seriesId is the ID accepted by the pseries directory
-  /// endpoint and episodeId is an optional individual video ID.
-  final String? seriesId;
-  final String? episodeId;
-
-  /// Series synopsis (`series_intro` in the 短剧 template cell's
-  /// `video_detail`). Empty when the card carries none.
+  /// Series synopsis (`series_intro` in a template cell's `video_detail`).
+  /// Empty when the card carries none.
   final String intro;
 
   /// Category names for the info panel's chip row: `secondary_infos` entries
@@ -70,10 +65,6 @@ class MediaItem {
   /// （`rec_reason_style` 的番茄金是当前线上的统一样式）。
   final List<MediaRecTag> recTags;
 
-  /// 数据源标识：`fanqie`（默认）。来源随条目一起传递，让身份键、缓存和
-  /// 备份能按来源隔离；空串或非法值一律按 `fanqie` 处理。
-  final String source;
-
   MediaItem({
     required this.id,
     required this.title,
@@ -87,13 +78,10 @@ class MediaItem {
     this.wordNumber = 0,
     this.score,
     this.tag,
-    this.seriesId,
-    this.episodeId,
     this.intro = '',
     this.categories = const [],
     this.rankTags = const [],
     this.recTags = const [],
-    this.source = 'fanqie',
   });
 
   /// Copy with selected fields replaced.
@@ -117,13 +105,10 @@ class MediaItem {
     int? wordNumber,
     double? score,
     MediaTag? tag,
-    String? seriesId,
-    String? episodeId,
     String? intro,
     List<String>? categories,
     List<String>? rankTags,
     List<MediaRecTag>? recTags,
-    String? source,
   }) => MediaItem(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -137,13 +122,10 @@ class MediaItem {
     wordNumber: wordNumber ?? this.wordNumber,
     score: score ?? this.score,
     tag: tag ?? this.tag,
-    seriesId: seriesId ?? this.seriesId,
-    episodeId: episodeId ?? this.episodeId,
     intro: intro ?? this.intro,
     categories: categories ?? this.categories,
     rankTags: rankTags ?? this.rankTags,
     recTags: recTags ?? this.recTags,
-    source: source ?? this.source,
   );
 
   factory MediaItem.fromRaw(Map<String, dynamic> item) {
@@ -165,31 +147,6 @@ class MediaItem {
         : _isAudioItem(item, bd)
         ? 'audio'
         : 'book';
-
-    // `series_id_str` first: the numeric `series_id` of the 短剧 template cells is
-    // shipped as a JSON double and is already truncated upstream
-    // (`…880000` vs the exact `…880409`), so the string form is the only usable
-    // identifier for the series detail / episode lookups.
-    final seriesKeys = <String>['series_id_str', 'pseries_id', 'series_id'];
-    // A search cell can wrap episodes in video_data and expose the series
-    // identifier only as its book_id. A standalone video result should keep
-    // its video_id instead, because that is what /api/content accepts.
-    if (item['video_data'] is List) seriesKeys.add('book_id');
-    final seriesId = isVideoKind(kind)
-        ? (_firstString(item, ['seriesId']) ??
-              _firstString(item, seriesKeys) ??
-              _firstString(bd, seriesKeys))
-        : null;
-    final episodeId = isVideoKind(kind)
-        ? (_firstString(item, [
-                'episodeId',
-                'video_id',
-                'vid',
-                'item_id',
-                'id',
-              ]) ??
-              _firstString(bd, ['video_id', 'vid', 'item_id', 'id']))
-        : null;
 
     final idKeys = switch (kind) {
       'video' || 'manju' => [
@@ -242,15 +199,12 @@ class MediaItem {
 
     return MediaItem(
       id:
-          seriesId ??
           _firstString(bd, idKeys) ??
           _firstString(item, idKeys) ??
           '',
       kind: kind,
       wordNumber: _asInt(bd['word_number']) ?? _asInt(item['word_number']) ?? 0,
       score: _validScore(bd['score'] ?? item['score']),
-      seriesId: seriesId,
-      episodeId: episodeId,
       tag: MediaTag.fromRaw(tagInfo),
       title:
           highlightTitle ??
@@ -438,8 +392,6 @@ class MediaItem {
     return false;
   }
 
-  // Note: 漫剧的类型证据与视频接口复用，见
-  // .agents/notes/implemented/feature/2026-09-09-manju.md
   static bool _isManjuItem(Map<String, dynamic> item, Map<String, dynamic> bd) {
     bool hasTag(dynamic value) {
       if (value is Map) return hasTag(value['text']);

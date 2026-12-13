@@ -134,8 +134,7 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
   }
 
   /// 空态按 tab 区分：书架为空给「去书城找书 + 查看离线缓存」；筛选后为空
-  /// 给「清除筛选」出口；浏览历史沿用官方通用文案；收藏为空按当前类型
-  /// 筛选给文案 + 「找短剧」入口。
+  /// 给「清除筛选」出口；浏览历史沿用官方通用文案。
   Widget _emptyState(BuildContext context) {
     if (_tab == 0) {
       if (_shelf.isEmpty) {

@@ -68,7 +68,7 @@ class ReadingNow {
 }
 
 /// The most recent book (or audiobook) in history. 推荐页以书为主，最近看过
-/// 的短剧不会顶掉这一条——直接跳过，取下一本书。
+/// 的其它媒介不会顶掉这一条——直接跳过，取下一本书。
 Map<String, dynamic>? latestHistoryBook() {
   final store = LibraryStore.instance;
   if (!store.isInitialized) return null;

@@ -1,7 +1,7 @@
 // Ported from Wenku8_Flutter@ebcd7f1, lib/pages.dart:_readerBottomControls /
 // _readerAction and lib/reader_chrome.dart. The reader actions use the upstream
 // dock; progress scrubs within the current chapter.
-// fqapp's listening/video controls remain separate, above this dock.
+// fqapp's listening controls remain separate, above this dock.
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';

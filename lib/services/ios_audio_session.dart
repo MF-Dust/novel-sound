@@ -110,14 +110,11 @@ class IosAudioSession {
   }
 
   /// 解码器/语音引擎出声前配置并激活同一桥，不在冷启动激活。
-  static Future<bool> prepare({
-    required String owner,
-    required String mode,
-  }) async {
+  static Future<bool> prepare({required String owner}) async {
     if (!isIOSPlatform) return true;
     if (!owns(owner)) return false;
     final identity = _identity;
-    await _invoke('prepare', {...identity, 'mode': mode});
+    await _invoke('prepare', identity);
     return identity['session'] == _generation && owner == _owner;
   }
 
@@ -166,10 +163,6 @@ class IosAudioSession {
     required double rate,
     required bool hasPrev,
     required bool hasNext,
-
-    /// `audio`（听书，长语音）或 `video`（影视）。原生侧据此切换
-    /// AVAudioSession 的 mode：影视走 `.moviePlayback`，避免语音优化压音轨。
-    String mode = 'audio',
   }) async {
     if (!owns(owner)) return;
     try {
@@ -184,7 +177,6 @@ class IosAudioSession {
         'rate': rate,
         'hasPrev': hasPrev,
         'hasNext': hasNext,
-        'mode': mode,
       });
     } on PlatformException catch (error) {
       // 媒体卡片是增强项：失败只记日志，不该影响播放本身。

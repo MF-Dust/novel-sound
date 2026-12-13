@@ -4,7 +4,7 @@ part of 'desktop_platform.dart';
 /// [Media.start] 上。
 ///
 /// media_kit 在 mpv 的 on_load 钩子里把它设成 `start` 属性，即 prepare 前生效，
-/// 与 Android 端约定一致；Dart 侧 `NativePlayer` 也已按起点显示进度和弹幕锚点。
+/// 与 Android 端约定一致；Dart 侧 `NativePlayer` 也已按起点显示进度。
 /// 加密流走本地 CENC 代理，起点处的读取是普通的 `Range: bytes=N-` 请求，
 /// 与拖动进度条走同一条路。
 Media desktopPlaybackMedia(String uri, Object? startPositionMs) {
@@ -77,7 +77,7 @@ class _DesktopPlayer {
         media = session;
         playbackUrl = session.url;
       }
-      // Plain audio/video follows the original URI player contract. Some
+      // Plain audio follows the original URI player contract. Some
       // public audio origins return 200 only and must not require CENC Range I/O.
       if (disposed) return;
       await player.open(

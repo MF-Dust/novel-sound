@@ -261,7 +261,7 @@ extension _AudioChapter on _AudioPlaybackController {
       if (!_current(generation)) return;
       final player = candidate = reuse
           ? warmedPlayer
-          : request.playerFactory?.call() ?? NativePlayer(audioOnly: true);
+          : request.playerFactory?.call() ?? NativePlayer();
       if (reuse) claimed = null;
       player.iosMediaOwner = _mediaOwner;
       _player = player;

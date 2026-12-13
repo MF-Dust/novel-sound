@@ -26,7 +26,7 @@ class SubtitleSynthesis {
   /// 正文超过这个长度（UTF-16 code unit）时，切句放进后台 isolate。
   ///
   /// 一章几千字很常见；逐 code unit 扫描已经很快，但没必要让它占着 UI
-  /// isolate。短文本（标题、弹幕）仍同步处理，不为几行字付建 isolate 的开销。
+  /// isolate。短文本（标题、提示行）仍同步处理，不为几行字付建 isolate 的开销。
   static const int isolateThreshold = 4096;
 
   /// 句末标点（中英文）对应的 UTF-16 code unit。

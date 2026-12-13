@@ -1,5 +1,5 @@
 /// Audio-side extras for the listening page: voice tones (智能朗读 / 真人讲书),
-/// the spoken-subtitle track (边听边读), and related works (原著小说 / 改编短剧).
+/// the spoken-subtitle track (边听边读), and related works (原著小说).
 ///
 /// Shapes verified against live responses and against the official client's
 /// own models. Two details matter and are easy to get wrong:

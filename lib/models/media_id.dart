@@ -42,14 +42,7 @@ MediaItem? parseMediaIdResult(Map<String, dynamic> payload, String id) {
               (title['text'] as String).trim().isNotEmpty;
     });
     if (hasTitle) {
-      var item = MediaItem.fromRaw(raw);
-      // Detail and directory metadata identify the whole drama by book_id;
-      // make that series identity explicit for the existing player/history.
-      if (isVideoKind(item.kind) &&
-          item.seriesId == null &&
-          raw['book_id']?.toString() == id) {
-        item = MediaItem.fromRaw({...raw, 'series_id': id});
-      }
+      final item = MediaItem.fromRaw(raw);
       if (item.id == id && item.kind != 'manga') return item;
     }
     for (final key in ['book_info', 'book_data', 'data']) {

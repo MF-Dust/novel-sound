@@ -27,7 +27,6 @@ abstract interface class ShelfProjectable {
   String get contentKey;
   String get contentId;
   String get kind;
-  String get source;
   String get title;
   String get author;
   int? get readTime;
@@ -127,7 +126,6 @@ abstract final class ShelfProjection {
         !local &&
             facts.cacheScanComplete &&
             row.kind == 'book' &&
-            row.source == ShelfIdentity.fanqie &&
             facts.cachedContentKeys.contains(row.contentKey),
     };
   }

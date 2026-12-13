@@ -38,7 +38,7 @@ class ArchiveShelfEntry {
 
   final int? totalChapters;
 
-  /// 番茄 / 本地 / 短剧 / 漫剧 / …
+  /// 番茄 / 本地 / …
   final String? sourceLabel;
   final bool local;
   final bool cached;
@@ -49,14 +49,8 @@ class ArchiveShelfEntry {
   /// Compatibility alias; equal to [contentKey].
   String get identity => contentKey;
 
-  bool get isVideo => item.kind == 'video' || item.kind == 'manju';
-
-  /// 已完结 / 连载中 / null. Video entries expose their episode label instead.
+  /// 已完结 / 连载中 / null.
   String? get statusLabel {
-    if (isVideo) {
-      final ep = item.ep.trim();
-      return ep.isEmpty ? null : ep;
-    }
     return switch (item.creationStatus) {
       0 => '已完结',
       1 => '连载中',
@@ -64,25 +58,10 @@ class ArchiveShelfEntry {
     };
   }
 
-  /// `作者 · 状态`, or `作者 · 全 N 集` for video entries.
-  ///
-  /// fqapp video records do not always store a bare episode count:
-  /// `series_detail_page` writes `episodeLabel` (`全66集`) and `drama_page`
-  /// writes `共 N 集`. Only a pure number gets the `全 N 集` wrapper; any other
-  /// label is shown verbatim so it never becomes `全全12集集`.
+  /// `作者 · 状态`.
   String get subtitleLine {
     final author = item.author.trim();
-    final String? status;
-    if (isVideo) {
-      final ep = item.ep.trim();
-      status = ep.isEmpty
-          ? null
-          : _episodeCountPattern.hasMatch(ep)
-          ? '全$ep集'
-          : ep;
-    } else {
-      status = statusLabel;
-    }
+    final status = statusLabel;
     if (author.isEmpty) return status ?? '';
     return status == null ? author : '$author · $status';
   }
@@ -115,14 +94,10 @@ class ArchiveShelfEntry {
   }
 }
 
-final RegExp _episodeCountPattern = RegExp(r'^[0-9]+$');
-
 /// The source/kinds label shown on the cover and in the wide information pane.
 String? archiveSourceLabel(MediaItem item, {required bool local}) {
   if (local) return '本地';
   return switch (item.kind) {
-    'video' => '短剧',
-    'manju' => '漫剧',
     'audio' => '听书',
     _ => '番茄',
   };

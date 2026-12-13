@@ -57,8 +57,6 @@ class RankEntry {
     this.creationStatus = -1,
     this.wordNumber = 0,
     this.readCount = '',
-    this.kind = 'book',
-    this.seriesId = '',
     this.tags = const [],
   });
 
@@ -73,13 +71,6 @@ class RankEntry {
   final int creationStatus;
   final int wordNumber;
   final String readCount;
-
-  /// 'book' | 'video' | 'manju' — mirrors MediaItem.kind. Drama-board
-  /// entries open the series detail instead of the book detail.
-  final String kind;
-
-  /// Series id for drama entries; the id DetailPage resolves content with.
-  final String seriesId;
 
   /// 行副标题（`secondary_info_list` 的 content），与 [MediaItem.rankTags]
   /// 同源——榜单响应的行里同样带「多人二刷 / 9320万热度」。
@@ -108,8 +99,7 @@ class RankEntry {
     author: author,
     badge: category,
     ep: '',
-    kind: kind,
-    seriesId: seriesId.isEmpty ? null : seriesId,
+    kind: 'book',
     readCount: readCount,
     creationStatus: creationStatus,
     rankTags: tags,
@@ -126,8 +116,6 @@ class RankEntry {
     'creationStatus': creationStatus,
     'wordNumber': wordNumber,
     'readCount': readCount,
-    'kind': kind,
-    'seriesId': seriesId,
     if (tags.isNotEmpty) 'tags': tags,
   };
 
@@ -144,8 +132,6 @@ class RankEntry {
         : -1,
     wordNumber: map['wordNumber'] is int ? map['wordNumber'] as int : 0,
     readCount: map['readCount'] is String ? map['readCount'] as String : '',
-    kind: map['kind'] is String ? map['kind'] as String : 'book',
-    seriesId: map['seriesId'] is String ? map['seriesId'] as String : '',
     tags: map['tags'] is List
         ? List.unmodifiable((map['tags'] as List).map((e) => '$e'))
         : const [],

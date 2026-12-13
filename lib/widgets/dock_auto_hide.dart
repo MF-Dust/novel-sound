@@ -51,7 +51,7 @@ class DockAutoHide extends ValueNotifier<bool> {
 /// 把 [DockAutoHide.reveal] 挂到当前路由的 secondaryAnimation 上：
 /// 子路由 pop 回本页时自动露出 dock。
 ///
-/// 与 [VideoPlayerChrome] 同约定（不引入全局 RouteObserver），测试里裸
+/// 不引入全局 RouteObserver：测试里裸
 /// MaterialApp 也能生效。宿主在 didChangeDependencies 里 [attach]，
 /// dispose 时 [detach]。
 class DockRouteReveal {

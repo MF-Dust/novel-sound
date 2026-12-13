@@ -12,15 +12,11 @@ import 'home_archive.dart';
 import 'home_design.dart';
 
 String homeKindLabel(String kind) => switch (kind) {
-  'video' => '短剧',
-  'manju' => '漫剧',
   'audio' => '听书',
   _ => '小说',
 };
 
 IconData homeKindIcon(String kind) => switch (kind) {
-  'video' => LucideIcons.clapperboard,
-  'manju' => LucideIcons.film,
   'audio' => LucideIcons.headphones,
   _ => LucideIcons.book_open,
 };
@@ -42,7 +38,7 @@ class StoryCover extends StatelessWidget {
   /// instead — the same 9:16 poster laid out by width overflows several
   /// times, leaving only the top slice visible. Pass [BoxFit.contain] there
   /// so the whole poster fits (letterboxed black, matching the desktop
-  /// video's `VideoFit.contain`).
+  /// player's `VideoFit.contain`).
   final BoxFit fit;
 
   const StoryCover({

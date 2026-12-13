@@ -10,7 +10,7 @@ class _ShelfEntry implements ShelfProjectable {
 
   /// 历史 / 删除 API 用的内容标识（`kind:contentId` 的 contentId 部分）：
   /// 历史条目取存储记录的 `contentId ?? id`（与 LibraryStore 的
-  /// _historyIdentity 一致），书架条目取 `seriesId ?? id`。
+  /// _historyIdentity 一致），书架条目取 `id`。
   @override
   final String contentId;
 
@@ -40,8 +40,7 @@ class _ShelfEntry implements ShelfProjectable {
   final bool cached;
 
   /// 历史条目的身份以 `LibraryStore._historyIdentity`（contentId ?? id）为准；
-  /// 书架条目直接由 [MediaItem] 推导。两者在短剧 seriesId 与 contentId
-  /// 不一致时可能不同，历史侧必须与历史索引保持同一把键。
+  /// 书架条目直接由 [MediaItem] 推导，历史侧必须与历史索引保持同一把键。
   @override
   final String contentKey;
 
@@ -71,7 +70,7 @@ class _ShelfEntry implements ShelfProjectable {
   }) => _ShelfEntry(
     item: record.item,
     contentKey: contentKey,
-    contentId: record.item.seriesId ?? record.item.id,
+    contentId: record.item.id,
     addedAt: record.addedAt.millisecondsSinceEpoch,
     manualOrder: record.manualOrder,
     finishedOverride: record.finishedOverride,
@@ -101,20 +100,13 @@ class _ShelfEntry implements ShelfProjectable {
       badge: '',
       ep: history['ep']?.toString() ?? '',
       kind: history['kind']?.toString() ?? 'book',
-      source: historySource(history),
-      seriesId: history['seriesId']?.toString(),
-      episodeId: history['episodeId']?.toString(),
     );
     return _ShelfEntry(
       item: item,
       contentId: id,
       addedAt: 0,
       finishedOverride:
-          overrides[ShelfIdentity.contentKeyFor(
-            item.kind,
-            id,
-            source: item.source,
-          )],
+          overrides[ShelfIdentity.contentKeyFor(item.kind, id)],
       readTime: _timeOf(history),
       progress: _progressOf(history),
       episode: _episodeOf(history),
@@ -124,11 +116,7 @@ class _ShelfEntry implements ShelfProjectable {
           history['fanqieImported'] == true &&
           history['chapterId'] != null,
       fanqieImported: history['fanqieImported'] == true,
-      contentKey: ShelfIdentity.contentKeyFor(
-        item.kind,
-        id,
-        source: item.source,
-      ),
+      contentKey: ShelfIdentity.contentKeyFor(item.kind, id),
     );
   }
 
@@ -137,9 +125,6 @@ class _ShelfEntry implements ShelfProjectable {
 
   @override
   String get kind => item.kind;
-
-  @override
-  String get source => item.source;
 
   @override
   String get title => item.title;
@@ -250,12 +235,7 @@ class _ShelfEntry implements ShelfProjectable {
   );
 }
 
-const _shelfKindLabels = {
-  'book': '小说',
-  'video': '短剧',
-  'manju': '漫剧',
-  'audio': '听书',
-};
+const _shelfKindLabels = {'book': '小说', 'audio': '听书'};
 
 String _shelfKindLabel(String kind) => _shelfKindLabels[kind] ?? kind;
 

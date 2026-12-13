@@ -80,15 +80,15 @@ extension _HomeFeedSlivers on _HomePageState {
       // 之间的边界对读书的人没有意义。
       //
       // 只有网格前面还有别的块时才加分区头：听书等分类
-      // 没有排行榜，网格就是第一段，再顶着分类名（「短剧」）当标题，等于把
-      // 顶栏已经选中的标签又念了一遍。推荐页（tab 0）保留「为你推荐」。
+      // 没有排行榜，网格就是第一段，再顶着分类名当标题，等于把顶栏已经
+      // 选中的标签又念了一遍。推荐页（tab 0）保留「为你推荐」。
       if (slivers.isNotEmpty || state.tabIndex == 0) {
         slivers.add(
           SliverToBoxAdapter(child: _gridHeader(state, gutter: gutter)),
         );
       } else {
         // 没有分区头时网格直接顶在标签条下面：选中背景块的底边会和第一行
-        // 封面贴在一起。用一段留白替掉被去掉的分区头位置（与短剧页同一档）。
+        // 封面贴在一起。用一段留白替掉被去掉的分区头位置。
         slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 16)));
       }
       slivers.add(_gridBody(entries, gridWidth, gutter: gutter, gap: gap));

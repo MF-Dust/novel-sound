@@ -12,10 +12,9 @@ import 'shelf_identity.dart';
 class LibraryBackup {
   static const maxBytes = 16 * 1024 * 1024;
   static const _maxRecords = 10000;
-  static const _maxEpisodes = 100000;
   static const _maxCategories = 1000;
   static const _format = 'fqapp.library-backup';
-  static const _kinds = {'book', 'audio', 'manga', 'video', 'manju'};
+  static const _kinds = {'book', 'audio'};
   static final _idPattern = RegExp(r'^[a-zA-Z0-9_-]{1,128}$');
 
   final DateTime createdAt;
@@ -23,7 +22,6 @@ class LibraryBackup {
 
   /// IDs here are content IDs. Storage keys are reconstructed by LibraryStore.
   final List<Map<String, dynamic>> history;
-  final Map<String, Map<String, int>> watched;
   final int excludedLocalRecords;
 
   /// The optional shelf-group organization (visible groups and assignments).
@@ -35,13 +33,9 @@ class LibraryBackup {
     required this.createdAt,
     required this.shelf,
     required this.history,
-    required this.watched,
     required this.excludedLocalRecords,
     this.groups = const {},
   });
-
-  int get episodeCount =>
-      watched.values.fold(0, (total, episodes) => total + episodes.length);
 
   bool get groupsIncluded => groups.isNotEmpty;
 
@@ -54,14 +48,12 @@ class LibraryBackup {
   static bool isPortableShelfRecord(ShelfRecord record) {
     final item = record.item;
     return !item.id.startsWith('local_') &&
-        !(item.seriesId?.startsWith('local_') ?? false) &&
         !ShelfIdentity.isLocalContentKey(ShelfIdentity.contentKeyOf(item));
   }
 
   factory LibraryBackup.capture({
     required List<ShelfRecord> shelf,
     required List<Map<String, dynamic>> history,
-    required Map<String, Map<String, int>> watched,
     DateTime? createdAt,
     Map<String, dynamic> groups = const {},
   }) {
@@ -94,7 +86,7 @@ class LibraryBackup {
 
     final portableHistory = <Map<String, dynamic>>[];
     for (final record in history) {
-      if (_historySource(record) != ShelfIdentity.fanqie) continue;
+      if (!_kinds.contains(record['kind'] ?? 'book')) continue;
       if (!include(_portableHistoryContentId(record)?.toString() ?? '')) {
         continue;
       }
@@ -116,10 +108,6 @@ class LibraryBackup {
             {..._shelfJson(record), 'cover': _portableCover(record.item.cover)},
       ],
       'history': portableHistory,
-      'watched': [
-        for (final entry in watched.entries)
-          if (include(entry.key)) {'id': entry.key, 'episodes': entry.value},
-      ],
       'excludedLocalRecords': excluded,
       if (portableGroups.isNotEmpty) 'groups': portableGroups,
     });
@@ -142,8 +130,7 @@ class LibraryBackup {
 
   factory LibraryBackup._fromJson(Map<String, dynamic> raw) {
     final version = raw['version'];
-    if (raw['format'] != _format ||
-        (version != 1 && version != 2 && version != 3)) {
+    if (raw['format'] != _format || version != 1) {
       throw const FormatException('不是受支持的 FQApp 备份，请使用兼容版本导出的文件');
     }
     final createdAt = _integer(raw['createdAt'], '备份时间', 8640000000000000);
@@ -160,9 +147,6 @@ class LibraryBackup {
         author: common['author'] as String,
         badge: common['badge'] as String,
         ep: common['ep'] as String,
-        source: record['source'] == null
-            ? ShelfIdentity.fanqie
-            : _source(record['source']),
         intro: _text(record['intro'], '简介'),
         categories: _categories(record['categories']),
         creationStatus: record['creationStatus'] == null
@@ -171,8 +155,6 @@ class LibraryBackup {
         wordNumber: record['wordNumber'] == null
             ? 0
             : _integer(record['wordNumber'], '字数', 2147483647),
-        seriesId: common['seriesId'] as String?,
-        episodeId: common['episodeId'] as String?,
       );
       if (!shelfKeys.add(ShelfStore.keyOf(item))) {
         throw const FormatException('备份中有重复的收藏');
@@ -190,9 +172,6 @@ class LibraryBackup {
     final historyKeys = <String>{};
     for (final value in _list(raw['history'])) {
       final record = _map(value);
-      final source = _historySource(record);
-      // 已移除的来源不再可恢复；跳过而不是拒掉整份备份。
-      if (source != ShelfIdentity.fanqie) continue;
       final clean = _common(record);
       for (final key in ['bookId', 'chapterId', 'toneId', 'requestedToneId']) {
         if (record[key] != null && record[key] != '') {
@@ -236,13 +215,6 @@ class LibraryBackup {
         }
         clean[key] = value.toDouble();
       }
-      if (record['positionUnit'] != null) {
-        if (record['positionUnit'] != 'comic-page' ||
-            clean['kind'] != 'manga') {
-          throw const FormatException('不支持的漫画进度单位');
-        }
-        clean['positionUnit'] = 'comic-page';
-      }
       for (final key in [
         'autoAdvance',
         'completed',
@@ -255,25 +227,10 @@ class LibraryBackup {
       }
       history.add(Map.unmodifiable(clean));
     }
-    final watched = <String, Map<String, int>>{};
-    var count = 0;
-    for (final value in _list(raw['watched'])) {
-      final record = _map(value);
-      final id = _id(record['id']);
-      if (watched.containsKey(id)) throw const FormatException('备份中有重复的已看记录');
-      final episodes = _map(record['episodes']);
-      count += episodes.length;
-      if (count > _maxEpisodes) throw const FormatException('已看剧集超过 100000 条');
-      watched[id] = Map.unmodifiable({
-        for (final entry in episodes.entries)
-          _id(entry.key): _integer(entry.value, '已看时间', 8640000000000000),
-      });
-    }
     return LibraryBackup._(
       createdAt: DateTime.fromMillisecondsSinceEpoch(createdAt),
       shelf: List.unmodifiable(shelf),
       history: List.unmodifiable(history),
-      watched: Map.unmodifiable(watched),
       excludedLocalRecords: _integer(
         raw['excludedLocalRecords'] ?? 0,
         '排除条数',
@@ -290,10 +247,6 @@ class LibraryBackup {
       'createdAt': createdAt.millisecondsSinceEpoch,
       'shelf': shelf.map(_shelfJson).toList(),
       'history': history,
-      'watched': [
-        for (final entry in watched.entries)
-          {'id': entry.key, 'episodes': entry.value},
-      ],
       'excludedLocalRecords': excludedLocalRecords,
     };
     // An empty organization is omitted entirely (D-B1); older builds ignore
@@ -310,16 +263,10 @@ class LibraryBackup {
 
   /// Stable identity for one portable history record: `kind:id`.
   static String historyIdentity(Map<String, dynamic> record) {
-    final source = _historySource(record);
     final id = _portableHistoryContentId(record)?.toString() ?? '';
     final kind = record['kind']?.toString() ?? 'book';
-    return ShelfIdentity.contentKeyFor(kind, id, source: source);
+    return '$kind:$id';
   }
-
-  static String _historySource(Map<String, dynamic> record) =>
-      record['source'] == null
-      ? ShelfIdentity.fanqie
-      : _source(record['source']);
 
   static dynamic _portableHistoryContentId(Map<String, dynamic> record) {
     return record['contentId'] ?? record['id'];
@@ -329,9 +276,7 @@ class LibraryBackup {
     Map<String, dynamic> record,
   ) {
     final contentId = _portableHistoryContentId(record);
-    return <String, dynamic>{...record, 'id': contentId}
-      ..remove('contentId')
-      ..remove('source');
+    return <String, dynamic>{...record, 'id': contentId}..remove('contentId');
   }
 
   static Map<String, dynamic> _shelfJson(ShelfRecord record) => {
@@ -342,15 +287,11 @@ class LibraryBackup {
     'author': record.item.author,
     'badge': record.item.badge,
     'ep': record.item.ep,
-    if (record.item.source != ShelfIdentity.fanqie)
-      'source': record.item.source,
     if (record.item.intro.isNotEmpty) 'intro': record.item.intro,
     if (record.item.categories.isNotEmpty) 'categories': record.item.categories,
     if (record.item.creationStatus >= 0)
       'creationStatus': record.item.creationStatus,
     if (record.item.wordNumber > 0) 'wordNumber': record.item.wordNumber,
-    if (record.item.seriesId != null) 'seriesId': record.item.seriesId,
-    if (record.item.episodeId != null) 'episodeId': record.item.episodeId,
     'addedAt': record.addedAt.millisecondsSinceEpoch,
   };
 
@@ -368,13 +309,6 @@ class LibraryBackup {
       return const {};
     }
     return valid;
-  }
-
-  static String _source(dynamic value) {
-    if (value is! String || !ShelfIdentity.isValidSource(value)) {
-      throw const FormatException('备份字段 source 无效');
-    }
-    return value;
   }
 
   static String _text(dynamic value, String label) {
@@ -409,9 +343,6 @@ class LibraryBackup {
         throw FormatException('备份字段 $key 无效或过长');
       }
       clean[key] = key == 'cover' ? _portableCover(value) : value;
-    }
-    for (final key in ['seriesId', 'episodeId']) {
-      if (raw[key] != null && raw[key] != '') clean[key] = _id(raw[key]);
     }
     return clean;
   }

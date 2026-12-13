@@ -70,8 +70,6 @@ body:
       multiple: true
       options:
         - 小说
-        - 短剧
-        - 漫剧
         - 听书
         - 与内容无关（界面/设置）
     validations:

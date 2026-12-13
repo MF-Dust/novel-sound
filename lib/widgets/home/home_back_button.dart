@@ -5,7 +5,7 @@ import 'home_design.dart';
 
 /// 页面统一返回键：Lucide chevron_left + tooltip「返回」。
 ///
-/// 与详情页 / 短剧详情的顶栏返回键同一几何（36×36 点击区、20dp 图标）；
+/// 与详情页的顶栏返回键同一几何（36×36 点击区、20dp 图标）；
 /// Material 的 `BackButton` 是 arrow_back，和项目其余 Lucide 图标不搭。
 /// 外层留白（AppBar 的 leading padding、leadingWidth）由页面决定。
 class HomeBackButton extends StatelessWidget {

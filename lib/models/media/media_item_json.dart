@@ -9,13 +9,8 @@ extension MediaItemJson on MediaItem {
     'badge': badge,
     'ep': ep,
     'kind': kind,
-    // 来源随条目一起落盘，否则恢复后会被当成默认来源。`fanqie` 省略，
-    // 旧缓存数据保持原样。
-    if (source != 'fanqie') 'source': source,
     if (wordNumber > 0) 'wordNumber': wordNumber,
     if (score != null) 'score': score,
-    if (seriesId != null) 'seriesId': seriesId,
-    if (episodeId != null) 'episodeId': episodeId,
     if (intro.isNotEmpty) 'intro': intro,
     if (readCount.isNotEmpty) 'readCount': readCount,
     if (creationStatus >= 0) 'creationStatus': creationStatus,
@@ -39,7 +34,6 @@ extension MediaItemJson on MediaItem {
     final title = field('title');
     final kind = field('kind');
     if (id.isEmpty || title.isEmpty || kind.isEmpty) return null;
-    final source = field('source');
     return MediaItem(
       id: id,
       title: title,
@@ -48,15 +42,11 @@ extension MediaItemJson on MediaItem {
       badge: field('badge'),
       ep: field('ep'),
       kind: kind,
-      // 旧数据没有 source：默认番茄。
-      source: source.isEmpty ? 'fanqie' : source,
       wordNumber: _asInt(map['wordNumber']) ?? 0,
       score: MediaItem._validScore(map['score']),
       tag: MediaTag.fromRaw(
         map['tag'] is Map ? (map['tag'] as Map).cast<String, dynamic>() : null,
       ),
-      seriesId: (map['seriesId'] as String?),
-      episodeId: (map['episodeId'] as String?),
       intro: field('intro'),
       readCount: field('readCount'),
       creationStatus: _asInt(map['creationStatus']) ?? -1,

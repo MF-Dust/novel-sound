@@ -311,7 +311,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     final books = [
       for (final entry in _shelf)
         if (entry.item.kind == 'book' &&
-            entry.item.source == ShelfIdentity.fanqie &&
             !ImportedBookStore.isLocalBookId(entry.item.id))
           entry.item,
     ];
@@ -373,7 +372,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
         ShelfIdentity.contentKeyFor(
           entry['kind']?.toString() ?? 'book',
           historyContentId(entry),
-          source: historySource(entry),
         ): entry,
     };
     setState(() {
@@ -384,8 +382,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       _browseHistory = [
         for (final entry in history)
           if (entry['kind'] != 'manga' &&
-              !isVideoKind(entry['kind']?.toString() ?? '') &&
-              historySource(entry) == ShelfIdentity.fanqie)
+              !isVideoKind(entry['kind']?.toString() ?? ''))
             _ShelfEntry.fromHistory(entry, overrides),
       ];
       // 选中集合随数据回真：条目在别处被移出 / 删除后，它的键不该继续占着
@@ -421,7 +418,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
           cached:
               _cacheScanComplete &&
               item.kind == 'book' &&
-              item.source == ShelfIdentity.fanqie &&
               _cachedContentKeys.contains(key),
         ),
       );

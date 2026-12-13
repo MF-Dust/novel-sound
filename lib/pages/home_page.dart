@@ -54,7 +54,7 @@ part 'home_feed_slivers.dart';
 /// 流尾 / 加载中 / 重试
 /// ```
 ///
-/// 「推荐」只画书：上游的卡片流是混排（短剧、漫剧、听书都夹在里面），这里按
+/// 「推荐」只画书：上游的卡片流是混排（听书等也夹在里面），这里按
 /// 当前分类的种类过滤，其余媒介留在各自分类里。上游的其余区块仍然按
 /// `show_type` 分发（见 [HomeCellRenderers]），没登记的类型不会让页面变空。
 class HomePage extends ConsumerStatefulWidget {
@@ -342,8 +342,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 顶栏分类：固定用本地分类（推荐/小说/听书/短篇）。
   ///
-  /// 2026-10-24 用户决定回退服务端 11 项方案——服务端表没有「短剧/漫剧」，
-  /// 跨媒介入口只能本地给；点击身份由 `homeProvider` 的 `usesLocalTabs`
+  /// 2026-10-24 用户决定回退服务端 11 项方案——本地固定这四项，
+  /// 点击身份由 `homeProvider` 的 `usesLocalTabs`
   /// 本地表驱动，与这里的下标一一对应。
   List<HomeCategory> _categoriesOf(HomeState state) => homeCategories;
 

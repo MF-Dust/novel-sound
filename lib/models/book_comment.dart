@@ -274,7 +274,7 @@ BookComment? _paragraphComment(dynamic comment, dynamic stat) {
 }
 
 /// 回复数在几个地方出现过：段评放在 `comment.stat.reply_count`，书评列表放在
-/// 扁平字段，短剧用 `sub_comment_count`。取第一个非零值——同一个键优先，
+/// 扁平字段，旧接口用 `sub_comment_count`。取第一个非零值——同一个键优先，
 /// 避免上游把回复数搬到别的层级后整块评论都不显示回复入口。
 int _replyCountOf(Map statMap, Map commentMap, Map commonMap) =>
     _firstPositiveInt([

@@ -33,7 +33,6 @@ MediaItem _sampleBook({
   String id = '12345',
   String title = '山河枕',
   String author = '墨书白',
-  String source = 'fanqie',
   String intro = '',
 }) {
   return MediaItem(
@@ -45,7 +44,6 @@ MediaItem _sampleBook({
     ep: '',
     kind: 'book',
     intro: intro,
-    source: source,
   );
 }
 
@@ -482,7 +480,6 @@ void main() {
         item: _sampleBook(
           id: '2001',
           title: '雪中悍刀行',
-          source: 'fanqie',
           intro: '江湖是一张珠帘。',
         ),
         read: true,
@@ -494,7 +491,6 @@ void main() {
         item: _sampleBook(
           id: '2003',
           title: '剑来',
-          source: 'fanqie',
           intro: '大千世界，无奇不有。',
         ),
         sourceLabel: '番茄',

@@ -160,9 +160,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      hasCompleteEpisodeCatalogue(widget.chapters)
-                          ? '共 ${widget.chapters.length} ${widget.chapterUnit}'
-                          : '完整目录暂不可用',
+                      '共 ${widget.chapters.length} ${widget.chapterUnit}',
                       style: TextStyle(color: palette.muted, fontSize: 12),
                     ),
                     const SizedBox(height: 20),

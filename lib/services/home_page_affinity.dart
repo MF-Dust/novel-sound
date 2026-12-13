@@ -21,7 +21,7 @@ enum HomePageAffinity {
 /// 「这份区块/卡片是谁的」必须由响应自己说清楚；说不清还照单全收，就是
 /// 真机上「听书」里画出推荐/小说的排行榜与猜你喜欢。
 ///
-/// 实测的区块族（推荐/听书/看剧/视频/漫剧五个分类，经内嵌后端打真实上游）：
+/// 实测的区块族（推荐/听书等分类，经内嵌后端打真实上游）：
 ///
 /// | 分类 | `tab_type` | 区块 |
 /// | --- | --- | --- |
@@ -29,7 +29,6 @@ enum HomePageAffinity {
 /// | 听书 | 5 | 337 |
 /// | 看剧 | 8 | 506 |
 /// | 视频 | 16 | 407 |
-/// | 漫剧 | 24 | 385 |
 ///
 /// 于是判定分三步：声明对不上 → [HomePageAffinity.foreignTab]；区块族与
 /// 分类轴对不上 → [HomePageAffinity.foreignBlocks]；其余接受。未收录的
@@ -70,14 +69,13 @@ HomePageAffinity homePageAffinity(
 
 /// 区块族与分类轴对不对得上。
 ///
-/// 511（排行榜）与 384/385（猜你喜欢卡片流）是**书籍轴**的区块，漫剧也会用
-/// 385；书籍类（`book`）与漫剧（`manju`）因此放行，声书类（`audio`）等收到
-/// 这一族就是别人的页。其余区块（337 听书 / 506 看剧 / 407 视频…）与未知
-/// 类型一律放行。
+/// 511（排行榜）与 384/385（猜你喜欢卡片流）是**书籍轴**的区块；书籍类
+/// （`book`）收到它们是自己的页，声书类（`audio`）等收到这一族就是别人的
+/// 页。其余区块（337 听书等）与未知类型一律放行。
 bool _blockFitsKind(int showType, String kind) => switch (showType) {
   kHomeCellRankShowType => kind == 'book',
   kHomeCellMixedFeedShowType ||
-  kHomeCellDoubleRowFeedShowType => kind == 'book' || kind == 'manju',
+  kHomeCellDoubleRowFeedShowType => kind == 'book',
   _ => true,
 };
 

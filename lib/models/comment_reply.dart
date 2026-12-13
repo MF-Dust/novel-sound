@@ -157,7 +157,7 @@ class CommentReplyPage {
         if (reply != null) replies.add(reply);
       }
     }
-    // 短剧使用 common_list_info，小说旧接口使用 comment_list_info。
+    // 小说新接口使用 comment_list_info，旧接口使用 common_list_info。
     final info = data['common_list_info'] ?? data['comment_list_info'];
     final infoMap = info is Map ? info : const {};
     return CommentReplyPage(

@@ -418,7 +418,7 @@ class SystemTtsPlayback extends ChangeNotifier with WidgetsBindingObserver {
     if (!_current(token)) return;
     if (isIOSPlatform) {
       NativePlayer.claimRemoteOwner(_mediaOwner);
-      if (!await IosAudioSession.prepare(owner: _mediaOwner, mode: 'audio')) {
+      if (!await IosAudioSession.prepare(owner: _mediaOwner)) {
         if (_current(token)) {
           wantPlay = false;
           loading = false;

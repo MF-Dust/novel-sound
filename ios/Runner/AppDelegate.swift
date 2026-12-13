@@ -616,7 +616,7 @@ final class AudioSessionBridge: NSObject {
         result(nil)
       case "prepare":
         if let args = call.arguments as? [String: Any], matches(args) {
-          configureSession(args["mode"] as? String ?? "audio")
+          configureSession()
           activateSession()
         }
         result(nil)
@@ -678,7 +678,7 @@ final class AudioSessionBridge: NSObject {
     FlutterEventChannel(name: eventName, binaryMessenger: messenger)
       .setStreamHandler(Events())
     // 冷启动不主动激活音频会话：没有音频在播时抢会话既没必要，在 CI 的
-    // 无声模拟器上还可能拖慢启动。第一次 update 会按 mode 配置并激活。
+    // 无声模拟器上还可能拖慢启动。第一次 update 会配置并激活。
     registerCommands()
     observeInterruptions()
   }
@@ -695,21 +695,15 @@ final class AudioSessionBridge: NSObject {
 
   // MARK: - 会话
 
-  /// 当前音频会话的用途：`audio` 是听书（长语音），`video` 是影视。
-  private static var sessionMode = ""
-
-  private static func configureSession(_ mode: String = "audio") {
+  private static func configureSession() {
     let session = AVAudioSession.sharedInstance()
     // 听书是长语音，走 spokenAudio：静音键不打断，也不会启用系统为音乐准备的
-    // 空间音频；影视要走 moviePlayback，否则 AirPods 的语音优化会压到音轨上。
-    let wanted = mode == "video" ? AVAudioSession.Mode.moviePlayback
-                                 : AVAudioSession.Mode.spokenAudio
-    let changed = !configured || sessionMode != mode
-    guard changed else { return }
+    // 空间音频。
+    let wanted = AVAudioSession.Mode.spokenAudio
+    guard !configured else { return }
     do {
       try session.setCategory(.playback, mode: wanted, options: [])
       configured = true
-      sessionMode = mode
     } catch {
       configured = false
       NSLog("audio session category failed: \(error.localizedDescription)")
@@ -728,7 +722,7 @@ final class AudioSessionBridge: NSObject {
   }
 
   private static func apply(_ arguments: [String: Any]) {
-    configureSession(arguments["mode"] as? String ?? "audio")
+    configureSession()
     // 只有 playing 为真才强行激活：暂停时保持会话，让锁屏卡片留在原地。
     let nowPlaying = arguments["playing"] as? Bool ?? false
     if nowPlaying { activateSession() }

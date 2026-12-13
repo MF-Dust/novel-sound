@@ -5,7 +5,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/media_item.dart';
-import '../models/shelf_identity.dart';
 import '../services/app_theme.dart';
 import '../services/book_open_preferences.dart';
 import '../services/chapter_cache_store.dart';
@@ -174,7 +173,6 @@ class _MyNotesPageState extends State<MyNotesPage> {
               badge: '',
               ep: '',
               kind: 'book',
-              source: ShelfIdentity.fanqie,
             ),
           );
         }
@@ -201,7 +199,6 @@ class _MyNotesPageState extends State<MyNotesPage> {
       badge: '',
       ep: '',
       kind: 'book',
-      source: ShelfIdentity.fanqie,
     );
   }
 

@@ -1,4 +1,4 @@
-/// Playback time and rate formatting shared by the audio page and the video
+/// Playback time and rate formatting used by the audio page and the
 /// chrome. Both players used to carry private copies that had already started
 /// drifting; one formatter keeps `75:30` (minutes beyond an hour stay in the
 /// minutes column) and the integer-rate trimming identical everywhere.

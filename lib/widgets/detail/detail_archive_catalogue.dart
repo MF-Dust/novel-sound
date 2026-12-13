@@ -252,8 +252,8 @@ class DetailArchiveChapterRow extends StatelessWidget {
     required this.onTap,
   });
 
-  /// Zero-based global ordinal; null when only a standalone video is known.
-  final int? index;
+  /// Zero-based global ordinal.
+  final int index;
   final String title;
   final bool current;
   final bool cached;
@@ -280,7 +280,7 @@ class DetailArchiveChapterRow extends StatelessWidget {
             SizedBox(
               width: 36,
               child: AppText(
-                index == null ? '--' : (index! + 1).toString().padLeft(2, '0'),
+                (index + 1).toString().padLeft(2, '0'),
                 style: TextStyle(
                   fontSize: 12,
                   color: palette.secondaryInk,

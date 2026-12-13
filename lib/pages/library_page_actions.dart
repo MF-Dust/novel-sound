@@ -404,18 +404,18 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     final preferences = BookOpenPreferences.instance;
     await preferences.load();
     if (!mounted) return;
-    if (item.source == ShelfIdentity.fanqie &&
-        (importedResume || preferences.shelfDirectReader.value) &&
-        await openRecentBook(
-          context,
-          item,
-          readerStore: widget.readerStore,
-          directoryLoader: widget.directoryLoader,
-        )) {
-      return;
+    if (importedResume || preferences.shelfDirectReader.value) {
+      if (await openRecentBook(
+        context,
+        item,
+        readerStore: widget.readerStore,
+        directoryLoader: widget.directoryLoader,
+      )) {
+        return;
+      }
     }
     if (!mounted) return;
-    if (item.source == ShelfIdentity.fanqie && await _openCached(item)) return;
+    if (await _openCached(item)) return;
     if (!mounted) return;
     if (importedResume) {
       await Navigator.push(
@@ -465,9 +465,8 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     );
   }
 
-  /// 仅无网且来源对应的章节缓存可用时，才抢在联网详情页前面。
+  /// 仅无网且章节缓存可用时，才抢在联网详情页前面。
   Future<bool> _openCached(MediaItem item) async {
-    if (item.source != ShelfIdentity.fanqie) return false;
     final cache = ChapterCacheStore.instance;
     final book = await cachedBookForOfflineOpen(
       item,
@@ -650,7 +649,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       final remoteIds = [
         for (final key in keys)
           if (ShelfIdentity.parseContentKey(key) case (
-            source: ShelfIdentity.fanqie,
             kind: 'book',
             :final contentId,
           ))
@@ -782,7 +780,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   /// 浏览历史 tab 的「删除」：按选中条目单条删除
-  /// （[LibraryStore.removeHistoryEntries]，短剧页已在用的同一 API）。
+  /// （[LibraryStore.removeHistoryEntries]）。
   ///
   /// 决策：不可逆操作必拦——历史删除没有撤销窗口，保留确认（上游果冻
   /// 确认，只有显式确认才返回 true）。
@@ -805,11 +803,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     if (!confirmed || !mounted) return;
     final targets = [
       for (final entry in selected)
-        (
-          contentId: entry.contentId,
-          kind: entry.item.kind,
-          source: entry.item.source,
-        ),
+        (contentId: entry.contentId, kind: entry.item.kind),
     ];
     final removed = {for (final entry in selected) entry.selectionKey};
     // Same optimistic update as 移出书架: the rows leave the screen now, and a

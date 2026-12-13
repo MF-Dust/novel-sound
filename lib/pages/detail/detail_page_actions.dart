@@ -9,8 +9,8 @@ extension _DetailPageActions on _DetailPageState {
       return;
     }
     final detail = _bookDetail;
-    // Persist the resolved metadata, without replacing the source or identity
-    // carried by the entry (notably series/episode ids for video results).
+    // Persist the resolved metadata, without replacing the identity carried
+    // by the entry.
     final item = detail == null
         ? widget.item
         : widget.item.copyWith(

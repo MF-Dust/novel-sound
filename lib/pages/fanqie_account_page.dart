@@ -5,7 +5,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/backend_transport.dart';
-import '../models/shelf_identity.dart';
 import '../services/fanqie_account_service.dart';
 import '../services/shelf_store.dart';
 import '../widgets/home/home_design.dart';
@@ -448,16 +447,14 @@ class _FolderSectionState extends State<_FolderSection> {
     }
   }
 
-  /// 把本地书架里所有番茄来源的书推进这个分组。
+  /// 把本地书架里的书推进这个分组。
   Future<void> _pushShelf(FanqieFolder folder) async {
     final ids = [
       for (final record in ShelfStore.instance.records())
-        if (record.item.source.isEmpty ||
-            record.item.source == ShelfIdentity.fanqie)
-          if (record.item.id.isNotEmpty) record.item.id,
+        if (record.item.id.isNotEmpty) record.item.id,
     ];
     if (ids.isEmpty) {
-      _toast('本地书架里没有番茄来源的书');
+      _toast('本地书架里没有可同步的书');
       return;
     }
     setState(() => _busy = true);

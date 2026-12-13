@@ -29,7 +29,6 @@ MediaItem _testBook(int i) => MediaItem(
   badge: '',
   ep: '',
   kind: 'book',
-  source: 'fanqie',
 );
 
 void main() {
@@ -66,10 +65,6 @@ void main() {
     expect(exact('60'), [59]);
     expect(exact('0'), isEmpty);
     expect(exact('61'), isEmpty);
-    final unknown = ChapterDirectoryIndex.of([
-      Chapter(itemId: 'a', title: '1', volumeName: '', hasKnownIndex: false),
-    ]);
-    expect(unknown.filter(query: '1', matchExactOrdinalOnly: true), isEmpty);
     expect(index.volumeCounts['第一卷'], 30);
     expect(index.volumeCounts['第二卷'], 30);
 

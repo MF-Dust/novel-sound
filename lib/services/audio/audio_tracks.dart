@@ -50,7 +50,7 @@ extension _AudioTracks on _AudioPlaybackController {
         return null;
       }
       final player = next.player =
-          request.playerFactory?.call() ?? NativePlayer(audioOnly: true);
+          request.playerFactory?.call() ?? NativePlayer();
       await player.create(source.url, source.keyHex);
       if (player.lastError != null || next.cancelled) {
         await next.dispose();

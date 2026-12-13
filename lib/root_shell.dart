@@ -61,7 +61,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
 
   /// 盖在 RootShell 之上的路由的动画监听：子路由 pop 回 RootShell 时把
   /// dock 强制露出（对齐 PiliPlus 的 didPopNext）。
-  /// 约定与 [VideoPlayerChrome] 一致：不引入全局 RouteObserver，而是订阅
+  /// 约定：不引入全局 RouteObserver，而是订阅
   /// 本页的 secondaryAnimation，测试里裸 MaterialApp 也能生效。
   late final DockRouteReveal _dockReveal = DockRouteReveal(_dockAutoHide);
 

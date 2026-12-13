@@ -47,7 +47,6 @@ List<List<Chapter>> parseDirectory(Map<String, dynamic> payload) {
                 ? volumeName
                 : chapter.volumeName,
             version: _withVersion(chapter, versions).version,
-            hasKnownIndex: chapter.hasKnownIndex,
           ),
         );
       }
@@ -80,7 +79,6 @@ Chapter _withVersion(Chapter chapter, Map<String, String> versions) =>
         title: chapter.title,
         volumeName: chapter.volumeName,
         version: versions[chapter.itemId]!,
-        hasKnownIndex: chapter.hasKnownIndex,
       )
     : chapter;
 
@@ -124,12 +122,12 @@ List<Map<String, dynamic>>? _findDirectoryEntries(
   return null;
 }
 
-/// Parses search payload into tabs and preserves parent metadata when video
-/// results are nested in a `video_data` array. Search responses also contain
-/// author cards and UI-only cells; only media and author records with identities
+/// Parses search payload into tabs and preserves parent metadata when results
+/// are nested in a `video_data` array. Search responses also contain author
+/// cards and UI-only cells; only media and author records with identities
 /// belong in the result list.
-/// When [tabType] is requested, select that source before splitting manju so
-/// another tab's results or pagination cannot leak into the requested page.
+/// When [tabType] is requested, only that tab's results and pagination are
+/// returned, so another tab cannot leak into the requested page.
 List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
   // /api/search wraps its result in data; /api/v1/search returns the
   // upstream search_tabs object directly.
@@ -141,7 +139,6 @@ List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
   final requestedTitle = const {
     1: '综合',
     3: '书籍',
-    11: '短剧',
     2: '听书',
     6: '作者',
   }[tabType];
@@ -240,51 +237,7 @@ List<SearchTab> parseSearchTabs(Map<String, dynamic> payload, {int? tabType}) {
         );
       })
       .toList();
-  return separateManjuSearchTabs(parsed);
-}
-
-/// The upstream searches manju in the short-drama tab. Keep a distinct app
-/// filter without classifying unrelated matches by their search keyword.
-List<SearchTab> separateManjuSearchTabs(List<SearchTab> tabs) {
-  final manju = <MediaItem>[];
-  final seen = <String>{};
-  SearchTab? source;
-  for (final tab in tabs) {
-    if (tab.title == '短剧' || tab.title == '漫剧') source = tab;
-    for (final item in tab.items) {
-      if (item.kind == 'manju' && item.id.isNotEmpty && seen.add(item.id)) {
-        manju.add(item);
-      }
-    }
-  }
-  if (source == null && manju.isEmpty) return tabs;
-  final manjuTab = SearchTab(
-    title: '漫剧',
-    items: manju,
-    hasMore: source?.hasMore,
-    nextOffset: source?.nextOffset,
-  );
-  final result = <SearchTab>[];
-  var inserted = false;
-  for (final tab in tabs) {
-    if (tab.title == '漫剧') continue;
-    result.add(
-      SearchTab(
-        title: tab.title,
-        items: const {'短剧', '小说', '书籍', '听书'}.contains(tab.title)
-            ? tab.items.where((item) => item.kind != 'manju').toList()
-            : tab.items,
-        hasMore: tab.hasMore,
-        nextOffset: tab.nextOffset,
-      ),
-    );
-    if (tab.title == '短剧') {
-      result.add(manjuTab);
-      inserted = true;
-    }
-  }
-  if (!inserted) result.add(manjuTab);
-  return result;
+  return parsed;
 }
 
 const _searchMediaIdKeys = <String>[

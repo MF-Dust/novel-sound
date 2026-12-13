@@ -161,7 +161,7 @@ extension ApiBookMedia on ApiClient {
     );
   }
 
-  /// Companion works: the original novel and any short-drama adaptation.
+  /// Companion works: the original novel.
   Future<List<RelatedWork>> relatedWorks(String bookId) async {
     final response = await _get(
       _url('/api/v1/books/${Uri.encodeComponent(bookId)}/related', {}),

@@ -13,7 +13,6 @@ void main() {
         {'id': '123', 'chapterCount': 42},
         {'id': '456'},
       ],
-      watched: const {},
     );
     final restored = LibraryBackup.decode(backup.encode());
     expect(restored.history.first['chapterCount'], 42);

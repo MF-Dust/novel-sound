@@ -1,20 +1,16 @@
 // 书架条目的稳定身份键。
 //
-// 身份格式来自本仓库既有的 `ShelfStore.keyFor`（`shelf_v1:<kind>:<id>`），
-// 并按书架移植设计扩展到能同时容纳多个数据源（番茄 / 本地导入 /
-// 短剧 / 漫剧）：
+// 身份格式来自本仓库既有的 `ShelfStore.keyFor`（`shelf_v1:<kind>:<id>`）：
 //
-//   contentKey = [source/]kind:<seriesId ?? id>
+//   contentKey = kind:<id>
 //   storageKey = 'shelf_v1:' + contentKey
 //
-// bookId 同为纯数字时，去掉来源就会把两条记录串成一条，因此来源
-// 是身份的一部分。番茄（以及空/非法来源）省略前缀，使旧记录与既有存储键
-// 逐字保持不变。
+// 番茄是唯一数据来源，来源前缀已随书旗移除；本地导入书用 `local_` 开头的
+// id 区分（见 `ImportedBookStore`）。
 //
 // Ported concept from Wenku8_Flutter (revision ebcd7f1) `book_identity.dart`
-// and `local_library_preferences.dart`; fqapp adds the source-qualified key
-// because its shelf mixes 番茄 / 本地导入 items that upstream never
-// had. No upstream UI or storage constant is copied.
+// and `local_library_preferences.dart`; no upstream UI or storage constant is
+// copied.
 library;
 
 import 'media_item.dart';
@@ -23,10 +19,6 @@ import 'media_item.dart';
 abstract final class ShelfIdentity {
   /// Kinds the shelf stores. Mirrors the `MediaItem.kind` values the app emits.
   static const Set<String> kinds = {'book', 'audio', 'manga', 'video', 'manju'};
-
-  /// A data-source id: lowercase, 1–32 characters, `[a-z0-9_-]`, starting with
-  /// a letter. `fanqie` is the current value.
-  static final RegExp sourcePattern = RegExp(r'^[a-z][a-z0-9_-]{0,31}$');
 
   /// Content ids allowed through a backup round-trip. Runtime ids are not
   /// restricted by this (a malformed id still opens from its storage key), but
@@ -40,62 +32,32 @@ abstract final class ShelfIdentity {
     r'^local_[0-9]+_[a-f0-9]+$',
   );
 
-  static const String fanqie = 'fanqie';
   static const String storagePrefix = 'shelf_v1:';
-
-  static bool isValidSource(String source) => sourcePattern.hasMatch(source);
 
   static bool isValidContentId(String id) => contentIdPattern.hasMatch(id);
 
-  /// Empty or malformed sources degrade to the historical default. This keeps
-  /// the fanqie storage key byte-identical to pre-migration records.
-  static String normalizeSource(String source) =>
-      isValidSource(source) ? source : fanqie;
-
-  /// `[source/]kind:<seriesId ?? id>`; the fanqie prefix is omitted.
-  static String contentKeyFor(
-    String kind,
-    String contentId, {
-    String source = fanqie,
-  }) {
-    final normalized = normalizeSource(source);
-    return normalized == fanqie
-        ? '$kind:$contentId'
-        : '$normalized/$kind:$contentId';
-  }
+  /// `kind:<id>`.
+  static String contentKeyFor(String kind, String contentId) =>
+      '$kind:$contentId';
 
   static String contentKeyOf(MediaItem item) =>
-      contentKeyFor(item.kind, item.seriesId ?? item.id, source: item.source);
+      contentKeyFor(item.kind, item.id);
 
   /// `shelf_v1:` + [contentKeyFor].
-  static String storageKeyFor(
-    String kind,
-    String contentId, {
-    String source = fanqie,
-  }) => '$storagePrefix${contentKeyFor(kind, contentId, source: source)}';
+  static String storageKeyFor(String kind, String contentId) =>
+      '$storagePrefix${contentKeyFor(kind, contentId)}';
 
   static String storageKeyOf(MediaItem item) =>
       '$storagePrefix${contentKeyOf(item)}';
 
-  /// Parses `[source/]kind:<contentId>`. Returns null for malformed keys.
-  static ({String source, String kind, String contentId})? parseContentKey(
-    String key,
-  ) {
-    var source = fanqie;
-    var rest = key;
-    final slash = key.indexOf('/');
-    if (slash >= 0) {
-      final prefix = key.substring(0, slash);
-      if (!isValidSource(prefix)) return null;
-      source = prefix;
-      rest = key.substring(slash + 1);
-    }
-    final colon = rest.indexOf(':');
+  /// Parses `kind:<contentId>`. Returns null for malformed keys.
+  static ({String kind, String contentId})? parseContentKey(String key) {
+    final colon = key.indexOf(':');
     if (colon <= 0) return null;
-    final kind = rest.substring(0, colon);
-    final contentId = rest.substring(colon + 1);
+    final kind = key.substring(0, colon);
+    final contentId = key.substring(colon + 1);
     if (!kinds.contains(kind) || !isValidContentId(contentId)) return null;
-    return (source: source, kind: kind, contentId: contentId);
+    return (kind: kind, contentId: contentId);
   }
 
   /// Whether a content key refers to a locally imported book. Malformed keys

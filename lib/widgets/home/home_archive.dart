@@ -215,8 +215,6 @@ class HomeSectionAction extends StatelessWidget {
 /// 编号只是「同一本书始终得到同一串字」的稳定标识，不承担排序语义。
 String homeFileCode(MediaItem item) {
   final prefix = switch (item.kind) {
-    'video' => 'VID',
-    'manju' => 'MNJ',
     'audio' => 'AUD',
     _ => 'NOV',
   };

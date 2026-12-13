@@ -160,7 +160,7 @@ class _DetailPageState extends State<DetailPage> {
   bool get _supported => kindLabels.containsKey(widget.item.kind);
   bool get _isAudio => widget.item.kind == 'audio';
   bool get _isBook => widget.item.kind == 'book';
-  String get _contentId => widget.item.seriesId ?? widget.item.id;
+  String get _contentId => widget.item.id;
   String get _chapterUnit => '章';
 
   /// Archives header title per content kind; follows the kind labels (小说详情, etc.).
@@ -199,8 +199,7 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   /// 是否已在本地书架。以 [ShelfStore] 为准，写入后由它的 listenable 触发重绘；
-  /// 短剧/漫剧官方用的是「追剧」，这里统一沿用「加入书架」，与听书页和书架页
-  /// 的文案保持一致。
+  /// 按钮统一沿用「加入书架」，与听书页和书架页的文案保持一致。
   bool get _inShelf => ShelfStore.instance.containsItem(widget.item);
 
   @override
@@ -519,7 +518,7 @@ class _DetailPageState extends State<DetailPage> {
     final chapter = _allChapters[index];
     return DetailArchiveChapterRow(
       key: ValueKey('detail-directory-entry-$index'),
-      index: chapter.hasKnownIndex ? index : null,
+      index: index,
       title: chapter.title,
       current: _resumeIndex == index,
       cached: _cachedChapterIds.contains(chapter.itemId),

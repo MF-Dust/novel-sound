@@ -2,7 +2,7 @@
 Type=Application
 Name=novel-sound
 Name[zh_CN]=novel-sound 阅读器
-Comment=Books, audio and dramas
+Comment=Books and audio
 Exec=/usr/bin/fqapp
 Icon=com.fqapp.fqapp
 Terminal=false

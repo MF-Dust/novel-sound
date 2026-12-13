@@ -47,8 +47,7 @@ int? resumeEpisodeIndex(Map<String, dynamic>? saved, List<Chapter> episodes) {
       !index.isFinite ||
       index != index.truncateToDouble() ||
       index < 0 ||
-      index >= episodes.length ||
-      !episodes[index.toInt()].hasKnownIndex) {
+      index >= episodes.length) {
     return null;
   }
   return index.toInt();

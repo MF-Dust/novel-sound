@@ -29,9 +29,9 @@ class MediaTag {
   ///
   /// This is what separates a promotional badge from a plain label: on the
   /// home feed `tag_info` is only ever `上新`/`爆款` (both coloured), while in
-  /// search results the same field also carries the kind label (`漫剧`,
-  /// `小说改编`) with no colours. Cards already show the kind, so only coloured
-  /// tags are rendered as a badge.
+  /// search results the same field also carries a plain kind label
+  /// (`小说改编`) with no colours. Cards already show the kind, so only
+  /// coloured tags are rendered as a badge.
   bool get hasColors => lightColors.isNotEmpty || darkColors.isNotEmpty;
 
   static MediaTag? fromRaw(Map<String, dynamic>? raw) {
@@ -60,7 +60,7 @@ class MediaTag {
   }
 }
 
-/// A text chapter or short-drama episode in a directory.
+/// A text chapter in a directory.
 class Chapter {
   final String itemId;
   final String title;
@@ -76,16 +76,11 @@ class Chapter {
   /// .agents/notes/implemented/feature/2026-09-11-reader-paragraph-bubble.md
   final String version;
 
-  /// False for a playable video supplied without its series catalogue. Its
-  /// position in a fallback list must not become a global episode number.
-  final bool hasKnownIndex;
-
   Chapter({
     required this.itemId,
     required this.title,
     required this.volumeName,
     this.version = '',
-    this.hasKnownIndex = true,
   });
 
   factory Chapter.fromRaw(Map<String, dynamic> m, {int? index}) => Chapter(
@@ -95,9 +90,6 @@ class Chapter {
     version: (m['version'] ?? '').toString(),
   );
 }
-
-bool hasCompleteEpisodeCatalogue(List<Chapter> episodes) =>
-    episodes.isNotEmpty && episodes.every((episode) => episode.hasKnownIndex);
 
 class SearchTab {
   final String title;

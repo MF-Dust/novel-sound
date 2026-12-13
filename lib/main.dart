@@ -319,7 +319,7 @@ class _FqAppState extends State<FqApp> {
                     return AnnotatedRegion<SystemUiOverlayStyle>(
                       // Routes without an AppBar need a live fallback above
                       // the Navigator; the covered root route cannot paint
-                      // its style. Reader/video annotations still override
+                      // its style. Reader annotations still override
                       // this default.
                       value:
                           (palette.dark

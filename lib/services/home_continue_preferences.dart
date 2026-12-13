@@ -21,7 +21,7 @@ class HomeContinuePreferences {
   bool _loaded = false;
 
   static String idOf(MediaItem item) =>
-      ShelfIdentity.contentKeyFor(item.kind, item.id, source: item.source);
+      ShelfIdentity.contentKeyFor(item.kind, item.id);
 
   bool isDismissed(MediaItem item) => dismissedId.value == idOf(item);
 

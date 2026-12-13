@@ -112,8 +112,7 @@ class ChapterDirectoryIndex {
         : null;
     if (exactOrdinal != null) {
       if (exactOrdinal < 1 || exactOrdinal > n) return [];
-      final i = exactOrdinal - 1;
-      return chapters[i].hasKnownIndex ? [i] : [];
+      return [exactOrdinal - 1];
     }
     final checkOrdinalSub = matchOrdinalSubstring && isAsciiDigits(normalized);
     final titles = caseInsensitive ? titlesLower : null;

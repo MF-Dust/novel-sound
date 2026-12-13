@@ -120,8 +120,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
             ? '、${result.groups} 个分组（${result.assignments} 条分类归属）'
             : '';
         _message =
-            '恢复完成：新增 ${result.shelf} 条收藏、${result.history} 条进度、'
-            '${result.episodes} 集已看标记$groups。\n'
+            '恢复完成：新增 ${result.shelf} 条收藏、${result.history} 条进度$groups。\n'
             '保留本机已有收藏/进度 '
             '${backup.shelf.length + backup.history.length - result.shelf - result.history} 条。';
       });
@@ -129,8 +128,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
   }
 
   static String _counts(LibraryBackup backup) =>
-      '${backup.shelf.length} 条收藏、${backup.history.length} 条进度、'
-      '${backup.episodeCount} 集已看标记'
+      '${backup.shelf.length} 条收藏、${backup.history.length} 条进度'
       '${backup.groupsIncluded ? '、${backup.groupCount} 个分组（${backup.assignmentCount} 条分类归属）' : ''}';
 
   @override
@@ -216,7 +214,6 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                   values: {
                     '收藏': preview.shelf.length,
                     '进度': preview.history.length,
-                    '已看剧集': preview.episodeCount,
                     if (preview.groupsIncluded) ...{
                       '分组': preview.groupCount,
                       '归属': preview.assignmentCount,
@@ -227,9 +224,8 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                 Text(
                   preview.groupsIncluded
                       ? '只补充缺失的收藏、进度与分组，保留本机已有分组与记录。'
-                            '已看剧集会合并，可重复导入。'
-                      : '只补充缺失的收藏与进度，保留本机已有记录。'
-                            '已看剧集会合并，可重复导入。',
+                            '可重复导入。'
+                      : '只补充缺失的收藏与进度，保留本机已有记录。可重复导入。',
                   style: muted.copyWith(fontSize: 12),
                 ),
                 if (preview.excludedLocalRecords > 0) ...[

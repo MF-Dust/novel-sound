@@ -151,11 +151,7 @@ class HomeNotifier extends Notifier<HomeState> {
   /// Reloads the selected tab from page one.
   ///
   /// A manual refresh (pull-to-refresh, error retry) always replaces the list
-  /// (official `SaasClientReqType.Refresh` path). A background first load of a
-  /// playback video feed may resume from the snapshot's last viewed card: the
-  /// list is trimmed to start there and the network response is appended, so
-  /// the video on screen never flips (official landing-cache flow, `Se` →
-  /// `sf(listOf(cache))` + `Te` → `uf` append). Any other feed replaces.
+  /// (official `SaasClientReqType.Refresh` path); any other feed replaces too.
   Future<void> load({bool manualRefresh = false}) async {
     final tabIndex = state.tabIndex;
     // The independent UGC provider owns short-story data and pagination.
@@ -253,8 +249,7 @@ class HomeNotifier extends Notifier<HomeState> {
   /// even on a cache hit, which invalidates requests started by the old tab.
   void selectTab(int index) {
     // 上限跟着下标口径走：走服务端表时是它下发的分类数（首页 11 个），走本地
-    // 表时是本地表的长度。用错口径会把短剧页的「短剧」（本地下标 2）拦掉或
-    // 放进越界下标。
+    // 表时是本地表的长度。口径用错会把合法下标拦掉或放进越界下标。
     final limit = usesLocalTabs || state.tabs.isEmpty
         ? tabs.length
         : state.tabs.length;
@@ -503,9 +498,7 @@ class HomeNotifier extends Notifier<HomeState> {
   ///
   /// The official bookstore tab (`tab_type=2`) shows its own blocks and nothing
   /// else, so once the recommendation stream answers we stop there: the former
-  /// cross-media interleave — mixing short drama, manju and audio search
-  /// results into the same card list — is gone. Those sources keep their own
-  /// tabs.
+  /// cross-media interleave is gone, and those sources keep their own tabs.
   ///
   /// The interleave survives as a degraded path only: when the recommendation
   /// stream fails outright, mixing the other sources keeps the tab usable
@@ -818,7 +811,6 @@ class HomeNotifier extends Notifier<HomeState> {
     String label,
     String kind,
   ) {
-    searchTabs = separateManjuSearchTabs(searchTabs);
     final matching = searchTabs.where(
       (tab) =>
           tab.title.isNotEmpty &&
@@ -853,9 +845,6 @@ class HomeNotifier extends Notifier<HomeState> {
     for (final entry in const {
       '有声': 'audio',
       '听书': 'audio',
-      '短剧': 'video',
-      '看剧': 'video',
-      '漫剧': 'manju',
       '书籍': 'book',
       '小说': 'book',
     }.entries) {

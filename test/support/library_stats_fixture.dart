@@ -16,7 +16,7 @@ Future<void> openTestLibrary() async {
     await dir.delete(recursive: true);
   });
   SharedPreferences.setMockInitialValues({});
-  for (final name in ['history', 'read_time', 'watched_episodes']) {
+  for (final name in ['history', 'read_time']) {
     await Hive.openBox<dynamic>(EncryptedHive.encryptedBoxName(name));
   }
   final store = LibraryStore.instance;

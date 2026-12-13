@@ -137,7 +137,6 @@ class FanqieHistoryPreview {
       LibraryBackup.capture(
         shelf: [],
         history: unique.values.toList(),
-        watched: {},
       ),
       sourceCount,
       records.length - unique.length,

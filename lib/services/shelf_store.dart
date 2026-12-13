@@ -23,7 +23,7 @@ class ShelfRecord {
 /// The device-local 加入书架 collection.
 ///
 /// The official client keeps this on the account: the shelf's 书架 tab lists
-/// the favourites that sync across devices, and short dramas reach it through
+/// the favourites that sync across devices, and the detail page reaches it through
 /// 追剧. The backend has no favourites endpoint and this app has no login, so the
 /// shelf is a Hive box next to the reading history instead. Records carry the
 /// same fields the history does, so one set of cards renders both.
@@ -64,19 +64,13 @@ class ShelfStore {
     return box != null && box.isOpen ? box : null;
   }
 
-  /// The stable key of one shelf entry. The series id wins over the item id for
-  /// the same reason the detail page prefers it: a short drama can be opened
-  /// from a single episode and must still land on the series.
-  ///
-  /// The source is part of the identity: it is carried on every record so a
-  /// restored entry can never be read as a different source. The default
-  /// prefix is omitted so every existing record keeps its exact key.
-  static String keyFor(String kind, String id, {String source = 'fanqie'}) =>
-      ShelfIdentity.storageKeyFor(kind, id, source: source);
+  /// The stable key of one shelf entry.
+  static String keyFor(String kind, String id) =>
+      ShelfIdentity.storageKeyFor(kind, id);
 
   static String keyOf(MediaItem item) => ShelfIdentity.storageKeyOf(item);
 
-  /// The source-qualified identity without the `shelf_v1:` storage prefix.
+  /// The identity without the `shelf_v1:` storage prefix.
   static String contentKeyOf(MediaItem item) =>
       ShelfIdentity.contentKeyOf(item);
 
@@ -87,8 +81,8 @@ class ShelfStore {
     _revision.value++;
   }
 
-  bool contains(String kind, String id, {String source = 'fanqie'}) {
-    final value = _openBox?.get(keyFor(kind, id, source: source));
+  bool contains(String kind, String id) {
+    final value = _openBox?.get(keyFor(kind, id));
     return value is Map;
   }
 
@@ -103,14 +97,8 @@ class ShelfStore {
     for (final key in box.keys) {
       final raw = box.get(key);
       if (raw is! Map) continue;
-      // The storage key carries the source prefix for non-fanqie records;
-      // passing it through lets a legacy record that never wrote `source`
-      // heal its source instead of being read as a 番茄 book.
-      final item = _itemFrom(raw, storageKey: key.toString());
+      final item = _itemFrom(raw);
       if (item == null) continue;
-      // 书旗来源已移除；它的遗留条目不再属于任何可打开的来源，
-      // 原记录仍在 box 里，只是不再展示。
-      if (item.source != ShelfIdentity.fanqie) continue;
       records.add(
         ShelfRecord(
           item: item,
@@ -161,7 +149,7 @@ class ShelfStore {
     final removed = <MediaItem>[
       for (final key in known)
         if (box.get(key) case final Map<dynamic, dynamic> raw)
-          ?_itemFrom(raw, storageKey: key),
+          ?_itemFrom(raw),
     ];
     await box.deleteAll(known.where(box.containsKey));
     _revision.value++;
@@ -170,15 +158,14 @@ class ShelfStore {
 
   /// 把一次书架变动交给上行的推送（见 [onRemoteChange]）。
   ///
-  /// 只报**番茄来源**的书：本地导入书在番茄没有记录，推过去只会 404。
+  /// 只报纯数字 id 的书：本地导入书在番茄没有记录，推过去只会 404。
   /// 推送失败不能影响本地写入，所以这里不 await 也不抛。
   static void _notifyRemote(List<MediaItem> added, List<MediaItem> removed) {
     final notify = onRemoteChange;
     if (notify == null) return;
     List<String> ids(List<MediaItem> items) => [
       for (final item in items)
-        if ((item.source.isEmpty || item.source == ShelfIdentity.fanqie) &&
-            !item.id.startsWith('local_') &&
+        if (!item.id.startsWith('local_') &&
             RegExp(r'^[0-9]+$').hasMatch(item.id))
           item.id,
     ];
@@ -284,14 +271,10 @@ class ShelfStore {
     if (!acceptsCurrent(current)) return false;
     final writes = <String, dynamic>{
       for (final record in incoming)
-        if (record.item.source == ShelfIdentity.fanqie)
-          keyOf(record.item): _recordOf(record.item, record.addedAt, record),
+        keyOf(record.item): _recordOf(record.item, record.addedAt, record),
     };
     for (final record in current) {
-      if (record.item.source != ShelfIdentity.fanqie ||
-          (record.item.seriesId ?? record.item.id).startsWith('local_')) {
-        continue;
-      }
+      if (record.item.id.startsWith('local_')) continue;
       writes.putIfAbsent(keyOf(record.item), () => null);
     }
     await box.putAll(writes);
@@ -346,14 +329,10 @@ class ShelfStore {
       'author': item.author,
       'badge': item.badge,
       'ep': item.ep,
-      // 番茄是默认来源，省略字段让旧记录形状保持不变。
-      if (item.source != 'fanqie') 'source': item.source,
       if (item.intro.isNotEmpty) 'intro': item.intro,
       if (item.categories.isNotEmpty) 'categories': item.categories,
       if (item.creationStatus >= 0) 'creationStatus': item.creationStatus,
       if (item.wordNumber > 0) 'wordNumber': item.wordNumber,
-      'seriesId': item.seriesId,
-      'episodeId': item.episodeId,
       'addedAt': addedAt.millisecondsSinceEpoch,
     };
   }
@@ -372,19 +351,10 @@ class ShelfStore {
 
   /// A broken record must not take the whole shelf down with it: unknown shapes
   /// are skipped, which is the same rule the history list follows.
-  ///
-  /// The source is resolved in three steps: an explicit valid `source` field,
-  /// then the source prefix of the storage key (self-healing for records
-  /// written before that field existed), then fanqie.
-  static MediaItem? _itemFrom(Map<dynamic, dynamic> raw, {String? storageKey}) {
+  static MediaItem? _itemFrom(Map<dynamic, dynamic> raw) {
     final id = raw['id']?.toString() ?? '';
     final title = raw['title']?.toString() ?? '';
     if (id.isEmpty && title.isEmpty) return null;
-    final recordedSource = raw['source']?.toString() ?? '';
-    final source =
-        recordedSource.isNotEmpty && ShelfIdentity.isValidSource(recordedSource)
-        ? recordedSource
-        : _sourceFromStorageKey(storageKey);
     return MediaItem(
       id: id,
       title: title.isEmpty ? '未知作品' : title,
@@ -393,7 +363,6 @@ class ShelfStore {
       badge: raw['badge']?.toString() ?? '',
       ep: raw['ep']?.toString() ?? '',
       kind: raw['kind']?.toString() ?? 'book',
-      source: source,
       intro: raw['intro']?.toString() ?? '',
       categories: [
         if (raw['categories'] is List)
@@ -406,16 +375,6 @@ class ShelfStore {
       wordNumber: raw['wordNumber'] is num
           ? (raw['wordNumber'] as num).toInt()
           : 0,
-      seriesId: raw['seriesId']?.toString(),
-      episodeId: raw['episodeId']?.toString(),
     );
-  }
-
-  static String _sourceFromStorageKey(String? storageKey) {
-    if (storageKey == null) return 'fanqie';
-    final contentKey = storageKey.startsWith(ShelfIdentity.storagePrefix)
-        ? storageKey.substring(ShelfIdentity.storagePrefix.length)
-        : storageKey;
-    return ShelfIdentity.parseContentKey(contentKey)?.source ?? 'fanqie';
   }
 }

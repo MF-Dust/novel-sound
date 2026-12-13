@@ -24,7 +24,7 @@ class RankBoardSnapshot {
 
 /// On-disk cache of the rank catalogue and every board's first page.
 ///
-/// Mirrors the short-drama aggregator's rank discipline: a successful result
+/// Mirrors the upstream rank aggregator's discipline: a successful result
 /// is served from cache for [freshTtl] without touching the network, a stale
 /// snapshot renders immediately while the refresh runs, and a failed refresh
 /// keeps the cached list instead of an error page. Only first pages are

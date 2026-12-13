@@ -61,14 +61,13 @@ class NativePlaybackException implements Exception {
 
 /// Flutter-side wrapper of the native ExoPlayer host.
 class NativePlayer {
-  NativePlayer({this.audioOnly = false});
 
   static const _channel = AppMethodChannel('fqapp/native_player');
   static const _events = AppEventChannel('fqapp/native_player/events');
   static const _methodTimeout = Duration(seconds: 10);
   static const _createTimeout = Duration(seconds: 25);
 
-  /// The app's listening owner coordinates audio with video playback. The
+  /// The app's listening owner coordinates audio playback. The
   /// generation below cancels a pending play if another player pauses it.
   static Future<void> Function(NativePlayer)? beforePlay;
 
@@ -316,11 +315,6 @@ class NativePlayer {
   int _appliedSeekGeneration = 0;
   int _playWhenReadyGeneration = 0;
 
-  /// 是否纯音频（听书）。原生侧据此决定倍速用哪种变速实现：视频/短剧
-  /// 仍用 Media3 内建的 Sonic，否则视频倍速会跟着变（音频处理与视频渲染
-  /// 必须同步走同一套计时）。见 issue #129。
-  final bool audioOnly;
-
   int? get playerId => _playerId;
   bool get isCreated => _playerId != null && !_disposed;
 
@@ -386,10 +380,8 @@ class NativePlayer {
             'keyHex': keyHex,
             // 起播位置：原生在 prepare() 前应用，省一次「先按 0 开流再 seek」。
             if (startMs != null && startMs > 0) 'startPositionMs': startMs,
-            if (audioOnly) ...{
-              'audioOnly': true,
-              'audioRateEngine': AudioRateEngineCache.current.name,
-            },
+            'audioOnly': true,
+            'audioRateEngine': AudioRateEngineCache.current.name,
           })
           .then((result) async {
             final rawPlayerId = result?['playerId'];
@@ -457,7 +449,6 @@ class NativePlayer {
         if (isIOSPlatform) {
           final prepared = await IosAudioSession.prepare(
             owner: iosMediaOwner,
-            mode: audioOnly ? 'audio' : 'video',
           );
           if (_disposed || generation != _playWhenReadyGeneration) return;
           if (!prepared) {

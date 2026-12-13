@@ -8,7 +8,7 @@
 // - Upstream `LibraryState` settings are replaced by fqapp's preference
 //   services; every fqapp setting, preference key and immediate-effect
 //   behaviour is preserved (theme mode / e-ink / OLED, reading entry points,
-//   listening, short drama playback, data and service pages).
+//   listening, data and service pages).
 // - `GlassSettingMenu` and the glass switch come from fqapp's vendored
 //   `setting_menu.dart` / `glass_controls.dart`.
 // - Upstream items fqapp does not have (force portrait, start page, combined

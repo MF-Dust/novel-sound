@@ -11,11 +11,11 @@ import 'secure_key_provider.dart';
 
 /// 一章真人讲书/智能朗读音频的离线缓存记录。
 ///
-/// 落盘的是**原始 cenc-aes-ctr 加密字节**（与短剧离线同一姿态）：回放时把
+/// 落盘的是**原始 cenc-aes-ctr 加密字节**：回放时把
 /// `file://` 路径和内容密钥一起交给原生播放器，解密仍发生在 C 核心流层，
 /// 磁盘上永远没有明文音频。
 ///
-/// 与短剧一样，keyHex **不进章节记录本身**：它只存在同一个加密箱里的
+/// keyHex **不进章节记录本身**：它只存在同一个加密箱里的
 /// `key:<itemId>|<toneId>` 条目下，读取时由 [AudioDownloadStore] 拼回
 /// [CachedAudioChapter]。
 @immutable
@@ -235,7 +235,7 @@ class AudioDownloadChanges extends ValueNotifier<int> {
   }
 }
 
-/// Hive 实现。箱名 `audio_download_v1`，与短剧箱分开：两者的记录形状、
+/// Hive 实现。箱名 `audio_download_v1`：记录形状与
 /// 目录和删除语义都不同，混箱会让迁移和清理互相牵连。
 class HiveAudioDownloadStore implements AudioDownloadStore {
   HiveAudioDownloadStore({
@@ -575,7 +575,7 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   /// 只删属于本箱目录的文件。
   ///
   /// 记录里的路径可以被改箱内容的人指向任意位置，直接 `File(...).delete()`
-  /// 就成了任意文件删除（短剧侧 CRIT 同源问题）。路径不在 `offline-audio`
+  /// 就成了任意文件删除。路径不在 `offline-audio`
   /// 根内时保留文件、只删记录。两边都解析成真实路径再比：`absolute` 不折叠
   /// `..`，`<root>/../x` 会被误判为根内。
   Future<void> _deleteOwnedFile(String filePath) async {

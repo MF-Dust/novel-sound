@@ -130,7 +130,7 @@ class ReaderPage extends StatefulWidget {
   final List<Chapter> chapters;
   final int startIndex;
 
-  /// Disable Fanqie-specific online reader actions (comments, listening/video,
+  /// Disable Fanqie-specific online reader actions (comments, listening,
   /// manual downloads and share). This is not a source identifier or a blanket
   /// disk-cache switch: imported files stay local.
   final bool localOnly;

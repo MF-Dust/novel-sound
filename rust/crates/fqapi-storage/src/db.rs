@@ -48,7 +48,6 @@ pub const SHELF_RECORDS: TableDefinition<&str, &[u8]> = table!("shelf_records");
 pub const SHELF_GROUPS: TableDefinition<&str, &[u8]> = table!("shelf_groups");
 pub const HISTORY: TableDefinition<&str, &[u8]> = table!("history");
 pub const READ_TIME: TableDefinition<&str, &[u8]> = table!("read_time");
-pub const WATCHED_EPISODES: TableDefinition<&str, &[u8]> = table!("watched_episodes");
 pub const READER_UNDERLINES: TableDefinition<&str, &[u8]> = table!("reader_underlines");
 pub const READER_BOOKMARKS: TableDefinition<&str, &[u8]> = table!("reader_bookmarks");
 pub const CHAPTER_CACHE_META: TableDefinition<&str, &[u8]> = table!("chapter_cache_meta");
@@ -68,7 +67,6 @@ pub enum TableId {
     ShelfGroups,
     History,
     ReadTime,
-    WatchedEpisodes,
     ReaderUnderlines,
     ReaderBookmarks,
     ChapterCacheMeta,
@@ -83,13 +81,12 @@ pub enum TableId {
 
 impl TableId {
     /// All tables, in schema order.
-    pub const ALL: [TableId; 16] = [
+    pub const ALL: [TableId; 15] = [
         TableId::Meta,
         TableId::ShelfRecords,
         TableId::ShelfGroups,
         TableId::History,
         TableId::ReadTime,
-        TableId::WatchedEpisodes,
         TableId::ReaderUnderlines,
         TableId::ReaderBookmarks,
         TableId::ChapterCacheMeta,
@@ -110,7 +107,6 @@ impl TableId {
             TableId::ShelfGroups => "shelf_groups",
             TableId::History => "history",
             TableId::ReadTime => "read_time",
-            TableId::WatchedEpisodes => "watched_episodes",
             TableId::ReaderUnderlines => "reader_underlines",
             TableId::ReaderBookmarks => "reader_bookmarks",
             TableId::ChapterCacheMeta => "chapter_cache_meta",
@@ -132,7 +128,6 @@ impl TableId {
             TableId::ShelfGroups => SHELF_GROUPS,
             TableId::History => HISTORY,
             TableId::ReadTime => READ_TIME,
-            TableId::WatchedEpisodes => WATCHED_EPISODES,
             TableId::ReaderUnderlines => READER_UNDERLINES,
             TableId::ReaderBookmarks => READER_BOOKMARKS,
             TableId::ChapterCacheMeta => CHAPTER_CACHE_META,

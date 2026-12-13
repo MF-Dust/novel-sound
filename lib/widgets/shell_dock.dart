@@ -23,7 +23,7 @@ class ShellDock extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final bool overVideo;
 
-  /// When true (e.g. OLED or over video), skips live BackdropFilter blur and
+  /// When true (e.g. OLED or over full-bleed content), skips live BackdropFilter blur and
   /// renders a solid surface instead.
   final bool staticMaterial;
 

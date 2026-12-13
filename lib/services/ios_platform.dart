@@ -9,7 +9,7 @@ import 'ios_audio_session.dart';
 ///
 /// iOS 上没有 Android 那套 `fqapp/native_player` 原生实现,也没有 Windows 的
 /// 窗口管理器。这里把同一份通道契约接到 Dart 侧的 media_kit 播放器(与
-/// Windows/Linux 共用 [DesktopPlatform]),于是播放页、短剧页、听书页的代码
+/// Windows/Linux 共用 [DesktopPlatform]),于是播放页、听书页的代码
 /// 一行都不用改,只是能力收敛到桌面那一档:能播、能暂停/拖动/倍速/音量,
 /// 没有悬浮窗、画中画；锁屏媒体会话交给 [IosAudioSession]。
 ///

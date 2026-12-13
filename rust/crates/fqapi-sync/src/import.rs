@@ -6,9 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -30,9 +29,6 @@ pub const MAX_TIMESTAMP_MS: i64 = 8_640_000_000_000_000;
 
 /// Bounded concurrency used when resolving chapters against book directories.
 pub const DIRECTORY_CONCURRENCY: usize = 4;
-
-/// Canonical source id for Fanqie items.
-pub const FANQIE_SOURCE: &str = "fanqie";
 
 /// Official `ReadingBookType` values collected during capture.
 pub const OFFICIAL_BOOK_TYPES: &[u32] = &[0, 1, 2, 3, 4, 5, 6, 35];
@@ -859,73 +855,6 @@ pub fn fanqie_group_id(name: &str) -> String {
     format!("g0-{}", hex::encode(hasher.finalize()))
 }
 
-/// Parsed `[source/]kind:<contentId>` shelf identity.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedContentKey {
-    pub source: String,
-    pub kind: String,
-    pub content_id: String,
-}
-
-fn source_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^[a-z][a-z0-9_-]{0,31}$").expect("valid source regex"))
-}
-
-fn content_id_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^[A-Za-z0-9_-]{1,128}$").expect("valid content id regex"))
-}
-
-/// Normalizes a source string; empty or malformed sources degrade to `"fanqie"`.
-pub fn normalize_source(source: &str) -> &str {
-    if source_regex().is_match(source) {
-        source
-    } else {
-        FANQIE_SOURCE
-    }
-}
-
-/// Formats `[source/]kind:<contentId>`, omitting the `"fanqie/"` prefix for backwards compatibility.
-pub fn content_key_for(kind: &str, content_id: &str, source: &str) -> String {
-    let normalized = normalize_source(source);
-    if normalized == FANQIE_SOURCE {
-        format!("{kind}:{content_id}")
-    } else {
-        format!("{normalized}/{kind}:{content_id}")
-    }
-}
-
-/// Formats `shelf_v1:` + [`content_key_for`].
-pub fn storage_key_for(kind: &str, content_id: &str, source: &str) -> String {
-    format!("shelf_v1:{}", content_key_for(kind, content_id, source))
-}
-
-/// Parses `[source/]kind:<contentId>`. Returns `None` for malformed keys.
-pub fn parse_content_key(key: &str) -> Option<ParsedContentKey> {
-    let (source, rest) = match key.split_once('/') {
-        Some((prefix, tail)) => {
-            if !source_regex().is_match(prefix) {
-                return None;
-            }
-            (prefix, tail)
-        }
-        None => (FANQIE_SOURCE, key),
-    };
-    let (kind, content_id) = rest.split_once(':')?;
-    if !matches!(kind, "book" | "audio" | "manga" | "video" | "manju") {
-        return None;
-    }
-    if !content_id_regex().is_match(content_id) {
-        return None;
-    }
-    Some(ParsedContentKey {
-        source: source.to_owned(),
-        kind: kind.to_owned(),
-        content_id: content_id.to_owned(),
-    })
-}
-
 /// Extracts a valid Fanqie numeric ID (`1..=20` digits, non-zero).
 pub fn normalize_fanqie_id(value: &Value) -> Option<String> {
     let text = match value {
@@ -1429,13 +1358,6 @@ mod tests {
                 hex::encode(Sha256::digest(b"fanqie:\xe7\x8e\x84\xe5\xb9\xbb"))
             )
         );
-        assert_eq!(content_key_for("book", "123", "fanqie"), "book:123");
-        assert_eq!(content_key_for("book", "123", "shuqi"), "shuqi/book:123");
-        assert_eq!(storage_key_for("book", "123", ""), "shelf_v1:book:123");
-        let parsed = parse_content_key("shuqi/book:123").unwrap();
-        assert_eq!(parsed.source, "shuqi");
-        assert_eq!(parsed.kind, "book");
-        assert_eq!(parsed.content_id, "123");
     }
 
     #[tokio::test]
