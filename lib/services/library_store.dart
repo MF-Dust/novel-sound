@@ -760,6 +760,29 @@ class LibraryStore implements ReaderStore {
     return seconds ~/ 60;
   }
 
+  /// Reduce ordinary rows directly. Cross-record allocations and retention
+  /// must be resolved before summing, so use the canonical snapshot there.
+  ReadTimeSummary readTimeSummary() {
+    final summary = ReadTimeSummary._({});
+    if (!isInitialized) return summary;
+    ReadTimeSummary normalized() => ReadTimeSummary.fromSnapshot(
+      readTimeSnapshot(),
+      readTimeKindSnapshot(),
+    );
+    if (_legacyHistoryRecords.isNotEmpty) return normalized();
+    for (final key in _readTimeBox.keys) {
+      final raw = _readTimeBox.get(key);
+      if (raw is! Map) continue;
+      if (key is! String ||
+          raw.length > readTimeRetentionDays ||
+          _hasAllocation(raw) ||
+          !summary._addStored(key, raw)) {
+        return normalized();
+      }
+    }
+    return summary;
+  }
+
   Map<String, Map<String, double>> readTimeSnapshot() {
     if (!isInitialized) return const {};
     final out = <String, Map<String, double>>{};
@@ -855,14 +878,16 @@ class LibraryStore implements ReaderStore {
         // history insert cannot make new novel seconds part of the old media.
         await _preserveLegacyMediaInWrite(history);
       }
-      final raw = _readTimeBox.get(bookId);
-      final perBook = _readTimeStorage(raw);
-      final days = _readTimeRecord(raw);
-      perBook[day] = (days[day] ?? 0) + seconds;
+      // Storage already gives us independent, sanitized day maps.
+      final perBook = _readTimeStorage(_readTimeBox.get(bookId));
+      perBook[day] = (perBook[day] as double? ?? 0) + seconds;
       final kindLabel = kind.trim();
       if (kindLabel.isNotEmpty) perBook[_kindKey] = kindLabel;
       if (newTime) {
-        final newDays = _newReadTime(raw);
+        final stored = perBook[_newTimeKey];
+        final newDays = stored is Map<String, double>
+            ? stored
+            : <String, double>{};
         newDays[day] = (newDays[day] ?? 0) + seconds;
         // Persist the counter and its classification atomically.
         perBook[_newTimeKey] = newDays;

@@ -19,6 +19,23 @@ void main() {
     });
 
     void check(int minutes) {
+      final history = store.historySnapshot();
+      final expected = ReadingStats.from(
+        history: history,
+        readTime: store.readTimeSnapshot(),
+        readTimeKinds: store.readTimeKindSnapshot(),
+      );
+      final actual = ReadingStats.fromStore(store, history: history);
+      expect(actual.dayMinutes, expected.dayMinutes);
+      expect(actual.listeningMinutes, expected.listeningMinutes);
+      expect(
+        actual.rank.map((r) => r.entry),
+        expected.rank.map((r) => r.entry),
+      );
+      expect(
+        actual.rank.map((r) => r.minutes),
+        expected.rank.map((r) => r.minutes),
+      );
       final normalized = store.readTimeSnapshot().values.fold<double>(
         0,
         (sum, row) => sum + (row[day] ?? 0),
@@ -84,6 +101,51 @@ void main() {
       });
       check(4);
       expect(store.readTimeSnapshot()['audio:7'], {day: 180.0});
+    });
+
+    test(
+      'direct statistics distinguish zero, missing and typed time',
+      () async {
+        await store.historyListenable.value.putAll({
+          for (final id in ['zero', 'missing'])
+            id: {'time': date.millisecondsSinceEpoch, 'kind': 'book'},
+        });
+        await times.putAll({
+          'zero': {day: 0},
+          'missing': {'_media_kind_v1': 'book', '_last_touched_v1': 500},
+          'audio:1': {day: 120},
+          '2': {day: '180', '_media_kind_v1': ' audio '},
+          '3': {day: 60, '_media_kind_v1': 'manga'},
+        });
+        check(6);
+        final stats = ReadingStats.fromStore(store);
+        expect(stats.minutesOn(date), 16);
+        expect(stats.listeningMinutes, 5);
+        expect(stats.rank.map((r) => r.minutes), [10, 3, 2]);
+      },
+    );
+
+    test(
+      'increments reuse copied counters without mutating old Hive values',
+      () async {
+        await times.put('a', {
+          day: '90',
+          '_new_media_time_v1': {day: '30'},
+        });
+        final before = times.get('a') as Map;
+        await store.accumulateReadTime('a', 'book', 30, at: date);
+        await store.accumulateReadTime('a', 'book', 60, at: date);
+        expect(before[day], '90');
+        expect(before['_new_media_time_v1'][day], '30');
+        expect(times.get('a')['_new_media_time_v1'][day], 120.0);
+        check(3);
+      },
+    );
+
+    test('mixed key types preserve snapshot collision semantics', () async {
+      await times.put('a', {1: 60, '1': 90, day: 60});
+      check(1);
+      expect(ReadingStats.fromStore(store).totalMinutes, 2.5);
     });
 
     test('old days outside the retention window stay hidden', () async {

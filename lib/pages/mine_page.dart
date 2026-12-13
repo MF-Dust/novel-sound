@@ -168,11 +168,7 @@ class _MinePageState extends State<MinePage> {
         ? store.historySnapshot()
         : const <Map<String, dynamic>>[];
     final stats = store.isInitialized
-        ? ReadingStats.from(
-            history: history,
-            readTime: store.readTimeSnapshot(),
-            readTimeKinds: store.readTimeKindSnapshot(),
-          )
+        ? ReadingStats.fromStore(store, history: history)
         : ReadingStats.empty;
     final shelfCount = shelf.isReady
         ? shelf.records().where((record) => record.item.kind != 'manga').length

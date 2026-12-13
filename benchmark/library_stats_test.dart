@@ -40,7 +40,12 @@ void main() {
 
     measure('daily minutes', count, () => store.readMinutesOn(today));
     measure(
-      'statistics minutes',
+      'direct statistics minutes',
+      count * keys.length,
+      () => ReadingStats.fromStore(store).totalMinutes.round(),
+    );
+    measure(
+      'snapshot statistics minutes',
       count * keys.length,
       () => ReadingStats.from(
         history: store.historySnapshot(),

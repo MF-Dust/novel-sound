@@ -227,22 +227,77 @@ num? _finiteNumber(dynamic value) {
   return number != null && number.isFinite ? number : null;
 }
 
+double? _daySeconds(dynamic key, dynamic value) {
+  // Numeric metadata is not a day counter.
+  if (key == _kindKey || key == _touchedKey) return null;
+  final seconds = _finiteNumber(value);
+  return seconds != null && seconds >= 0 ? seconds.toDouble() : null;
+}
+
 Map<String, double> _readTimeRecord(dynamic raw) {
   if (raw is! Map) return {};
   final days = <String, double>{};
   raw.forEach((key, value) {
-    // Numeric metadata is not a day counter.
-    if (key == _kindKey || key == _touchedKey) return;
-    final seconds = _finiteNumber(value);
-    if (seconds != null && seconds >= 0) {
-      days[key.toString()] = seconds.toDouble();
-    }
+    final seconds = _daySeconds(key, value);
+    if (seconds != null) days[key.toString()] = seconds;
   });
   return days;
 }
 
 bool _hasAllocation(Map<dynamic, dynamic> raw) =>
     raw[_legacyTimeKey] is Map || raw[_allocatedTimeKey] is Map;
+
+/// Aggregates used by the statistics screens. No per-book day maps are retained.
+class ReadTimeSummary {
+  final dayMinutes = <String, double>{};
+  final secondsById = <String, double>{};
+  final Map<String, String> kinds;
+  double listeningSeconds = 0;
+
+  ReadTimeSummary._(this.kinds);
+
+  ReadTimeSummary.fromSnapshot(
+    Map<String, Map<String, double>> times,
+    this.kinds,
+  ) {
+    times.forEach((id, days) {
+      final audio = id.startsWith('audio:') || kinds[id] == 'audio';
+      var total = 0.0;
+      days.forEach((day, seconds) {
+        _addDay(day, seconds, audio);
+        total += seconds;
+      });
+      secondsById[id] = total;
+    });
+  }
+
+  void _addDay(String day, double seconds, bool audio) {
+    dayMinutes[day] = (dayMinutes[day] ?? 0) + seconds / 60;
+    if (audio) listeningSeconds += seconds;
+  }
+
+  // An explicitly recorded zero suppresses flat estimates; metadata alone
+  // must not. Non-string keys need the snapshot's key collision handling.
+  bool _addStored(String id, Map<dynamic, dynamic> raw) {
+    final kind = raw[_kindKey];
+    if (kind is String && kind.trim().isNotEmpty) kinds[id] = kind.trim();
+    final audio = id.startsWith('audio:') || kinds[id] == 'audio';
+    var validKeys = true;
+    double? total;
+    raw.forEach((key, value) {
+      if (key is! String) {
+        validKeys = false;
+        return;
+      }
+      final seconds = _daySeconds(key, value);
+      if (seconds == null) return;
+      _addDay(key, seconds, audio);
+      total = (total ?? 0) + seconds;
+    });
+    if (total != null) secondsById[id] = total!;
+    return validKeys;
+  }
+}
 
 extension _LibraryReadTime on LibraryStore {
   // Only unscoped audio/manga rows need a migration. Avoid copying and

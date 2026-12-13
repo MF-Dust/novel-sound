@@ -36,28 +36,35 @@ class ReadingStats {
     required List<Map<String, dynamic>> history,
     required Map<String, Map<String, double>> readTime,
     Map<String, String> readTimeKinds = const {},
-  }) {
-    final dayMinutes = <String, double>{};
+  }) => ReadingStats._aggregate(
+    history,
+    ReadTimeSummary.fromSnapshot(readTime, readTimeKinds),
+  );
+
+  factory ReadingStats.fromStore(
+    LibraryStore store, {
+    List<Map<String, dynamic>>? history,
+  }) => ReadingStats._aggregate(
+    history ?? store.historySnapshot(),
+    store.readTimeSummary(),
+  );
+
+  factory ReadingStats._aggregate(
+    List<Map<String, dynamic>> history,
+    ReadTimeSummary summary,
+  ) {
+    final dayMinutes = summary.dayMinutes;
     final byBook = <String, ReadingRankItem>{};
     final historyById = <String, Map<String, dynamic>>{};
     for (final entry in history) {
       historyById.putIfAbsent(historyStatisticsId(entry), () => entry);
     }
 
-    // One pass over measured days for the heatmap, ranking and audio total.
-    var listeningSeconds = 0.0;
-    readTime.forEach((id, days) {
-      final audio = id.startsWith('audio:') || readTimeKinds[id] == 'audio';
-      var total = 0.0;
-      days.forEach((day, seconds) {
-        dayMinutes[day] = (dayMinutes[day] ?? 0) + seconds / 60;
-        total += seconds;
-        if (audio) listeningSeconds += seconds;
-      });
-      final minutes = total / 60;
+    summary.secondsById.forEach((id, seconds) {
+      final minutes = seconds / 60;
       if (minutes <= 0) return;
       final entry =
-          historyById[id] ?? _historyForStatisticsId(id, readTimeKinds[id]);
+          historyById[id] ?? _historyForStatisticsId(id, summary.kinds[id]);
       if (entry['kind'] == 'manga') return;
       byBook[id] = ReadingRankItem(entry: entry, minutes: minutes);
     });
@@ -66,7 +73,7 @@ class ReadingStats {
     for (final entry in history) {
       if (historySource(entry) == shuqiSourceId) continue;
       final id = historyStatisticsId(entry);
-      if (readTime.containsKey(id)) continue;
+      if (summary.secondsById.containsKey(id)) continue;
       final time = (entry['time'] as num?)?.toInt() ?? 0;
       final day = readingDayKey(DateTime.fromMillisecondsSinceEpoch(time));
       dayMinutes[day] = (dayMinutes[day] ?? 0) + flatBookMinutes;
@@ -79,7 +86,7 @@ class ReadingStats {
     }
     final rank = byBook.values.toList()
       ..sort((a, b) => b.minutes.compareTo(a.minutes));
-    return ReadingStats._(dayMinutes, rank, listeningSeconds / 60);
+    return ReadingStats._(dayMinutes, rank, summary.listeningSeconds / 60);
   }
 
   bool get isEmpty => dayMinutes.isEmpty;

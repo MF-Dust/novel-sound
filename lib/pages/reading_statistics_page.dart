@@ -96,11 +96,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     _reloadTimer = null;
     _storeDirty = false;
     final store = LibraryStore.instance;
-    final stats = ReadingStats.from(
-      history: store.historySnapshot(),
-      readTime: store.readTimeSnapshot(),
-      readTimeKinds: store.readTimeKindSnapshot(),
-    );
+    final stats = ReadingStats.fromStore(store);
     setState(() {
       _stats = stats;
       _shelfBooks = ShelfStore.instance
