@@ -44,6 +44,7 @@ import '../services/reader_preferences.dart';
 import '../services/shelf_store.dart';
 import '../services/transient_retry.dart';
 import '../services/system_tts.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/audio/audio_offline_section.dart';
 import '../widgets/audio/audio_floating_player.dart';
 import '../widgets/audio/audio_control_rows.dart';
@@ -58,6 +59,7 @@ import '../widgets/reader/reader_listen_capsule.dart';
 import '../widgets/chapter_cache_sheet.dart';
 import '../widgets/detail/detail_comment_tile.dart';
 import '../widgets/home/home_design.dart';
+import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_sheet.dart';
 import 'detail_page.dart';
 import 'reader_page.dart';
@@ -465,12 +467,15 @@ class _AudioPageState extends State<AudioPage> {
         builder: builder,
       );
 
+  /// 官方 `Localizable.loctable` 的倍速档：`0.75倍速`–`2倍速`，一档 0.25。
+  static const _ratePresets = <double>[0.75, 1, 1.25, 1.5, 1.75, 2];
+
   Future<void> _showRates() async {
     final minRate = _AudioPlaybackController.minRate;
     final maxRate = _AudioPlaybackController.maxRate;
     // Slider 在 divisions 模式下会算出 0.6000000000000001 这种尾数，直接显示
-    // 会变成一串小数，统一按 0.1 取整后再显示与应用。
-    double snap(double value) => (value * 10).roundToDouble() / 10;
+    // 会变成一串小数，统一取整到 0.05（精细拖动）后再显示与应用。
+    double snap(double value) => (value * 20).roundToDouble() / 20;
     var draft = snap(c._rate);
 
     await showHomeSheet<void>(
@@ -481,6 +486,12 @@ class _AudioPageState extends State<AudioPage> {
           builder: (context, setSheetState) {
             final palette = HomePalette.of(context);
             final muted = TextStyle(fontSize: 12, color: palette.muted);
+            void apply(double next) {
+              if (next == draft) return;
+              setSheetState(() => draft = next);
+              unawaited(c._setRate(next));
+            }
+
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -499,19 +510,31 @@ class _AudioPageState extends State<AudioPage> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                // 官方档位：0.75×–2× 的 0.25 步进。
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final rate in _ratePresets)
+                      HomeChip(
+                        key: ValueKey('audio-rate-$rate'),
+                        label: '${_rateLabel(rate)}×',
+                        selected: (draft - rate).abs() < .001,
+                        onTap: () => apply(rate),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('精细调整', style: muted),
                 Slider(
                   key: const ValueKey('audio-speed-slider'),
                   value: draft,
                   min: minRate,
                   max: maxRate,
-                  divisions: ((maxRate - minRate) * 10).round(),
+                  divisions: ((maxRate - minRate) * 20).round(),
                   label: '${_rateLabel(draft)}×',
-                  onChanged: (value) {
-                    final next = snap(value);
-                    if (next == draft) return;
-                    setSheetState(() => draft = next);
-                    unawaited(c._setRate(next));
-                  },
+                  onChanged: (value) => apply(snap(value)),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -526,12 +549,7 @@ class _AudioPageState extends State<AudioPage> {
                 const SizedBox(height: 4),
                 Center(
                   child: TextButton(
-                    onPressed: draft == 1
-                        ? null
-                        : () {
-                            setSheetState(() => draft = 1);
-                            unawaited(c._setRate(1));
-                          },
+                    onPressed: draft == 1 ? null : () => apply(1),
                     child: const Text('恢复 1.0×'),
                   ),
                 ),

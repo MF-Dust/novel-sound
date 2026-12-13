@@ -210,12 +210,12 @@ extension _AudioListeningLayout on _AudioPageState {
                 key: const Key('audio_chapter_title'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                // 官方 `flowcaseTitle`：章节 / 书名走衬线，元信息才用无衬线。
+                style: AppleBooksTypography.navBarTitle.copyWith(
                   color: theme.ink,
                   fontSize: 17,
                   height: 1.25,
                   letterSpacing: -0.3,
-                  fontWeight: FontWeight.w700,
                 ),
               ),
               if (bookTitle.isNotEmpty) ...[
@@ -225,9 +225,10 @@ extension _AudioListeningLayout on _AudioPageState {
                   key: const Key('audio_real_book_title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: AppleBooksTypography.navBarTitle.copyWith(
                     color: theme.muted,
                     fontSize: 14,
+                    fontWeight: FontWeight.w400,
                     height: 1.3,
                   ),
                 ),

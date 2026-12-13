@@ -73,8 +73,18 @@ class AudioFloatingPlayer extends StatefulWidget {
 
 class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
   static const _readerMenuWidth = 162.0;
-  static const _floatingWidth = 228.0;
   static const _height = 50.0;
+  // 悬浮迷你条（C1）：64dp 高，宽度随可用宽度在 [min, max] 间取值。
+  static const _miniBarHeight = 64.0;
+  static const _miniBarMaxWidth = 398.0;
+  static const _miniBarMinWidth = 162.0;
+  static const _miniBarSideMargin = 16.0;
+  static const _miniBarCoverHeight = 44.0;
+  static const _miniBarControlWidth = 44.0;
+  // 官方 `audiobooksPreviewPlayer` 的暂停键是 `44×44`，与封面同高。
+  static const _miniBarToggleSize = 44.0;
+
+  double get _barHeight => widget.inReaderMenu ? _height : _miniBarHeight;
   double? _coverHue;
   bool _right = false;
   double _vertical = 1;
@@ -166,7 +176,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
       onTap: onTap,
       child: SizedBox(
         width: width,
-        height: _height,
+        height: _barHeight,
         child: Center(child: ExcludeSemantics(child: child)),
       ),
     ),
@@ -209,8 +219,9 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
 
     final ink = palette.ink;
     final secondaryInk = palette.secondaryInk;
+    final cornerRadius = widget.inReaderMenu ? 24.0 : 12.0;
     final shape = RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(cornerRadius),
       side: eink
           ? const BorderSide(color: Colors.black, width: 1)
           : BorderSide(color: palette.separator, width: 0.5),
@@ -225,7 +236,8 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
               blurRadius: 14,
             ),
           ]
-        : [
+        : widget.inReaderMenu
+        ? [
             BoxShadow(
               color: const Color(0x14000000).withValues(alpha: 0.08 * fade),
               offset: const Offset(0, 2),
@@ -236,6 +248,23 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
               offset: const Offset(0, 8),
               blurRadius: 18,
               spreadRadius: -2,
+            ),
+          ]
+        : [
+            // 迷你条的两层阴影：近投影 + 远投影，整体随 fade 淡出。
+            BoxShadow(
+              color: const Color(
+                0x14000000,
+              ).withValues(alpha: 0x14 / 0xFF * fade),
+              offset: const Offset(0, 2),
+              blurRadius: 4,
+            ),
+            BoxShadow(
+              color: const Color(
+                0x4D000000,
+              ).withValues(alpha: 0x4D / 0xFF * fade),
+              offset: const Offset(0, 8),
+              blurRadius: 8,
             ),
           ];
 
@@ -253,20 +282,27 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             color: palette.dark && !eink ? const Color(0x1A000000) : null,
             colorBlendMode: BlendMode.darken,
           );
+    // 迷你条里封面是 44 高的书脊比例竖版；阅读菜单内保持 38 方形。
+    final coverRadius = widget.inReaderMenu ? AppleBooksShape.coverRadius : 5.0;
+    final coverHeight = widget.inReaderMenu ? 38.0 : _miniBarCoverHeight;
+    final coverWidth = widget.inReaderMenu
+        ? 38.0
+        : coverHeight * kAppleBooksBookAspectRatio;
     final cover = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: ShapeDecoration(
         shape: AppleBooksShape.superellipse(
-          AppleBooksShape.coverRadius,
+          coverRadius,
           side: eink
               ? const BorderSide(color: Colors.black, width: 1)
               : BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(AppleBooksShape.coverRadius),
-        child: SizedBox.square(
-          dimension: 38,
+        borderRadius: BorderRadius.circular(coverRadius),
+        child: SizedBox(
+          width: coverWidth,
+          height: coverHeight,
           child: eink
               ? ColorFiltered(
                   colorFilter: const ColorFilter.matrix(<double>[
@@ -326,7 +362,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
         return DecoratedBox(
           decoration: ShapeDecoration(
             shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(cornerRadius),
             ),
             shadows: shadows,
           ),
@@ -338,96 +374,135 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
           ),
         );
       },
-      child: Row(
-        children: [
-          const SizedBox(width: 6),
-          if (widget.inReaderMenu) openButton else Expanded(child: openButton),
-          SizedBox(width: more == null ? 6 : 4),
-          _button(
-            key: ValueKey('${widget.keyPrefix}-toggle'),
-            label: widget.loading
-                ? '\u6b63\u5728\u52a0\u8f7d'
-                : widget.playing
-                ? '\u6682\u505c\u64ad\u653e'
-                : '\u7ee7\u7eed\u64ad\u653e',
-            width: 32,
-            // Buffering keeps the button live, as on the listening page.
-            onTap: widget.canToggle ? widget.onToggle : null,
-            child: SizedBox.square(
-              dimension: 32,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (widget.loading)
-                    RepaintBoundary(
-                      child: LoadingRing(color: ink, animate: !_reducedMotion),
+      child: Padding(
+        padding: widget.inReaderMenu
+            ? EdgeInsets.zero
+            // 迷你条左 10 / 右 16 内边距；上下留白由 64dp 行高与 44dp 封面共同给出。
+            : const EdgeInsets.fromLTRB(10, 0, 16, 0),
+        child: Row(
+          children: [
+            if (widget.inReaderMenu) const SizedBox(width: 6),
+            if (widget.inReaderMenu)
+              openButton
+            else
+              Expanded(child: openButton),
+            SizedBox(width: more == null ? 6 : 4),
+            _button(
+              key: ValueKey('${widget.keyPrefix}-toggle'),
+              label: widget.loading
+                  ? '正在加载'
+                  : widget.playing
+                  ? '暂停播放'
+                  : '继续播放',
+              width: widget.inReaderMenu ? 32 : _miniBarControlWidth,
+              // Buffering keeps the button live, as on the listening page.
+              onTap: widget.canToggle ? widget.onToggle : null,
+              child: widget.inReaderMenu
+                  ? SizedBox.square(
+                      dimension: 32,
+                      child: _playButtonStack(
+                        ink: ink,
+                        controlFade: controlFade,
+                        ringSize: 32,
+                      ),
                     )
-                  else
-                    RepaintBoundary(
-                      child: ListenableBuilder(
-                        listenable: widget.progress,
-                        builder: (context, _) {
-                          final value = widget.readProgress();
-                          return CustomPaint(
-                            size: const Size.square(32),
-                            painter: RingPainter(
-                              progress: value.isFinite
-                                  ? value.clamp(0.0, 1.0)
-                                  : 0,
-                              color: ink,
-                            ),
-                          );
-                        },
+                  // 迷你条：官方 `44×44` 暂停键，2dp 墨色描边，进度环收在描边内侧。
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: ink, width: 2),
+                      ),
+                      child: SizedBox.square(
+                        dimension: _miniBarToggleSize,
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: _playButtonStack(
+                            ink: ink,
+                            controlFade: controlFade,
+                            ringSize: _miniBarToggleSize - 10,
+                          ),
+                        ),
                       ),
                     ),
-                  Opacity(
-                    opacity: controlFade,
-                    child: Icon(
-                      widget.playing
-                          ? CupertinoIcons.pause_fill
-                          : CupertinoIcons.play_fill,
-                      size: 14,
-                      color: ink,
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ),
-          if (more != null) ...[
-            const SizedBox(width: 2),
+            if (more != null) ...[
+              const SizedBox(width: 2),
+              _button(
+                key: ValueKey('${widget.keyPrefix}-more'),
+                label: '更多选项',
+                width: 26,
+                onTap: widget.canMore ? more : null,
+                child: Opacity(
+                  opacity: controlFade * (widget.canMore ? 1 : 0.45),
+                  child: Icon(
+                    CupertinoIcons.ellipsis,
+                    size: 16,
+                    color: secondaryInk,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+            ] else
+              const SizedBox(width: 4),
             _button(
-              key: ValueKey('${widget.keyPrefix}-more'),
-              label: '更多选项',
-              width: 26,
-              onTap: widget.canMore ? more : null,
+              key: ValueKey('${widget.keyPrefix}-close'),
+              label: '关闭播放',
+              width: widget.inReaderMenu ? 26 : _miniBarControlWidth,
+              onTap: _close,
               child: Opacity(
-                opacity: controlFade * (widget.canMore ? 1 : 0.45),
+                opacity: controlFade,
                 child: Icon(
-                  CupertinoIcons.ellipsis,
-                  size: 16,
+                  CupertinoIcons.xmark,
+                  size: 14,
                   color: secondaryInk,
                 ),
               ),
             ),
-            const SizedBox(width: 2),
-          ] else
-            const SizedBox(width: 4),
-          _button(
-            key: ValueKey('${widget.keyPrefix}-close'),
-            label: '\u5173\u95ed\u64ad\u653e',
-            width: 26,
-            onTap: _close,
-            child: Opacity(
-              opacity: controlFade,
-              child: Icon(CupertinoIcons.xmark, size: 14, color: secondaryInk),
-            ),
-          ),
-          SizedBox(width: more == null ? 6 : 2),
-        ],
+            if (widget.inReaderMenu) SizedBox(width: more == null ? 6 : 2),
+          ],
+        ),
       ),
     );
   }
+
+  /// 播放 / 暂停图标与进度环（加载中为转圈）。
+  Widget _playButtonStack({
+    required Color ink,
+    required double controlFade,
+    required double ringSize,
+  }) => Stack(
+    alignment: Alignment.center,
+    children: [
+      if (widget.loading)
+        RepaintBoundary(
+          child: LoadingRing(color: ink, animate: !_reducedMotion),
+        )
+      else
+        RepaintBoundary(
+          child: ListenableBuilder(
+            listenable: widget.progress,
+            builder: (context, _) {
+              final value = widget.readProgress();
+              return CustomPaint(
+                size: Size.square(ringSize),
+                painter: RingPainter(
+                  progress: value.isFinite ? value.clamp(0.0, 1.0) : 0,
+                  color: ink,
+                ),
+              );
+            },
+          ),
+        ),
+      Opacity(
+        opacity: controlFade,
+        child: Icon(
+          widget.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+          size: 14,
+          color: ink,
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -438,34 +513,31 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
-        final capsuleWidth = math.min(
-          _floatingWidth,
-          math.max(162.0, width - 24.0),
+        final capsuleWidth = math.max(
+          _miniBarMinWidth,
+          math.min(_miniBarMaxWidth, width - _miniBarSideMargin),
         );
         // Rest rect: 1dp inset on each side (still respecting safe areas),
         // 142dp from the top, bottom margin = 18 + bottom safe area / IME.
         final left = math.max(1.0, viewPadding.left);
-        final right =
-            width - math.max(1.0, viewPadding.right) - capsuleWidth;
+        final right = width - math.max(1.0, viewPadding.right) - capsuleWidth;
         const top = 142.0;
+        final barHeight = _barHeight;
         final bottom =
             height -
-            _height -
+            barHeight -
             18 -
-            math.max(
-              viewPadding.bottom + widget.bottomInset,
-              viewInsetsBottom,
-            );
+            math.max(viewPadding.bottom + widget.bottomInset, viewInsetsBottom);
         if (right < left || bottom < top) return const SizedBox.shrink();
-        final rest = Offset(
-          _right ? right : left,
-          top + (bottom - top) * _vertical,
-        );
+        // Near full width there is no side to snap to: centre the bar.
+        final centred = right - left <= 32;
+        final restX = centred ? (left + right) / 2 : (_right ? right : left);
+        final rest = Offset(restX, top + (bottom - top) * _vertical);
         // While dragging the capsule may leave the rest rect: horizontally
         // -12dp..width+12dp (folding is off) and vertically the whole container.
         const dragLeft = -12.0;
         final dragRight = math.max(dragLeft, width + 12 - capsuleWidth);
-        final dragBottom = math.max(0.0, height - _height);
+        final dragBottom = math.max(0.0, height - barHeight);
         Offset dragBounded(Offset value) => Offset(
           value.dx.clamp(dragLeft, dragRight),
           value.dy.clamp(0.0, dragBottom),
@@ -495,7 +567,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
                 left: position.dx,
                 top: position.dy,
                 width: capsuleWidth,
-                height: _height,
+                height: barHeight,
                 child: IgnorePointer(
                   ignoring: _closing,
                   child: GestureDetector(

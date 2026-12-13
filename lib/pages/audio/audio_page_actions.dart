@@ -123,6 +123,13 @@ extension _AudioPageActions on _AudioPageState {
   }
 
   /// 睡眠定时：三档（关闭 / 听完本章 / N 分钟后），官方 `cip`「听完本章」。
+  ///
+  /// 分钟档按官方 `Localizable.loctable` 的 `5/10/15/30/45分钟`、`1小时` 取。
+  static const _sleepMinuteOptions = <int>[5, 10, 15, 30, 45, 60];
+
+  static String _sleepLabel(int minutes) =>
+      minutes >= 60 ? '1 小时后' : '$minutes 分钟后';
+
   Future<void> _showSleepTimer() async {
     // 当前档位：听完本章优先，其次按剩余分钟落到最接近的档，否则关闭。
     final SleepTimerChoice current;
@@ -130,13 +137,16 @@ extension _AudioPageActions on _AudioPageState {
       current = const SleepTimerChoice.endOfChapter();
     } else if (c._sleepRemaining case final remaining?) {
       final minutes = (remaining.inSeconds / 60).ceil();
-      current = SleepTimerChoice.minutes(
-        minutes >= 60 ? 60 : (minutes >= 30 ? 30 : 15),
-      );
+      var nearest = _sleepMinuteOptions.first;
+      for (final option in _sleepMinuteOptions) {
+        if ((option - minutes).abs() < (nearest - minutes).abs()) {
+          nearest = option;
+        }
+      }
+      current = SleepTimerChoice.minutes(nearest);
     } else {
       current = const SleepTimerChoice.off();
     }
-    const minuteOptions = <int>[15, 30, 60];
     final picked = await showHomeSheet<SleepTimerChoice>(
       context: context,
       title: '定时关闭',
@@ -162,9 +172,9 @@ extension _AudioPageActions on _AudioPageState {
                   const SleepTimerChoice.endOfChapter(),
                   current.endOfChapter,
                 ),
-                for (final minutes in minuteOptions)
+                for (final minutes in _sleepMinuteOptions)
                   tile(
-                    '$minutes 分钟后',
+                    _sleepLabel(minutes),
                     SleepTimerChoice.minutes(minutes),
                     !current.endOfChapter && current.minutes == minutes,
                   ),
