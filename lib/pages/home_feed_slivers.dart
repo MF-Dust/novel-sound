@@ -125,11 +125,6 @@ extension _HomeFeedSlivers on _HomePageState {
     required double gap,
   }) {
     final leadKey = lead == null ? null : '${lead.kind}:${lead.id}';
-    final entries = [
-      for (final item in items)
-        if ('${item.kind}:${item.id}' != leadKey) item,
-    ];
-    if (entries.isEmpty) return const [];
     final scaler = MediaQuery.textScalerOf(context);
     final titleScale = scaler.scale(15);
     final metaScale = scaler.scale(11);
@@ -138,14 +133,23 @@ extension _HomeFeedSlivers on _HomePageState {
     final withHeader = lead != null || state.tabIndex == 0;
     var sliver = _gridSliver;
     if (sliver == null ||
-        !identical(_gridItems, state.items) ||
+        !identical(_gridItems, items) ||
+        _gridLeadKey != leadKey ||
         _gridTabIndex != state.tabIndex ||
         _gridWidth != gridWidth ||
         _gridGutter != gutter ||
         _gridGap != gap ||
         _gridTitleScale != titleScale ||
         _gridMetaScale != metaScale) {
-      _gridItems = state.items;
+      final entries = lead == null
+          ? items
+          : [
+              for (final item in items)
+                if (item.kind != lead.kind || item.id != lead.id) item,
+            ];
+      if (entries.isEmpty) return const [];
+      _gridItems = items;
+      _gridLeadKey = leadKey;
       _gridTabIndex = state.tabIndex;
       _gridWidth = gridWidth;
       _gridGutter = gutter;

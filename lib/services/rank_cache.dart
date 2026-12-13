@@ -73,12 +73,13 @@ class RankCache {
     }
   }
 
-  /// Opens the box ahead of the first load. Called (and awaited) from app
-  /// bootstrap; a failure leaves every load returning null.
+  /// Open on first visit, sharing concurrent opens and retrying a closed box.
   Future<void> warmUp() async {
-    _box = null;
-    _opening = null;
-    if (!hiveReady) return;
+    if (!hiveReady || _box?.isOpen == true) return;
+    if (_box != null) {
+      _box = null;
+      _opening = null;
+    }
     try {
       await _ensureBox();
     } catch (_) {

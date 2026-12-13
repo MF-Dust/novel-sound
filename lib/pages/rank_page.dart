@@ -65,6 +65,8 @@ class _RankPageState extends State<RankPage> {
       _loading = true;
       _error = null;
     });
+    await RankCache.instance.warmUp();
+    if (!mounted || generation != _generation) return;
     final snapshot = RankCache.instance.loadCatalog();
     if (snapshot != null && RankCache.isFresh(snapshot.savedAt)) {
       setState(() => _catalog = snapshot.catalog);

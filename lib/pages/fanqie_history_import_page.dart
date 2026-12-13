@@ -620,6 +620,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
             )
           : Image.network(
               record['cover'] as String,
+              cacheWidth: (34 * MediaQuery.devicePixelRatioOf(context)).ceil(),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => ColoredBox(
                 color: soft,

@@ -138,6 +138,10 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// The fallback grid, reused while it still describes the same feed.
   Widget? _gridSliver;
   List<MediaItem>? _gridItems;
+  String? _gridLeadKey;
+  List<MediaItem>? _visibleSource;
+  String? _visibleKind;
+  List<MediaItem> _filteredItems = const [];
   int? _gridTabIndex;
   double? _gridWidth;
   double? _gridGutter;
@@ -170,6 +174,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 阅读史存在 Hive 里，不经过 provider；「继续阅读」那一行要跟着阅读
   /// 进度换书，所以页面自己订阅盒子的变更。
   Listenable? _historyListenable;
+  ReadingNow? _latestReading;
+  bool _historyRead = false;
 
   @override
   void initState() {
@@ -193,6 +199,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _onLocalDataChanged() {
     if (!mounted) return;
     // 阅读史/开关变了：继续阅读那一行要跟着换，「复用旧 body」的判据也失效。
+    _historyRead = false;
     _localRevision++;
     setState(() {});
   }
@@ -308,7 +315,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   List<MediaItem> _visibleItems(HomeState state) {
     final kind = _kindOf(state);
-    return [
+    if (identical(_visibleSource, state.items) && _visibleKind == kind) {
+      return _filteredItems;
+    }
+    _visibleSource = state.items;
+    _visibleKind = kind;
+    return _filteredItems = [
       for (final item in state.items)
         if (item.kind == kind) item,
     ];
@@ -718,7 +730,12 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 「继续阅读」显示哪一本：只在推荐页、有阅读史、且这一本没被关掉时出现。
   ReadingNow? _readingNow(HomeState state) {
     if (state.tabIndex != 0) return null;
-    final now = latestReadingNow();
+    // Pagination and layout changes don't invalidate the Hive snapshot.
+    if (!_historyRead) {
+      _latestReading = latestReadingNow();
+      _historyRead = _historyListenable != null;
+    }
+    final now = _latestReading;
     if (now == null) return null;
     return HomeContinuePreferences.instance.isDismissed(now.item) ? null : now;
   }

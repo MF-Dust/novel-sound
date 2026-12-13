@@ -498,6 +498,9 @@ class _ShuqiDetailPageState extends State<ShuqiDetailPage> {
                 ? ColoredBox(color: palette.secondarySurface)
                 : Image.network(
                     cover,
+                    cacheWidth:
+                        (coverWidth * MediaQuery.devicePixelRatioOf(context))
+                            .ceil(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) =>
                         ColoredBox(color: palette.secondarySurface),

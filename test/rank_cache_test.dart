@@ -22,7 +22,7 @@ void main() {
         EncryptedHive.encryptedBoxName('rank_cache_v1'),
       );
       final cache = RankCache();
-      await cache.warmUp();
+      await Future.wait([cache.warmUp(), cache.warmUp()]);
       final now = DateTime.now().millisecondsSinceEpoch;
       const board = RankBoard(entries: [RankEntry(position: 1, id: 'book')]);
       await box.putAll({
@@ -35,6 +35,7 @@ void main() {
       );
       await cache.saveCatalog(catalog);
       expect(box.length, RankCache.maxBoards + 1);
+      await cache.warmUp();
       expect(RankCache.isFresh(cache.loadCatalog()!.savedAt), isTrue);
       await cache.saveBoard(
         rankId: 'r',

@@ -317,6 +317,8 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
             ? placeholder
             : Image.network(
                 cover,
+                cacheWidth: (38 * MediaQuery.devicePixelRatioOf(context))
+                    .ceil(),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => placeholder,
               ),

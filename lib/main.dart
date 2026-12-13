@@ -156,6 +156,8 @@ Future<void> _initializeLocalData() {
 
 Future<void> _loadLocalData() async {
   await Hive.initFlutter();
+  // RankPage opens its encrypted cache on demand, not on the startup path.
+  RankCache.hiveReady = true;
   // 以下初始化互相独立（各开各的 box / 各读各的配置），串行等只会把
   // 磁盘 I/O 叠加到冷启动里；并行发起，失败语义与串行时一致：必需项
   // （书架/历史）失败仍使启动失败，可选项各自吞错退化。
@@ -192,12 +194,6 @@ Future<void> _loadLocalData() async {
       HomeFeedCache.hiveReady = true;
       await HomeFeedCache.instance.warmUp();
       // HomeFeedCache 自己把「不可用」当成「没有缓存」处理。
-    }),
-    // 榜单缓存同理：开箱失败只是退化为每次现拉。
-    optional(() async {
-      RankCache.hiveReady = true;
-      await RankCache.instance.warmUp();
-      // RankCache 自己把「不可用」当成「没有缓存」处理。
     }),
     // 听书音频离线记录箱：只在就绪时才查离线命中。
     optional(HiveAudioDownloadStore.instance.warmUp),
