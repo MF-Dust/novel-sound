@@ -128,6 +128,8 @@ pub fn ensure_crypto_provider() {
     use std::sync::Once;
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
+        // Intentionally stays on `ring` to avoid pulling `aws-lc-rs` into cross-platform builds.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
 }
