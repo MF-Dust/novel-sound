@@ -13,6 +13,8 @@ import 'backend_transport.dart';
 import 'fanqie_library_capture_service.dart';
 import 'fanqie_login_session.dart';
 import 'fanqie_library_import_service.dart';
+import 'reader_bookmark_store.dart';
+import 'shelf_store.dart';
 
 part 'fanqie_account_models.dart';
 
@@ -37,6 +39,8 @@ class FanqieAccountService extends ChangeNotifier {
   static const _lastSyncKey = 'fanqie_account_last_sync_v1';
   static const _lastSummaryKey = 'fanqie_account_last_summary_v1';
   static const _autoSyncKey = 'fanqie_account_auto_sync_v1';
+  static const _syncDeletionsKey = 'fanqie_account_sync_deletions_v1';
+  static const _remoteShelfIdsKey = 'fanqie_account_remote_shelf_ids_v1';
   static const _pendingPushKey = 'fanqie_account_pending_shelf_v1';
   static const _shelfServerTimeKey = 'fanqie_account_bs_server_time_v1';
 
@@ -62,6 +66,8 @@ class FanqieAccountService extends ChangeNotifier {
 
   bool _busy = false;
   bool _autoSync = false;
+  bool _syncRemoteDeletions = false;
+  Set<String> _knownRemoteShelfIds = <String>{};
   DateTime? _lastSync;
   FanqieSyncSummary? _lastSummary;
   String? _status;
@@ -97,6 +103,7 @@ class FanqieAccountService extends ChangeNotifier {
   /// 网页登录或站内手机号登录任一有效即算已登录。
   bool get loggedIn => _cookie != null || _directCookie != null;
   bool get autoSync => _autoSync;
+  bool get syncRemoteDeletions => _syncRemoteDeletions;
   DateTime? get lastSync => _lastSync;
   FanqieSyncSummary? get lastSummary => _lastSummary;
 
@@ -115,6 +122,7 @@ class FanqieAccountService extends ChangeNotifier {
       _xTtToken = null;
       _serverTime = 0;
       _firstBeat = true;
+      _knownRemoteShelfIds = <String>{};
       _lastSync = null;
       _lastSummary = null;
     }
@@ -154,8 +162,13 @@ class FanqieAccountService extends ChangeNotifier {
     try {
       final preferences = await SharedPreferences.getInstance();
       _autoSync = preferences.getBool(_autoSyncKey) ?? false;
+      _syncRemoteDeletions = preferences.getBool(_syncDeletionsKey) ?? false;
       _lastSync = DateTime.tryParse(preferences.getString(_lastSyncKey) ?? '');
       _serverTime = preferences.getInt(_shelfServerTimeKey) ?? 0;
+      _knownRemoteShelfIds = {
+        for (final id in (preferences.getStringList(_remoteShelfIdsKey) ?? const []))
+          if (id.isNotEmpty) id,
+      };
       final summary = preferences.getString(_lastSummaryKey);
       if (summary != null) _lastSummary = FanqieSyncSummary.decode(summary);
       final pendingRaw = preferences.getString(_pendingPushKey);
@@ -427,6 +440,40 @@ class FanqieAccountService extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setSyncRemoteDeletions(bool value) async {
+    if (_syncRemoteDeletions == value) return;
+    _syncRemoteDeletions = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Computes shelf keys previously confirmed on the remote account that are
+  /// now absent from an authoritative full shelf snapshot, excluding any IDs
+  /// currently queued for local push.
+  static Set<String> computeRemoteDeletions({
+    required Set<String> previousRemoteIds,
+    required Set<String> currentRemoteIds,
+    required Iterable<String> pendingLocalAddIds,
+  }) {
+    final pending = pendingLocalAddIds.toSet();
+    return {
+      for (final key in previousRemoteIds)
+        if (!currentRemoteIds.contains(key) &&
+            !pending.contains(key) &&
+            !key.startsWith('local_') &&
+            !(key.startsWith('audio:') &&
+                pending.contains(key.substring('audio:'.length))))
+          key,
+    };
+  }
+
+  static String _shelfStorageKey(String importKey) {
+    if (importKey.startsWith('audio:')) {
+      return ShelfStore.keyFor('audio', importKey.substring('audio:'.length));
+    }
+    return ShelfStore.keyFor('book', importKey);
+  }
+
   /// Pull the account shelf, history, and positions into the local stores.
   ///
   /// Only additions and refreshes: a book removed on the account stays in the
@@ -487,8 +534,25 @@ class FanqieAccountService extends ChangeNotifier {
       }
       final preview = await _importer.prepare(capture, run, report);
       final merged = await _importer.merge(preview);
+      var removed = 0;
+      if (preview.hasShelfSource && !preview.shelfSourceFailed) {
+        final stale = computeRemoteDeletions(
+          previousRemoteIds: _knownRemoteShelfIds,
+          currentRemoteIds: preview.shelfIds,
+          pendingLocalAddIds: _pendingPushAdd,
+        );
+        if (_syncRemoteDeletions && stale.isNotEmpty && ShelfStore.instance.isReady) {
+          removed = await ShelfStore.instance.removeKeysSilently([
+            for (final key in stale) _shelfStorageKey(key),
+          ]);
+        }
+        if (_isCurrentSession(cookie)) {
+          _knownRemoteShelfIds = {...preview.shelfIds};
+        }
+      }
       final summary = FanqieSyncSummary(
         shelf: merged.shelf,
+        removed: removed,
         groups: merged.groups,
         groupAssignments: merged.assignments,
         history: merged.history,
@@ -1267,6 +1331,67 @@ class FanqieAccountService extends ChangeNotifier {
     }
   }
 
+  /// 双向同步单本书的云端书签（拉取远端 → 上传本地独占 → 写入远端独占）。
+  /// 返回本次从云端合入本地的书签数量。
+  Future<int> syncBookBookmarks(String bookId) async {
+    final cleanBookId = bookId.trim();
+    if (!available || !RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return 0;
+    if (!ReaderBookmarkStore.instance.isReady) return 0;
+    final remote = await listBookmarks(cleanBookId);
+    final local = await ReaderBookmarkStore.instance.loadBook(cleanBookId);
+    final remoteKeys = <String>{
+      for (final row in remote)
+        '${row['item_id'] ?? ''}:${row['line_pos'] ?? 0}',
+    };
+    final localKeys = <String>{
+      for (final bm in local) '${bm.chapterId}:${bm.sourceOffset}',
+    };
+    final toUpload = <Map<String, dynamic>>[
+      for (final bm in local)
+        if (RegExp(r'^[0-9]+$').hasMatch(bm.chapterId) &&
+            !remoteKeys.contains('${bm.chapterId}:${bm.sourceOffset}'))
+          {
+            'book_id': cleanBookId,
+            'item_id': bm.chapterId,
+            'para_content': bm.text,
+            'bookmark_type': 0,
+            'line_pos': bm.sourceOffset,
+            'modify_time': bm.createdAt,
+            'is_public': false,
+          },
+    ];
+    if (toUpload.isNotEmpty) {
+      await syncBookmarks(add: toUpload);
+    }
+    var addedLocal = 0;
+    for (final row in remote) {
+      final itemId = '${row['item_id'] ?? ''}'.trim();
+      final offset = int.tryParse('${row['line_pos'] ?? 0}') ?? 0;
+      if (itemId.isEmpty || offset < 0) continue;
+      if (localKeys.contains('$itemId:$offset')) continue;
+      final createdAt =
+          int.tryParse('${row['modify_time'] ?? 0}') ??
+          DateTime.now().millisecondsSinceEpoch;
+      final text = '${row['para_content'] ?? ''}'.trim();
+      try {
+        await ReaderBookmarkStore.instance.add(
+          ReaderBookmark(
+            bookId: cleanBookId,
+            chapterId: itemId,
+            title: text.isEmpty ? '云端书签' : (text.length > 24 ? '${text.substring(0, 24)}…' : text),
+            text: text,
+            sourceOffset: offset,
+            createdAt: createdAt > 0 ? createdAt : DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+        addedLocal++;
+      } catch (_) {
+        // Ignore single malformed/duplicate bookmark rows.
+      }
+    }
+    return addedLocal;
+  }
+
   /// 上报书架置顶（官方 `POST /reading/bookapi/bookshelf/topping/report/v1/`）。
   Future<bool> reportTopping(List<Map<String, dynamic>> datas) async {
     if (!available || datas.isEmpty) return false;
@@ -1303,7 +1428,16 @@ class FanqieAccountService extends ChangeNotifier {
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool(_autoSyncKey, _autoSync);
+      await preferences.setBool(_syncDeletionsKey, _syncRemoteDeletions);
       await preferences.setInt(_shelfServerTimeKey, _serverTime);
+      if (_knownRemoteShelfIds.isEmpty) {
+        await preferences.remove(_remoteShelfIdsKey);
+      } else {
+        await preferences.setStringList(
+          _remoteShelfIdsKey,
+          _knownRemoteShelfIds.toList(),
+        );
+      }
       final last = _lastSync;
       if (last == null) {
         await preferences.remove(_lastSyncKey);

@@ -168,6 +168,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
     if (summary.shelf > 0) {
       parts.add('书架 ${summary.shelf} 本');
     }
+    if (summary.removed > 0) parts.add('移除云端已删 ${summary.removed} 本');
     if (summary.groups > 0) parts.add('新增分组 ${summary.groups} 个');
     if (summary.groupAssignments > 0) {
       parts.add('${summary.groupAssignments} 本归入分组');
@@ -261,6 +262,13 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                 value: _service.autoSync,
                 onChanged: working ? null : _service.setAutoSync,
               ),
+              SettingsToggleRow(
+                icon: LucideIcons.trash,
+                title: '同步云端书架删除',
+                description: '仅移除此前已同步过、且在番茄云端已删除的书籍；本地导入书与未上传书籍不会被删除。',
+                value: _service.syncRemoteDeletions,
+                onChanged: working ? null : _service.setSyncRemoteDeletions,
+              ),
               if (summary != null)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,6 +276,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                     SettingsStats(
                       values: {
                         '书架': summary.shelf,
+                        if (summary.removed > 0) '移除': summary.removed,
                         '新增分组': summary.groups,
                         '归入分组': summary.groupAssignments,
                         '历史': summary.history,

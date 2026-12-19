@@ -145,10 +145,14 @@ class FanqieSyncSummary {
     required this.finishedAt,
     this.groups = 0,
     this.groupAssignments = 0,
+    this.removed = 0,
   });
 
   /// Shelf records added or refreshed locally.
   final int shelf;
+
+  /// Previously synced remote shelf entries removed locally.
+  final int removed;
 
   /// History records written or updated locally.
   final int history;
@@ -171,6 +175,7 @@ class FanqieSyncSummary {
 
   Map<String, dynamic> toJson() => {
     'shelf': shelf,
+    'removed': removed,
     'groups': groups,
     'groupAssignments': groupAssignments,
     'history': history,
@@ -190,6 +195,7 @@ class FanqieSyncSummary {
       int count(String key) => value[key] is int ? value[key] as int : 0;
       return FanqieSyncSummary(
         shelf: count('shelf'),
+        removed: count('removed'),
         groups: count('groups'),
         groupAssignments: count('groupAssignments'),
         history: count('history'),

@@ -259,6 +259,27 @@ class ShelfStore {
     return changed;
   }
 
+  /// Removes entries by storage key without notifying `onRemoteChange` (so a
+  /// pulled cloud deletion never echoes back upstream). Never removes `local_`
+  /// books.
+  Future<int> removeKeysSilently(Iterable<String> storageKeys) async {
+    final box = _openBox;
+    if (box == null) return 0;
+    final deletes = <String, dynamic>{};
+    for (final key in storageKeys) {
+      final existing = box.get(key);
+      if (existing is! Map) continue;
+      final id = existing['id']?.toString() ?? '';
+      if (id.isEmpty || id.startsWith('local_')) continue;
+      deletes[key] = null;
+    }
+    if (deletes.isEmpty) return 0;
+    await box.putAll(deletes);
+    await box.flush();
+    _revision.value++;
+    return deletes.length;
+  }
+
   /// One in-memory Hive batch: a user toggle after this starts wins naturally.
   /// Null placeholders hide removed entries without an await/delete race.
   Future<bool> applySyncedRecords({

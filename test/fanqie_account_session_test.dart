@@ -54,4 +54,40 @@ void main() {
     expect(collector.loggedOut, isTrue);
     expect(service.loggedIn, isFalse);
   });
+
+  test('computeRemoteDeletions never deletes local or pending adds', () {
+    expect(
+      FanqieAccountService.computeRemoteDeletions(
+        previousRemoteIds: {'100', '200', 'audio:300', 'local_1_abc'},
+        currentRemoteIds: {'100'},
+        pendingLocalAddIds: {'300'},
+      ),
+      {'200'},
+    );
+  });
+
+  test('FanqieSyncSummary round-trips removed count', () {
+    final now = DateTime.utc(2026, 12, 19, 10, 0);
+    final summary = FanqieSyncSummary(
+      shelf: 12,
+      removed: 2,
+      groups: 1,
+      groupAssignments: 3,
+      history: 5,
+      books: 14,
+      matched: 9,
+      unresolved: 1,
+      shelfSourceFailed: false,
+      finishedAt: now,
+    );
+    final decoded = FanqieSyncSummary.decode(
+      '{"shelf":${summary.shelf},"removed":${summary.removed},'
+      '"groups":${summary.groups},"groupAssignments":${summary.groupAssignments},'
+      '"history":${summary.history},"books":${summary.books},'
+      '"matched":${summary.matched},"unresolved":${summary.unresolved},'
+      '"shelfSourceFailed":false,"finishedAt":"${now.toIso8601String()}"}',
+    );
+    expect(decoded?.removed, 2);
+    expect(decoded?.shelf, 12);
+  });
 }
