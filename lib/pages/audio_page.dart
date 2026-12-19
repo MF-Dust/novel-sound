@@ -30,6 +30,7 @@ import '../services/audio_preferences.dart';
 import '../services/backend_transport.dart';
 import '../services/book_updates.dart';
 import '../services/chapter_cache_store.dart';
+import '../services/chapter_download_source.dart';
 import '../services/chapter_text_formatter.dart';
 import '../services/fair_memory.dart';
 import '../services/fanqie_account_service.dart';

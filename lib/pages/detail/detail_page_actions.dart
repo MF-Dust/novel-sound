@@ -260,9 +260,9 @@ extension _DetailPageActions on _DetailPageState {
           cover: widget.item.cover,
           chapters: _allChapters,
         ),
-        loader:
-            widget.chapterLoader ??
-            (chapter) => ApiClient.instance.contentText(chapter.itemId),
+        // Same illustrated source as the reader, never the legacy plain-text
+        // route; see [loadChapterForDownload].
+        loader: widget.chapterLoader ?? loadChapterForDownload,
         startIndex: startIndex,
         count: count,
       ),

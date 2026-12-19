@@ -66,6 +66,9 @@ part 'library_shelf_widgets.dart';
 /// 顶栏一级 tab 的官方文案（书架 / 浏览历史）。
 const _tabTitles = ['书架', '浏览历史'];
 
+/// 一次批量更新探测覆盖的书数：官方 `bookapi/multi-detail` 的单批上限。
+const int _updateProbeBatchSize = 100;
+
 /// 书架页（两 tab）。
 ///
 /// 档案版式、排序、阅读状态、来源、分类、宫格密度与立体书架参数来自
@@ -335,26 +338,53 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
     }
     final network = await (widget.connectivity ?? probeConnectivity)();
     if (network?.online == true) {
-      for (var i = 0; i < books.length; i += 3) {
-        if (!mounted || !_visible) break;
-        await Future.wait(
-          books.skip(i).take(3).map((item) async {
-            final key = ShelfIdentity.contentKeyOf(item);
-            try {
-              final count = await loadBookChapterCount(item.id);
-              if (!mounted || count <= 0) return;
-              if (_latestChapterCounts[key] != count) changed = true;
-              _latestChapterCounts[key] = count;
-            } catch (_) {
-              // 单本更新检测失败不清空进度或阻止其他书籍更新。
-            }
-          }),
-        );
-      }
+      // 官方批量详情：100 本一个请求，替代「每本一次 detail」的 N+1。
+      changed |= await _probeUpdatesBatch(books);
     }
     // One rebuild for the whole sweep instead of one per batch.
     if (!mounted) return;
     if (changed && _visible) _load();
+  }
+
+  /// 批量探测：一轮 `bookapi/multi-detail` 拿回 100 本的总章数。
+  ///
+  /// 抓包里官方书架就是这么做的（14 次批量详情支撑整页列表），比逐本打
+  /// `/detail` 少两个数量级的请求；单批失败直接跳过这一批。旧核心没有批量
+  /// 路由时由 [loadBookUpdateSnapshots] 退回逐本，保持原有更新检测可用。
+  Future<bool> _probeUpdatesBatch(List<MediaItem> books) async {
+    var changed = false;
+    for (var start = 0; start < books.length; start += _updateProbeBatchSize) {
+      if (!mounted || !_visible) break;
+      final batch = books
+          .skip(start)
+          .take(_updateProbeBatchSize)
+          .toList(growable: false);
+      final Map<String, BookUpdateSnapshot> snapshots;
+      try {
+        snapshots = await loadBookUpdateSnapshots([
+          for (final item in batch) item.id,
+        ]);
+      } catch (_) {
+        // 整批失败不影响其它批次，也不阻塞书架渲染。
+        continue;
+      }
+      if (!mounted) break;
+      for (final item in batch) {
+        final snap = snapshots[item.id];
+        if (snap == null || snap.chapterCount <= 0) continue;
+        changed |= _applyChapterCount(item, snap.chapterCount);
+      }
+      // 把解码与落库的 CPU 让回 UI 线程。
+      await Future<void>.delayed(Duration.zero);
+    }
+    return changed;
+  }
+
+  bool _applyChapterCount(MediaItem item, int count) {
+    final key = ShelfIdentity.contentKeyOf(item);
+    final changed = _latestChapterCounts[key] != count;
+    _latestChapterCounts[key] = count;
+    return changed;
   }
 
   @override

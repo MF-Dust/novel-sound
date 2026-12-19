@@ -89,7 +89,7 @@ extension _AudioPageActions on _AudioPageState {
         book: book,
         currentIndex: c._index,
         cache: cache,
-        loader: (chapter) => ApiClient.instance.contentText(chapter.itemId),
+        loader: loadChapterForDownload,
         extraSection: AudioOfflineSection(
           bookId: c._bookId,
           title: c._title,

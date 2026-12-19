@@ -197,7 +197,15 @@ extension ApiDiscovery on ApiClient {
 
   // Note: 图文接口的解密标记与旧缓存升级见
   // .agents/notes/implemented/bug-fix/2026-09-10-reader-illustrations.md
-  Future<ChapterContent> chapterContent(String itemId) async {
+  //
+  // [allowPlainTextFallback] stays on for the reader: a temporarily unavailable
+  // illustrated source must not make a chapter unreadable. Downloads turn it
+  // off so they never silently fall back to the legacy text route, which can
+  // answer HTTP 200 with an empty body; the failure then carries the real cause.
+  Future<ChapterContent> chapterContent(
+    String itemId, {
+    bool allowPlainTextFallback = true,
+  }) async {
     final transport = _transport;
     if (transport is RustBackendTransport && RustReaderBridge.isReady) {
       final request = Zone.current[ApiClient._requestZoneKey];
@@ -283,6 +291,7 @@ extension ApiDiscovery on ApiClient {
         return content;
       });
     } on Exception {
+      if (!allowPlainTextFallback) rethrow;
       // Keep text available if the illustrated source is temporarily down.
       // The cache records this as incomplete, allowing a later visit to retry.
       // A slow illustrated answer must not stack a second full timeout on top:

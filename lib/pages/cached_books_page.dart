@@ -7,6 +7,7 @@ import '../services/api_client.dart';
 import '../services/app_theme.dart';
 import '../services/book_txt_export.dart';
 import '../services/chapter_cache_store.dart';
+import '../services/chapter_download_source.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/responsive_layout.dart';
@@ -134,7 +135,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     // network request after this export has been cancelled or replaced.
     if (!isActive()) throw StateError('导出已取消');
     if (cachedBody != null) return cachedBody;
-    return ApiClient.instance.contentText(chapter.itemId);
+    return loadChapterForDownload(chapter);
   }
 
   /// Starts one whole-book export at a time. Its row can cancel fetching, but
