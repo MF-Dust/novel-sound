@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/value_guards.dart';
 import '../../services/fanqie_account_service.dart';
 import '../../services/reader_bookmark_store.dart';
 import '../../services/reader_preferences.dart';
@@ -123,7 +124,7 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
 
   bool get _canSyncCloud =>
       FanqieAccountService.instance.loggedIn &&
-      RegExp(r'^[0-9]+$').hasMatch(widget.bookId.trim());
+      isAsciiDigits(widget.bookId.trim());
 
   Future<void> _syncCloud() async {
     if (_syncing || _adding || _deleting != null || !_canSyncCloud) return;

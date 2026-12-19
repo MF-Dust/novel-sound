@@ -157,12 +157,6 @@ pub struct ZipEntryInputDto {
 }
 
 #[derive(Debug, Clone)]
-pub struct ExtractedFontDto {
-    pub file_name: String,
-    pub bytes: Vec<u8>,
-}
-
-#[derive(Debug, Clone)]
 pub struct ChapterCacheBookSummaryDto {
     pub book_id: String,
     pub chapter_count: u64,

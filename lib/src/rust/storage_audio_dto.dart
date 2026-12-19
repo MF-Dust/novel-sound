@@ -253,24 +253,6 @@ class DayMinutesDto {
           minutes == other.minutes;
 }
 
-class ExtractedFontDto {
-  final String fileName;
-  final Uint8List bytes;
-
-  const ExtractedFontDto({required this.fileName, required this.bytes});
-
-  @override
-  int get hashCode => fileName.hashCode ^ bytes.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ExtractedFontDto &&
-          runtimeType == other.runtimeType &&
-          fileName == other.fileName &&
-          bytes == other.bytes;
-}
-
 class HistoryStatsInputDto {
   final String id;
   final String kind;

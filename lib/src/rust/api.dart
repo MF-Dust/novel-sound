@@ -97,17 +97,6 @@ Future<ImportedBookDto> importLocalBookFromBytesNative({
   sourceByteLength: sourceByteLength,
 );
 
-/// Parses and stores an imported TXT/EPUB book directly from a source file path.
-Future<ImportedBookDto> importLocalBookFromPathNative({
-  required String rootDir,
-  required String sourcePath,
-  String? originalName,
-}) => RustLib.instance.api.crateApiImportLocalBookFromPathNative(
-  rootDir: rootDir,
-  sourcePath: sourcePath,
-  originalName: originalName,
-);
-
 /// Lists imported local books under `root_dir`, newest first.
 Future<List<ImportedBookDto>> listImportedBooksNative({
   required String rootDir,
@@ -391,6 +380,10 @@ Stream<AudioTransferProgressDto> audioTransferDownloadNative({
   params: params,
 );
 
+/// Scans balanced quoted dialogue passages in UTF-16 display-text coordinates.
+List<DialogueRangeDto> scanDialogueRangesSync({required String text}) =>
+    RustLib.instance.api.crateApiScanDialogueRangesSync(text: text);
+
 Future<List<BlockDialogueRangesDto>> scanDialogueRangesNative({
   required List<ParsedChapterBlock> blocks,
   required String chapterTitle,
@@ -409,8 +402,10 @@ Future<FanqieRedactResultDto> fanqieRedactJsonNative({
 
 Future<FanqieImportPreviewDto> fanqiePrepareImportNative({
   required List<String> sourcesJson,
+  required List<Uint8List> partsBytes,
 }) => RustLib.instance.api.crateApiFanqiePrepareImportNative(
   sourcesJson: sourcesJson,
+  partsBytes: partsBytes,
 );
 
 Future<String> fanqieResolveChapterNative({
@@ -595,14 +590,6 @@ Future<List<LocalProxyCandidateDto>> discoverLocalProxiesNative({
   explicitEndpoints: explicitEndpoints,
   maxConcurrent: maxConcurrent,
   timeoutMs: timeoutMs,
-);
-
-Future<ExtractedFontDto> extractFontFromZipNative({
-  required List<int> zipBytes,
-  String? preferredFileName,
-}) => RustLib.instance.api.crateApiExtractFontFromZipNative(
-  zipBytes: zipBytes,
-  preferredFileName: preferredFileName,
 );
 
 Future<String> extractFontToFileNative({

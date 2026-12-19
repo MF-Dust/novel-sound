@@ -5,6 +5,7 @@ import '../services/shelf_group_store.dart';
 import '../services/shelf_store.dart';
 import 'media_item.dart';
 import 'shelf_identity.dart';
+import 'value_guards.dart';
 
 /// A portable allowlist, never a dump of Hive boxes or device preferences.
 // Note: 范围、合并规则与非事务恢复见
@@ -136,7 +137,7 @@ class LibraryBackup {
     if (raw['format'] != _format || version != 1) {
       throw const FormatException('不是受支持的 FQApp 备份，请使用兼容版本导出的文件');
     }
-    final createdAt = _integer(raw['createdAt'], '备份时间', 8640000000000000);
+    final createdAt = _integer(raw['createdAt'], '备份时间', kMaxJsDateMs);
     final shelf = <ShelfRecord>[];
     final shelfKeys = <String>{};
     for (final value in _list(raw['shelf'])) {
@@ -166,7 +167,7 @@ class LibraryBackup {
         ShelfRecord(
           item: item,
           addedAt: DateTime.fromMillisecondsSinceEpoch(
-            _integer(record['addedAt'], '收藏时间', 8640000000000000),
+            _integer(record['addedAt'], '收藏时间', kMaxJsDateMs),
           ),
         ),
       );
@@ -195,7 +196,7 @@ class LibraryBackup {
           clean[key] = _integer(
             record[key],
             key,
-            key == 'time' ? 8640000000000000 : 2147483647,
+            key == 'time' ? kMaxJsDateMs : 2147483647,
           );
         }
       }

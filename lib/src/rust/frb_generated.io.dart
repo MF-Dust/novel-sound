@@ -119,9 +119,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DialogueRangeDto dco_decode_dialogue_range_dto(dynamic raw);
 
   @protected
-  ExtractedFontDto dco_decode_extracted_font_dto(dynamic raw);
-
-  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -219,6 +216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImportedChapterDto> dco_decode_list_imported_chapter_dto(dynamic raw);
+
+  @protected
+  List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
 
   @protected
   List<LocalProxyCandidateDto> dco_decode_list_local_proxy_candidate_dto(
@@ -527,9 +527,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DialogueRangeDto sse_decode_dialogue_range_dto(SseDeserializer deserializer);
 
   @protected
-  ExtractedFontDto sse_decode_extracted_font_dto(SseDeserializer deserializer);
-
-  @protected
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
@@ -663,6 +660,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImportedChapterDto> sse_decode_list_imported_chapter_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<Uint8List> sse_decode_list_list_prim_u_8_strict(
     SseDeserializer deserializer,
   );
 
@@ -1063,12 +1065,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_extracted_font_dto(
-    ExtractedFontDto self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -1233,6 +1229,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_imported_chapter_dto(
     List<ImportedChapterDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_list_prim_u_8_strict(
+    List<Uint8List> self,
     SseSerializer serializer,
   );
 

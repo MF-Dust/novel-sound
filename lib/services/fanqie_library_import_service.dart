@@ -121,9 +121,30 @@ class FanqieLibraryImportService {
 
     if (RustLib.instance.initialized) {
       final sourcesJson = <String>[];
-      await visitSources((source) => sourcesJson.add(jsonEncode(source)));
+      final partsBytes = <Uint8List>[];
+      if (capture.parts.isEmpty) {
+        for (final source in capture.sources) {
+          sourcesJson.add(jsonEncode(source));
+        }
+      } else {
+        var totalBytes = 0;
+        for (final name in capture.parts.toSet()) {
+          checkCancelled();
+          final bytes = await _files.invokeMethod<Uint8List>(
+            'readFanqieCapturePart',
+            {'name': name},
+          );
+          if (bytes == null) throw const FormatException('原始分卷缺失，未导入');
+          totalBytes += bytes.length;
+          if (totalBytes > 128 * 1024 * 1024) {
+            throw const FormatException('采集分卷总量超过 128 MB，未导入');
+          }
+          partsBytes.add(bytes);
+        }
+      }
       final nativePreview = await rust.fanqiePrepareImportNative(
         sourcesJson: sourcesJson,
+        partsBytes: partsBytes,
       );
       records = (jsonDecode(nativePreview.recordsJson) as List)
           .cast<Map<String, dynamic>>();

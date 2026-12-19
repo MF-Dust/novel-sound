@@ -3,6 +3,7 @@
 library;
 
 import 'media_item.dart';
+import 'value_guards.dart';
 
 bool resolveFanqieChapter(Map<String, dynamic> record, List<Chapter> chapters) {
   final chapterId = record['chapterId'];
@@ -322,7 +323,7 @@ class FanqieLibraryImport {
     final ms = int.tryParse('${raw['read_timestamp_ms']}') ?? 0;
     final seconds = int.tryParse('${raw['read_timestamp']}') ?? 0;
     final time = ms > 0 ? ms : seconds * 1000;
-    return time >= 0 && time <= 8640000000000000 ? time : 0;
+    return time >= 0 && time <= kMaxJsDateMs ? time : 0;
   }
 
   static String? _id(dynamic value) {

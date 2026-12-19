@@ -9,6 +9,7 @@
 library;
 
 import 'comment_image.dart';
+import 'value_guards.dart';
 
 class CommentReply {
   const CommentReply({
@@ -183,6 +184,6 @@ DateTime? _timestamp(dynamic value) {
   final raw = value is int ? value : int.tryParse('$value');
   if (raw == null || raw <= 0) return null;
   final milliseconds = raw > 100000000000 ? raw : raw * 1000;
-  if (milliseconds > 8640000000000000) return null;
+  if (milliseconds > kMaxJsDateMs) return null;
   return DateTime.fromMillisecondsSinceEpoch(milliseconds);
 }

@@ -385,6 +385,7 @@ pub fn import_local_book_from_bytes(
 }
 
 /// Checks `source_path` file size before reading bytes and delegates to `import_local_book_from_bytes`.
+#[cfg(test)]
 pub fn import_local_book_from_path(
     root_dir: &str,
     source_path: &str,

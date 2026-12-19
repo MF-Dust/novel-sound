@@ -3,6 +3,7 @@ import '../services/library_store.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import '../src/rust/storage_audio_dto.dart' as rust_dto;
+import 'value_guards.dart';
 
 /// Pre-tracking history entries have no measured time; each one counts as a
 /// flat estimate until the book records real reading time.
@@ -195,7 +196,7 @@ class ReadingStats {
   }
 }
 
-String readingDayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
+String readingDayKey(DateTime d) => formatReadingDayKey(d);
 
 /// Sixteen calendar weeks, with Monday in the first row of every column.
 List<DateTime> readingHeatmapDates(DateTime selected) {

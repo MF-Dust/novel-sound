@@ -62,6 +62,30 @@ class _ApiServicePageState extends State<ApiServicePage> {
   /// Reads `/health` once and keeps both the verdict and the device count.
   ///
   /// The count is the only real signal `/health` carries, so showing「运行中」
+  Future<({bool ok, int? statusCode, int? devices})> _fetchHealth({
+    required Duration timeout,
+  }) async {
+    final base = BackendService.instance.baseUrl;
+    final response = await BackendService.instance.transport.send(
+      'GET',
+      Uri.parse('$base/health'),
+      timeout: timeout,
+    );
+    final ok = response.statusCode == 200;
+    int? devices;
+    if (ok) {
+      try {
+        final decoded = jsonDecode(utf8.decode(response.body));
+        if (decoded is Map && decoded['devices'] is num) {
+          devices = (decoded['devices'] as num).toInt();
+        }
+      } catch (_) {
+        // A body we cannot parse still proves the listener answered.
+      }
+    }
+    return (ok: ok, statusCode: response.statusCode, devices: devices);
+  }
+
   /// alone threw it away. It does not touch upstream or the device pool's
   /// rotating budget, which is why the probe uses it instead of a search.
   Future<void> _refresh() async {
@@ -70,23 +94,9 @@ class _ApiServicePageState extends State<ApiServicePage> {
     int? devices;
     var ok = false;
     try {
-      final base = BackendService.instance.baseUrl;
-      final response = await BackendService.instance.transport.send(
-        'GET',
-        Uri.parse('$base/health'),
-        timeout: const Duration(seconds: 3),
-      );
-      if (response.statusCode == 200) {
-        ok = true;
-        try {
-          final decoded = jsonDecode(utf8.decode(response.body));
-          if (decoded is Map && decoded['devices'] is num) {
-            devices = (decoded['devices'] as num).toInt();
-          }
-        } catch (_) {
-          // A body we cannot parse still proves the listener answered.
-        }
-      }
+      final health = await _fetchHealth(timeout: const Duration(seconds: 3));
+      ok = health.ok;
+      devices = health.devices;
     } catch (_) {
       ok = false;
     }
@@ -108,23 +118,13 @@ class _ApiServicePageState extends State<ApiServicePage> {
     String result;
     var ok = false;
     try {
-      final base = BackendService.instance.baseUrl;
-      final response = await BackendService.instance.transport.send(
-        'GET',
-        Uri.parse('$base/health'),
-        timeout: const Duration(seconds: 5),
-      );
-      ok = response.statusCode == 200;
-      result = ok ? '通了 · HTTP 200' : '返回 HTTP ${response.statusCode}';
-      if (ok) {
-        try {
-          final decoded = jsonDecode(utf8.decode(response.body));
-          if (decoded is Map && decoded['devices'] is num) {
-            result =
-                '通了 · HTTP 200 · ${(decoded['devices'] as num).toInt()} 个设备';
-          }
-        } catch (_) {}
-      }
+      final health = await _fetchHealth(timeout: const Duration(seconds: 5));
+      ok = health.ok;
+      result = ok
+          ? (health.devices == null
+                ? '通了 · HTTP 200'
+                : '通了 · HTTP 200 · ${health.devices} 个设备')
+          : '返回 HTTP ${health.statusCode}';
     } catch (error) {
       result = '不通 · $error';
     }
@@ -190,7 +190,6 @@ class _ApiServicePageState extends State<ApiServicePage> {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      // 运行中的状态点跟随主题前景色：墨水屏退化为纯黑。
                       color: healthy
                           ? scheme.onSurface
                           : scheme.onSurfaceVariant,

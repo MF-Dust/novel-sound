@@ -216,8 +216,6 @@ void _subtractDays(Map<String, double>? target, Map<String, double> days) {
   }
 }
 
-String _dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
-
 num? _finiteNumber(dynamic value) {
   final number = value is num
       ? value

@@ -19,9 +19,14 @@ extension ReaderChapterLayoutQueries on ReaderChapterLayout {
     }
     final body = blocks.skip(1);
     final base = blocks[1].start;
-    final ranges = readerDialogueRanges(
-      body.map((block) => block.text).join('\n'),
-    );
+    final ranges = RustLib.instance.initialized
+        ? [
+            for (final span in rust.scanDialogueRangesSync(
+              text: body.map((block) => block.text).join('\n'),
+            ))
+              (span.start, span.end),
+          ]
+        : const <(int, int)>[];
     if (ranges.isEmpty) return const {};
     final byBlock = <int, List<(int, int)>>{};
     var first = 0;

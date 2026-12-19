@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../models/media_item.dart';
 import '../models/shelf_identity.dart';
+import '../models/value_guards.dart';
 import '../src/rust/storage_audio_dto.dart';
 import 'app_log.dart';
 import 'encrypted_hive.dart';
@@ -402,7 +403,7 @@ class ShelfStore {
     List<String> ids(List<MediaItem> items) => [
       for (final item in items)
         if (!item.id.startsWith('local_') &&
-            RegExp(r'^[0-9]+$').hasMatch(item.id))
+            isAsciiDigits(item.id))
           item.id,
     ];
     final addIds = ids(added);
@@ -778,7 +779,7 @@ class ShelfStore {
   static DateTime _addedAt(Map<dynamic, dynamic> raw) {
     final value = raw['addedAt'];
     // The backup contract uses epoch 0 for an unknown collection time.
-    const maxMilliseconds = 8640000000000000;
+    const maxMilliseconds = kMaxJsDateMs;
     return value is num &&
             value.isFinite &&
             value >= 0 &&

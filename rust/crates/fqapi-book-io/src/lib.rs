@@ -13,10 +13,12 @@ pub use cover::{
 pub use epub::{MAX_EPUB_ENTRIES, MAX_EXPANDED_EPUB_BYTES};
 pub use export::{assemble_txt_export_file, export_chapter_body, export_file_name};
 pub use store::{
-    delete_imported_book, import_local_book_from_bytes, import_local_book_from_path,
-    is_local_book_id, list_imported_books, load_imported_book, read_imported_chapter,
-    ImportedBookDto, ImportedChapterDto, MAX_BOOK_FILE_BYTES, MAX_IMPORTED_CHAPTERS,
+    delete_imported_book, import_local_book_from_bytes, is_local_book_id, list_imported_books,
+    load_imported_book, read_imported_chapter, ImportedBookDto, ImportedChapterDto,
+    MAX_BOOK_FILE_BYTES, MAX_IMPORTED_CHAPTERS,
 };
+#[cfg(test)]
+pub use store::import_local_book_from_path;
 pub use txt::{decode_txt_bytes, split_title_and_author};
 
 #[cfg(test)]

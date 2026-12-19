@@ -45,7 +45,7 @@ pub use crate::reader::{
 };
 pub use crate::storage_audio_dto::{
     AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
-    ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto, ExtractedFontDto,
+    ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto,
     HistoryStatsInputDto, ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto,
     StoreKvEntryDto, StoreTableBatchDto, UnderlineRecordDto, ZipEntryInputDto,
 };
@@ -215,24 +215,6 @@ pub async fn import_local_book_from_bytes_native(
     })
     .await
     .map_err(|e| format!("import_local_book_from_bytes task failed: {e}"))?
-}
-
-/// Parses and stores an imported TXT/EPUB book directly from a source file path.
-pub async fn import_local_book_from_path_native(
-    root_dir: String,
-    source_path: String,
-    original_name: Option<String>,
-) -> Result<ImportedBookDto, String> {
-    tokio::task::spawn_blocking(move || {
-        fqapi_book_io::import_local_book_from_path(
-            &root_dir,
-            &source_path,
-            original_name.as_deref(),
-        )
-        .map(Into::into)
-    })
-    .await
-    .map_err(|e| format!("import_local_book_from_path task failed: {e}"))?
 }
 
 /// Lists imported local books under `root_dir`, newest first.
@@ -933,6 +915,15 @@ pub async fn audio_transfer_download_native(
     }
 }
 
+/// Scans balanced quoted dialogue passages in UTF-16 display-text coordinates.
+#[flutter_rust_bridge::frb(sync)]
+pub fn scan_dialogue_ranges_sync(text: String) -> Vec<DialogueRangeDto> {
+    fqapi_reader::dialogue::reader_dialogue_ranges(&text)
+        .into_iter()
+        .map(|(start, end)| DialogueRangeDto { start, end })
+        .collect()
+}
+
 pub async fn scan_dialogue_ranges_native(
     blocks: Vec<ParsedChapterBlock>,
     chapter_title: String,
@@ -970,6 +961,7 @@ pub async fn fanqie_redact_json_native(
 
 pub async fn fanqie_prepare_import_native(
     sources_json: Vec<String>,
+    parts_bytes: Vec<Vec<u8>>,
 ) -> Result<FanqieImportPreviewDto, String> {
     tokio::task::spawn_blocking(move || {
         let mut parser = fqapi_sync::FanqieLibraryImport::new();
@@ -977,6 +969,12 @@ pub async fn fanqie_prepare_import_native(
             let val: serde_json::Value =
                 serde_json::from_str(&raw).map_err(|e| format!("解析采集分片失败：{e}"))?;
             parser.add_source(&val);
+        }
+        let mut total_part_bytes = 0usize;
+        for part in parts_bytes {
+            parser
+                .add_part_bytes(&part, &mut total_part_bytes)
+                .map_err(|e| e.to_string())?;
         }
         let preview = parser.build_preview().map_err(|e| e.to_string())?;
         let records_json = serde_json::to_string(&preview.records)
@@ -1393,22 +1391,6 @@ pub async fn discover_local_proxies_native(
         label: c.label,
     })
     .collect()
-}
-
-pub async fn extract_font_from_zip_native(
-    zip_bytes: Vec<u8>,
-    preferred_file_name: Option<String>,
-) -> Result<ExtractedFontDto, String> {
-    tokio::task::spawn_blocking(move || {
-        fqapi_book_io::extract_font_from_zip_bytes(&zip_bytes, preferred_file_name.as_deref()).map(
-            |font| ExtractedFontDto {
-                file_name: font.file_name,
-                bytes: font.bytes,
-            },
-        )
-    })
-    .await
-    .map_err(|e| format!("extract_font_from_zip task failed: {e}"))?
 }
 
 pub async fn extract_font_to_file_native(

@@ -6,9 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/chapter_text_formatter.dart';
 import '../../services/reader_preferences.dart';
-import '../../services/reader_dialogue.dart';
 import '../../services/text_replacement_engine.dart';
 import '../../services/reader_underline_store.dart';
+import '../../src/rust/api.dart' as rust;
+import '../../src/rust/frb_generated.dart';
 import 'reader_bubble.dart';
 import 'reader_illustration.dart';
 import '../../models/chapter_ideas.dart';

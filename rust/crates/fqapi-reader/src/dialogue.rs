@@ -16,8 +16,7 @@ fn closing_quote_for(unit: u16) -> Option<u16> {
 }
 
 /// Scans balanced quoted passages in UTF-16 display-text coordinates matching `readerDialogueRanges`.
-#[cfg(test)]
-pub(crate) fn reader_dialogue_ranges(text: &str) -> Vec<(u32, u32)> {
+pub fn reader_dialogue_ranges(text: &str) -> Vec<(u32, u32)> {
     struct OpenQuote {
         start: u32,
         close: u16,

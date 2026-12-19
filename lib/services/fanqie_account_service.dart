@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/value_guards.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import 'app_log.dart';
@@ -137,7 +138,7 @@ class FanqieAccountService extends ChangeNotifier {
 
   static List<String> remoteBookIds(Iterable<String> ids) => [
     for (final id in ids)
-      if (!id.startsWith('local_') && RegExp(r'^[0-9]+$').hasMatch(id)) id,
+      if (!id.startsWith('local_') && isAsciiDigits(id)) id,
   ];
 
   Future<String?> _sessionCookie() async {
@@ -719,7 +720,7 @@ class FanqieAccountService extends ChangeNotifier {
   }) {
     if (!available || !loggedIn) return;
     final cleanBookId = bookId.trim();
-    if (!RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return;
+    if (!isAsciiDigits(cleanBookId)) return;
     final item = _buildProgressItem(
       bookId: cleanBookId,
       itemId: itemId,
@@ -777,7 +778,7 @@ class FanqieAccountService extends ChangeNotifier {
     final cleanItemId = itemId.trim();
     return {
       'book_id': bookId,
-      'item_id': RegExp(r'^[0-9]+$').hasMatch(cleanItemId)
+      'item_id': isAsciiDigits(cleanItemId)
           ? cleanItemId
           : bookId,
       'book_type': bookType,
@@ -808,7 +809,7 @@ class FanqieAccountService extends ChangeNotifier {
   }) async {
     if (!available) return false;
     final cleanBookId = bookId.trim();
-    if (!RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return false;
+    if (!isAsciiDigits(cleanBookId)) return false;
     final cookie = await _sessionCookie();
     if (cookie == null) return false;
     final generation = _sessionGeneration;
@@ -1192,7 +1193,7 @@ class FanqieAccountService extends ChangeNotifier {
     String bookId, {
     int offset = 0,
   }) async {
-    if (!available || !RegExp(r'^[0-9]+$').hasMatch(bookId.trim())) {
+    if (!available || !isAsciiDigits(bookId.trim())) {
       return const [];
     }
     final cookie = await _sessionCookie();
@@ -1255,7 +1256,7 @@ class FanqieAccountService extends ChangeNotifier {
   /// 返回本次从云端合入本地的书签数量。
   Future<int> syncBookBookmarks(String bookId) async {
     final cleanBookId = bookId.trim();
-    if (!available || !RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return 0;
+    if (!available || !isAsciiDigits(cleanBookId)) return 0;
     if (!ReaderBookmarkStore.instance.isReady) return 0;
     final remote = await listBookmarks(cleanBookId);
     final local = await ReaderBookmarkStore.instance.loadBook(cleanBookId);
@@ -1268,7 +1269,7 @@ class FanqieAccountService extends ChangeNotifier {
     };
     final toUpload = <Map<String, dynamic>>[
       for (final bm in local)
-        if (RegExp(r'^[0-9]+$').hasMatch(bm.chapterId) &&
+        if (isAsciiDigits(bm.chapterId) &&
             !remoteKeys.contains('${bm.chapterId}:${bm.sourceOffset}'))
           {
             'book_id': cleanBookId,

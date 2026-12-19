@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/value_guards.dart';
 import '../src/rust/storage_audio_dto.dart';
 import 'app_log.dart';
 import 'encrypted_hive.dart';
@@ -1213,7 +1214,7 @@ class LibraryStore implements ReaderStore {
   /// full normalization path, including legacy allocations and retention.
   int readMinutesOn(DateTime date) {
     if (!isInitialized) return 0;
-    final day = _dayKey(date);
+    final day = formatReadingDayKey(date);
     var seconds = 0.0;
     for (final key in _rawReadTimeKeys) {
       final raw = _rawReadTimeGet(key);
@@ -1346,7 +1347,7 @@ class LibraryStore implements ReaderStore {
     if (!seconds.isFinite || seconds <= 0 || bookId.isEmpty) {
       return Future<void>.value();
     }
-    final day = _dayKey(at ?? DateTime.now());
+    final day = formatReadingDayKey(at ?? DateTime.now());
     final isNative = _nativeReady;
     final generation = _generation;
     return _serialize(() async {
@@ -1415,7 +1416,7 @@ class LibraryStore implements ReaderStore {
         record.remove(key);
       } else if (key == 'time') {
         // DateTime cannot represent timestamps beyond this range.
-        record[key] = number <= 8640000000000000 ? number.toInt() : 0;
+        record[key] = number <= kMaxJsDateMs ? number.toInt() : 0;
       } else if (key == 'episode') {
         record[key] = number.toInt();
       } else {
