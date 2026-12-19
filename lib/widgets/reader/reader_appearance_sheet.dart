@@ -762,7 +762,7 @@ class _ReaderAppearanceSheetState
                                   _title,
                                   // 同一张 sheet 只用一个标题字体：分类页原先换成无衬线 w600，
                                   // 同一位置两种字形会读成两个控件，现在根级与分类页都用衬线。
-                                  style: AppleBooksTypography.navBarTitle,
+                                  style: AppleBooksTypography.navBarTitleFor(context),
                                 ),
                               ),
                               GlassIconButton(
@@ -835,15 +835,28 @@ class _ReaderAppearanceSheetState
                   ),
                 ),
               );
+              final macosStyle = AppleBooksLayout.isMacOS(context);
               final frosted =
                   _activeAdjustment == null && !preset.isEink && !noMotion;
               final sheetBorder = _activeAdjustment != null
                   ? BorderSide.none
                   : preset.isEink
                   ? const BorderSide(color: Colors.black, width: 1)
-                  : preset.isDark
-                  ? BorderSide(color: preset.borderColor, width: 0.5)
                   : BorderSide(color: preset.borderColor, width: 0.5);
+              final sheetShape = macosStyle
+                  ? AppleBooksShape.superellipse(
+                      AppleBooksShape.macosSheetRadius,
+                      side: sheetBorder,
+                    )
+                  : AppleBooksShape.topSuperellipse(
+                      AppleBooksShape.sheetRadius,
+                      side: sheetBorder,
+                    );
+              final clipRadius = macosStyle
+                  ? BorderRadius.circular(AppleBooksShape.macosSheetRadius)
+                  : const BorderRadius.vertical(
+                      top: Radius.circular(AppleBooksShape.sheetRadius),
+                    );
               final decoratedSheet = DecoratedBox(
                 decoration: ShapeDecoration(
                   color: _activeAdjustment == null
@@ -851,21 +864,39 @@ class _ReaderAppearanceSheetState
                             ? Colors.white
                             : preset.sheetColor.withValues(alpha: 0.92))
                       : Colors.transparent,
-                  shape: AppleBooksShape.topSuperellipse(
-                    AppleBooksShape.sheetRadius,
-                    side: sheetBorder,
-                  ),
+                  shape: sheetShape,
+                  shadows: macosStyle && !preset.isEink && _activeAdjustment == null
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 24,
+                            offset: Offset(0, 8),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: sheetBody,
               );
-              if (!frosted) return decoratedSheet;
-              return ClipRSuperellipse(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppleBooksShape.sheetRadius),
-                ),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: decoratedSheet,
+              final sheetVisual = !frosted
+                  ? decoratedSheet
+                  : ClipRSuperellipse(
+                      borderRadius: clipRadius,
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                        child: decoratedSheet,
+                      ),
+                    );
+              if (!macosStyle) return sheetVisual;
+              return Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppleBooksLayout.readerPopoverMaxWidth,
+                    ),
+                    child: sheetVisual,
+                  ),
                 ),
               );
             },

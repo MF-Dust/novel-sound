@@ -289,8 +289,8 @@ class GlassOverlayRadii {
   /// The menu's frame (Apple Books continuous card corner).
   static const double menu = 16;
 
-  /// The sheet's frame (Apple Books modal sheet corner).
-  static const double sheet = 26;
+  /// The sheet's frame (`BooksUI.SizeConstants.CornerRadius.sheet = 32`).
+  static const double sheet = 32;
 
   /// A row inside the menu: the frame's radius less the inset so a selected
   /// row stays concentric with the 16dp frame.

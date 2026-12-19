@@ -83,7 +83,7 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
   Widget _hintBody(BuildContext context, double value) {
     final preset = widget.preset;
     final eink = preset.isEink;
-    final dark = preset.isDark;
+    final dark = preset.hasDarkBackground;
     final contrast = MediaQuery.highContrastOf(context);
     final Color fill = eink
         ? Colors.white

@@ -506,7 +506,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: AppleBooksTypography.navBarTitle.copyWith(
+                style: AppleBooksTypography.navBarTitleFor(context).copyWith(
                   fontSize: 19,
                   height: 1.25,
                   letterSpacing: -0.35,
@@ -620,7 +620,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
               key: const ValueKey('archive-shelf-wide-title'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppleBooksTypography.sectionHeader.copyWith(
+              style: AppleBooksTypography.sectionHeaderFor(context).copyWith(
                 fontSize: 24,
                 height: 1.22,
                 letterSpacing: -0.5,

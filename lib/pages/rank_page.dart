@@ -243,7 +243,7 @@ class _RankPageState extends State<RankPage> {
         titleSpacing: inDesktopFrame ? homeGutter : null,
         title: Text(
           '排行榜',
-          style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
+          style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
         ),
         bottom: !hasFilters
             ? PreferredSize(
@@ -259,7 +259,9 @@ class _RankPageState extends State<RankPage> {
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: isWindowsDesktop ? 1240 : 840),
+          constraints: BoxConstraints(
+            maxWidth: AppleBooksLayout.isMacOS(context) ? 1240 : 840,
+          ),
           child: Column(
             children: [
               if (_catalog.tabs.isNotEmpty)
@@ -331,7 +333,7 @@ class _RankPageState extends State<RankPage> {
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (isWindowsDesktop && constraints.maxWidth >= 880) {
+          if (AppleBooksLayout.isMacOS(context) && constraints.maxWidth >= 880) {
             final scaler = MediaQuery.textScalerOf(context);
             final rowExtent = math.max(
               112.0,
@@ -474,7 +476,7 @@ class _RankRow extends StatelessWidget {
                   '#${entry.position}',
                   textAlign: TextAlign.center,
                   maxLines: 1,
-                  style: AppleBooksTypography.chartNumber.copyWith(
+                  style: AppleBooksTypography.chartNumberFor(context).copyWith(
                     color: top ? palette.accentText : palette.secondaryInk,
                     fontSize: top ? 20 : 16,
                   ),

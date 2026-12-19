@@ -88,7 +88,9 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
       shellVisibleTab.value = index;
       // 任何实际切换都使待执行的预挂载回调失效，防止过期回调覆盖新选择。
       final generation = ++_premountGeneration;
-      if (MediaQuery.sizeOf(context).width >= kSideNavBreakpoint) {
+      final viewport = MediaQuery.sizeOf(context);
+      if (viewport.width >= kSideNavBreakpoint &&
+          viewport.height >= kShortViewportHeight) {
         setState(() {
           _index = index;
           _premount = null;
@@ -288,8 +290,11 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
         },
       );
     }
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final usesSideNav = screenWidth >= kSideNavBreakpoint;
+    final viewport = MediaQuery.sizeOf(context);
+    final screenWidth = viewport.width;
+    final usesSideNav =
+        screenWidth >= kSideNavBreakpoint &&
+        viewport.height >= kShortViewportHeight;
     final canExpandRail = screenWidth >= kSideNavExpandedBreakpoint;
     AudioFloatingRouteScope.configure(
       context,

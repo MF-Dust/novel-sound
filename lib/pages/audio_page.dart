@@ -459,12 +459,8 @@ class _AudioPageState extends State<AudioPage> {
         isScrollControlled: true,
         useSafeArea: true,
         backgroundColor: Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(HomeSheetFrame.radius),
-          ),
-        ),
+        elevation: 0,
+        clipBehavior: Clip.none,
         builder: builder,
       );
 
@@ -724,9 +720,8 @@ class _AudioPageState extends State<AudioPage> {
     final detail = c._extras.detail;
     final introSummary = detail?.abstract ?? '';
     final related = c._extras.related.isEmpty ? null : c._extras.related.first;
-    // Windows 桌面端用独立版式；它只需要 tones，上面这些局部变量先算好并不吃亏。
-    if (isWindowsDesktop ||
-        (isLinuxDesktop && MediaQuery.sizeOf(context).width >= 700)) {
+    // 宽窗口（>= 840×500）自动切到 macOS 风格双栏听书页；缩窄窗口自动切回 iOS 版式。
+    if (AppleBooksLayout.isMacOS(context)) {
       return _desktopAudio(palette, chapter, tones);
     }
 

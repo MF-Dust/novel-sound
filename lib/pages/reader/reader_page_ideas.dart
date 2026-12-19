@@ -98,7 +98,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: false,
-        backgroundColor: _effectivePreset.isDark
+        backgroundColor: _effectivePreset.hasDarkBackground
             ? _effectivePreset.panelColor
             : Colors.white,
         // E-ink (#57): a dimmed scrim forces a full-screen gray wash and
@@ -107,8 +107,15 @@ extension _ReaderPageIdeas on _ReaderPageState {
         barrierColor: einkModeNotifier.value
             ? Colors.transparent
             : Colors.black.withValues(alpha: 0.4),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+        constraints: AppleBooksLayout.isMacOS(context)
+            ? const BoxConstraints(
+                maxWidth: AppleBooksLayout.compactSheetMaxWidth,
+              )
+            : null,
+        shape: AppleBooksShape.topSuperellipse(
+          AppleBooksLayout.isMacOS(context)
+              ? AppleBooksShape.macosSheetRadius
+              : AppleBooksShape.sheetRadius,
         ),
         clipBehavior: Clip.antiAlias,
         builder: (context) => FractionallySizedBox(

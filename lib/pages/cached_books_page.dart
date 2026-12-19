@@ -553,7 +553,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
           ),
           title: AppText(
             '小说离线缓存',
-            style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
+            style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
           ),
           actions: [
             IconButton(

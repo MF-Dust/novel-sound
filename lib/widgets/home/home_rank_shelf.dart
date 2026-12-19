@@ -622,7 +622,7 @@ class _RankPill extends StatelessWidget {
                   color: textColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 )
-              : AppleBooksTypography.chartNumber.copyWith(
+              : AppleBooksTypography.chartNumberFor(context).copyWith(
                   height: 1.15,
                   color: textColor,
                 ),

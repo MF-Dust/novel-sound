@@ -122,7 +122,7 @@ class _AuthorPageState extends State<AuthorPage> {
         ),
         title: AppText(
           '作者作品',
-          style: AppleBooksTypography.navBarTitle.copyWith(color: palette.ink),
+          style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(hairline),
@@ -409,7 +409,7 @@ class _AuthorPageState extends State<AuthorPage> {
                                 key: const Key('author_name'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppleBooksTypography.sectionHeader
+                                style: AppleBooksTypography.sectionHeaderFor(context)
                                     .copyWith(
                                       color: palette.ink,
                                       fontSize: 20,

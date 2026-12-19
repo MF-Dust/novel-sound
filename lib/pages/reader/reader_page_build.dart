@@ -43,9 +43,10 @@ extension _ReaderPageBuild on _ReaderPageState {
       );
     }
     final customBg = _displayPreferences.customBackgroundColor != null;
-    final isDarkSurface = preset.isDark || bg.computeLuminance() <= 0.179;
+    final isDarkSurface =
+        preset.hasDarkBackground || bg.computeLuminance() <= 0.179;
     if (isDarkSurface) {
-      final ink = customBg && !preset.isDark
+      final ink = customBg && !preset.hasDarkBackground
           ? const Color(0xFFD6D6D6)
           : preset.textColor;
       return (
@@ -57,7 +58,7 @@ extension _ReaderPageBuild on _ReaderPageState {
         border: ink.withValues(alpha: 0.11),
         ink: ink,
         muted: ink.withValues(alpha: 0.65),
-        accent: customBg && !preset.isDark
+        accent: customBg && !preset.hasDarkBackground
             ? ReaderThemePreset.dark.accentColor
             : preset.accentColor,
       );

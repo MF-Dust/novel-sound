@@ -137,7 +137,7 @@ class MineRankRow extends StatelessWidget {
               width: 28,
               child: Text(
                 '$rank',
-                style: AppleBooksTypography.chartNumber.copyWith(
+                style: AppleBooksTypography.chartNumberFor(context).copyWith(
                   fontSize: 18,
                   color: palette.eink
                       ? Colors.black

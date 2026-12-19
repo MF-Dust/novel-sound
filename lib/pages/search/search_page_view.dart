@@ -13,7 +13,9 @@ extension _SearchPageView on _SearchPageState {
   Widget _header(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: isWindowsDesktop ? 1180 : 840),
+      constraints: BoxConstraints(
+        maxWidth: AppleBooksLayout.isMacOS(context) ? 1180 : 840,
+      ),
       child: Column(
         children: [
           SizedBox(
@@ -568,7 +570,7 @@ extension _SearchPageView on _SearchPageState {
                       ? '已显示 $count 个结果'
                       : '找到 $count 个结果',
                   maxLines: 1,
-                  style: AppleBooksTypography.smallSectionHeader.copyWith(
+                  style: AppleBooksTypography.smallSectionHeaderFor(context).copyWith(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,

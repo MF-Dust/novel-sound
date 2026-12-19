@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
 import '../../services/app_theme.dart';
+import '../responsive_layout.dart';
 
 /// Unified Apple Books design tokens across iOS, macOS, and desktop modes.
 class AppleBooksPalette {
@@ -41,6 +42,31 @@ class AppleBooksPalette {
   Color get booksMagenta => _pair(0xffef274c, 0xffc93c4d);
   Color get tableSelection => _pair(0x2604040f, 0x1febebf5);
   Color get axSeparator => _pair(0x733c3c43, 0x59ebebf5);
+  // macOS 27.3 (26C62) Books.app v9.0 Assets.car & colors.xml tokens
+  Color get toolbarTitle => _pair(0xFF4D4D4D, 0xFFE5E5E5);
+  Color get sliderFill => _pair(0xB2000000, 0x33FFFFFF);
+  Color get readingStreakBackground =>
+      eink ? Colors.black : Color(dark ? 0xFF333333 : 0x4D3C3C43);
+  Color get readingStreakControl => eink
+      ? Colors.white
+      : oled && dark
+      ? const Color(0xFF1C1C1F)
+      : Color(dark ? 0xFF333333 : 0xFFE5E5E5);
+  Color get readingStreakPreviousDayBorder => _pair(0x26000000, 0x26FFFFFF);
+  Color get readingStreakFutureDayText => _pair(0x33000000, 0xFF4D4D4D);
+  Color get highlightedRow => _pair(0xFFDAD9D8, 0x29F9F9FC);
+  Color get searchField => eink
+      ? Colors.white
+      : oled && dark
+      ? const Color(0xFF1C1C1F)
+      : Color(dark ? 0xFF2C2C2E : 0xFFF0F0F0);
+  Color get searchIcon => _pair(0xFFAFAFB1, 0xFF98989D);
+  Color get booksIconBackground => _pair(0xFF000000, 0x99EBEBF5);
+  Color get booksSecondaryIconBackground => _pair(0xFF000000, 0x38EBEBF5);
+  Color get widgetOverlayTop =>
+      eink ? Colors.transparent : Color(dark ? 0x1FFFFFFF : 0x00000000);
+  Color get widgetOverlayBottom =>
+      eink ? Colors.transparent : Color(dark ? 0x00FFFFFF : 0x0F000000);
 
   Color get canvas {
     if (eink) return Colors.white;
@@ -117,6 +143,58 @@ class AppleBooksPalette {
   Color get ctaOnFill => eink || !dark ? Colors.white : Colors.black;
 }
 
+/// Adaptive Apple Books style tier switched by window size & dimensions.
+///
+/// Wide, non-short windows (`width >= 840 && height >= 500`) render macOS
+/// Books styling (sidebar navigation, 32pt serif titles, 19pt section headers,
+/// 24pt gutters, floating popover sheets); narrower or short viewports (phones,
+/// landscape phones, split-view narrow windows) switch seamlessly to iOS Books
+/// styling (floating pill dock, 34pt serif titles, 22pt section headers, 16pt
+/// gutters, 32pt bottom sheets).
+enum AppleBooksStyle { ios, macos }
+
+/// Resolves iOS vs macOS Apple Books styling from the active window size.
+abstract final class AppleBooksLayout {
+  static const double macosMinWidth = kSideNavBreakpoint;
+  static const double macosMinHeight = kShortViewportHeight;
+  static const double compactSheetMaxWidth = 520.0;
+  static const double readerPopoverMaxWidth = 440.0;
+
+  static AppleBooksStyle styleForSize(Size size) =>
+      size.width >= macosMinWidth && size.height >= macosMinHeight
+      ? AppleBooksStyle.macos
+      : AppleBooksStyle.ios;
+
+  static AppleBooksStyle styleOf(BuildContext context) {
+    final size = MediaQuery.maybeSizeOf(context);
+    if (size != null) return styleForSize(size);
+    return switch (Theme.of(context).platform) {
+      TargetPlatform.linux ||
+      TargetPlatform.windows ||
+      TargetPlatform.macOS => AppleBooksStyle.macos,
+      _ => AppleBooksStyle.ios,
+    };
+  }
+
+  static bool isMacOS(BuildContext context) =>
+      styleOf(context) == AppleBooksStyle.macos;
+
+  static bool isIOS(BuildContext context) => !isMacOS(context);
+
+  static double gutterOf(BuildContext context) =>
+      isMacOS(context) ? AppleBooksGutter.regular : AppleBooksGutter.compact;
+
+  static double pageMarginOf(BuildContext context) {
+    final size = MediaQuery.maybeSizeOf(context);
+    if (size == null) {
+      return isMacOS(context) ? 32.0 : 16.0;
+    }
+    if (size.width >= 1000 && size.height >= macosMinHeight) return 40.0;
+    if (styleForSize(size) == AppleBooksStyle.macos) return 32.0;
+    return size.width >= kCompactWidthBreakpoint ? 24.0 : 16.0;
+  }
+}
+
 const kAppleBooksBookAspectRatio = 1 / 1.56;
 const kAppleBooksAudiobookAspectRatio = 1.0;
 
@@ -137,6 +215,23 @@ abstract final class AppleBooksTypography {
     fontSize: 17,
     fontWeight: FontWeight.w600,
   );
+  /// `BooksUI.FontConstants.SectionHeader.preheader` / `Hero.eyebrow`.
+  static const eyebrow = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.2,
+  );
+  /// `BooksUI.FontConstants.GridItem.title` / `subtitle`.
+  static const gridItemTitle = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+  );
+  static const gridItemSubtitle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 1.25,
+  );
   static const chartNumber = TextStyle(
     fontFamily: 'Home Serif',
     fontSize: 26,
@@ -144,13 +239,26 @@ abstract final class AppleBooksTypography {
     fontFeatures: [FontFeature.tabularFigures()],
   );
   static TextStyle largeTitle(BuildContext context) => navBarTitle.copyWith(
-    fontSize: switch (Theme.of(context).platform) {
-      TargetPlatform.linux ||
-      TargetPlatform.windows ||
-      TargetPlatform.macOS => 32,
-      _ => 34,
-    },
+    fontSize: AppleBooksLayout.isMacOS(context) ? 32 : 34,
     height: 1.15,
+  );
+  static TextStyle navBarTitleFor(BuildContext context) => navBarTitle.copyWith(
+    fontSize: AppleBooksLayout.isMacOS(context) ? 16 : 18,
+  );
+  static TextStyle sectionHeaderFor(BuildContext context) {
+    final macos = AppleBooksLayout.isMacOS(context);
+    return sectionHeader.copyWith(
+      fontSize: macos ? 19 : 22,
+      fontWeight: macos ? FontWeight.w600 : FontWeight.w700,
+    );
+  }
+
+  static TextStyle smallSectionHeaderFor(BuildContext context) =>
+      smallSectionHeader.copyWith(
+        fontSize: AppleBooksLayout.isMacOS(context) ? 15 : 17,
+      );
+  static TextStyle chartNumberFor(BuildContext context) => chartNumber.copyWith(
+    fontSize: AppleBooksLayout.isMacOS(context) ? 22 : 26,
   );
   static TextStyle goalHeroNumber({required bool narrow}) =>
       chartNumber.copyWith(
@@ -173,6 +281,15 @@ abstract final class AppleBooksSpacing {
       xxxxl = 40.0;
 }
 
+/// `BooksUI.SizeConstants.Gutter` (macOS 27.3 Books.app v9.0).
+abstract final class AppleBooksGutter {
+  static const compact = 16.0,
+      regular = 24.0,
+      s = 10.0,
+      m = 25.0,
+      l = 28.0;
+}
+
 abstract final class AppleBooksMotion {
   static const defaultSpring = SpringDescription(
     mass: 1,
@@ -192,6 +309,12 @@ abstract final class AppleBooksMotion {
   static const coverPressedScale = 0.95, buttonPressedScale = 0.98;
   static const flipCurve = Cubic(0.395, 0.005, 0.399, 1);
   static const pushCurve = Cubic(0.497, 0, 0.498, 0.996);
+  /// `_BEChromeScaleDuration = 0.25s`, `_BKScrubberFadeInDuration = 0.25s`,
+  /// `_BKScrubberFadeOutDuration = 0.5s`, `playLabelAnimationDuration = 0.3s`.
+  static const chromeScaleDuration = Duration(milliseconds: 250);
+  static const scrubberFadeInDuration = Duration(milliseconds: 250);
+  static const scrubberFadeOutDuration = Duration(milliseconds: 500);
+  static const playLabelDuration = Duration(milliseconds: 300);
 }
 
 class AppleBooksFinishedBadge extends StatefulWidget {
@@ -254,8 +377,13 @@ class _FinishedBadgeState extends State<AppleBooksFinishedBadge>
 abstract final class AppleBooksShape {
   static const double coverRadius = 8.0;
   static const double largeCoverRadius = 10.0;
+  /// `BooksUI.SizeConstants.CornerRadius.smallButton = 8.0`.
+  static const double smallButtonRadius = 8.0;
   static const double cardRadius = 16.0;
-  static const double sheetRadius = 26.0;
+  /// `BooksUI.SizeConstants.CornerRadius.sheet = 32.0` (iOS / Liquid Glass sheet).
+  static const double sheetRadius = 32.0;
+  /// Floating popover / sheet corner radius in macOS window style.
+  static const double macosSheetRadius = 20.0;
   static const double pillRadius = 999.0;
 
   static RoundedSuperellipseBorder superellipse(
@@ -538,9 +666,9 @@ class AppleBooksSectionHeader extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: AppleBooksTypography.sectionHeader.copyWith(
-                    color: palette.ink,
-                  ),
+                  style: AppleBooksTypography.sectionHeaderFor(
+                    context,
+                  ).copyWith(color: palette.ink),
                 ),
               ),
               ?action,
@@ -710,32 +838,40 @@ Future<T?> showAppleBooksSheet<T>({
           : const Duration(milliseconds: 300),
       builder: (sheetContext) {
         final palette = AppleBooksPalette.of(sheetContext);
+        final macosStyle = AppleBooksLayout.isMacOS(sheetContext);
         final sheetBg = backgroundColor ?? palette.surface;
         final borderSide = palette.eink
             ? const BorderSide(color: Colors.black, width: 1)
-            : palette.dark
+            : (palette.dark || macosStyle)
             ? BorderSide(color: palette.separator, width: 0.5)
             : BorderSide.none;
 
-        return Sheet(
+        final sheet = Sheet(
           scrollConfiguration: const SheetScrollConfiguration(
             scrollSyncMode: SheetScrollHandlingBehavior.onlyFromTop,
           ),
           decoration: MaterialSheetDecoration(
             size: SheetSize.fit,
             color: sheetBg,
-            shape: AppleBooksShape.topSuperellipse(
-              AppleBooksShape.sheetRadius,
-              side: borderSide,
-            ),
+            elevation: macosStyle && !palette.eink ? 16 : 0,
+            shape: macosStyle
+                ? AppleBooksShape.superellipse(
+                    AppleBooksShape.macosSheetRadius,
+                    side: borderSide,
+                  )
+                : AppleBooksShape.topSuperellipse(
+                    AppleBooksShape.sheetRadius,
+                    side: borderSide,
+                  ),
             clipBehavior: Clip.antiAlias,
           ),
           child: SafeArea(
             top: false,
+            bottom: !macosStyle,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showGrabber)
+                if (showGrabber && !macosStyle)
                   Padding(
                     padding: const EdgeInsets.only(top: 10, bottom: 4),
                     child: Container(
@@ -753,7 +889,12 @@ Future<T?> showAppleBooksSheet<T>({
                   ),
                 if (title != null || showCloseButton)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 12, 8),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      macosStyle ? 14 : 6,
+                      12,
+                      8,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -762,8 +903,9 @@ Future<T?> showAppleBooksSheet<T>({
                                   title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppleBooksTypography.navBarTitle
-                                      .copyWith(color: palette.ink),
+                                  style: AppleBooksTypography.navBarTitleFor(
+                                    sheetContext,
+                                  ).copyWith(color: palette.ink),
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -804,6 +946,19 @@ Future<T?> showAppleBooksSheet<T>({
                   ),
                 Flexible(child: builder(sheetContext)),
               ],
+            ),
+          ),
+        );
+        if (!macosStyle) return sheet;
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppleBooksLayout.compactSheetMaxWidth,
+              ),
+              child: sheet,
             ),
           ),
         );

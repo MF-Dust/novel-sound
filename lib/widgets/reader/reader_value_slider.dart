@@ -138,7 +138,7 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
   Widget _scrubber(BuildContext context) {
     final preset = widget.preset;
     final eink = preset?.isEink ?? false;
-    final dark = preset?.isDark ?? false;
+    final dark = preset?.hasDarkBackground ?? false;
     final accent = preset?.accentColor ?? Theme.of(context).colorScheme.primary;
     final contrast = MediaQuery.highContrastOf(context);
     final border = eink

@@ -75,7 +75,7 @@ Color homeSheetCardColor(HomePalette palette) =>
 /// 突兀；墨水屏 `line` 是纯黑，下发了就会在弹层四周描出一圈黑边。
 RoundedSuperellipseBorder homeSheetShape(
   HomePalette palette, {
-  double top = 26,
+  double top = AppleBooksShape.sheetRadius,
 }) => RoundedSuperellipseBorder(
   borderRadius: BorderRadius.vertical(top: Radius.circular(top)),
   side: palette.dark

@@ -468,7 +468,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                                 size: 10,
                                 color: eink
                                     ? Colors.white
-                                    : preset.isDark
+                                    : preset.hasDarkBackground
                                     ? Colors.black
                                     : Colors.white,
                               ),

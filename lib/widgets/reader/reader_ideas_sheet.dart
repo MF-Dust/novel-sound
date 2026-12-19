@@ -74,8 +74,9 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
   bool _failed = false;
   final ScrollController _scroll = ScrollController();
 
-  Color get _textColor =>
-      widget.preset.isDark ? widget.preset.textColor : const Color(0xFF111111);
+  Color get _textColor => widget.preset.hasDarkBackground
+      ? widget.preset.textColor
+      : const Color(0xFF111111);
 
   Color get _mutedColor => const Color(0xFF999999);
 

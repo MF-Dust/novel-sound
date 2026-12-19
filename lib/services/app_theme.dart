@@ -373,7 +373,7 @@ class AppTheme {
         modalBackgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           side: eink
               ? const BorderSide(color: Colors.black, width: 1)
               : BorderSide.none,

@@ -13,42 +13,56 @@ export '../../services/apple_books_zh_font_curves.dart';
 const double kReaderActionSize = 42;
 
 extension ReaderThemeColors on ReaderThemePreset {
+  /// Whether the user's appearance toggle is in dark mode (`dark`/`quietDark`/…).
   bool get isDark => index.isOdd;
+
+  /// Whether the resolved reading surface is dark (`BookEPUB.BookThemeEntity.hasDarkBackground`).
+  /// In macOS 27.3 Books 9.0, Quiet Light (`#4A4A4D`) has a dark background even
+  /// when the appearance toggle is light, so reader chrome and panels must adapt.
+  bool get hasDarkBackground => isDark || this == ReaderThemePreset.quiet;
+
   bool get isEink => this == ReaderThemePreset.eink;
   bool get isOled => isDark && oledActive();
   String get label => isEink ? '墨水屏' : style.label;
 
-  // Modern variants are design estimates where noted in spec §2.2.
+  // Verified against macOS 27.3 (26C62) Books.app v9.0 `BookEPUB.BookThemeEntity` (spec §2.2).
   Color get backgroundColor => isOled
       ? Colors.black
       : switch (this) {
-          ReaderThemePreset.dark || ReaderThemePreset.boldDark => Colors.black,
-          // 官方「安静」是柔和低眩光灰。原来的 #EBEBEB 与「专注」#FFFCF5、
-          // 白纸只差 3% 亮度，并排读不出区别；压深一档才配得上「六套主题」。
-          ReaderThemePreset.quiet => const Color(0xffe3e5e8),
-          ReaderThemePreset.quietDark => const Color(0xff48484a),
-          ReaderThemePreset.parchment => const Color(0xfff7f1e4),
-          ReaderThemePreset.paperDark => const Color(0xff24211d),
-          ReaderThemePreset.eyeCare => const Color(0xffefe9dc),
-          ReaderThemePreset.calmDark => const Color(0xff2b2823),
-          ReaderThemePreset.mistBlue => const Color(0xfffffcf5),
-          ReaderThemePreset.focusDark => const Color(0xff18181a),
+          ReaderThemePreset.dark ||
+          ReaderThemePreset.quietDark ||
+          ReaderThemePreset.boldDark => Colors.black,
+          ReaderThemePreset.quiet => const Color(0xFF4A4A4D),
+          ReaderThemePreset.parchment => const Color(0xFFEEEDED),
+          ReaderThemePreset.paperDark => const Color(0xFF1C1C1E),
+          ReaderThemePreset.eyeCare => const Color(0xFFF1E2C9),
+          ReaderThemePreset.calmDark => const Color(0xFF423B30),
+          ReaderThemePreset.mistBlue => const Color(0xFFFFFCF4),
+          ReaderThemePreset.focusDark => const Color(0xFF18160C),
           _ => Colors.white,
         };
+
   Color get textColor => switch (this) {
-    ReaderThemePreset.quietDark => const Color(0xc4ffffff),
-    ReaderThemePreset.parchment => const Color(0xff4a3320),
-    ReaderThemePreset.paperDark => const Color(0xffd9d2c5),
+    ReaderThemePreset.quiet => const Color(0x99EBEBF5),
+    ReaderThemePreset.quietDark => const Color(0xFF8D8D93),
+    ReaderThemePreset.parchment => const Color(0xFF201C1C),
+    ReaderThemePreset.paperDark => const Color(0xFFF2F2F0),
+    ReaderThemePreset.bold => const Color(0xFF1C1C1E),
+    ReaderThemePreset.boldDark => const Color(0xFFEFEFF2),
+    ReaderThemePreset.eyeCare => const Color(0xFF372D24),
+    ReaderThemePreset.calmDark => const Color(0xFFF9ECDB),
+    ReaderThemePreset.mistBlue => const Color(0xFF141200),
+    ReaderThemePreset.focusDark => const Color(0xFFFFF9EB),
     _ => isDark ? Colors.white : Colors.black,
   };
 
   /// Accent for **graphics** (progress track, handles, dots, the goal ring).
   /// Fitted to 3:1 against the page: the raw cyan reaches 3.06:1 on white but
-  /// only 2.53:1 on the calm paper and 2.04:1 on the gray night page.
+  /// falls below 3:1 on Paper (`#EEEDED`), Calm (`#F1E2C9`), and Quiet (`#4A4A4D`).
   Color get accentColor => isEink
       ? Colors.black
       : contrastSafe(
-          isDark ? AppTheme.accentDark : AppTheme.accent,
+          hasDarkBackground ? AppTheme.accentDark : AppTheme.accent,
           backgroundColor,
           minRatio: 3,
         );
@@ -61,7 +75,7 @@ extension ReaderThemeColors on ReaderThemePreset {
     // one of them); a dark page or a custom background walks it until it fits.
     return contrastSafe(
       contrastSafe(
-        isDark ? AppTheme.accentDark : AppTheme.accentStrong,
+        hasDarkBackground ? AppTheme.accentDark : AppTheme.accentStrong,
         backgroundColor,
       ),
       panelColor,
@@ -72,7 +86,13 @@ extension ReaderThemeColors on ReaderThemePreset {
     if (isEink) return Colors.black;
     // 纯黑底上 60% 的前景色只剩 #7E7E7E，12sp 提示字偏灰；OLED 用固定值。
     if (isOled) return const Color(0xFF9E9A94);
-    return textColor.withValues(alpha: 0.6);
+    // macOS 27.3 `BookThemeEntity.secondaryLabelColor`: 47% on Quiet & Paper Dark, 60% elsewhere.
+    return switch (this) {
+      ReaderThemePreset.quiet ||
+      ReaderThemePreset.quietDark => const Color(0x78EBEBF5),
+      ReaderThemePreset.paperDark => textColor.withValues(alpha: 0.47),
+      _ => textColor.withValues(alpha: 0.60),
+    };
   }
 
   Color get selectionAccentColor => accentColor;
@@ -96,7 +116,7 @@ extension ReaderThemeColors on ReaderThemePreset {
 
   /// Dialogue uses a quiet theme accent, separate from the playback color.
   Color get dialogueHighlightColor => Color.alphaBlend(
-    accentColor.withValues(alpha: isDark ? 0.18 : 0.12),
+    accentColor.withValues(alpha: hasDarkBackground ? 0.18 : 0.12),
     backgroundColor,
   );
 
@@ -105,7 +125,7 @@ extension ReaderThemeColors on ReaderThemePreset {
     // OLED：纯黑页面上的浮层必须比底色亮一档，否则面板边界消失。
     if (isOled) return const Color(0xFF121214);
     return Color.alphaBlend(
-      isDark ? const Color(0x0DFFFFFF) : const Color(0x99FFFFFF),
+      hasDarkBackground ? const Color(0x0DFFFFFF) : const Color(0x99FFFFFF),
       backgroundColor,
     );
   }
@@ -114,7 +134,7 @@ extension ReaderThemeColors on ReaderThemePreset {
     if (isEink) return Colors.white;
     if (isOled) return const Color(0xFF141417);
     return Color.alphaBlend(
-      textColor.withValues(alpha: isDark ? 0.06 : 0.035),
+      textColor.withValues(alpha: hasDarkBackground ? 0.06 : 0.035),
       panelColor,
     );
   }
@@ -184,10 +204,10 @@ extension ReaderThemeColors on ReaderThemePreset {
           )
         : ColorScheme.fromSeed(
             seedColor: accentColor,
-            brightness: isDark ? Brightness.dark : Brightness.light,
+            brightness: hasDarkBackground ? Brightness.dark : Brightness.light,
           ).copyWith(
             primary: accentColor,
-            onPrimary: isDark ? backgroundColor : Colors.white,
+            onPrimary: hasDarkBackground ? backgroundColor : Colors.white,
             surface: panelColor,
             onSurface: textColor,
             onSurfaceVariant: mutedTextColor,
@@ -286,39 +306,107 @@ extension ReaderThemeColors on ReaderThemePreset {
   }
 }
 
+/// Exact 12-theme highlight palette from macOS 27.3 (26C62) Books.app v9.0
+/// `BookCore.AEAnnotationThemeDescriptionsProvider` (columns 0..11 match
+/// [ReaderThemePreset.index] for the 6×2 modern themes; columns 12..13 keep
+/// the legacy `white`/`night` fallback for custom backgrounds).
 abstract final class AppleBooksHighlightColors {
+  static const double pickerAlpha = 0.92;
+  static const Color noteSidebarText = Color(0xFF56819C);
+  static const Color noteStrikethrough = Color(0xFFD90B00);
+  static const Color noteBorder = Color(0x1A000000);
+
+  static const int _legacyWhiteColumn = 12;
+  static const int _legacyNightColumn = 13;
+
   static const _matrix = <List<Color>>[
+    // yellow
     [
-      Color(0xFFFCDC3F),
-      Color(0xFFF7D83E),
-      Color(0xFFB39D4D),
-      Color(0xFF82611A),
+      Color(0xFFFFDC00), // original-light
+      Color(0xFF886000), // original-dark
+      Color(0xFF855E27), // quiet-light
+      Color(0xFF6E5416), // quiet-dark
+      Color(0xFFFFDC4C), // paper-light
+      Color(0xFF886614), // paper-dark
+      Color(0xFFFFDC00), // bold-light
+      Color(0xFF886000), // bold-dark
+      Color(0xFFFFCE41), // calm-light
+      Color(0xFF9C762A), // calm-dark
+      Color(0xFFFFCB21), // focus-light
+      Color(0xFF917628), // focus-dark
+      Color(0xFFFCDC3F), // legacy white
+      Color(0xFF82611A), // legacy night
     ],
+    // green
     [
+      Color(0xFF83DF76),
+      Color(0xFF2D6810),
+      Color(0xFF3A8831),
+      Color(0xFF345C20),
+      Color(0xFF9FE285),
+      Color(0xFF37681F),
+      Color(0xFF50E66A),
+      Color(0xFF2D6810),
+      Color(0xFF94DD97),
+      Color(0xFF4E7D37),
+      Color(0xFF8CCF7C),
+      Color(0xFF416824),
       Color(0xFF99DC82),
-      Color(0xFF95D67F),
-      Color(0xFF7CB36A),
       Color(0xFF3D6621),
     ],
+    // blue
     [
+      Color(0xFF8DB9FF),
+      Color(0xFF2C5096),
+      Color(0xFF4571BE),
+      Color(0xFF425A87),
+      Color(0xFFA0C7FF),
+      Color(0xFF395996),
+      Color(0xFF5CAAFF),
+      Color(0xFF2C5096),
+      Color(0xFF9DD1FF),
+      Color(0xFF506CA3),
+      Color(0xFF9AC5FC),
+      Color(0xFF446696),
       Color(0xFF95B9FF),
-      Color(0xFF93B7FC),
-      Color(0xFF7DD6FF),
       Color(0xFF335191),
     ],
+    // pink
     [
+      Color(0xFFFF94B4),
+      Color(0xFF833859),
+      Color(0xFFAF4661),
+      Color(0xFF734056),
+      Color(0xFFFFB0C8),
+      Color(0xFF83425E),
+      Color(0xFFFF83A8),
+      Color(0xFF833859),
+      Color(0xFFF5AAD7),
+      Color(0xFF8C576E),
+      Color(0xFFFC9DB5),
+      Color(0xFF7D4C5D),
       Color(0xFFFF9BB4),
-      Color(0xFFF796AF),
-      Color(0xFFD17F94),
       Color(0xFF7A3D58),
     ],
+    // purple
     [
+      Color(0xFFCAACFF),
+      Color(0xFF634286),
+      Color(0xFF7254AC),
+      Color(0xFF644E7A),
+      Color(0xFFD0BEFF),
+      Color(0xFF6A4F86),
+      Color(0xFFB893FB),
+      Color(0xFF634286),
+      Color(0xFFCCBCFD),
+      Color(0xFF7E6896),
+      Color(0xFFD1B3FC),
+      Color(0xFF735987),
       Color(0xFFC5AFFB),
-      Color(0xFFC0ABF5),
-      Color(0xFFA08ECC),
       Color(0xFF5E4582),
     ],
   ];
+
   static Color resolve(
     ReaderHighlightStyle style,
     ReaderThemePreset preset, {
@@ -327,14 +415,12 @@ abstract final class AppleBooksHighlightColors {
     if (preset.isEink) return Colors.black;
     if (style == ReaderHighlightStyle.underline) return const Color(0xffff0000);
     final column = preset.isOled
-        ? 3
+        ? ReaderThemePreset.dark.index
         : customBackground != null
-        ? (customBackground.computeLuminance() > 0.179 ? 0 : 3)
-        : switch (preset) {
-            ReaderThemePreset.parchment || ReaderThemePreset.eyeCare => 1,
-            ReaderThemePreset.quietDark => 2,
-            _ => preset.isDark ? 3 : 0,
-          };
+        ? (customBackground.computeLuminance() > 0.179
+              ? _legacyWhiteColumn
+              : _legacyNightColumn)
+        : preset.index;
     return _matrix[style.index][column];
   }
 }
@@ -350,7 +436,7 @@ extension ReaderPreferencesThemeColors on ReaderPreferences {
 
   bool get effectiveIsDark => _hasCustomBackground
       ? effectiveBackgroundColor.computeLuminance() <= 0.179
-      : themePreset.isDark;
+      : themePreset.hasDarkBackground;
 
   Color get effectiveTextColor {
     if (!_hasCustomBackground) return themePreset.textColor;

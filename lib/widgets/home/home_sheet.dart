@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../apple_books/apple_books_design.dart';
 import 'home_design.dart';
 
 /// 底部弹层的统一基座：拖拽柄 + 标题 + Lucide 关闭 + 可滚动内容。
@@ -24,8 +25,8 @@ class HomeSheetFrame extends StatelessWidget {
     this.scrollKey,
   });
 
-  /// 统一的弹层顶部圆角（与阅读设置面板一致）。
-  static const double radius = 22;
+  /// 统一的弹层顶部圆角（对齐 Apple Books 27.3 Liquid Glass 弹层）。
+  static const double radius = AppleBooksShape.sheetRadius;
 
   /// 统一的弹层标题字号。
   static const double titleFontSize = 19;
@@ -56,11 +57,13 @@ class HomeSheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(scrollable == null || children.isEmpty);
     final palette = HomePalette.of(context);
+    final macosStyle = AppleBooksLayout.isMacOS(context);
     // 键盘 + 手势条：内容不压在输入法或系统导航条下面。
     final bottomInset =
         MediaQuery.viewInsetsOf(context).bottom +
-        MediaQuery.paddingOf(context).bottom;
-    return AnimatedContainer(
+        (macosStyle ? 0.0 : MediaQuery.paddingOf(context).bottom);
+    final borderSide = homeSheetShape(palette, top: radius).side;
+    final card = AnimatedContainer(
       // 墨水屏：插值动画会留残影，面板直接跳变。
       duration: palette.eink
           ? Duration.zero
@@ -68,11 +71,31 @@ class HomeSheetFrame extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
       ),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: homeSheetColor(palette),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(radius)),
-        // 只描上缘：弹层底边贴着屏幕，画一圈会在手势条上方多一条线。
-        border: Border(top: homeSheetShape(palette, top: radius).side),
+        shape: macosStyle
+            ? AppleBooksShape.superellipse(
+                AppleBooksShape.macosSheetRadius,
+                side: palette.eink
+                    ? const BorderSide(color: Colors.black, width: 1)
+                    : BorderSide(
+                        color: palette.line.withValues(alpha: 0.8),
+                        width: 0.5,
+                      ),
+              )
+            : AppleBooksShape.topSuperellipse(
+                radius,
+                side: borderSide,
+              ),
+        shadows: macosStyle && !palette.eink
+            ? const [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ]
+            : null,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -81,8 +104,8 @@ class HomeSheetFrame extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (showHandle) _handle(palette),
-              _header(context, palette),
+              if (showHandle && !macosStyle) _handle(palette),
+              _header(context, palette, macosStyle: macosStyle),
               Flexible(
                 child:
                     scrollable ??
@@ -100,6 +123,24 @@ class HomeSheetFrame extends StatelessWidget {
         ),
       ),
     );
+    if (!macosStyle) return card;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppleBooksLayout.compactSheetMaxWidth,
+          ),
+          child: card,
+        ),
+      ),
+    );
   }
 
   Widget _handle(HomePalette palette) => Container(
@@ -112,8 +153,12 @@ class HomeSheetFrame extends StatelessWidget {
     ),
   );
 
-  Widget _header(BuildContext context, HomePalette palette) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 0, 8, 2),
+  Widget _header(
+    BuildContext context,
+    HomePalette palette, {
+    required bool macosStyle,
+  }) => Padding(
+    padding: EdgeInsets.fromLTRB(20, macosStyle ? 10 : 0, 8, 2),
     child: Row(
       children: [
         Expanded(
@@ -121,11 +166,9 @@ class HomeSheetFrame extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: palette.ink,
-              fontSize: titleFontSize,
-              fontWeight: FontWeight.w600,
-            ),
+            style: AppleBooksTypography.navBarTitleFor(
+              context,
+            ).copyWith(color: palette.ink),
           ),
         ),
         IconButton(
@@ -158,14 +201,18 @@ Future<T?> showHomeSheet<T>({
   bool useRootNavigator = false,
 }) {
   final palette = HomePalette.of(context);
+  final macosStyle = AppleBooksLayout.isMacOS(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: useRootNavigator,
-    backgroundColor: homeSheetColor(palette),
-    clipBehavior: Clip.antiAlias,
-    shape: homeSheetShape(palette, top: HomeSheetFrame.radius),
+    backgroundColor: macosStyle ? Colors.transparent : homeSheetColor(palette),
+    elevation: macosStyle ? 0 : null,
+    clipBehavior: macosStyle ? Clip.none : Clip.antiAlias,
+    shape: macosStyle
+        ? null
+        : homeSheetShape(palette, top: HomeSheetFrame.radius),
     builder: (sheetContext) => HomeSheetFrame(
       title: title,
       closeTooltip: closeTooltip ?? '关闭',

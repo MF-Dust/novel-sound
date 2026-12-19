@@ -25,10 +25,8 @@ Future<ReaderFontSelection?> showReaderFontPicker({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    clipBehavior: Clip.antiAlias,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    elevation: 0,
+    clipBehavior: Clip.none,
     builder: (context) => _ReaderFontPickerSheet(
       preset: preset,
       currentPath: currentPath,

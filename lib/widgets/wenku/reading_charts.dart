@@ -48,7 +48,7 @@ class ReadingGoalWeek extends StatelessWidget {
                     shape: StadiumBorder(
                       side: p.eink ? const BorderSide() : BorderSide.none,
                     ),
-                    color: p.secondarySurface,
+                    color: p.readingStreakControl,
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(5),

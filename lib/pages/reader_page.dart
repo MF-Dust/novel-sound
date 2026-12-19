@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 
 import '../services/desktop_platform.dart';
 import '../services/audio_floating_routes.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_chapter_sidebar.dart';
 import '../widgets/desktop_shell_scope.dart';
 

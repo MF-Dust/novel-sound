@@ -153,11 +153,8 @@ extension _ReaderPageListeningLaunch on _ReaderPageState {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      // 与 ReaderSettingsSheetFrame 的顶部圆角一致，只用于裁掉越界内容。
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+      elevation: 0,
+      clipBehavior: Clip.none,
       builder: (_) => _ListeningSourceSheet(preset: preset),
     );
   }

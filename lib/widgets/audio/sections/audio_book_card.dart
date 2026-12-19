@@ -142,7 +142,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
                     key: const Key('audio_chapter_title'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppleBooksTypography.navBarTitle.copyWith(
+                    style: AppleBooksTypography.navBarTitleFor(context).copyWith(
                       color: Colors.white,
                       fontSize: 15,
                       height: 1.3,
@@ -241,7 +241,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
             key: const Key('audio_chapter_title'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppleBooksTypography.navBarTitle.copyWith(
+            style: AppleBooksTypography.navBarTitleFor(context).copyWith(
               color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -260,7 +260,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
                 widget.bookTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppleBooksTypography.navBarTitle.copyWith(
+                style: AppleBooksTypography.navBarTitleFor(context).copyWith(
                   color: Colors.white,
                   fontSize: 18,
                   height: 1.3,

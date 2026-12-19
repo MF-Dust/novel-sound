@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../services/reader_preferences.dart';
+import '../../apple_books/apple_books_design.dart';
 import '../../wenku/wenku_ui.dart';
 import '../reader_theme.dart';
 
@@ -86,68 +87,101 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final macosStyle = AppleBooksLayout.isMacOS(context);
+    final borderSide = preset.isEink
+        ? const BorderSide(color: Colors.black, width: 1)
+        : BorderSide(
+            color: preset.hasDarkBackground
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.06),
+            width: macosStyle ? 0.5 : 0.8,
+          );
+    final sheet = AnimatedContainer(
+      // 墨水屏：任何插值动画都会留残影，面板直接跳变。
+      duration: preset.isEink
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
+      decoration: ShapeDecoration(
+        color: preset.sheetColor,
+        shape: macosStyle
+            ? AppleBooksShape.superellipse(
+                AppleBooksShape.macosSheetRadius,
+                side: borderSide,
+              )
+            : AppleBooksShape.topSuperellipse(
+                AppleBooksShape.sheetRadius,
+                side: borderSide,
+              ),
+        shadows: macosStyle && !preset.isEink
+            ? const [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ]
+            : null,
+      ),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom:
+                MediaQuery.viewInsetsOf(context).bottom +
+                (macosStyle ? 0.0 : MediaQuery.paddingOf(context).bottom),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _header(context, preset, macosStyle: macosStyle),
+              Flexible(
+                child: body != null
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
+                        child: body,
+                      )
+                    : SingleChildScrollView(
+                        key: scrollKey,
+                        padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: children,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     return ReaderSettingsTheme(
       preset: preset,
       child: _plainScope(
         // 墨水屏 / 高对比：玻璃透镜只会产生灰阶残影，统一退回轻量底板。
         child: Theme(
           data: preset.theme(Theme.of(context)),
-          child: AnimatedContainer(
-            // 墨水屏：任何插值动画都会留残影，面板直接跳变。
-            duration: preset.isEink
-                ? Duration.zero
-                : const Duration(milliseconds: 160),
-            decoration: BoxDecoration(
-              color: preset.sheetColor,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(22),
-              ),
-              border: Border(
-                top: BorderSide(
-                  color: preset.isEink
-                      ? Colors.black
-                      : preset.isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.06),
-                  width: preset.isEink ? 1.0 : 0.8,
-                ),
-              ),
-            ),
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom:
-                      MediaQuery.viewInsetsOf(context).bottom +
-                      MediaQuery.paddingOf(context).bottom,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _header(context, preset),
-                    Flexible(
-                      child: body != null
-                          ? Padding(
-                              padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
-                              child: body,
-                            )
-                          : SingleChildScrollView(
-                              key: scrollKey,
-                              padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: children,
-                              ),
-                            ),
+          child: !macosStyle
+              ? sheet
+              : Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      24,
+                      24,
+                      24 + MediaQuery.paddingOf(context).bottom,
                     ),
-                  ],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppleBooksLayout.compactSheetMaxWidth,
+                      ),
+                      child: sheet,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -161,32 +195,35 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
         )
       : child;
 
-  Widget _header(BuildContext context, ReaderThemePreset preset) {
+  Widget _header(
+    BuildContext context,
+    ReaderThemePreset preset, {
+    required bool macosStyle,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          margin: const EdgeInsets.only(top: 10, bottom: 4),
-          width: 36,
-          height: 4,
-          decoration: BoxDecoration(
-            color: preset.mutedTextColor.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(2),
+        if (!macosStyle)
+          Container(
+            margin: const EdgeInsets.only(top: 10, bottom: 4),
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: preset.mutedTextColor.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
-        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
+          padding: EdgeInsets.fromLTRB(14, macosStyle ? 12 : 0, 8, 4),
           child: Row(
             children: [
               const SizedBox(width: 2),
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
-                    color: preset.textColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppleBooksTypography.navBarTitleFor(
+                    context,
+                  ).copyWith(color: preset.textColor),
                 ),
               ),
               ...actions,
@@ -471,7 +508,9 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
                     onChanged: update,
                     accentColor: preset.accentColor,
                     trackColor: preset.borderColor,
-                    thumbColor: preset.isDark ? preset.textColor : Colors.white,
+                    thumbColor: preset.hasDarkBackground
+                        ? preset.textColor
+                        : Colors.white,
                     tint: preset.panelColor,
                     plainFallback: true,
                   ),

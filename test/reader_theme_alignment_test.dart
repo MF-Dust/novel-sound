@@ -47,62 +47,108 @@ void main() {
     });
   });
 
-  group('six themes resolve to their spec §2.2 surfaces', () {
-    test('light backgrounds', () {
+  group('six themes resolve to their macOS 27.3 BookThemeEntity surfaces', () {
+    test('light backgrounds and text colors', () {
       expect(
         ReaderThemeStyle.original.preset(false).backgroundColor,
         Colors.white,
       );
-      // 比官方估算值 #EBEBEB 深一档：与白纸和「专注」并排要能分辨。
+      expect(ReaderThemeStyle.original.preset(false).textColor, Colors.black);
+      // macOS 27.3 Quiet Light is low-glare dark slate with hasDarkBackground == true.
       expect(
         ReaderThemeStyle.quiet.preset(false).backgroundColor,
-        const Color(0xFFE3E5E8),
+        const Color(0xFF4A4A4D),
       );
       expect(
+        ReaderThemeStyle.quiet.preset(false).textColor,
+        const Color(0x99EBEBF5),
+      );
+      expect(ReaderThemeStyle.quiet.preset(false).isDark, isFalse);
+      expect(ReaderThemeStyle.quiet.preset(false).hasDarkBackground, isTrue);
+      expect(
         ReaderThemeStyle.paper.preset(false).backgroundColor,
-        const Color(0xFFF7F1E4),
+        const Color(0xFFEEEDED),
       );
       expect(
         ReaderThemeStyle.paper.preset(false).textColor,
-        const Color(0xFF4A3320),
+        const Color(0xFF201C1C),
       );
       expect(ReaderThemeStyle.bold.preset(false).backgroundColor, Colors.white);
       expect(
+        ReaderThemeStyle.bold.preset(false).textColor,
+        const Color(0xFF1C1C1E),
+      );
+      expect(
         ReaderThemeStyle.calm.preset(false).backgroundColor,
-        const Color(0xFFEFE9DC),
+        const Color(0xFFF1E2C9),
+      );
+      expect(
+        ReaderThemeStyle.calm.preset(false).textColor,
+        const Color(0xFF372D24),
       );
       expect(
         ReaderThemeStyle.focus.preset(false).backgroundColor,
-        const Color(0xFFFFFCF5),
+        const Color(0xFFFFFCF4),
+      );
+      expect(
+        ReaderThemeStyle.focus.preset(false).textColor,
+        const Color(0xFF141200),
       );
     });
 
-    test('dark backgrounds', () {
+    test('dark backgrounds and text colors', () {
       expect(
         ReaderThemeStyle.original.preset(true).backgroundColor,
         Colors.black,
       );
+      expect(ReaderThemeStyle.original.preset(true).textColor, Colors.white);
+      expect(ReaderThemeStyle.quiet.preset(true).backgroundColor, Colors.black);
       expect(
-        ReaderThemeStyle.quiet.preset(true).backgroundColor,
-        const Color(0xFF48484A),
+        ReaderThemeStyle.quiet.preset(true).textColor,
+        const Color(0xFF8D8D93),
       );
       expect(
         ReaderThemeStyle.paper.preset(true).backgroundColor,
-        const Color(0xFF24211D),
+        const Color(0xFF1C1C1E),
       );
       expect(
         ReaderThemeStyle.paper.preset(true).textColor,
-        const Color(0xFFD9D2C5),
+        const Color(0xFFF2F2F0),
       );
       expect(ReaderThemeStyle.bold.preset(true).backgroundColor, Colors.black);
       expect(
+        ReaderThemeStyle.bold.preset(true).textColor,
+        const Color(0xFFEFEFF2),
+      );
+      expect(
         ReaderThemeStyle.calm.preset(true).backgroundColor,
-        const Color(0xFF2B2823),
+        const Color(0xFF423B30),
+      );
+      expect(
+        ReaderThemeStyle.calm.preset(true).textColor,
+        const Color(0xFFF9ECDB),
       );
       expect(
         ReaderThemeStyle.focus.preset(true).backgroundColor,
-        const Color(0xFF18181A),
+        const Color(0xFF18160C),
       );
+      expect(
+        ReaderThemeStyle.focus.preset(true).textColor,
+        const Color(0xFFFFF9EB),
+      );
+    });
+
+    test('quiet light uses dark surface chrome and dark theme brightness', () {
+      const prefs = ReaderPreferences(
+        themeStyle: ReaderThemeStyle.quiet,
+        appearanceMode: ReaderAppearanceMode.light,
+      );
+      expect(prefs.themePreset, ReaderThemePreset.quiet);
+      expect(prefs.effectiveIsDark, isTrue);
+      final built = ReaderThemePreset.quiet.theme(
+        AppTheme.createTheme(Brightness.light),
+      );
+      expect(built.colorScheme.brightness, Brightness.dark);
     });
 
     test('e-ink keeps black on white regardless of style', () {
@@ -162,55 +208,103 @@ void main() {
     });
   });
 
-  group('AEAnnotationThemeLegacy highlight matrix', () {
-    // Rows: yellow / green / blue / pink / purple. Columns: white, sepia,
-    // gray, night — spec §3.
+  group('AEAnnotationThemeDescriptionsProvider 12-theme highlight matrix', () {
+    // Rows: yellow / green / blue / pink / purple.
+    // Columns: all 12 modern presets from macOS 27.3 BookCore (spec §3.1).
     const matrix = <ReaderHighlightStyle, List<int>>{
       ReaderHighlightStyle.yellow: [
-        0xFFFCDC3F,
-        0xFFF7D83E,
-        0xFFB39D4D,
-        0xFF82611A,
+        0xFFFFDC00,
+        0xFF886000,
+        0xFF855E27,
+        0xFF6E5416,
+        0xFFFFDC4C,
+        0xFF886614,
+        0xFFFFDC00,
+        0xFF886000,
+        0xFFFFCE41,
+        0xFF9C762A,
+        0xFFFFCB21,
+        0xFF917628,
       ],
       ReaderHighlightStyle.green: [
-        0xFF99DC82,
-        0xFF95D67F,
-        0xFF7CB36A,
-        0xFF3D6621,
+        0xFF83DF76,
+        0xFF2D6810,
+        0xFF3A8831,
+        0xFF345C20,
+        0xFF9FE285,
+        0xFF37681F,
+        0xFF50E66A,
+        0xFF2D6810,
+        0xFF94DD97,
+        0xFF4E7D37,
+        0xFF8CCF7C,
+        0xFF416824,
       ],
       ReaderHighlightStyle.blue: [
-        0xFF95B9FF,
-        0xFF93B7FC,
-        0xFF7DD6FF,
-        0xFF335191,
+        0xFF8DB9FF,
+        0xFF2C5096,
+        0xFF4571BE,
+        0xFF425A87,
+        0xFFA0C7FF,
+        0xFF395996,
+        0xFF5CAAFF,
+        0xFF2C5096,
+        0xFF9DD1FF,
+        0xFF506CA3,
+        0xFF9AC5FC,
+        0xFF446696,
       ],
       ReaderHighlightStyle.pink: [
-        0xFFFF9BB4,
-        0xFFF796AF,
-        0xFFD17F94,
-        0xFF7A3D58,
+        0xFFFF94B4,
+        0xFF833859,
+        0xFFAF4661,
+        0xFF734056,
+        0xFFFFB0C8,
+        0xFF83425E,
+        0xFFFF83A8,
+        0xFF833859,
+        0xFFF5AAD7,
+        0xFF8C576E,
+        0xFFFC9DB5,
+        0xFF7D4C5D,
       ],
       ReaderHighlightStyle.purple: [
-        0xFFC5AFFB,
-        0xFFC0ABF5,
-        0xFFA08ECC,
-        0xFF5E4582,
+        0xFFCAACFF,
+        0xFF634286,
+        0xFF7254AC,
+        0xFF644E7A,
+        0xFFD0BEFF,
+        0xFF6A4F86,
+        0xFFB893FB,
+        0xFF634286,
+        0xFFCCBCFD,
+        0xFF7E6896,
+        0xFFD1B3FC,
+        0xFF735987,
       ],
     };
     const columns = [
       ReaderThemePreset.light,
-      ReaderThemePreset.parchment,
-      ReaderThemePreset.quietDark,
       ReaderThemePreset.dark,
+      ReaderThemePreset.quiet,
+      ReaderThemePreset.quietDark,
+      ReaderThemePreset.parchment,
+      ReaderThemePreset.paperDark,
+      ReaderThemePreset.bold,
+      ReaderThemePreset.boldDark,
+      ReaderThemePreset.eyeCare,
+      ReaderThemePreset.calmDark,
+      ReaderThemePreset.mistBlue,
+      ReaderThemePreset.focusDark,
     ];
 
-    test('white, sepia, gray and night columns', () {
+    test('all 12 modern presets resolve exact BookCore RGBs', () {
       for (final entry in matrix.entries) {
         for (var column = 0; column < columns.length; column++) {
           expect(
             AppleBooksHighlightColors.resolve(entry.key, columns[column]),
             Color(entry.value[column]),
-            reason: '${entry.key} column $column',
+            reason: '${entry.key} ${columns[column]}',
           );
         }
       }

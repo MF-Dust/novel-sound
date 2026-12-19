@@ -5,6 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/book_comment.dart';
 import '../../services/api_client.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_design.dart';
 import '../home/home_feed_states.dart';
 import '../home/home_stream_footer.dart';
@@ -30,7 +31,15 @@ Future<void> showDetailReviewsSheet(
   backgroundColor: homeSheetColor(HomePalette.of(context)),
   barrierColor: Colors.black.withValues(alpha: 0.45),
   clipBehavior: Clip.antiAlias,
-  shape: homeSheetShape(HomePalette.of(context), top: 24),
+  constraints: AppleBooksLayout.isMacOS(context)
+      ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
+      : null,
+  shape: homeSheetShape(
+    HomePalette.of(context),
+    top: AppleBooksLayout.isMacOS(context)
+        ? AppleBooksShape.macosSheetRadius
+        : AppleBooksShape.sheetRadius,
+  ),
   sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : const AnimationStyle(

@@ -361,7 +361,7 @@ class _RecentSearches extends StatelessWidget {
               Expanded(
                 child: Text(
                   '最近搜索',
-                  style: AppleBooksTypography.smallSectionHeader.copyWith(
+                  style: AppleBooksTypography.smallSectionHeaderFor(context).copyWith(
                     color: palette.ink,
                   ),
                 ),

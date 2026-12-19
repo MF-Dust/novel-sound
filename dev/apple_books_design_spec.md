@@ -1,8 +1,9 @@
 # Apple Books 视觉与交互设计参考规范（Clean-Room 逆向技术文档）
 
-> **来源声明**：本文档数值、色表、曲线与文案提取自只读逆向分析的真实 Apple Books 安装包与固件镜像，仅作为 Clean-Room 设计令牌参考，不包含任何专有二进制、图像或字体文件。**例外**：第 2.2 节中标注为「估算」的色值不是从二进制中提取的，而是设计推断（详见该节说明）。
-> 1. **iOS 27.2.1 (`24B156`) IPSW** — `Books.app v13.0` (`Build 6724.22`, `DTPlatformVersion 27.2`)，含 `BooksUI.framework`、`BookCoverUtility.framework`、`BookCore.framework`、`BookStoreUI.framework`、`BookEPUB.framework`、`AEBookPlugins.framework`、`colors.xml`、`Localizable.loctable`。
-> 2. **iOS 15.6 IPA** — `Books.app v8.4` (`Build 5177`, `DTPlatformVersion 15.6`)，含 `Assets.car`、`BKLibraryBookshelfConfiguration.tpkg`、`BSUIConfiguration.tpkg`、`BCConfiguration.tpkg`、`shared.tpkg`、`reading-now.tpkg`、`store-feed.tpkg`、`product-feed.tpkg`、`search-feed.tpkg`、`TUIBox.ppkg`、`FontPresets-zh_cn.plist`、`AEAnnotationThemeLegacy.plist`、`.caar`、`.parameterGroup` 与 `BookCore` ARM64 反汇编常量。
+> **来源声明**：本文档数值、色表、曲线与文案提取自只读逆向分析的真实 Apple Books 安装包与固件镜像，仅作为 Clean-Room 设计令牌参考，不包含任何专有二进制、图像或字体文件。
+> 1. **macOS 27.3 (`26C62`) IPSW** — `Books.app v9.0` (`Build 6763`), 含 `BookEPUB.framework`（ARM64e 反汇编与 Ghidra 反编译 `BookThemeEntity` 完整 6×2 主题颜色/链接色/次级标签/排版倍率）、`BookCore.framework`（`AEAnnotationThemeDescriptionsProvider` 12 主题高亮色矩阵、进度条常量）、`BooksUI.framework`（`SizeConstants` / `FontConstants`）、`Books` 主程序（`AudiobookNowPlayingView` / `ToolbarUIView` / `NowPlayingIndicatorView` / `ChromeMaterial`）、`Assets.car` 与 `colors.xml`。
+> 2. **iOS 27.2.1 (`24B156`) IPSW** — `Books.app v13.0` (`Build 6724.22`, `DTPlatformVersion 27.2`)，含 `BooksUI.framework`、`BookCoverUtility.framework`、`BookCore.framework`、`BookStoreUI.framework`、`BookEPUB.framework`、`AEBookPlugins.framework`、`colors.xml`、`Localizable.loctable`。
+> 3. **iOS 15.6 IPA** — `Books.app v8.4` (`Build 5177`, `DTPlatformVersion 15.6`)，含 `Assets.car`、`BKLibraryBookshelfConfiguration.tpkg`、`BSUIConfiguration.tpkg`、`BCConfiguration.tpkg`、`shared.tpkg`、`reading-now.tpkg`、`store-feed.tpkg`、`product-feed.tpkg`、`search-feed.tpkg`、`TUIBox.ppkg`、`FontPresets-zh_cn.plist`、`AEAnnotationThemeLegacy.plist`、`.caar`、`.parameterGroup` 与 `BookCore` ARM64 反汇编常量。
 
 ---
 
@@ -66,26 +67,43 @@
 | `HUDBackgroundColor` | `#1C1C1E` | `#614D3B` (`rgb(97,77,59)`) | `#66666B` (`rgb(102,102,107)`) | `tertiarySystemBackground` |
 | `buttonFillColor` | `systemBackground` | `#D4C69F` (`rgb(212,198,159)`) | `#5A5A5C` (`rgb(90,90,92)`) | `#333333` |
 
-### 2.2 iOS 27.2.1 官方 6 大现代阅读主题（`Localizable.loctable`）
-> [!WARNING]
-> **证据边界**：6 个主题的**名称与中文译名**已在 iOS 27.2.1 `Localizable.loctable` 中直接核实。但它们的**具体色值未能从 v13.0 二进制中提取**：`Assets.car` 的颜色渲染扫描返回 0 条，主题定义的 Swift 反汇编也未完成。下表中只有引用 `IMThemePageSepia`（`#F7F1E4` / `#4A3320`）和 `IMThemePageGray`（`#48484A` / `77%` 白字）的值是实测值（来自 v8.4 `BookCore`）；其余色值（安静浅色、纸张深色、平静、专注，以及粗体主题的字重）均为**估算**，实施前应在真机上取色校准。
+### 2.2 macOS 27.3 (`26C62`) / Books v9.0 官方 6 大现代阅读主题（`BookEPUB.BookThemeEntity` 二进制实测值）
+> [!NOTE]
+> 以下 6×2 主题背景色、正文色、次级标签色、链接色、`hasDarkBackground` 标志与排版倍率均直接反汇编/反编译自 macOS 27.3 (`26C62`) `BookEPUB.framework` 的 `BookThemeEntity`（取代早期仅据 `IMThemePage` 推断的估算值）。特别注意：**安静 (`Quiet`) 浅色态本身是 `#4A4A4D` 深灰底 + `rgba(235,235,245,0.60)` 低眩光柔白字**，其 `hasDarkBackground == true`。
 
-| ID | 中文名 (`zh_CN`) | 英文名 (`en`) | 设计特征与默认排版语义（含独立 `自动 / 浅色 / 深色` 切换） |
-|---|---|---|---|
-| `original` | **原始** | `Original` | 经典高对比白底/黑底（`#FFFFFF` / `#000000`），忠实还原默认/衬线阅读体验 |
-| `quiet` | **安静** | `Quiet` | 柔和低眩光灰调（深态对应 `IMThemePageGray` `#48484A` + `77%` 白字，浅态柔和浅灰 `#EBEBEB`），适合夜间护眼 |
-| `paper` | **纸张** | `Paper` | 仿实体纸张暖棕褐底（浅态对应 `IMThemePageSepia` `#F7F1E4` + `#4A3320` 棕墨字；深态 `#24211D` + `#D9D2C5`），搭配衬线字体 |
-| `bold` | **粗体** | `Bold` | 纯白/纯黑高对比底色，默认启用 **粗体文本（`Bold Text` >= `w600`）** 与无衬线清晰字体 |
-| `calm` | **平静** | `Calm` | 温润米暖色调（浅 `#EFE9DC` / 深 `#2B2823`），适度拉开行距与页边距，缓解长篇阅读视觉疲劳 |
-| `focus` | **专注** | `Focus` | 极简清透底色（浅 `#FFFCF5` / 深 `#18181A`），略微增大默认字号与无衬线清晰度，聚焦中心正文 |
+| ID (`zh_CN` / `en`) | 浅色态 (`Light`) 背景 / 正文 / 链接 | 深色态 (`Dark`) 背景 / 正文 / 链接 | 次级标签透明度 | 默认字号倍率 / 行高 / 粗体 / 两端对齐 |
+|---|---|---|---|---|
+| `original`（**原始** / `Original`） | `#FFFFFF` / `#000000` / `#009DDC` | `#000000` / `#FFFFFF` / `#009DDC` | 系统 `secondaryLabel` | `1.00×` / `1.2` / 否 / 是 |
+| `quiet`（**安静** / `Quiet`） | `#4A4A4D` (`hasDarkBackground=true`) / `#99EBEBF5` (`rgba(235,235,245,0.60)`) / `#009DDC` | `#000000` / `#8D8D93` / `#009DDC` | `rgba(235,235,245,0.47)` | `1.12×` / `1.4` / 否 / 是 |
+| `paper`（**纸张** / `Paper`） | `#EEEDED` / `#201C1C` / `#007AFF` | `#1C1C1E` / `#F2F2F0` / `#009DDC` | 浅 `0.60` / 深 `0.47` | `1.29×` / `1.525` / 否 / 否 |
+| `bold`（**粗体** / `Bold`） | `#FFFFFF` / `#1C1C1E` / `#007AFF` | `#000000` / `#EFEFF2` / `#009DDC` | 系统 `secondaryLabel` | `1.29×` / `1.5` / **是** / 否 |
+| `calm`（**平静** / `Calm`） | `#F1E2C9` / `#372D24` / `#B79230` | `#423B30` / `#F9ECDB` / `#009DDC` | `0.60` | `1.18×` / `1.525` / 否 / 否 |
+| `focus`（**专注** / `Focus`） | `#FFFCF4` / `#141200` / `#B79230` | `#18160C` / `#FFF9EB` / `#009DDC` | `0.60` | `1.12×` / `1.4` / 否 / 是 |
 
 ---
 
-## 3. 标注与高亮色板（`AEAnnotationThemeLegacy.plist`）
+## 3. 标注与高亮色板（`BookCore.AEAnnotationThemeDescriptionsProvider` 实测值）
 
-6 种官方标注样式在不同阅读背景下的精确 RGB 值：
+### 3.1 现代 12 主题精确高亮色矩阵（macOS 27.3 `BookCore`）
 
-| 标注样式 | Default / White | Sepia (纸张) | Gray (灰) | Night (夜间) |
+| 主题变体 | 黄色 (`yellow`) | 绿色 (`green`) | 蓝色 (`blue`) | 粉色 (`pink`) | 紫色 (`purple`) |
+|---|---|---|---|---|---|
+| `original-light` | `#FFDC00` | `#83DF76` | `#8DB9FF` | `#FF94B4` | `#CAACFF` |
+| `original-dark` | `#886000` | `#2D6810` | `#2C5096` | `#833859` | `#634286` |
+| `quiet-light` | `#855E27` | `#3A8831` | `#4571BE` | `#AF4661` | `#7254AC` |
+| `quiet-dark` | `#6E5416` | `#345C20` | `#425A87` | `#734056` | `#644E7A` |
+| `paper-light` | `#FFDC4C` | `#9FE285` | `#A0C7FF` | `#FFB0C8` | `#D0BEFF` |
+| `paper-dark` | `#886614` | `#37681F` | `#395996` | `#83425E` | `#6A4F86` |
+| `bold-light` | `#FFDC00` | `#50E66A` | `#5CAAFF` | `#FF83A8` | `#B893FB` |
+| `bold-dark` | `#886000` | `#2D6810` | `#2C5096` | `#833859` | `#634286` |
+| `calm-light` | `#FFCE41` | `#94DD97` | `#9DD1FF` | `#F5AAD7` | `#CCBCFD` |
+| `calm-dark` | `#9C762A` | `#4E7D37` | `#506CA3` | `#8C576E` | `#7E6896` |
+| `focus-light` | `#FFCB21` | `#8CCF7C` | `#9AC5FC` | `#FC9DB5` | `#D1B3FC` |
+| `focus-dark` | `#917628` | `#416824` | `#446696` | `#7D4C5D` | `#735987` |
+
+### 3.2 经典 4 色回退矩阵（`white` / `sepia` / `gray` / `night`，供自定义背景按亮度回退）
+
+| 标注样式 | Default / White | Sepia | Gray | Night |
 |---|---|---|---|---|
 | **黄色 (`yellow`, 默认)** | `#FCDC3F` (`252,220,63`) | `#F7D83E` (`247,216,62`) | `#B39D4D` (`179,157,77`) | `#82611A` (`130,97,26`) |
 | **绿色 (`green`)** | `#99DC82` (`153,220,130`) | `#95D67F` (`149,214,127`) | `#7CB36A` (`124,179,106`) | `#3D6621` (`61,102,33`) |
@@ -94,7 +112,7 @@
 | **紫色 (`purple`)** | `#C5AFFB` (`197,175,251`) | `#C0ABF5` (`192,171,245`) | `#A08ECC` (`160,142,204`) | `#5E4582` (`94,69,130`) |
 | **下划线 (`underline`)** | 线 `#FF0000` / 注 `#D1D1D6` | 线 `#FF0000` / 注 `#C7C1B1` | 线 `#FF0000` / 注 `#8E8E93` | 线 `#FF0000` / 注 `#5E5E63` |
 
-- 批注文字颜色：`#3C3C43`（Light/Sepia）/ `#EBEBF5`（Gray/Night）；侧边栏文字 `#56819C`；删除线 `#D90B00`。
+- 标注全局令牌：`highlight_color_alpha_for_picker = 0.92`；侧边栏批注文字 `#56819C`；删除线 `#D90B00`；批注边框 `rgba(0,0,0,0.10)`；批注阴影 `radius 8, offset (0, -3), opacity 0.20`。
 
 ---
 
@@ -151,15 +169,34 @@
   - 列数：`{xs: 2, s: 3, m: 4, l: 5, xl: 6}`
   - 间距：`gutter = 24`（常规）/ `16`（紧凑），`margins = 40`（常规）/ `32`（紧凑）
   - 列表封面：`65×97`（紧凑 `52×78`）
+- **圆角与弹层规范（macOS 27.3 `BooksUI.SizeConstants.CornerRadius`）**：
+  - 底部/模态面板（Liquid Glass Sheet）：**`sheet = 32.0pt`**；小按钮 **`smallButton = 8.0pt`**；卡片 `16.0pt`；封面 `8.0pt`（大封面 `10.0pt`）。
 - **按钮规范**：
   - 大号 CTA：`height = 50`, `cornerRadius = 25`, `borderWidth = 2`
   - 中号胶囊：`height = 30`, `cornerRadius = 16`；导航栏按钮：`height = 28`, `cornerRadius = 14`
-- **进度条浮窗（`BKScrubberCalloutView` ARM64 实测）**：
-  - 轨道厚度 `2.0pt`，圆点 `8×8pt`，现代滑块长 `26.0pt`，触摸热区 `65.0×31.0pt`
-  - 浮窗：`UIBlurEffect(systemChromeMaterial)`，连续圆角 `16.0pt`（标准 `6.0pt`），外描边 `0.5pt`，阴影 `offset(0,4) radius 16 opacity 0.25`
+- **进度条浮窗与阅读 Chrome（`BookCore` / `BookEPUB` ARM64e 实测）**：
+  - 轨道厚度 `2.0pt`，圆点 `8×8pt`，现代滑块长 `26.0pt`，触摸热区 `65.0×31.0pt`，追踪区高 `44.0pt`
+  - 动效时长：`_BEChromeScaleDuration = 0.25s`（隐藏缩放 `0.5`），`_BKScrubberFadeInDuration = 0.25s`，`_BKScrubberFadeOutDuration = 0.50s`
+  - 浮窗：`UIBlurEffect(systemChromeMaterial)` / Liquid Glass 胶囊，连续圆角 `16.0pt`（标准 `6.0pt`），外描边 `0.5pt`，阴影 `offset(0,4) radius 16 opacity 0.25`
   - 字体：`10.0pt monospacedDigit` 副标题 + `15.0pt` 页码标签
-- **有声书预览/迷你条（`BSUIConfiguration.tpkg/audiobooksPreviewPlayer`）**：
-  - 默认高度 `64pt`（AX `60..84`），`max-width = 398`，`corner-radius = 12`，外边距 `8pt`，内边距 `(10, 10, 10, 16)`，暂停键 `44×44`（`border-width = 2`, 图标 `14×14`）。
+- **有声书播放器（`Books.AudiobookNowPlayingView` / `ToolbarUIView` / `audiobooksPreviewPlayer`）**：
+  - 迷你预览条：默认高度 `64pt`（AX `60..84`），`max-width = 398`，`corner-radius = 12`，暂停键 `44×44`（图标 `14×14`）
+  - 紧凑播放条：封面 `34×34`（圆角 `6pt`），居中播放键 `37×37`（图标 `19pt`），两侧跳转键 `28×28`，进度条高 `2→10pt`，标题动画 `0.3s`
+  - 工具栏播放条：封面 `44×44`，进度条高 `9pt`（轨 `3pt`、滑块宽 `4pt` 圆角 `2pt`），播控键 `32×28`（播放 `17pt` / 跳转 `13pt` / 目录 `16pt`），时间 LCD `12pt`
+  - 音频波动指示器（`NowPlayingIndicatorView`）：3 柱，单柱宽 `3pt`、间距 `0.5pt`、圆角 `0.5pt`、高度 `3..13pt`
+
+### 5.3 窗口尺寸驱动的 iOS / macOS 自适应样式切换规则
+- 判定条件（与 `AppleBooksLayout` / `kSideNavBreakpoint` / `kShortViewportHeight` 对齐）：
+  - **macOS 桌面样式（Regular）**：`width >= 840pt` 且 `height >= 500pt`（如 macOS/桌面常规窗口、横屏平板）。
+  - **iOS 移动样式（Compact）**：`width < 840pt` 或 `height < 500pt`（如手机竖屏、矮屏横屏手机 `844×390`、桌面窄分屏窗口）。
+- 随窗口尺寸联动的样式切换矩阵：
+  | 视觉/交互维度 | iOS 样式（Compact） | macOS 样式（Regular） |
+  |---|---|---|
+  | 顶层导航壳层 | 底部悬浮液态玻璃胶囊 (`ShellDock`) | 左侧可折叠边栏 (`AdaptiveNavRail` / `SideNavShell`) |
+  | 衬线标题层级 | 大标题 `34pt` / 导航 `18pt` / 分区 `22pt w700` / 小分区 `17pt` / 榜单数字 `26pt` | 大标题 `32pt` / 导航 `16pt` / 分区 `19pt w600` / 小分区 `15pt` / 榜单数字 `22pt` |
+  | 模态面板 / 阅读设置 | 全宽底部弹层，顶部连续圆角 `32pt` + 顶部拖拽把手 | 居中悬浮卡片（`maxWidth 520pt` / 阅读设置 `440pt`），四角连续圆角 `20pt` + 描边阴影，隐藏底部拖拽把手 |
+  | 栏距与页边距 | `gutter = 16pt`，页边距 `16..24pt` | `gutter = 24pt`，页边距 `32..40pt` |
+  | 详情页 / 听书页 | 单栏移动版式 + 封面取色全屏听书页 | 双栏桌面工作区 + 侧边目录听书页 |
 
 ---
 

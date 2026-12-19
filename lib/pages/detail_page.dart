@@ -1,5 +1,4 @@
 import '../widgets/desktop_chapter_sidebar.dart';
-import '../services/desktop_platform.dart';
 
 import 'dart:async';
 
@@ -474,7 +473,7 @@ class _DetailPageState extends State<DetailPage> {
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
-    final desktop = isWindowsDesktop && MediaQuery.sizeOf(context).width >= 700;
+    final desktop = AppleBooksLayout.isMacOS(context);
     final overlay =
         (palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(

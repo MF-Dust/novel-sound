@@ -211,7 +211,7 @@ extension _AudioListeningLayout on _AudioPageState {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 // 官方 `flowcaseTitle`：章节 / 书名走衬线，元信息才用无衬线。
-                style: AppleBooksTypography.navBarTitle.copyWith(
+                style: AppleBooksTypography.navBarTitleFor(context).copyWith(
                   color: theme.ink,
                   fontSize: 17,
                   height: 1.25,
@@ -225,7 +225,7 @@ extension _AudioListeningLayout on _AudioPageState {
                   key: const Key('audio_real_book_title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppleBooksTypography.navBarTitle.copyWith(
+                  style: AppleBooksTypography.navBarTitleFor(context).copyWith(
                     color: theme.muted,
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
@@ -522,14 +522,24 @@ extension _AudioListeningLayout on _AudioPageState {
     required RelatedWork? related,
   }) async {
     final eink = einkModeNotifier.value;
+    final macosStyle = AppleBooksLayout.isMacOS(context);
     await showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
+      showDragHandle: !macosStyle,
       isScrollControlled: true,
       backgroundColor: eink ? Colors.white : theme.card,
       clipBehavior: Clip.antiAlias,
+      constraints: macosStyle
+          ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
+          : null,
       shape: RoundedSuperellipseBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(
+            macosStyle
+                ? AppleBooksShape.macosSheetRadius
+                : AppleBooksShape.sheetRadius,
+          ),
+        ),
         side: eink
             ? const BorderSide(color: Colors.black, width: 1)
             : BorderSide.none,

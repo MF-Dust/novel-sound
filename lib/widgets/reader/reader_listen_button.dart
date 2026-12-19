@@ -20,7 +20,7 @@ class ReaderListenButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final asset = preset.isDark
+    final asset = preset.hasDarkBackground
         ? 'listen_dark'
         : switch (preset) {
             ReaderThemePreset.eyeCare ||

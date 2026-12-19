@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/chapter_directory_index.dart';
 import '../../models/media_item.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_design.dart';
 import 'detail_chapter_row.dart';
 
@@ -20,7 +21,15 @@ Future<Chapter?> showDetailDirectory(
   backgroundColor: homeSheetColor(HomePalette.of(context)),
   barrierColor: Colors.black.withValues(alpha: 0.42),
   clipBehavior: Clip.antiAlias,
-  shape: homeSheetShape(HomePalette.of(context), top: 28),
+  constraints: AppleBooksLayout.isMacOS(context)
+      ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
+      : null,
+  shape: homeSheetShape(
+    HomePalette.of(context),
+    top: AppleBooksLayout.isMacOS(context)
+        ? AppleBooksShape.macosSheetRadius
+        : AppleBooksShape.sheetRadius,
+  ),
   sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : const AnimationStyle(
