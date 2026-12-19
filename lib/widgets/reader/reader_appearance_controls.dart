@@ -8,7 +8,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     required List<(String, String, bool, VoidCallback?)> options,
   }) {
     final preset = _displayPreset;
-    final eink = preset.isEink;
+    final eink = false;
     final border = BorderSide(
       color: eink ? Colors.black : preset.borderColor,
       width: eink ? 1 : 0.6,
@@ -236,7 +236,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     final idx = value.fontStep;
     final canDecrease = idx > 0;
     final canIncrease = idx < ReaderPreferences.fontSizes.length - 1;
-    final eink = preset.isEink;
+    final eink = false;
     final dividerColor = eink ? Colors.black : preset.borderColor;
     final borderSide = BorderSide(color: dividerColor, width: eink ? 1 : 0.6);
 
@@ -335,7 +335,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
 
   Widget _backgroundChoices() {
     final preset = _displayPreset;
-    final eink = preset.isEink;
+    final eink = false;
     final darkCards = value.darkPaper || widget.oledOverride;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -505,7 +505,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
 
   Widget _customBackgroundSection() {
     final preset = _displayPreset;
-    final eink = preset.isEink;
+    final eink = false;
     final current = value.customBackgroundColor;
     const swatches = <int>[
       0xFFFDFBF7,

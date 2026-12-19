@@ -8,6 +8,7 @@ import '../copyable_text.dart';
 import '../heif_image_provider.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
+import '../apple_books/apple_books_design.dart';
 
 export 'detail_comment_tile.dart' show DetailCommentTile, ReviewReplyLoader, CommentLikeHandler, CommentReplyHandler;
 

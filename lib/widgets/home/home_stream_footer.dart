@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// The card stream's tail (`aes.xml` + `widget/u4.java`, footer type 199).
 ///
-/// Three states, all 12sp [HomePalette.muted]:
+/// Three states, all 12sp [AppleBooksPalette.muted]:
 /// loading「加载中...」/ retry「加载失败，点击重试」(tap reloads) /
 /// done「已经到底了」— the done form sits between two 18×1dp rules
 /// with 8dp top / 32dp bottom padding; the others take 16dp top / 24dp
@@ -37,8 +37,8 @@ class HomeStreamFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final color = palette.muted;
+    final palette = AppleBooksPalette.of(context);
+    final color = palette.secondaryInk;
     final safeBottom = includeBottomSafeArea
         ? MediaQuery.paddingOf(context).bottom
         : 0.0;
@@ -50,7 +50,7 @@ class HomeStreamFooter extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // 档案式细线：1dp 实线 + 等宽留白，和分区标签同一种收尾。
-              Container(width: 18, height: 1, color: palette.line),
+              Container(width: 18, height: 1, color: palette.separator),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(
@@ -63,7 +63,7 @@ class HomeStreamFooter extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(width: 18, height: 1, color: palette.line),
+              Container(width: 18, height: 1, color: palette.separator),
             ],
           ),
         );

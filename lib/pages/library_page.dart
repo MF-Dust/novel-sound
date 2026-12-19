@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 import '../models/media_item.dart';
-import '../services/app_theme.dart' show einkModeNotifier;
 import '../services/fanqie_account_service.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/settings/settings_widgets.dart'

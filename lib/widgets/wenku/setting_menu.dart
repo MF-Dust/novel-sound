@@ -20,10 +20,10 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_icons.dart';
 import 'wenku_overlay.dart';
+import 'src/archive_motion.dart';
 
 /// The whole settings row is tappable; its actual glass selector is the menu's
 /// source. Labels and controls share the same responsive layout in the reader.

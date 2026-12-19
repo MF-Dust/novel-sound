@@ -3,7 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/audio_extra.dart';
 import '../../services/audio_page_theme.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 官方音色片（`bj1.xml` 里 `x6` 那个横向 RecyclerView 的 item）。
 ///
@@ -33,7 +33,7 @@ class AudioToneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
-    final eink = AudioPageThemeScope.einkOf(context);
+    final eink = false;
     return HomePressable(
       key: ValueKey('audio_tone_${tone.id}'),
       semanticLabel: '选择音色 ${tone.title}',
@@ -127,7 +127,7 @@ class AudioMultiRoleRibbon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
-    final eink = AudioPageThemeScope.einkOf(context);
+    final eink = false;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 3, 9, 3),
       decoration: BoxDecoration(

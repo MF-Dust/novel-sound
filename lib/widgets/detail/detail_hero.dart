@@ -3,7 +3,6 @@ import '../../models/book_detail.dart';
 import '../../models/media_item.dart';
 import '../apple_books/apple_books_design.dart';
 import '../copyable_text.dart';
-import '../home/home_design.dart';
 import '../home/home_media_card.dart';
 import 'detail_cover_tile.dart';
 import 'detail_style.dart';
@@ -52,7 +51,7 @@ class DetailHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final title = detail?.title.isNotEmpty == true ? detail!.title : item.title;
     // A 3x accessibility scale cannot fit a cover beside the text on a narrow
     // phone, so the masthead stacks instead of squeezing both into one row.
@@ -121,7 +120,7 @@ class DetailHero extends StatelessWidget {
           child: AppleBooksCoverFrame(
             isAudiobook: item.kind == 'audio',
             radius: AppleBooksShape.largeCoverRadius,
-            elevated: !palette.eink,
+            elevated: !false,
             child: SizedBox(
               width: coverWidth,
               height: coverHeight,
@@ -177,7 +176,7 @@ class DetailHero extends StatelessWidget {
 
   /// The optional meta / metric bar / rank / update / tags rows.
   List<Widget> _rows(
-    HomePalette palette, {
+    AppleBooksPalette palette, {
     required bool centered,
     required bool includeTags,
   }) {
@@ -243,7 +242,7 @@ class DetailHero extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: centered ? TextAlign.center : TextAlign.start,
-          style: TextStyle(color: palette.muted, fontSize: 12, height: 1.5),
+          style: TextStyle(color: palette.secondaryInk, fontSize: 12, height: 1.5),
         ),
       if (includeTags && tags.isNotEmpty)
         _HeroTags(tags: tags, centered: centered),
@@ -253,7 +252,7 @@ class DetailHero extends StatelessWidget {
 
 /// Apple Books style metadata metric strip separated by 0.5dp vertical hairlines.
 class _HeroMetricBar extends StatelessWidget {
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final String score;
   final String readers;
   final String wordLabel;
@@ -367,8 +366,8 @@ class _HeroMetricBar extends StatelessWidget {
 
     if (items.isEmpty) return const SizedBox.shrink();
 
-    final dividerColor = palette.line;
-    final dividerWidth = palette.eink ? 1.0 : 0.5;
+    final dividerColor = palette.separator;
+    final dividerWidth = false ? 1.0 : 0.5;
 
     return Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -399,7 +398,7 @@ class _HeroMetricBar extends StatelessWidget {
 }
 
 class _MetricItem extends StatelessWidget {
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final Widget primary;
   final String caption;
   final bool centered;
@@ -426,7 +425,7 @@ class _MetricItem extends StatelessWidget {
           caption,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: palette.muted, fontSize: 11, height: 1.3),
+          style: TextStyle(color: palette.secondaryInk, fontSize: 11, height: 1.3),
         ),
       ],
     );
@@ -435,7 +434,7 @@ class _MetricItem extends StatelessWidget {
 
 /// `科幻热榜 第3名` — rank pill in the hero's right column.
 class _RankPill extends StatelessWidget {
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final String label;
   final bool centered;
 
@@ -456,7 +455,7 @@ class _RankPill extends StatelessWidget {
           color: detailRankFill(palette),
           shape: AppleBooksShape.superellipse(
             AppleBooksShape.pillRadius,
-            side: palette.eink
+            side: false
                 ? BorderSide(color: palette.ink, width: 1)
                 : BorderSide.none,
           ),
@@ -495,21 +494,21 @@ class _HeroTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     Widget pill(String tag) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
       decoration: ShapeDecoration(
-        color: palette.soft,
+        color: palette.secondarySurface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: palette.eink ? BorderSide(color: palette.ink) : BorderSide.none,
+          side: false ? BorderSide(color: palette.ink) : BorderSide.none,
         ),
       ),
       child: Text(
         tag,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: palette.muted, fontSize: 11, height: 1.5),
+        style: TextStyle(color: palette.secondaryInk, fontSize: 11, height: 1.5),
       ),
     );
     if (wrap) {
@@ -546,7 +545,7 @@ class _HeroTags extends StatelessWidget {
 
 /// `作者 › · 分类`. The author is the only tappable part.
 class _MetaLine extends StatelessWidget {
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final BookAuthor? author;
   final String fallbackAuthor;
   final List<String> parts;
@@ -573,7 +572,7 @@ class _MetaLine extends StatelessWidget {
         name.isNotEmpty &&
         author?.id.isNotEmpty == true &&
         onOpenAuthor != null;
-    final style = TextStyle(color: palette.muted, fontSize: 13, height: 1.45);
+    final style = TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.45);
     final children = <Widget>[
       if (name.isNotEmpty)
         canOpen

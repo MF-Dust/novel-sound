@@ -245,13 +245,13 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
         for (final engine in ListenEngine.values)
           Builder(
             builder: (tileContext) {
-              final palette = HomePalette.of(tileContext);
+              final palette = AppleBooksPalette.of(tileContext);
               final smart = engine == ListenEngine.smart;
               return ListTile(
                 key: ValueKey('listen-engine-${engine.name}'),
                 leading: Icon(
                   smart ? LucideIcons.headphones : LucideIcons.mic,
-                  color: palette.muted,
+                  color: palette.secondaryInk,
                 ),
                 title: Text(
                   smart ? '智能朗读' : '系统朗读',
@@ -263,7 +263,7 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
                 ),
                 subtitle: Text(
                   smart ? '作品自带朗读音频，音色可换，需要联网' : '手机已装的 TTS 引擎，离线可用，音色由系统决定',
-                  style: TextStyle(fontSize: 12.5, color: palette.muted),
+                  style: TextStyle(fontSize: 12.5, color: palette.secondaryInk),
                 ),
                 trailing: engine == current
                     ? Icon(LucideIcons.check, color: palette.accentText)

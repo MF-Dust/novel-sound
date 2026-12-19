@@ -38,8 +38,8 @@ extension _DetailPageActions on _DetailPageState {
     );
   }
 
-  Widget _ambientWash(HomePalette palette, {required double height}) {
-    if (palette.eink || palette.oled) return const SizedBox.shrink();
+  Widget _ambientWash(AppleBooksPalette palette, {required double height}) {
+    if (false || false) return const SizedBox.shrink();
     final hue = _ambientHue;
     final washColor = hue == null
         ? palette.ink
@@ -113,10 +113,10 @@ extension _DetailPageActions on _DetailPageState {
 
   Widget _phoneCard(BuildContext context, {required Widget child}) {
     final palette = AppleBooksPalette.of(context);
-    final cardColor = palette.eink
+    final cardColor = false
         ? Colors.white
         : (palette.dark ? palette.surface : palette.secondarySurface);
-    final borderSide = palette.eink
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
         : (palette.dark
               ? BorderSide(color: palette.separator, width: 0.5)
@@ -271,13 +271,13 @@ extension _DetailPageActions on _DetailPageState {
 
   /// 底栏「下载」：整本下载与离线缓存收进同一个弹层，手机上不再多摆按钮。
   Future<void> _showDownloadSheet() async {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final progress = _downloadProgress;
     final cached = _cachedBook != null;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: homeSheetColor(palette),
-      shape: homeSheetShape(palette),
+      backgroundColor: palette.sheetSurface,
+      shape: palette.sheetShape(),
       builder: (sheetContext) => SafeArea(
         top: false,
         child: Padding(

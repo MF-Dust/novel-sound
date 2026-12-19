@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/media_item.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// One row of the 目录 preview.
 ///
@@ -27,7 +27,7 @@ class DetailChapterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final label = current ? '读到这里' : (read ? '已读' : null);
     return Semantics(
       selected: current,
@@ -40,7 +40,7 @@ class DetailChapterRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 9),
             decoration: BoxDecoration(
               border: divider
-                  ? Border(bottom: BorderSide(color: palette.line))
+                  ? Border(bottom: BorderSide(color: palette.separator))
                   : null,
             ),
             child: Row(
@@ -63,7 +63,7 @@ class DetailChapterRow extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                      color: current ? palette.accentText : palette.muted,
+                      color: current ? palette.accentText : palette.secondaryInk,
                       fontSize: 13,
                       fontWeight: current ? FontWeight.w500 : FontWeight.w400,
                       height: 1.5,

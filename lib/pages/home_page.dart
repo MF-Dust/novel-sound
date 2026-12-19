@@ -20,7 +20,6 @@ import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_archive.dart';
 import '../widgets/home/home_cell_blocks.dart';
 import '../widgets/home/home_cell_renderers.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
 import '../widgets/home/home_masthead.dart';
 import '../widgets/home/home_media_card.dart';
@@ -352,7 +351,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final state = ref.watch(homeProvider);
     _tabStates[state.tabIndex] = state;
     _scheduleExternalSync();
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final categories = _categoriesOf(state);
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
     return Scaffold(
@@ -448,7 +447,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         border: Border(
           bottom: BorderSide(
             color: palette.separator,
-            width: palette.eink ? 1 : 0.5,
+            width: false ? 1 : 0.5,
           ),
         ),
       ),
@@ -481,12 +480,12 @@ class _HomePageState extends ConsumerState<HomePage> {
               padding: const EdgeInsets.only(bottom: 4),
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: palette.eink ? Colors.white : palette.secondarySurface,
+                  color: false ? Colors.white : palette.secondarySurface,
                   shape: AppleBooksShape.superellipse(
                     AppleBooksShape.pillRadius,
                     side: BorderSide(
-                      color: palette.eink ? Colors.black : palette.separator,
-                      width: palette.eink ? 1 : 0.5,
+                      color: false ? Colors.black : palette.separator,
+                      width: false ? 1 : 0.5,
                     ),
                   ),
                 ),
@@ -585,7 +584,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     required double gap,
     required bool usesSideNav,
   }) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final kind = ref.read(homeProvider.notifier).identityOf(target).kind;
     if (kind == 'ugc') {
       return ValueListenableBuilder<int?>(
@@ -621,7 +620,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
-        color: HomePalette.accent,
+        color: AppleBooksPalette.accentLight,
         backgroundColor: palette.surface,
         onRefresh: _refresh,
         child: CustomScrollView(

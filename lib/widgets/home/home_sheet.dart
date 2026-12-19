@@ -1,8 +1,7 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../apple_books/apple_books_design.dart';
-import 'home_design.dart';
 
 /// 底部弹层的统一基座：拖拽柄 + 标题 + Lucide 关闭 + 可滚动内容。
 ///
@@ -56,30 +55,30 @@ class HomeSheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     assert(scrollable == null || children.isEmpty);
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final macosStyle = AppleBooksLayout.isMacOS(context);
     // 键盘 + 手势条：内容不压在输入法或系统导航条下面。
     final bottomInset =
         MediaQuery.viewInsetsOf(context).bottom +
         (macosStyle ? 0.0 : MediaQuery.paddingOf(context).bottom);
-    final borderSide = homeSheetShape(palette, top: radius).side;
+    final borderSide = palette.sheetShape(top: radius).side;
     final card = AnimatedContainer(
       // 墨水屏：插值动画会留残影，面板直接跳变。
-      duration: palette.eink
+      duration: false
           ? Duration.zero
           : const Duration(milliseconds: 160),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
       ),
       decoration: ShapeDecoration(
-        color: homeSheetColor(palette),
+        color: palette.sheetSurface,
         shape: macosStyle
             ? AppleBooksShape.superellipse(
                 AppleBooksShape.macosSheetRadius,
-                side: palette.eink
+                side: false
                     ? const BorderSide(color: Colors.black, width: 1)
                     : BorderSide(
-                        color: palette.line.withValues(alpha: 0.8),
+                        color: palette.separator.withValues(alpha: 0.8),
                         width: 0.5,
                       ),
               )
@@ -87,7 +86,7 @@ class HomeSheetFrame extends StatelessWidget {
                 radius,
                 side: borderSide,
               ),
-        shadows: macosStyle && !palette.eink
+        shadows: macosStyle && !false
             ? const [
                 BoxShadow(
                   color: Color(0x33000000),
@@ -143,19 +142,19 @@ class HomeSheetFrame extends StatelessWidget {
     );
   }
 
-  Widget _handle(HomePalette palette) => Container(
+  Widget _handle(AppleBooksPalette palette) => Container(
     margin: const EdgeInsets.only(top: 10, bottom: 4),
     width: 36,
     height: 4,
     decoration: BoxDecoration(
-      color: palette.muted.withValues(alpha: 0.25),
+      color: palette.secondaryInk.withValues(alpha: 0.25),
       borderRadius: BorderRadius.circular(2),
     ),
   );
 
   Widget _header(
     BuildContext context,
-    HomePalette palette, {
+    AppleBooksPalette palette, {
     required bool macosStyle,
   }) => Padding(
     padding: EdgeInsets.fromLTRB(20, macosStyle ? 10 : 0, 8, 2),
@@ -176,7 +175,7 @@ class HomeSheetFrame extends StatelessWidget {
           tooltip: closeTooltip,
           onPressed: onClose ?? () => Navigator.maybePop(context),
           color: palette.ink,
-          icon: const Icon(LucideIcons.x, size: 20),
+          icon: const Icon(CupertinoIcons.xmark, size: 18),
         ),
       ],
     ),
@@ -200,19 +199,19 @@ Future<T?> showHomeSheet<T>({
   Key? scrollKey,
   bool useRootNavigator = false,
 }) {
-  final palette = HomePalette.of(context);
+  final palette = AppleBooksPalette.of(context);
   final macosStyle = AppleBooksLayout.isMacOS(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: useRootNavigator,
-    backgroundColor: macosStyle ? Colors.transparent : homeSheetColor(palette),
+    backgroundColor: macosStyle ? Colors.transparent : palette.sheetSurface,
     elevation: macosStyle ? 0 : null,
     clipBehavior: macosStyle ? Clip.none : Clip.antiAlias,
     shape: macosStyle
         ? null
-        : homeSheetShape(palette, top: HomeSheetFrame.radius),
+        : palette.sheetShape(top: HomeSheetFrame.radius),
     builder: (sheetContext) => HomeSheetFrame(
       title: title,
       closeTooltip: closeTooltip ?? '关闭',

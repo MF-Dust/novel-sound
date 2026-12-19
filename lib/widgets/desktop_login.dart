@@ -3,6 +3,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_windows/webview_windows.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 class DesktopLogin extends StatefulWidget {
   const DesktopLogin({super.key});
@@ -160,7 +161,7 @@ class _DesktopLoginState extends State<DesktopLogin> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(CupertinoIcons.xmark),
                 ),
               ],
             ),

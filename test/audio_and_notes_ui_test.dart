@@ -44,8 +44,6 @@ class _StyledUnderlines extends Fake implements ReaderUnderlineStore {
 }
 
 void _resetGlobals() {
-  einkModeNotifier.value = false;
-  oledModeNotifier.value = false;
   themeModeNotifier.value = ThemeMode.light;
 }
 
@@ -79,22 +77,6 @@ void main() {
         expect(find.text(expectedLabel), findsOneWidget);
         expect(find.text('Quote ${style.name}'), findsOneWidget);
       }
-    });
-
-    testWidgets('uses monochrome black borders in e-ink mode', (tester) async {
-      einkModeNotifier.value = true;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MyNotesPage(
-            bookmarkStore: _EmptyBookmarks(),
-            underlineStore: _StyledUnderlines(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('红色下划线'), findsOneWidget);
-      expect(find.text('紫色重点'), findsOneWidget);
     });
   });
 

@@ -56,10 +56,10 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
     final barBg = reader?.barBackground ?? palette.sidebar;
     final hoverColor =
         reader?.hoverBackground ??
-        (palette.eink ? Colors.white : palette.secondarySurface);
+        (false ? Colors.white : palette.secondarySurface);
     final inkColor = reader?.ink ?? palette.ink;
     final mutedColor = reader?.muted ?? palette.secondaryInk;
-    final eink = reader?.isEink ?? palette.eink;
+    final eink = reader?.isEink ?? false;
     final accent = palette.accentGraphic;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -375,7 +375,7 @@ class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
             child: AnimatedContainer(
-              duration: widget.eink
+              duration: false
                   ? Duration.zero
                   : const Duration(milliseconds: 100),
               width: 34,
@@ -384,7 +384,7 @@ class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
                 color: _hovered ? widget.hoverColor : Colors.transparent,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(7),
-                  side: (widget.eink && _hovered)
+                  side: (false && _hovered)
                       ? const BorderSide(color: Colors.black, width: 1)
                       : BorderSide.none,
                 ),
@@ -482,7 +482,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
   Widget build(BuildContext context) {
     final isClose = widget.kind == _CaptionKind.close;
     final hoverBg = isClose
-        ? (widget.eink ? Colors.black : const Color(0xFFC42B1C))
+        ? (false ? Colors.black : const Color(0xFFC42B1C))
         : widget.hoverColor;
     final fg = (isClose && _hovered) ? Colors.white : widget.ink;
     return Tooltip(

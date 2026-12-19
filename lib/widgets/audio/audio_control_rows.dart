@@ -8,7 +8,6 @@ import '../../services/audio_page_theme.dart';
 import '../../services/audio_time_format.dart';
 import '../../services/playback_format.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_design.dart';
 
 export 'audio_cover_card.dart';
 
@@ -30,7 +29,7 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final eink = false || false;
     final reduceMotion = eink || MediaQuery.disableAnimationsOf(context);
     final trackBorder = eink
         ? const BorderSide(color: Colors.black, width: 1)
@@ -190,7 +189,7 @@ class AudioVoiceCardRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final eink = false || false;
     final borderSide = eink
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide(color: palette.separator, width: 0.5);
@@ -281,7 +280,7 @@ class AudioIconRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final eink = false || false;
 
     return Row(
       children: [
@@ -448,7 +447,7 @@ class AudioTransportRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
-    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final eink = false || false;
 
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../services/backend_transport.dart';
 import '../services/fanqie_account_service.dart';
 import '../services/shelf_store.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/mine/fanqie_sms_login_form.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
@@ -78,7 +77,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
       final scheme = Theme.of(context).colorScheme;
       final ok = await _service.login(
         dark: scheme.brightness == Brightness.dark,
-        eink: HomePalette.of(context).eink,
+        eink: false,
       );
       if (!mounted) return;
       if (!ok) {

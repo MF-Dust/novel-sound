@@ -4,7 +4,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../models/audio_extra.dart';
 import '../../services/audio_page_theme.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_design.dart';
 import 'audio_cover_card.dart';
 import 'audio_subtitle_scroller.dart';
 

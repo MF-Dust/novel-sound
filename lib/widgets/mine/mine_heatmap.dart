@@ -94,21 +94,23 @@ class _MineHeatmapState extends State<MineHeatmap> {
                           children: [
                             for (final segment in layout.segments)
                               for (var weekday = 0; weekday < 7; weekday++)
-                                Positioned(
-                                  left:
-                                      segment.bounds.left +
-                                      layout.segmentInset +
-                                      (weekday + .5) * layout.columnPitch -
-                                      6,
-                                  top: segment.bounds.top,
-                                  width: 12,
-                                  child: Text(
-                                    _weekdays[weekday],
-                                    textAlign: TextAlign.center,
-                                    textScaler: TextScaler.noScaling,
-                                    style: weekdayStyle,
+                                  Positioned(
+                                    left:
+                                        segment.bounds.left +
+                                        layout.segmentInset +
+                                        (weekday + .5) * layout.columnPitch -
+                                        10,
+                                    top: segment.bounds.top,
+                                    width: 20,
+                                    child: Text(
+                                      _weekdays[weekday],
+                                      textAlign: TextAlign.center,
+                                      textScaler: MediaQuery.textScalerOf(
+                                        context,
+                                      ).clamp(maxScaleFactor: 1.35),
+                                      style: weekdayStyle,
+                                    ),
                                   ),
-                                ),
                             for (var index = 0; index < dates.length; index++)
                               Positioned(
                                 left: layout.rectAt(index).left,
@@ -130,8 +132,8 @@ class _MineHeatmapState extends State<MineHeatmap> {
                   ),
                   const SizedBox(height: 12),
                   Divider(
-                    height: palette.eink ? 1 : 0.5,
-                    thickness: palette.eink ? 1 : 0.5,
+                    height: false ? 1 : 0.5,
+                    thickness: false ? 1 : 0.5,
                     color: palette.separator,
                   ),
                   const SizedBox(height: 10),
@@ -166,7 +168,7 @@ class _MineHeatmapState extends State<MineHeatmap> {
 
     final Color fillColor;
     final BorderSide side;
-    if (palette.eink) {
+    if (false) {
       if (!recorded || level == 0) {
         fillColor = Colors.white;
         side = const BorderSide(color: Colors.black, width: 0.8);

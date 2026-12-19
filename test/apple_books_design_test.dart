@@ -1,13 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/widgets/apple_books/apple_books_design.dart';
-import 'package:fqapp/widgets/home/home_design.dart';
 import 'package:fqapp/widgets/wenku/book_collection_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
 void _resetGlobals() {
-  einkModeNotifier.value = false;
-  oledModeNotifier.value = false;
   themeModeNotifier.value = ThemeMode.light;
 }
 
@@ -25,14 +22,9 @@ void main() {
       expect(dark.brandCharcoal, const Color(0xFFFFFFFF));
     });
 
-    test('booksCyan is the light/dark accent and black on e-ink', () {
+    test('booksCyan is the accessible light/dark accent', () {
       expect(const AppleBooksPalette(false).booksCyan, const Color(0xFF009DDC));
-      expect(const AppleBooksPalette(true).booksCyan, const Color(0xFF2E7CB8));
-      expect(
-        const AppleBooksPalette(false, eink: true).booksCyan,
-        Colors.black,
-      );
-      expect(const AppleBooksPalette(true, eink: true).booksCyan, Colors.black);
+      expect(const AppleBooksPalette(true).booksCyan, const Color(0xFF2A71A8));
     });
 
     test('semantic colours match spec 1.2 for light and dark', () {
@@ -52,22 +44,6 @@ void main() {
       expect(dark.booksMagenta, const Color(0xFFC93C4D));
     });
 
-    test('all six semantic colours collapse to black on e-ink', () {
-      for (final dark in [false, true]) {
-        final palette = AppleBooksPalette(dark, eink: true);
-        for (final color in [
-          palette.booksRed,
-          palette.booksOrange,
-          palette.booksGreen,
-          palette.booksBlue,
-          palette.booksPurple,
-          palette.booksMagenta,
-        ]) {
-          expect(color, Colors.black, reason: 'dark=$dark');
-        }
-      }
-    });
-
     test('ctaFill / ctaOnFill pairs', () {
       // Light: black fill with white label. Dark: white fill with black label.
       const light = AppleBooksPalette(false);
@@ -76,17 +52,9 @@ void main() {
       expect(light.ctaOnFill, const Color(0xFFFFFFFF));
       expect(dark.ctaFill, const Color(0xFFFFFFFF));
       expect(dark.ctaOnFill, const Color(0xFF000000));
-      // E-ink is always black on white.
-      const eink = AppleBooksPalette(true, eink: true);
-      expect(eink.ctaFill, Colors.black);
-      expect(eink.ctaOnFill, Colors.white);
     });
 
-    test('OLED canvas is pure black in dark mode', () {
-      expect(
-        const AppleBooksPalette(true, oled: true).canvas,
-        const Color(0xFF000000),
-      );
+    test('canvas uses pure black in dark and white in light', () {
       expect(const AppleBooksPalette(true).canvas, const Color(0xFF000000));
       expect(const AppleBooksPalette(false).canvas, const Color(0xFFFFFFFF));
     });
@@ -132,20 +100,18 @@ void main() {
 
     test('accentText clears 4.5:1 on every palette surface', () {
       for (final dark in [false, true]) {
-        for (final oled in [false, true]) {
-          final palette = AppleBooksPalette(dark, oled: oled);
-          for (final surface in [
-            palette.canvas,
-            palette.groupedCanvas,
-            palette.surface,
-            palette.secondarySurface,
-          ]) {
-            expect(
-              contrastRatio(palette.accentText, surface),
-              greaterThanOrEqualTo(4.49),
-              reason: 'dark=$dark oled=$oled on $surface',
-            );
-          }
+        final palette = AppleBooksPalette(dark);
+        for (final surface in [
+          palette.canvas,
+          palette.groupedCanvas,
+          palette.surface,
+          palette.secondarySurface,
+        ]) {
+          expect(
+            contrastRatio(palette.accentText, surface),
+            greaterThanOrEqualTo(4.49),
+            reason: 'dark=$dark on $surface',
+          );
         }
       }
     });
@@ -173,12 +139,6 @@ void main() {
         contrastRatio(const Color(0xFF1C1C1E), dark.accentGraphic),
         greaterThanOrEqualTo(3),
       );
-    });
-
-    test('e-ink keeps black accents and skips the fitting', () {
-      const eink = AppleBooksPalette(false, eink: true);
-      expect(eink.accentText, Colors.black);
-      expect(eink.accentGraphic, Colors.black);
     });
   });
 
@@ -311,8 +271,8 @@ void main() {
       expect(dark.sliderFill, const Color(0x33FFFFFF));
       expect(light.readingStreakControl, const Color(0xFFE5E5E5));
       expect(dark.readingStreakControl, const Color(0xFF333333));
-      expect(light.searchField, const Color(0xFFF0F0F0));
-      expect(light.searchIcon, const Color(0xFFAFAFB1));
+      expect(light.searchField, const Color(0xFFF2F2F7));
+      expect(light.searchFieldPlaceholder, const Color(0xFF66666B));
       expect(light.highlightedRow, const Color(0xFFDAD9D8));
     });
 

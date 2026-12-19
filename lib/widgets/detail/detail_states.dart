@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_shelf.dart';
 import 'detail_style.dart';
 
@@ -29,7 +29,7 @@ class DetailSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding:
           padding ??
@@ -86,8 +86,8 @@ class DetailShelfPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final color = enabled ? palette.ink : palette.muted;
+    final palette = AppleBooksPalette.of(context);
+    final color = enabled ? palette.ink : palette.secondaryInk;
     return IgnorePointer(
       ignoring: !enabled,
       child: HomePressable(
@@ -99,7 +99,7 @@ class DetailShelfPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: palette.line, width: 1),
+            border: Border.all(color: palette.separator, width: 1),
           ),
           child: Text(
             inShelf ? '✓ 书架' : '＋ 书架',
@@ -130,7 +130,7 @@ class DetailInlineError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       key: const Key('detail_inline_error'),
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -139,7 +139,7 @@ class DetailInlineError extends StatelessWidget {
         children: [
           Text(
             message,
-            style: TextStyle(color: palette.muted, fontSize: 13, height: 1.5),
+            style: TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.5),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -166,14 +166,14 @@ class DetailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     Widget bar(double widthFactor, double height) => FractionallySizedBox(
       alignment: Alignment.centerLeft,
       widthFactor: widthFactor,
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          color: palette.soft,
+          color: palette.secondarySurface,
           borderRadius: BorderRadius.circular(6),
         ),
       ),
@@ -232,8 +232,8 @@ class DetailSheetOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final color = enabled ? palette.ink : palette.muted;
+    final palette = AppleBooksPalette.of(context);
+    final color = enabled ? palette.ink : palette.secondaryInk;
     return IgnorePointer(
       ignoring: !enabled,
       child: HomePressable(
@@ -257,7 +257,7 @@ class DetailSheetOption extends StatelessWidget {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: palette.muted,
+                        color: palette.secondaryInk,
                         fontSize: 12,
                         height: 1.4,
                       ),

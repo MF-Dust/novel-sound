@@ -60,12 +60,9 @@ enum ReaderThemePreset {
   eyeCare,
   calmDark,
   mistBlue,
-  focusDark,
-  eink;
+  focusDark;
 
-  ReaderThemeStyle get style => this == eink
-      ? ReaderThemeStyle.original
-      : ReaderThemeStyle.values[index ~/ 2];
+  ReaderThemeStyle get style => ReaderThemeStyle.values[index ~/ 2];
 }
 
 enum ReaderTitleAlignment { start, center }
@@ -178,7 +175,6 @@ class ReaderPreferences {
   static const _dialogueHighlightStyleKey = 'reader_dialogue_highlight_style';
   static const _continuousReadingKey = 'reader_continuous_reading';
   static const _scrollChapterModeKey = 'reader_scroll_chapter_mode';
-  static const _einkRefreshIntervalKey = 'reader_eink_refresh_interval';
   static const _instantSwipeTurnKey = 'reader_instant_swipe_turn';
   static const _tapLeftTurnsNextKey = 'reader_tap_left_turns_next';
   static const _tapZonesKey = 'reader_tap_zones';
@@ -197,11 +193,7 @@ class ReaderPreferences {
   bool get darkPaper =>
       appearanceMode == ReaderAppearanceMode.dark ||
       (appearanceMode == ReaderAppearanceMode.auto && isDarkAppearance());
-  ReaderThemePreset get themePreset {
-    if (einkModeNotifier.value) return ReaderThemePreset.eink;
-    if (oledActive()) return ReaderThemePreset.dark;
-    return themeStyle.preset(darkPaper);
-  }
+  ReaderThemePreset get themePreset => themeStyle.preset(darkPaper);
 
   ReaderPreferences selectTheme(ReaderThemeStyle next) {
     if (next == themeStyle && customBackgroundColor == null) return this;
@@ -290,25 +282,16 @@ class ReaderPreferences {
   /// 高亮样式 = 文字下划线。
   static const int narrationHighlightStyleUnderline = 2;
 
-  /// 该偏好最终用哪种样式：显式选了样式就用它，否则墨水屏下划线、其余背景。
+  /// 该偏好最终用哪种样式：显式选了样式就用它，默认背景色块。
   bool narrationUnderlineFor(ReaderThemePreset preset) =>
-      switch (narrationHighlightStyle) {
-        narrationHighlightStyleUnderline => true,
-        narrationHighlightStyleWash => false,
-        _ => preset == ReaderThemePreset.eink,
-      };
+      narrationHighlightStyle == narrationHighlightStyleUnderline;
 
   /// Marks quoted dialogue in the reading text, independently of playback.
   final bool dialogueHighlight;
   final ReaderDialogueHighlightStyle dialogueHighlightStyle;
 
   bool dialogueUnderlineFor(ReaderThemePreset preset) =>
-      switch (dialogueHighlightStyle) {
-        ReaderDialogueHighlightStyle.automatic =>
-          preset == ReaderThemePreset.eink,
-        ReaderDialogueHighlightStyle.background => false,
-        ReaderDialogueHighlightStyle.underline => true,
-      };
+      dialogueHighlightStyle == ReaderDialogueHighlightStyle.underline;
 
   /// 滚动模式连续阅读：到底继续下拉进入下一章。默认开启。
   /// 普通分页始终直接跨章，不受这个滚动手势开关影响。
@@ -317,12 +300,7 @@ class ReaderPreferences {
   /// 滚动模式默认预加载相邻章节并以分割线拼接；也可选择直接切章。
   final ReaderScrollChapterMode scrollChapterMode;
 
-  /// 墨水屏整屏刷新间隔（页）：翻够这么多页调用一次厂商 EPD 全刷压残影。
-  /// 0 表示关闭。默认 10 页，只在设备提供海信 EPD 接口时才会真正触发。
-  final int einkRefreshInterval;
-
   /// 分页模式“滑动直翻”：滑动越过阈值直接翻页，不显示翻页过渡页面与动画。
-  /// 适合墨水屏（翻页动画/残影明显）。仅分页模式生效，开启后翻页方式被强制为“无”。
   final bool instantSwipeTurn;
 
   /// “点击左侧翻右”：旧单手模式开关，已由点击区域九宫格取代。
@@ -377,7 +355,6 @@ class ReaderPreferences {
     this.dialogueHighlightStyle = ReaderDialogueHighlightStyle.automatic,
     this.continuousReading = true,
     this.scrollChapterMode = ReaderScrollChapterMode.joined,
-    this.einkRefreshInterval = 10,
     this.instantSwipeTurn = false,
     this.tapLeftTurnsNext = false,
     this.tapZones = defaultReaderTapZones,
@@ -435,7 +412,6 @@ class ReaderPreferences {
     ReaderDialogueHighlightStyle? dialogueHighlightStyle,
     bool? continuousReading,
     ReaderScrollChapterMode? scrollChapterMode,
-    int? einkRefreshInterval,
     bool? instantSwipeTurn,
     bool? tapLeftTurnsNext,
     List<ReaderTapZoneAction>? tapZones,
@@ -498,7 +474,6 @@ class ReaderPreferences {
           dialogueHighlightStyle ?? this.dialogueHighlightStyle,
       continuousReading: continuousReading ?? this.continuousReading,
       scrollChapterMode: scrollChapterMode ?? this.scrollChapterMode,
-      einkRefreshInterval: einkRefreshInterval ?? this.einkRefreshInterval,
       instantSwipeTurn: instantSwipeTurn ?? this.instantSwipeTurn,
       tapLeftTurnsNext: tapLeftTurnsNext ?? this.tapLeftTurnsNext,
       tapZones: tapZones ?? this.tapZones,
@@ -561,7 +536,6 @@ class ReaderPreferences {
       dialogueHighlightStyle: dialogueHighlightStyle,
       continuousReading: continuousReading,
       scrollChapterMode: scrollChapterMode,
-      einkRefreshInterval: einkRefreshInterval.clamp(0, 100),
       instantSwipeTurn: instantSwipeTurn,
       tapLeftTurnsNext: tapLeftTurnsNext,
       tapZones: ensureReaderTapZonesHaveMenu(tapZones),
@@ -585,7 +559,8 @@ class ReaderPreferences {
       'light' ||
       'eyeCare' ||
       'parchment' ||
-      'mistBlue' => ReaderAppearanceMode.light,
+      'mistBlue' ||
+      'eink' => ReaderAppearanceMode.light,
       _ => ReaderAppearanceMode.auto,
     };
     final style = ReaderThemeStyle.values.firstWhere(
@@ -678,8 +653,6 @@ class ReaderPreferences {
         (mode) => mode.name == preferences.getString(_scrollChapterModeKey),
         orElse: () => ReaderScrollChapterMode.joined,
       ),
-      einkRefreshInterval: (_number(preferences, _einkRefreshIntervalKey) ?? 10)
-          .round(),
       instantSwipeTurn: _boolean(preferences, _instantSwipeTurnKey) ?? false,
       tapLeftTurnsNext: _boolean(preferences, _tapLeftTurnsNextKey) ?? false,
       tapZones: _tapZones(preferences),
@@ -770,7 +743,6 @@ class ReaderPreferences {
         _scrollChapterModeKey,
         value.scrollChapterMode.name,
       ),
-      preferences.setInt(_einkRefreshIntervalKey, value.einkRefreshInterval),
       preferences.setBool(_instantSwipeTurnKey, value.instantSwipeTurn),
       preferences.setBool(_tapLeftTurnsNextKey, value.tapLeftTurnsNext),
       preferences.setStringList(

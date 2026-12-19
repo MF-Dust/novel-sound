@@ -155,7 +155,7 @@ class MineSummary extends StatelessWidget {
                       width: 3,
                       height: 44,
                       decoration: ShapeDecoration(
-                        color: palette.eink
+                        color: false
                             ? Colors.black
                             : palette.accentGraphic,
                         shape: AppleBooksShape.superellipse(
@@ -199,7 +199,7 @@ class MineSummary extends StatelessWidget {
                     ReadingActivityRing(
                       ratio: ratio,
                       size: 56,
-                      reduceMotion: palette.eink,
+                      reduceMotion: false,
                     ),
                   ],
                 ),
@@ -234,9 +234,8 @@ Widget _statisticsArrival(
   required double start,
   required double end,
 }) {
-  final palette = AppleBooksPalette.of(context);
   final scope = ArchiveMotionScope.maybeOf(context);
-  if (palette.eink ||
+  if (false ||
       scope == null ||
       !scope.enabled ||
       MediaQuery.disableAnimationsOf(context)) {
@@ -266,9 +265,8 @@ class _ChangingValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppleBooksPalette.of(context);
     final reduced =
-        palette.eink ||
+        false ||
         MediaQuery.disableAnimationsOf(context) ||
         ArchiveMotionScope.maybeOf(context)?.enabled == false;
     if (reduced) return child;

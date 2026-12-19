@@ -72,7 +72,7 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final page = _page;
     final hasMore = _hasMore && widget.loader != null;
     return HomeSheetFrame(
@@ -83,7 +83,7 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
             alignment: Alignment.centerRight,
             child: Text(
               page.scoreLabel,
-              style: TextStyle(color: palette.muted, fontSize: 12),
+              style: TextStyle(color: palette.secondaryInk, fontSize: 12),
             ),
           ),
         SizedBox(
@@ -96,32 +96,32 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
 
   Widget _body(
     BuildContext context,
-    HomePalette palette,
+    AppleBooksPalette palette,
     BookCommentPage? page,
     bool hasMore,
   ) {
     if (_failed) {
       return Center(
-        child: Text('暂时无法加载书评', style: TextStyle(color: palette.muted)),
+        child: Text('暂时无法加载书评', style: TextStyle(color: palette.secondaryInk)),
       );
     }
     if (page == null) {
       return Center(
-        child: CircularProgressIndicator(color: palette.books.accentGraphic),
+        child: CircularProgressIndicator(color: palette.accentGraphic),
       );
     }
     if (_comments.isEmpty) {
       return Center(
-        child: Text('还没有书评', style: TextStyle(color: palette.muted)),
+        child: Text('还没有书评', style: TextStyle(color: palette.secondaryInk)),
       );
     }
     return _commentList(palette, hasMore);
   }
 
-  Widget _commentList(HomePalette palette, bool hasMore) => ListView.separated(
+  Widget _commentList(AppleBooksPalette palette, bool hasMore) => ListView.separated(
     itemCount: _comments.length + (hasMore ? 1 : 0),
     separatorBuilder: (context, index) =>
-        Divider(height: 1, color: palette.line),
+        Divider(height: 1, color: palette.separator),
     itemBuilder: (context, index) => index >= _comments.length
         ? _moreRow(palette)
         : DetailCommentTile(
@@ -131,7 +131,7 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
           ),
   );
 
-  Widget _moreRow(HomePalette palette) => Padding(
+  Widget _moreRow(AppleBooksPalette palette) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Center(
       child: _loadingMore
@@ -139,7 +139,7 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
               dimension: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: palette.books.accentGraphic,
+                color: palette.accentGraphic,
               ),
             )
           : TextButton(
@@ -176,9 +176,9 @@ class _TransportButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final color = onTap == null
-        ? palette.line
+        ? palette.separator
         : (active ? palette.accentText : palette.ink);
     final caption = label;
     if (caption == null) {
@@ -189,7 +189,7 @@ class _TransportButton extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         style: IconButton.styleFrom(
           foregroundColor: color,
-          disabledForegroundColor: palette.line,
+          disabledForegroundColor: palette.separator,
           minimumSize: const Size(48, 48),
         ),
         icon: Icon(icon),
@@ -254,7 +254,7 @@ class _AudioCatalogState extends State<_AudioCatalog> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final indexes = [
       for (var index = 0; index < widget.chapters.length; index++)
         if (_query.isEmpty ||
@@ -270,8 +270,8 @@ class _AudioCatalogState extends State<_AudioCatalog> {
           child: TextField(
             decoration: InputDecoration(
               hintText: _hintLabel,
-              hintStyle: TextStyle(color: palette.muted),
-              prefixIcon: Icon(LucideIcons.search, color: palette.muted),
+              hintStyle: TextStyle(color: palette.secondaryInk),
+              prefixIcon: Icon(LucideIcons.search, color: palette.secondaryInk),
             ),
             onChanged: (value) {
               setState(() => _query = value.trim().toLowerCase());
@@ -285,7 +285,7 @@ class _AudioCatalogState extends State<_AudioCatalog> {
               ? Center(
                   child: Text(
                     _emptyLabel,
-                    style: TextStyle(color: palette.muted),
+                    style: TextStyle(color: palette.secondaryInk),
                   ),
                 )
               : ListView.builder(
@@ -300,7 +300,7 @@ class _AudioCatalogState extends State<_AudioCatalog> {
     );
   }
 
-  Widget _row(BuildContext context, int index, HomePalette palette) {
+  Widget _row(BuildContext context, int index, AppleBooksPalette palette) {
     final chapter = widget.chapters[index];
     final current = index == widget.currentIndex;
     return ListTile(

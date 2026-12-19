@@ -37,7 +37,7 @@ class MineTopBooks extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: palette.eink ? Colors.black : palette.accentText,
+                      color: false ? Colors.black : palette.accentText,
                     ),
                   ),
                 )
@@ -139,7 +139,7 @@ class MineRankRow extends StatelessWidget {
                 '$rank',
                 style: AppleBooksTypography.chartNumberFor(context).copyWith(
                   fontSize: 18,
-                  color: palette.eink
+                  color: false
                       ? Colors.black
                       : (rank <= 3 ? palette.accentText : palette.tertiaryInk),
                 ),
@@ -149,7 +149,7 @@ class MineRankRow extends StatelessWidget {
             AppleBooksCoverFrame(
               isAudiobook: item.entry['kind'] == 'audio',
               radius: 7,
-              elevated: !palette.eink,
+              elevated: !false,
               child: MineTopBookCover(
                 url: item.entry['cover']?.toString() ?? '',
                 placeholderColor: palette.secondarySurface,

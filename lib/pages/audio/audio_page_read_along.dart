@@ -14,7 +14,7 @@ extension _AudioPageReadAlong on _AudioPageState {
             child: Text(
               c._excerpt,
               style: TextStyle(
-                color: HomePalette.of(context).ink,
+                color: AppleBooksPalette.of(context).ink,
                 fontSize: 15,
                 height: 1.7,
               ),
@@ -43,7 +43,7 @@ extension _AudioPageReadAlong on _AudioPageState {
       );
       return;
     }
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -72,7 +72,7 @@ extension _AudioPageReadAlong on _AudioPageState {
                     Text(
                       '字幕为本地估算，可能与声音有偏差',
                       key: const ValueKey('audio-subtitle-estimated'),
-                      style: TextStyle(color: palette.muted, fontSize: 11.5),
+                      style: TextStyle(color: palette.secondaryInk, fontSize: 11.5),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -83,7 +83,7 @@ extension _AudioPageReadAlong on _AudioPageState {
                               '本章暂无同步字幕',
                               key: const ValueKey('audio-read-along-empty'),
                               style: TextStyle(
-                                color: palette.muted,
+                                color: palette.secondaryInk,
                                 fontSize: 13,
                               ),
                             ),
@@ -181,7 +181,7 @@ extension _AudioPageReadAlong on _AudioPageState {
   /// 官方只给「目录」「定时」配 12sp 文字标签，上一章/下一章是纯 24dp 图标，
   /// 播放键 60dp；加载或缓冲时它换成转圈指示。
   Widget _transport() {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final playing = c._wantPlay && !c._completed;
     final loading = c._loading || (c._player?.buffering ?? false);
     // 官方用 40dip 的固定间距托住播放键；窄屏（≤320dp）或大字号下按可用宽度
@@ -217,7 +217,7 @@ extension _AudioPageReadAlong on _AudioPageState {
                   iconSize: 40,
                   style: IconButton.styleFrom(
                     foregroundColor: palette.ink,
-                    disabledForegroundColor: palette.muted.withValues(
+                    disabledForegroundColor: palette.secondaryInk.withValues(
                       alpha: 0.5,
                     ),
                   ),
@@ -256,12 +256,12 @@ extension _AudioPageReadAlong on _AudioPageState {
     );
   }
 
-  Widget _statusLine(HomePalette palette) {
+  Widget _statusLine(AppleBooksPalette palette) {
     if (c._switchingVersion) {
       return Text(
         '正在切换声音…',
         textAlign: TextAlign.center,
-        style: TextStyle(color: palette.muted, fontSize: 12.5),
+        style: TextStyle(color: palette.secondaryInk, fontSize: 12.5),
       );
     }
     if (c._error case final message?) {
@@ -270,7 +270,7 @@ extension _AudioPageReadAlong on _AudioPageState {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(color: palette.muted, fontSize: 12.5),
+            style: TextStyle(color: palette.secondaryInk, fontSize: 12.5),
           ),
           const SizedBox(height: 6),
           FilledButton.icon(
@@ -298,13 +298,13 @@ extension _AudioPageReadAlong on _AudioPageState {
             dimension: 13,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: palette.books.accentGraphic,
+              color: palette.accentGraphic,
             ),
           ),
           const SizedBox(width: 8),
           Text(
             c._loading ? '正在加载音频…' : '缓冲中…',
-            style: TextStyle(color: palette.muted, fontSize: 12.5),
+            style: TextStyle(color: palette.secondaryInk, fontSize: 12.5),
           ),
         ],
       );
@@ -316,7 +316,7 @@ extension _AudioPageReadAlong on _AudioPageState {
     return Text(
       c.atLastChapter ? '已播完最新章节，去听听其它内容吧' : '本章已播完',
       textAlign: TextAlign.center,
-      style: TextStyle(color: palette.muted, fontSize: 12.5),
+      style: TextStyle(color: palette.secondaryInk, fontSize: 12.5),
     );
   }
 }

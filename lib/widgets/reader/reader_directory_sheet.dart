@@ -30,6 +30,7 @@ import '../wenku/wenku_ui.dart';
 import 'reader_directory_fast_scroll.dart';
 import 'reader_theme.dart';
 import 'settings/reader_settings_widgets.dart';
+import '../apple_books/apple_books_design.dart';
 
 // Keep the compact volume headers and find visible rows without walking the
 // chapters before them on every scroll frame.
@@ -350,11 +351,11 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
         widget.currentIndex < widget.chapters.length;
     final body = Column(
       children: [
-        if (MediaQuery.disableAnimationsOf(context) || preset.isEink)
+        if (MediaQuery.disableAnimationsOf(context) || false)
           _searchField()
         else
           AnimatedSize(
-            duration: WenkuMotion.enter,
+            duration: AppleBooksMotion.enter,
             alignment: Alignment.topCenter,
             child: _searchField(),
           ),
@@ -558,7 +559,7 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
       selectedTileColor: preset.textColor.withValues(alpha: 0.06),
       textColor: preset.textColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ArchiveDesign.panelRadius),
+        borderRadius: BorderRadius.circular(AppleBooksShape.cardRadius),
       ),
       onTap: () => Navigator.pop(context, index),
       leading: SizedBox(

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'home_archive.dart';
 import '../apple_books/apple_books_design.dart';
-import 'home_design.dart';
 import 'home_shelf.dart';
 
 /// First-load skeleton, shaped like the shelf it is standing in for.
@@ -105,13 +104,13 @@ class _ContinueSkeleton extends StatelessWidget {
         Expanded(child: _Bar(height: 12, radius: 2)),
       ],
     );
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: palette.soft,
+          color: palette.secondarySurface,
           borderRadius: BorderRadius.circular(homePanelRadius),
         ),
         child: bars,
@@ -199,12 +198,12 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: palette.soft,
+        color: palette.secondarySurface,
         borderRadius: BorderRadius.circular(radius),
       ),
     );

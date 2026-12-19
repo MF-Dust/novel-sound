@@ -5,7 +5,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_theme.dart';
 import '../../services/audio_page_theme.dart';
 import '../../services/poster_cache.dart';
 import '../apple_books/apple_books_design.dart';
@@ -94,18 +93,12 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
   bool _closing = false;
   Timer? _closeTimer;
   bool _systemReducedMotion = false;
-  bool get _eink => widget.monochrome || einkModeNotifier.value;
-  bool get _reducedMotion => _systemReducedMotion || _eink;
+  bool get _reducedMotion => _systemReducedMotion;
 
   @override
   void initState() {
     super.initState();
-    einkModeNotifier.addListener(_motionChanged);
     unawaited(_loadColor());
-  }
-
-  void _motionChanged() {
-    setState(() {});
   }
 
   Future<void> _loadColor() async {
@@ -149,7 +142,6 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
 
   @override
   void dispose() {
-    einkModeNotifier.removeListener(_motionChanged);
     if (_closeTimer != null) {
       _closeTimer!.cancel();
       // Returning the menu's borrowed view must not cancel a requested stop.
@@ -185,11 +177,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
   );
 
   Widget _capsule(BuildContext context, {double closeProgress = 0}) {
-    final eink = _eink;
-    final basePalette = AppleBooksPalette.of(context);
-    final palette = eink
-        ? const AppleBooksPalette(false, eink: true)
-        : basePalette;
+    final palette = AppleBooksPalette.of(context);
     final more = widget.inReaderMenu ? widget.onMore : null;
     // Background and cover fade linearly across the 300ms dismissal; the
     // play/close icons finish their 200ms fade earlier.
@@ -205,7 +193,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             .clamp(0.0, 1.0);
 
     final Color background;
-    if (eink) {
+    if (false) {
       background = Colors.white;
     } else if (palette.dark) {
       background = palette.secondarySurface;
@@ -224,11 +212,11 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
     final cornerRadius = widget.inReaderMenu ? 24.0 : 12.0;
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(cornerRadius),
-      side: eink
+      side: false
           ? const BorderSide(color: Colors.black, width: 1)
           : BorderSide(color: palette.separator, width: 0.5),
     );
-    final shadows = eink || fade < 0.05
+    final shadows = false || fade < 0.05
         ? null
         : palette.dark
         ? [
@@ -289,7 +277,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             fadeInDuration: Duration.zero,
             placeholder: (_, _) => placeholder,
             errorWidget: (_, _, _) => placeholder,
-            color: palette.dark && !eink ? const Color(0x1A000000) : null,
+            color: palette.dark && !false ? const Color(0x1A000000) : null,
             colorBlendMode: BlendMode.darken,
           );
     final cover = DecoratedBox(
@@ -297,7 +285,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
       decoration: ShapeDecoration(
         shape: AppleBooksShape.superellipse(
           coverRadius,
-          side: eink
+          side: false
               ? const BorderSide(color: Colors.black, width: 1)
               : BorderSide(color: palette.separator, width: 0.5),
         ),
@@ -307,7 +295,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
         child: SizedBox(
           width: coverWidth,
           height: coverHeight,
-          child: eink
+          child: false
               ? ColorFiltered(
                   colorFilter: const ColorFilter.matrix(<double>[
                     0.2126, 0.7152, 0.0722, 0, 0, //

@@ -458,7 +458,7 @@ class _LocalIdentityPanel extends StatelessWidget {
     final palette = AppleBooksPalette.of(context);
     final todayMinutes = stats.minutesOn(today);
     final streak = stats.streakDays(today);
-    final borderSide = palette.eink
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide(color: palette.separator, width: 0.5);
 
@@ -518,14 +518,14 @@ class _LocalIdentityPanel extends StatelessWidget {
                                 ),
                                 child: DecoratedBox(
                                   decoration: ShapeDecoration(
-                                    color: palette.eink
+                                    color: false
                                         ? Colors.transparent
                                         : palette.accent.withValues(
                                             alpha: 0.12,
                                           ),
                                     shape: AppleBooksShape.superellipse(
                                       6,
-                                      side: palette.eink
+                                      side: false
                                           ? const BorderSide(
                                               color: Colors.black,
                                               width: 0.8,
@@ -543,7 +543,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
-                                        color: palette.eink
+                                        color: false
                                             ? Colors.black
                                             : palette.accentText,
                                       ),
@@ -615,8 +615,8 @@ class _LocalIdentityPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Divider(
-                  height: palette.eink ? 1 : 0.5,
-                  thickness: palette.eink ? 1 : 0.5,
+                  height: false ? 1 : 0.5,
+                  thickness: false ? 1 : 0.5,
                   color: palette.separator,
                 ),
                 const SizedBox(height: 12),
@@ -796,14 +796,14 @@ class _DailyGoalRing extends StatelessWidget {
         ? '已达成今日目标（$goalMinutes 分钟）'
         : '今日目标 ${todayMinutes.round()} / $goalMinutes 分钟';
     final reduceMotion =
-        palette.eink || MediaQuery.disableAnimationsOf(context);
+        false || MediaQuery.disableAnimationsOf(context);
 
-    final trackColor = palette.eink
+    final trackColor = false
         ? Colors.white
         : palette.ink.withValues(alpha: 0.10);
-    final ringColor = palette.eink ? Colors.black : palette.accentGraphic;
+    final ringColor = false ? Colors.black : palette.accentGraphic;
     // 达成文案是 11sp 文字，不能用图形档的强调色（只有 3:1 档）。
-    final ringTextColor = palette.eink ? Colors.black : palette.accentText;
+    final ringTextColor = false ? Colors.black : palette.accentText;
 
     return Semantics(
       button: true,
@@ -814,7 +814,7 @@ class _DailyGoalRing extends StatelessWidget {
         onTap: onTap,
         customBorder: AppleBooksShape.superellipse(12),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: palette.eink
+        highlightColor: false
             ? Colors.transparent
             : palette.ink.withValues(alpha: 0.04),
         child: Padding(

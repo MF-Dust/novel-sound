@@ -182,7 +182,7 @@ class DetailArchiveVolumeRow extends StatelessWidget {
             border: Border(
               bottom: BorderSide(
                 color: palette.separator,
-                width: palette.eink ? 1 : 0.5,
+                width: false ? 1 : 0.5,
               ),
             ),
           ),
@@ -225,8 +225,8 @@ class DetailArchiveVolumeRow extends StatelessWidget {
               const SizedBox(width: 14),
               AnimatedRotation(
                 turns: expanded ? .25 : 0,
-                duration: reduceMotion ? Duration.zero : WenkuMotion.enter,
-                curve: WenkuMotion.ease,
+                duration: reduceMotion ? Duration.zero : AppleBooksMotion.enter,
+                curve: AppleBooksMotion.ease,
                 child: ArchiveIcon(
                   CupertinoIcons.chevron_right,
                   size: 13,
@@ -270,7 +270,7 @@ class DetailArchiveChapterRow extends StatelessWidget {
           border: Border(
             bottom: BorderSide(
               color: palette.separator,
-              width: palette.eink ? 1 : 0.5,
+              width: false ? 1 : 0.5,
             ),
           ),
         ),

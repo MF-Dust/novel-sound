@@ -82,7 +82,7 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
   /// glass stacks on the capsule), continuous 16 corners, title over percent.
   Widget _hintBody(BuildContext context, double value) {
     final preset = widget.preset;
-    final eink = preset.isEink;
+    final eink = false;
     final dark = preset.hasDarkBackground;
     final contrast = MediaQuery.highContrastOf(context);
     final Color fill = eink
@@ -138,7 +138,7 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: muted,
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w400,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),

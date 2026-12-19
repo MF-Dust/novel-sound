@@ -30,10 +30,10 @@ import '../../models/media_item.dart';
 import '../../models/shelf_categories.dart';
 import '../../services/shelf_group_store.dart';
 import '../wenku/src/app_text.dart';
-import '../wenku/wenku_archive.dart';
 import '../wenku/wenku_glass.dart';
 import '../wenku/wenku_overlay.dart';
 import 'shelf_feedback.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// Opens the full category manager: choose, create, rename, delete, or pick an
 /// author category. Returns the chosen category (or null when dismissed).

@@ -137,7 +137,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
                     Navigator.pop(sheet);
                     _adjustOrder();
                   },
-                  icon: const Icon(Icons.reorder),
+                  icon: const Icon(CupertinoIcons.line_horizontal_3),
                   label: const Text('调整顺序'),
                 ),
             ],
@@ -188,7 +188,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
                     index: index,
                     child: const Padding(
                       padding: EdgeInsets.all(10),
-                      child: Icon(Icons.drag_handle, semanticLabel: '拖动排序'),
+                      child: Icon(CupertinoIcons.line_horizontal_3, semanticLabel: '拖动排序'),
                     ),
                   ),
                 ),

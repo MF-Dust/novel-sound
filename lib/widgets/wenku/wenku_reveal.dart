@@ -28,11 +28,11 @@ import 'package:flutter/rendering.dart';
 
 import 'src/archive_motion.dart';
 import 'wenku_loading.dart';
-import 'wenku_theme.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// Upstream `NovelMotion.reveal` is an alias of `enter`; WenkuMotion keeps the
 /// latter, so this private constant preserves the exact duration.
-const _reveal = WenkuMotion.enter;
+const _reveal = AppleBooksMotion.enter;
 
 /// One short clock per accepted batch, kept outside the loading/loaded branch.
 /// Only the changed batch is revealed. Scroll rebuilds, failures and cached
@@ -173,13 +173,13 @@ class _AnimatedOptionSectionState extends State<AnimatedOptionSection>
   late final _clock =
       AnimationController(
         vsync: this,
-        duration: WenkuMotion.enter,
-        reverseDuration: WenkuMotion.exit,
+        duration: AppleBooksMotion.enter,
+        reverseDuration: AppleBooksMotion.exit,
         value: widget.expanded ? 1 : 0,
       )..addStatusListener((_) {
         if (mounted) setState(() {});
       });
-  late final _size = _clock.drive(CurveTween(curve: WenkuMotion.ease));
+  late final _size = _clock.drive(CurveTween(curve: AppleBooksMotion.ease));
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();

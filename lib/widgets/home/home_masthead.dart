@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import 'home_design.dart';
 import '../apple_books/apple_books_design.dart';
 
 /// 书城顶栏：Apple Books 大标题 + 右端两个轻量胶囊入口（搜索 / 分类）。
@@ -30,7 +29,7 @@ class HomeMasthead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 6),
       child: Row(
@@ -81,7 +80,7 @@ class _HeaderAction extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final VoidCallback onTap;
 
   @override
@@ -92,10 +91,10 @@ class _HeaderAction extends StatelessWidget {
       excludeFromSemantics: true,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: palette.eink ? Colors.white : palette.soft,
+          color: false ? Colors.white : palette.secondarySurface,
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(radius),
-            side: palette.eink
+            side: false
                 ? const BorderSide(color: Colors.black, width: 1)
                 : BorderSide.none,
           ),

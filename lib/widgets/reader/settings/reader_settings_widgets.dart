@@ -88,7 +88,7 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final macosStyle = AppleBooksLayout.isMacOS(context);
-    final borderSide = preset.isEink
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide(
             color: preset.hasDarkBackground
@@ -98,7 +98,7 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
           );
     final sheet = AnimatedContainer(
       // 墨水屏：任何插值动画都会留残影，面板直接跳变。
-      duration: preset.isEink
+      duration: false
           ? Duration.zero
           : const Duration(milliseconds: 160),
       decoration: ShapeDecoration(
@@ -112,7 +112,7 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
                 AppleBooksShape.sheetRadius,
                 side: borderSide,
               ),
-        shadows: macosStyle && !preset.isEink
+        shadows: macosStyle && !false
             ? const [
                 BoxShadow(
                   color: Color(0x33000000),
@@ -187,7 +187,7 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
     );
   }
 
-  Widget _plainScope({required Widget child}) => preset.isEink
+  Widget _plainScope({required Widget child}) => false
       ? PerformanceScope(
           preferences: const PerformancePreferences(enabled: true),
           explicitReduceMotion: true,

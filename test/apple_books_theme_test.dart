@@ -16,15 +16,9 @@ import 'package:material_ui/material_ui.dart';
 Widget _wrapWithTheme(
   Widget child, {
   Brightness brightness = Brightness.light,
-  bool einkMode = false,
-  bool oledMode = false,
 }) {
   return MaterialApp(
-    theme: AppTheme.createTheme(
-      brightness,
-      einkMode: einkMode,
-      oledMode: oledMode,
-    ),
+    theme: AppTheme.createTheme(brightness),
     home: Scaffold(body: Center(child: child)),
   );
 }
@@ -48,9 +42,9 @@ MediaItem _sampleBook({
 }
 
 void main() {
-  group('AppleBooksPalette 4-mode invariants', () {
-    test('light mode matches Apple Books iOS/macOS tokens', () {
-      const palette = AppleBooksPalette(false, eink: false, oled: false);
+  group('AppleBooksPalette light/dark invariants', () {
+    test('light mode matches accessible Apple Books tokens', () {
+      const palette = AppleBooksPalette(false);
 
       expect(palette.canvas, Colors.white);
       expect(palette.groupedCanvas, const Color(0xFFF2F2F7));
@@ -58,16 +52,16 @@ void main() {
       expect(palette.surface, Colors.white);
       expect(palette.secondarySurface, const Color(0xFFF2F2F7));
       expect(palette.ink, const Color(0xFF1C1C1E));
-      expect(palette.secondaryInk, const Color(0xFF6E6E73));
-      expect(palette.tertiaryInk, const Color(0xFF8E8E93));
+      expect(palette.secondaryInk, const Color(0xFF626267));
+      expect(palette.tertiaryInk, const Color(0xFF6B6B70));
       expect(palette.separator, const Color(0x1F3C3C43));
       expect(palette.accent, const Color(0xFF009DDC));
       expect(palette.ctaFill, Colors.black);
       expect(palette.ctaOnFill, Colors.white);
     });
 
-    test('dark mode matches Apple Books dark tokens', () {
-      const palette = AppleBooksPalette(true, eink: false, oled: false);
+    test('dark mode matches accessible Apple Books dark tokens', () {
+      const palette = AppleBooksPalette(true);
 
       expect(palette.canvas, Colors.black);
       expect(palette.groupedCanvas, Colors.black);
@@ -75,42 +69,12 @@ void main() {
       expect(palette.surface, const Color(0xFF1C1C1E));
       expect(palette.secondarySurface, const Color(0xFF2C2C2E));
       expect(palette.ink, const Color(0xFFF5F5F7));
-      expect(palette.secondaryInk, const Color(0xFF98989D));
+      expect(palette.secondaryInk, const Color(0xFFAEAEB2));
+      expect(palette.tertiaryInk, const Color(0xFF939398));
       expect(palette.separator, const Color(0x2E545458));
-      expect(palette.accent, const Color(0xFF2E7CB8));
+      expect(palette.accent, const Color(0xFF2A71A8));
       expect(palette.ctaFill, Colors.white);
       expect(palette.ctaOnFill, Colors.black);
-    });
-
-    test(
-      'OLED mode uses pure black canvas and elevated near-black surfaces',
-      () {
-        const palette = AppleBooksPalette(true, eink: false, oled: true);
-
-        expect(palette.canvas, Colors.black);
-        expect(palette.surface, const Color(0xFF121214));
-        expect(palette.secondarySurface, const Color(0xFF1C1C1F));
-        expect(palette.separator, const Color(0xFF2C2C2E));
-      },
-    );
-
-    test('e-ink mode forces pure black-on-white regardless of dark flag', () {
-      for (final dark in [false, true]) {
-        final palette = AppleBooksPalette(dark, eink: true, oled: true);
-
-        expect(palette.canvas, Colors.white);
-        expect(palette.groupedCanvas, Colors.white);
-        expect(palette.sidebar, Colors.white);
-        expect(palette.surface, Colors.white);
-        expect(palette.secondarySurface, Colors.white);
-        expect(palette.ink, Colors.black);
-        expect(palette.secondaryInk, Colors.black);
-        expect(palette.tertiaryInk, Colors.black);
-        expect(palette.separator, Colors.black);
-        expect(palette.accent, Colors.black);
-        expect(palette.ctaFill, Colors.black);
-        expect(palette.ctaOnFill, Colors.white);
-      }
     });
   });
 
@@ -118,10 +82,6 @@ void main() {
     testWidgets(
       'light mode renders ClipRSuperellipse, two-layer shadows, and dark pill badge',
       (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = false;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
         await tester.pumpWidget(
           _wrapWithTheme(
             const Column(
@@ -180,68 +140,6 @@ void main() {
 
         final badgeText = tester.widget<Text>(find.text('42%'));
         expect(badgeText.style?.color, Colors.white);
-      },
-    );
-
-    testWidgets(
-      'e-ink mode disables cover shadows and renders black-on-white 1px bordered badge',
-      (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = true;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
-        await tester.pumpWidget(
-          _wrapWithTheme(
-            const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 80,
-                  height: 112,
-                  child: AppleBooksCoverFrame(
-                    child: ColoredBox(color: Colors.orange),
-                  ),
-                ),
-                SizedBox(height: 8),
-                AppleBooksProgressBadge(label: '42%'),
-              ],
-            ),
-            einkMode: true,
-          ),
-        );
-
-        final shadowBoxes = tester
-            .widgetList<DecoratedBox>(
-              find.descendant(
-                of: find.byType(AppleBooksCoverFrame),
-                matching: find.byType(DecoratedBox),
-              ),
-            )
-            .where((box) {
-              final dec = box.decoration;
-              return dec is ShapeDecoration &&
-                  dec.shadows != null &&
-                  dec.shadows!.isNotEmpty;
-            })
-            .toList();
-        expect(shadowBoxes, isEmpty);
-
-        final badgeBox = tester.widget<DecoratedBox>(
-          find.descendant(
-            of: find.byType(AppleBooksProgressBadge),
-            matching: find.byType(DecoratedBox),
-          ),
-        );
-        final badgeDec = badgeBox.decoration as ShapeDecoration;
-        expect(badgeDec.color, Colors.white);
-        final badgeShape = badgeDec.shape as RoundedSuperellipseBorder;
-        expect(
-          badgeShape.side,
-          const BorderSide(color: Colors.black, width: 1),
-        );
-
-        final badgeText = tester.widget<Text>(find.text('42%'));
-        expect(badgeText.style?.color, Colors.black);
       },
     );
   });
@@ -391,10 +289,6 @@ void main() {
     testWidgets(
       'renders phone Cover Flow with #1, title, and advances to book #2 on next tap',
       (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = false;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -423,10 +317,6 @@ void main() {
     );
 
     testWidgets('renders cleanly in wide mode (~960px)', (tester) async {
-      final prevEink = einkModeNotifier.value;
-      einkModeNotifier.value = false;
-      addTearDown(() => einkModeNotifier.value = prevEink);
-
       tester.view.physicalSize = const Size(960, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -442,34 +332,6 @@ void main() {
       expect(find.text('查看详情'), findsOneWidget);
       expect(find.byKey(const Key('home_rank_previous')), findsOneWidget);
       expect(find.byKey(const Key('home_rank_next')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('renders cleanly and steps in e-ink mode', (tester) async {
-      final prevEink = einkModeNotifier.value;
-      einkModeNotifier.value = true;
-      addTearDown(() => einkModeNotifier.value = prevEink);
-
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        _wrapWithTheme(
-          HomeRankShelf(books: sampleBooks(), onOpen: (_) {}),
-          einkMode: true,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('#1'), findsOneWidget);
-      expect(find.text('第一卷·山河枕'), findsWidgets);
-
-      await tester.tap(find.byKey(const Key('home_rank_next')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('第二卷·将进酒'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });
@@ -500,10 +362,6 @@ void main() {
     testWidgets(
       'renders focused title and 1 / 2 scrubber in narrow mode without FQ- codes',
       (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = false;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -530,10 +388,6 @@ void main() {
     testWidgets(
       'renders wide info panel with ValueKey(archive-shelf-wide-open), 1 / 2 scrubber, and no FQ- codes',
       (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = false;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
         tester.view.physicalSize = const Size(960, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -570,10 +424,6 @@ void main() {
     testWidgets(
       'renders liquid-dock segments in light mode and calls onSelected(1) on tap',
       (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = false;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
         int? selected;
         await tester.pumpWidget(
           _wrapWithTheme(
@@ -590,46 +440,6 @@ void main() {
         expect(find.text('主页'), findsOneWidget);
         expect(find.text('书库'), findsOneWidget);
         expect(find.text('我的'), findsOneWidget);
-
-        await tester.tap(find.text('书库'));
-        await tester.pumpAndSettle();
-
-        expect(selected, 1);
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets(
-      'renders liquid-dock cleanly in e-ink mode without blur and handles tap',
-      (tester) async {
-        final prevEink = einkModeNotifier.value;
-        einkModeNotifier.value = true;
-        addTearDown(() => einkModeNotifier.value = prevEink);
-
-        int? selected;
-        await tester.pumpWidget(
-          _wrapWithTheme(
-            ShellDock(
-              selectedIndex: 0,
-              onSelected: (index) => selected = index,
-              staticMaterial: false,
-            ),
-            einkMode: true,
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const ValueKey('liquid-dock')), findsOneWidget);
-        expect(find.text('主页'), findsOneWidget);
-        expect(find.text('书库'), findsOneWidget);
-        expect(find.text('我的'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('liquid-dock')),
-            matching: find.byType(BackdropFilter),
-          ),
-          findsNothing,
-        );
 
         await tester.tap(find.text('书库'));
         await tester.pumpAndSettle();

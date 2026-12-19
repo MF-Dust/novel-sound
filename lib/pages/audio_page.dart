@@ -16,7 +16,6 @@ import '../models/chapter_media.dart';
 import '../models/media_item.dart';
 import '../services/api_client.dart';
 import '../services/app_log.dart';
-import '../services/app_theme.dart';
 import '../services/audio_download_store.dart';
 import '../services/audio_history.dart';
 import '../services/audio_floating_routes.dart';
@@ -59,12 +58,12 @@ import '../widgets/audio/voice_settings_sheet.dart';
 import '../widgets/reader/reader_listen_capsule.dart';
 import '../widgets/chapter_cache_sheet.dart';
 import '../widgets/detail/detail_comment_tile.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/home/home_chip.dart';
 import '../widgets/home/home_sheet.dart';
 import 'detail_page.dart';
 import 'reader_page.dart';
 import 'system_tts_settings_page.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 part 'audio_listening_layout.dart';
 part 'audio/audio_page_read_along.dart';
@@ -285,7 +284,7 @@ class _AudioPageState extends State<AudioPage> {
     final session = _session;
     if (session == null || _themeSource.isNotEmpty) return;
     // 墨水屏固定纯黑白，封面取色没有意义，也省掉一次解码。
-    if (einkModeNotifier.value) return;
+    if (false) return;
     final cover = session.request.cover.isNotEmpty
         ? session.request.cover
         : session._cover;
@@ -481,8 +480,8 @@ class _AudioPageState extends State<AudioPage> {
       children: [
         StatefulBuilder(
           builder: (context, setSheetState) {
-            final palette = HomePalette.of(context);
-            final muted = TextStyle(fontSize: 12, color: palette.muted);
+            final palette = AppleBooksPalette.of(context);
+            final muted = TextStyle(fontSize: 12, color: palette.secondaryInk);
             void apply(double next) {
               if (next == draft) return;
               setSheetState(() => draft = next);
@@ -699,7 +698,7 @@ class _AudioPageState extends State<AudioPage> {
         body: const Center(child: Text('本次播放已关闭')),
       );
     }
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     if (c._chapters.isEmpty) {
       return Scaffold(
         key: ValueKey('audio_session_${c._bookId}'),
@@ -710,7 +709,7 @@ class _AudioPageState extends State<AudioPage> {
           title: const Text('听书'),
         ),
         body: Center(
-          child: Text('暂无可播放章节', style: TextStyle(color: palette.muted)),
+          child: Text('暂无可播放章节', style: TextStyle(color: palette.secondaryInk)),
         ),
       );
     }
@@ -728,13 +727,9 @@ class _AudioPageState extends State<AudioPage> {
     // 官方整页底色/字色都取自封面（见 audio_page_theme.dart）；墨水屏固定
     // 纯黑白，不使用封面取色。
     final pageDark = palette.dark;
-    final theme = palette.eink
-        ? AudioPageTheme.eink
-        : _coverTheme(pageDark, palette);
+    final theme = _coverTheme(pageDark, palette);
     return AudioPageThemeScope(
       theme: theme,
-      oled: palette.oled && pageDark,
-      eink: palette.eink,
       child: _listeningScaffold(
         theme: theme,
         pageDark: pageDark,
@@ -747,17 +742,16 @@ class _AudioPageState extends State<AudioPage> {
     );
   }
 
-  /// 封面取色结果 + OLED 画布降黑；还没算完时用官方暖棕兜底。
-  AudioPageTheme _coverTheme(bool pageDark, HomePalette palette) =>
-      (_coverDominant != null
-              ? AudioPageTheme.fromCover(_coverDominant!, dark: pageDark)
-              : pageDark
-              ? AudioPageTheme.fallbackDark
-              : AudioPageTheme.fallback)
-          .withOled(palette.oled && pageDark);
+  /// 封面取色结果；还没算完时用默认暖棕兜底。
+  AudioPageTheme _coverTheme(bool pageDark, AppleBooksPalette palette) =>
+      _coverDominant != null
+      ? AudioPageTheme.fromCover(_coverDominant!, dark: pageDark)
+      : pageDark
+      ? AudioPageTheme.fallbackDark
+      : AudioPageTheme.fallback;
 
   Widget _desktopAudio(
-    HomePalette palette,
+    AppleBooksPalette palette,
     Chapter chapter,
     List<AudioTone> tones,
   ) => Scaffold(
@@ -820,7 +814,7 @@ class _AudioPageState extends State<AudioPage> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: palette.surface,
-                    border: Border(left: BorderSide(color: palette.line)),
+                    border: Border(left: BorderSide(color: palette.separator)),
                   ),
                   child: DefaultTabController(
                     length: 2,
@@ -828,11 +822,11 @@ class _AudioPageState extends State<AudioPage> {
                       children: [
                         TabBar(
                           labelColor: palette.ink,
-                          unselectedLabelColor: palette.muted,
-                          indicatorColor: palette.eink
+                          unselectedLabelColor: palette.secondaryInk,
+                          indicatorColor: false
                               ? palette.ink
-                              : HomePalette.accent,
-                          dividerColor: palette.line,
+                              : AppleBooksPalette.accentLight,
+                          dividerColor: palette.separator,
                           tabs: const [
                             Tab(text: '章节目录'),
                             Tab(text: '同步字幕'),

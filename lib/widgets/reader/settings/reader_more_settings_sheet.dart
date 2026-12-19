@@ -8,6 +8,7 @@ import '../reader_theme.dart';
 import 'reader_settings_state.dart';
 import 'reader_typography_settings.dart';
 import 'reader_settings_widgets.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Actions that close both settings sheets before opening their destination.
 enum ReaderMoreSettingsResult { textReplacement, listeningSource }
@@ -85,11 +86,7 @@ class _ReaderMoreSettingsSheetState
   @override
   ValueChanged<ReaderPreferences> get onPreferencesChanged => widget.onChanged;
 
-  ReaderThemePreset get _displayPreset {
-    if (widget.einkOverride) return ReaderThemePreset.eink;
-    if (widget.oledOverride) return ReaderThemePreset.dark;
-    return value.themePreset;
-  }
+  ReaderThemePreset get _displayPreset => value.themePreset;
 
   void _apply(ReaderPreferences Function(ReaderPreferences) change) =>
       commitPreferences(change(value));
@@ -233,9 +230,6 @@ class _ReaderMoreSettingsSheetState
           onChanged: (on) => _apply((p) => p.copyWith(keepScreenOn: on)),
         ),
       ],
-      if (_shows(ReaderBehaviorCategory.theme) &&
-          (widget.einkOverride || value.themePreset == ReaderThemePreset.eink))
-        _einkRefreshRow(),
       if (_shows(ReaderBehaviorCategory.listening)) ...[
         _listeningSection(),
       ],
@@ -397,7 +391,7 @@ class _ReaderMoreSettingsSheetState
           ),
         ),
         child: argb == null
-            ? Icon(Icons.auto_awesome, size: 13, color: preset.textColor)
+            ? Icon(CupertinoIcons.sparkles, size: 13, color: preset.textColor)
             : null,
       );
       return Padding(
@@ -483,32 +477,6 @@ class _ReaderMoreSettingsSheetState
                 _apply((current) => current.copyWith(readingInfoMode: mode)),
           ),
       ],
-    ),
-  );
-
-  Widget _einkRefreshRow() => ReaderSettingsRow(
-    label: '整屏刷新',
-    child: ReaderSettingsStepper(
-      key: const ValueKey('einkRefreshInterval'),
-      value: value.einkRefreshInterval == 0
-          ? '关闭'
-          : '${value.einkRefreshInterval} 页',
-      decreaseTooltip: '减小刷新间隔',
-      increaseTooltip: '增大刷新间隔',
-      onDecrease: value.einkRefreshInterval > 0
-          ? () => _apply(
-              (current) => current.copyWith(
-                einkRefreshInterval: current.einkRefreshInterval - 1,
-              ),
-            )
-          : null,
-      onIncrease: value.einkRefreshInterval < 100
-          ? () => _apply(
-              (current) => current.copyWith(
-                einkRefreshInterval: current.einkRefreshInterval + 1,
-              ),
-            )
-          : null,
     ),
   );
 }

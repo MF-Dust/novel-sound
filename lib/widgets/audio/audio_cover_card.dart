@@ -29,7 +29,7 @@ class AudioCoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
-    final eink = AudioPageThemeScope.einkOf(context) || palette.eink;
+    final eink = false || false;
 
     final placeholder = ColoredBox(
       color: eink ? Colors.white : theme.card,

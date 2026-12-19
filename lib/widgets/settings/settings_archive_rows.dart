@@ -38,7 +38,7 @@ class SettingsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final borderSide = palette.eink
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide(color: palette.separator, width: 0.5);
     return Material(
@@ -57,7 +57,7 @@ class SettingsPanel extends StatelessWidget {
               if (index > 0)
                 Divider(
                   height: dividerHeight,
-                  thickness: palette.eink ? 1 : 0.5,
+                  thickness: false ? 1 : 0.5,
                   indent: 40,
                   color: palette.separator,
                 ),
@@ -122,7 +122,7 @@ class SettingsToggleRow extends StatelessWidget {
                 value: value,
                 optimistic: optimistic,
                 semanticLabel: title,
-                accentColor: palette.eink
+                accentColor: false
                     ? Colors.black
                     : palette.accentGraphic,
                 onChanged: onChanged,
@@ -206,7 +206,7 @@ class SettingsLinkRow extends StatelessWidget {
                 ArchiveIcon(
                   CupertinoIcons.chevron_forward,
                   size: 14,
-                  color: palette.eink ? Colors.black : palette.tertiaryInk,
+                  color: false ? Colors.black : palette.tertiaryInk,
                 ),
           ],
         ),
@@ -223,7 +223,7 @@ class _SettingsIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (palette.eink) {
+    if (false) {
       return SizedBox(
         width: 28,
         height: 28,

@@ -16,7 +16,6 @@ import '../services/reader_underline_store.dart';
 import '../services/shelf_store.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_back_button.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/reader/reader_theme.dart';
 import '../widgets/responsive_layout.dart';
 import '../widgets/settings/settings_widgets.dart';
@@ -289,7 +288,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     final canPop = Navigator.of(context).canPop();
     final bookmarkCount = _notes.where((n) => n.isBookmark).length;
     final underlineCount = _notes.length - bookmarkCount;
@@ -416,10 +415,10 @@ class _MyNotesPageState extends State<MyNotesPage> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                      color: palette.eink
+                      color: false
                           ? Colors.black
                           : palette.accentGraphic,
-                      width: palette.eink ? 1.2 : 1.0,
+                      width: false ? 1.2 : 1.0,
                     ),
                   ),
                 ),
@@ -549,7 +548,7 @@ class _NotesFilterPill extends StatelessWidget {
     final foreground = selected ? palette.ctaOnFill : palette.ink;
     final side = selected
         ? BorderSide.none
-        : BorderSide(color: palette.separator, width: palette.eink ? 1.0 : 0.5);
+        : BorderSide(color: palette.separator, width: false ? 1.0 : 0.5);
 
     return Semantics(
       selected: selected,
@@ -603,26 +602,26 @@ class _NoteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final date = _formatTimestamp(note.createdAt);
-    final deleteColor = palette.eink ? Colors.black : AppTheme.deleteRed;
+    final deleteColor = false ? Colors.black : AppTheme.deleteRed;
 
     final style = note.highlightStyle;
     final highlightColor = style == null
         ? null
-        : palette.eink
+        : false
         ? Colors.black
         : AppleBooksHighlightColors.resolve(
             style,
             palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light,
           );
-    final badgeFill = palette.eink
+    final badgeFill = false
         ? Colors.white
         : (highlightColor ?? palette.accent).withValues(alpha: 0.16);
-    final badgeTextColor = palette.eink
+    final badgeTextColor = false
         ? Colors.black
         : highlightColor != null
         ? contrastSafe(highlightColor, Color.alphaBlend(badgeFill, palette.surface))
         : palette.accentText;
-    final barColor = palette.eink
+    final barColor = false
         ? Colors.black
         : (highlightColor ?? palette.accentGraphic);
     return Material(
@@ -630,7 +629,7 @@ class _NoteRow extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         splashFactory: NoSplash.splashFactory,
-        highlightColor: palette.eink
+        highlightColor: false
             ? Colors.transparent
             : palette.ink.withValues(alpha: 0.04),
         child: Padding(
@@ -658,7 +657,7 @@ class _NoteRow extends StatelessWidget {
                       color: badgeFill,
                       shape: AppleBooksShape.superellipse(
                         AppleBooksShape.pillRadius,
-                        side: palette.eink
+                        side: false
                             ? const BorderSide(color: Colors.black, width: 1)
                             : BorderSide.none,
                       ),

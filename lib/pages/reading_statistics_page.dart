@@ -141,10 +141,10 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
           style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
-          preferredSize: Size.fromHeight(palette.eink ? 1 : 0.5),
+          preferredSize: Size.fromHeight(false ? 1 : 0.5),
           child: Divider(
-            height: palette.eink ? 1 : 0.5,
-            thickness: palette.eink ? 1 : 0.5,
+            height: false ? 1 : 0.5,
+            thickness: false ? 1 : 0.5,
             color: palette.separator,
           ),
         ),
@@ -152,7 +152,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
       body: _loading
           ? Center(
               child: CircularProgressIndicator(
-                color: palette.eink ? Colors.black : palette.accentGraphic,
+                color: false ? Colors.black : palette.accentGraphic,
               ),
             )
           : ListView(
@@ -235,14 +235,14 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
                     minutes: minutes,
                     averageMinutes: averages,
                     selectedIndex: selected,
-                    reduceMotion: palette.eink,
+                    reduceMotion: false,
                     onSelected: (index) =>
                         setState(() => _rhythmSelected = index),
                   ),
                   const SizedBox(height: 12),
                   Divider(
-                    height: palette.eink ? 1 : 0.5,
-                    thickness: palette.eink ? 1 : 0.5,
+                    height: false ? 1 : 0.5,
+                    thickness: false ? 1 : 0.5,
                     color: palette.separator,
                   ),
                   const SizedBox(height: 10),

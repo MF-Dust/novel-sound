@@ -19,7 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../widgets/home/home_design.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/settings/settings_widgets.dart';
@@ -52,7 +52,7 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final scheme = theme.colorScheme;
 
     return SettingsArchivePage(
@@ -85,7 +85,7 @@ class AboutPage extends StatelessWidget {
             child: Text(
               '仅限个人学习研究使用\n请遵守相关法律法规',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: palette.muted, height: 1.5),
+              style: TextStyle(fontSize: 12, color: palette.secondaryInk, height: 1.5),
             ),
           ),
           const SizedBox(height: 8),
@@ -104,7 +104,7 @@ class AboutPage extends StatelessWidget {
 
   /// 微信赞赏码弹窗：大图 + 一句扫码提示，点遮罩或「关闭」退出。
   static Future<void> _showWechatReward(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return showDialog<void>(
       context: context,
       builder: (context) => Dialog(
@@ -126,7 +126,7 @@ class AboutPage extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 '微信扫一扫，赞赏作者',
-                style: TextStyle(fontSize: 14, color: palette.muted),
+                style: TextStyle(fontSize: 14, color: palette.secondaryInk),
               ),
               Align(
                 alignment: Alignment.centerRight,
@@ -335,7 +335,7 @@ class _AboutLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Center(
       // The bundled logo is full-bleed; 12 of 80 keeps the plate's 15%
       // corner radius so the image and the shadow outline agree.
@@ -344,7 +344,7 @@ class _AboutLogo extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           // 墨水屏没有彩色投影可投；留一圈阴影只会糊成一团黑。
-          boxShadow: palette.eink
+          boxShadow: false
               ? null
               : [
                   BoxShadow(
@@ -437,11 +437,11 @@ class _SupportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final brand = palette.eink ? palette.ink : _brandColor;
-    final onBrand = palette.eink ? palette.canvas : Colors.white;
+    final palette = AppleBooksPalette.of(context);
+    final brand = false ? palette.ink : _brandColor;
+    final onBrand = false ? palette.canvas : Colors.white;
     final tint = brand.withValues(
-      alpha: palette.eink ? 0.06 : (palette.dark ? 0.20 : 0.10),
+      alpha: false ? 0.06 : (palette.dark ? 0.20 : 0.10),
     );
 
     return Material(

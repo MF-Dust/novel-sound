@@ -23,7 +23,7 @@
 //   GlassAppearance, ContentPanel-era geometry and ArchiveDesign;
 //   `wenku_theme.dart` for WenkuTonalColors.
 // - `AppTonalColors` / `GlassPalette` -> WenkuTonalColors `active`, `track`
-//   and `thumb`, with the upstream lerp fallbacks and ArchiveDesign.milk thumb.
+//   and `thumb`, with the upstream lerp fallbacks and const Color(0xFFFDFDFE) thumb.
 // - e-ink has no upstream counterpart: the archive track and thumb invert with
 //   the value so both states stay distinguishable in pure black and white.
 //   Reader surfaces instead fall back to a plain `Switch` (`plainFallback`),
@@ -44,10 +44,8 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
 import 'src/performance_preferences.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_segments.dart';
-import 'wenku_theme.dart';
 
 /// Upstream `AppControls.toggle` / `AppControls.slider` with the archive
 /// material and the settings palette, kept as the single entry point for the
@@ -56,9 +54,6 @@ abstract final class GlassControls {
   static Color _accent(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (MediaQuery.highContrastOf(context)) return const Color(0xFF747474);
-    if (Theme.of(context).extension<WenkuTonalColors>() case final colors?) {
-      return colors.active;
-    }
     return Color.lerp(
       scheme.onSurface,
       scheme.surface,
@@ -67,9 +62,6 @@ abstract final class GlassControls {
   }
 
   static Color _track(BuildContext context) {
-    if (Theme.of(context).extension<WenkuTonalColors>() case final colors?) {
-      return colors.track;
-    }
     final scheme = Theme.of(context).colorScheme;
     return Color.lerp(
       scheme.surface,
@@ -78,9 +70,7 @@ abstract final class GlassControls {
     )!;
   }
 
-  static Color _thumb(BuildContext context) =>
-      Theme.of(context).extension<WenkuTonalColors>()?.thumb ??
-      ArchiveDesign.milk;
+  static Color _thumb(BuildContext context) => const Color(0xFFFDFDFE);
 
   /// Upstream `AppControls._material`. [tint] keeps a reader sheet on its own
   /// paper colour instead of the archive's neutral milk.
@@ -129,7 +119,7 @@ abstract final class GlassControls {
   /// ink control is both cheaper and ghost-free. Only reader surfaces opt in.
   static bool _isPlain(BuildContext context) =>
       MediaQuery.highContrastOf(context) ||
-      WenkuTheme.isEinkOf(context) ||
+      false ||
       !PerformanceScope.of(context).glass;
 
   /// Upstream `AppControls.toggle`.
@@ -162,7 +152,7 @@ abstract final class GlassControls {
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
+    final eink = false;
     final Color active;
     final Color inactive;
     final Color thumb;
@@ -219,7 +209,7 @@ abstract final class GlassControls {
     // inverted e-ink endpoints.
     final customPalette =
         accentColor != null || trackColor != null || thumbColor != null;
-    final eink = !customPalette && WenkuTheme.isEinkOf(context);
+    final eink = !customPalette && false;
     final active = eink ? scheme.onSurface : (accentColor ?? _accent(context));
     final inactive = eink
         ? scheme.outlineVariant
@@ -248,7 +238,7 @@ abstract final class GlassControls {
         tint: tint,
         plain:
             customPalette &&
-            (WenkuTheme.isEinkOf(context) ||
+            (false ||
                 MediaQuery.highContrastOf(context)),
       ),
       reduceMotion: MediaQuery.disableAnimationsOf(context),

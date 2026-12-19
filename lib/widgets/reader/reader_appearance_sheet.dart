@@ -49,7 +49,6 @@ Future<void> showReaderSettingsSheet({
 }) {
   final noMotion =
       einkOverride ||
-      initialValue.themePreset == ReaderThemePreset.eink ||
       MediaQuery.disableAnimationsOf(context) ||
       PerformanceScope.reduceMotionOf(context) ||
       !PerformanceScope.of(context).motion;
@@ -165,14 +164,9 @@ class _ReaderAppearanceSheetState
     };
   }
 
-  ReaderThemePreset get _displayPreset => widget.einkOverride
-      ? ReaderThemePreset.eink
-      : widget.oledOverride
-      ? ReaderThemePreset.dark
-      : value.themePreset;
-  bool get _backgroundLocked => widget.einkOverride || widget.oledOverride;
+  ReaderThemePreset get _displayPreset => value.themePreset;
+  bool get _backgroundLocked => false;
   bool get _reduceMotion =>
-      _displayPreset.isEink ||
       MediaQuery.disableAnimationsOf(context) ||
       PerformanceScope.reduceMotionOf(context) ||
       !PerformanceScope.of(context).motion;
@@ -195,7 +189,6 @@ class _ReaderAppearanceSheetState
   void _apply(ReaderPreferences next) {
     if (!_alive) return;
     commitPreferences(next);
-    if (_displayPreset.isEink) _expand.value = 1;
   }
 
   void _flushAll() {
@@ -695,7 +688,7 @@ class _ReaderAppearanceSheetState
         child: MediaQuery(
           data: media.copyWith(
             disableAnimations: noMotion,
-            highContrast: media.highContrast || preset.isEink,
+            highContrast: media.highContrast || false,
           ),
           child: Builder(
             builder: (context) {
@@ -729,7 +722,7 @@ class _ReaderAppearanceSheetState
                             width: 36,
                             height: 4,
                             decoration: ShapeDecoration(
-                              color: preset.isEink
+                              color: false
                                   ? Colors.black
                                   : preset.mutedTextColor.withValues(
                                       alpha: 0.35,
@@ -836,13 +829,17 @@ class _ReaderAppearanceSheetState
                 ),
               );
               final macosStyle = AppleBooksLayout.isMacOS(context);
+              final highContrast = media.highContrast;
               final frosted =
-                  _activeAdjustment == null && !preset.isEink && !noMotion;
+                  _activeAdjustment == null && !noMotion && !highContrast;
               final sheetBorder = _activeAdjustment != null
                   ? BorderSide.none
-                  : preset.isEink
-                  ? const BorderSide(color: Colors.black, width: 1)
-                  : BorderSide(color: preset.borderColor, width: 0.5);
+                  : BorderSide(
+                      color: highContrast
+                          ? Theme.of(context).colorScheme.outline
+                          : preset.borderColor,
+                      width: highContrast ? 1.0 : 0.5,
+                    );
               final sheetShape = macosStyle
                   ? AppleBooksShape.superellipse(
                       AppleBooksShape.macosSheetRadius,
@@ -860,12 +857,12 @@ class _ReaderAppearanceSheetState
               final decoratedSheet = DecoratedBox(
                 decoration: ShapeDecoration(
                   color: _activeAdjustment == null
-                      ? (preset.isEink
-                            ? Colors.white
-                            : preset.sheetColor.withValues(alpha: 0.92))
+                      ? (frosted
+                            ? preset.sheetColor.withValues(alpha: 0.92)
+                            : preset.sheetColor)
                       : Colors.transparent,
                   shape: sheetShape,
-                  shadows: macosStyle && !preset.isEink && _activeAdjustment == null
+                  shadows: macosStyle && _activeAdjustment == null
                       ? const [
                           BoxShadow(
                             color: Color(0x33000000),
@@ -907,7 +904,7 @@ class _ReaderAppearanceSheetState
     // Keep scope ancestry stable when the user changes paper or runtime
     // motion settings; an active slider must never be remounted mid-pointer.
     panel = PerformanceScope(
-      preferences: preset.isEink
+      preferences: false
           ? const PerformancePreferences(enabled: true)
           : PerformanceScope.of(context),
       explicitReduceMotion: noMotion,

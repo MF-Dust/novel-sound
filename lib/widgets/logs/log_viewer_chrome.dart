@@ -3,7 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/logging/log_models.dart';
 import '../home/home_chip.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'log_filter_sheet.dart';
 
 export '../../services/logging/log_models.dart' show LogSource;
@@ -42,7 +42,7 @@ class LogToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Column(
       children: [
         Padding(
@@ -64,12 +64,12 @@ class LogToolbar extends StatelessWidget {
     );
   }
 
-  Widget _searchField(HomePalette palette) {
+  Widget _searchField(AppleBooksPalette palette) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       // 墨水屏下 surface 与画布同为白：没有描边搜索框会整个消失。
-      borderSide: palette.eink
-          ? BorderSide(color: palette.line)
+      borderSide: false
+          ? BorderSide(color: palette.separator)
           : BorderSide.none,
     );
     return TextField(
@@ -78,16 +78,16 @@ class LogToolbar extends StatelessWidget {
       style: TextStyle(color: palette.ink, fontSize: 14),
       decoration: InputDecoration(
         hintText: '搜索标签或内容',
-        hintStyle: TextStyle(color: palette.searchBarText, fontSize: 14),
+        hintStyle: TextStyle(color: palette.searchFieldPlaceholder, fontSize: 14),
         filled: true,
-        fillColor: palette.searchBar,
+        fillColor: palette.searchField,
         isDense: true,
-        prefixIcon: Icon(LucideIcons.search, size: 20, color: palette.muted),
+        prefixIcon: Icon(LucideIcons.search, size: 20, color: palette.secondaryInk),
         suffixIcon: query.isEmpty
             ? null
             : IconButton(
                 tooltip: '清除搜索',
-                icon: Icon(LucideIcons.x, size: 18, color: palette.muted),
+                icon: Icon(LucideIcons.x, size: 18, color: palette.secondaryInk),
                 onPressed: () {
                   controller.clear();
                   onQueryChanged('');
@@ -100,26 +100,23 @@ class LogToolbar extends StatelessWidget {
     );
   }
 
-  Widget _filterButton(HomePalette palette) {
+  Widget _filterButton(AppleBooksPalette palette) {
     return IconButton(
       tooltip: '筛选日志',
       onPressed: onPickFilters,
       style: IconButton.styleFrom(
-        backgroundColor: palette.soft,
+        backgroundColor: palette.secondarySurface,
         foregroundColor: palette.ink,
-        minimumSize: const Size(40, 40),
+        minimumSize: const Size(44, 44),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: palette.eink
-              ? BorderSide(color: palette.line)
-              : BorderSide.none,
         ),
       ),
       icon: Badge(
         isLabelVisible: _filterCount > 0,
-        backgroundColor: palette.eink ? palette.ink : HomePalette.accent,
-        textColor: palette.eink ? palette.canvas : Colors.white,
+        backgroundColor: AppleBooksPalette.accentLight,
+        textColor: Colors.black,
         label: Text('$_filterCount'),
         child: const Icon(LucideIcons.sliders_horizontal, size: 20),
       ),
@@ -180,11 +177,11 @@ class LogFollowBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Container(
       decoration: BoxDecoration(
         color: palette.surface,
-        border: Border(top: BorderSide(color: palette.line, width: 0.6)),
+        border: Border(top: BorderSide(color: palette.separator, width: 0.6)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
@@ -194,7 +191,7 @@ class LogFollowBar extends StatelessWidget {
               '$count 条${following ? '' : ' · 已暂停'}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: palette.muted),
+              style: TextStyle(fontSize: 12.5, color: palette.secondaryInk),
             ),
           ),
           TextButton.icon(

@@ -3,14 +3,12 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/category_front.dart';
 import '../services/api_client.dart';
-import '../services/app_theme.dart';
 import '../services/desktop_platform.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/category/category_dim_rail.dart';
 import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_back_button.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/home/home_feed_states.dart';
 import 'search_page.dart';
 
@@ -167,7 +165,7 @@ class _CategoryPageState extends State<CategoryPage> {
       index,
     ).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
     final reduceMotion =
-        einkModeNotifier.value || MediaQuery.disableAnimationsOf(context);
+        false || MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) {
       _programmaticScroll = true;
       _scroll.jumpTo(target);
@@ -299,7 +297,7 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     return Container(
@@ -347,7 +345,7 @@ class _TopBar extends StatelessWidget {
                                       : FontWeight.w500,
                                   color: isSelected
                                       ? palette.ink
-                                      : (palette.eink
+                                      : (false
                                             ? palette.ink
                                             : palette.secondaryInk),
                                 ),
@@ -585,10 +583,10 @@ class _CategoryChip extends StatelessWidget {
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: ShapeDecoration(
-            color: palette.eink ? Colors.white : palette.secondarySurface,
+            color: false ? Colors.white : palette.secondarySurface,
             shape: AppleBooksShape.superellipse(
               10,
-              side: palette.eink
+              side: false
                   ? const BorderSide(color: Colors.black, width: 1)
                   : BorderSide.none,
             ),
@@ -600,7 +598,7 @@ class _CategoryChip extends StatelessWidget {
                 Icon(
                   LucideIcons.flame,
                   size: 14,
-                  color: palette.eink ? palette.ink : palette.accentText,
+                  color: false ? palette.ink : palette.accentText,
                 ),
                 const SizedBox(width: 3),
               ],

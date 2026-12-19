@@ -105,7 +105,7 @@ class _AuthorPageState extends State<AuthorPage> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     return Scaffold(
       backgroundColor: palette.canvas,
       appBar: AppBar(
@@ -324,7 +324,7 @@ class _AuthorPageState extends State<AuthorPage> {
     );
   }
 
-  Color _cardColor(AppleBooksPalette palette) => palette.eink
+  Color _cardColor(AppleBooksPalette palette) => false
       ? Colors.white
       : (palette.dark ? palette.surface : palette.secondarySurface);
 
@@ -334,7 +334,7 @@ class _AuthorPageState extends State<AuthorPage> {
     Color cardColor,
   ) {
     final profile = _profile;
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     final facts = [
       if (profile.followerLabel.isNotEmpty) profile.followerLabel,
       if (profile.workCountLabel.isNotEmpty) profile.workCountLabel,
@@ -368,7 +368,7 @@ class _AuthorPageState extends State<AuthorPage> {
                         dimension: 58,
                         child: profile.avatar.isEmpty
                             ? ColoredBox(
-                                color: palette.eink
+                                color: false
                                     ? Colors.white
                                     : palette.surface,
                                 child: Icon(
@@ -383,7 +383,7 @@ class _AuthorPageState extends State<AuthorPage> {
                                 fit: BoxFit.cover,
                                 memCacheWidth: 128,
                                 errorWidget: (context, _, _) => ColoredBox(
-                                  color: palette.eink
+                                  color: false
                                       ? Colors.white
                                       : palette.surface,
                                   child: Icon(
@@ -476,7 +476,7 @@ class _AuthorPageState extends State<AuthorPage> {
       child: InkWell(
         onTap: () => _openWork(work),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: palette.eink
+        highlightColor: false
             ? Colors.transparent
             : palette.ink.withValues(alpha: 0.04),
         child: Padding(
@@ -486,7 +486,7 @@ class _AuthorPageState extends State<AuthorPage> {
               AppleBooksCoverFrame(
                 isAudiobook: item.kind == 'audio',
                 radius: AppleBooksShape.coverRadius,
-                elevated: !palette.eink,
+                elevated: !false,
                 child: SizedBox(
                   width: 56,
                   height: item.kind == 'audio' ? 56 : 87,
@@ -568,15 +568,15 @@ class _LevelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final color = palette.eink ? palette.ink : palette.accentText;
+    final color = false ? palette.ink : palette.accentText;
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: palette.eink
+        color: false
             ? Colors.white
             : palette.accent.withValues(alpha: 0.12),
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: palette.eink
+          side: false
               ? const BorderSide(color: Colors.black, width: 1)
               : BorderSide.none,
         ),

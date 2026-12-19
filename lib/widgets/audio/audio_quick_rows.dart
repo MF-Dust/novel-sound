@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 官方「更多」面板的三行快捷入口。
 ///
@@ -33,7 +33,7 @@ class AudioQuickRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -66,7 +66,7 @@ class AudioQuickRows extends StatelessWidget {
   }
 
   Widget _row({
-    required HomePalette palette,
+    required AppleBooksPalette palette,
     required Key key,
     required IconData icon,
     required String title,
@@ -95,11 +95,11 @@ class AudioQuickRows extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 13, color: palette.muted),
+              style: TextStyle(fontSize: 13, color: palette.secondaryInk),
             ),
           ),
           const SizedBox(width: 2),
-          Icon(LucideIcons.chevron_right, size: 14, color: palette.muted),
+          Icon(LucideIcons.chevron_right, size: 14, color: palette.secondaryInk),
         ],
       ),
       onTap: onTap,

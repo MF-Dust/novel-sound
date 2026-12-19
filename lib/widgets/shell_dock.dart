@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/app_theme.dart';
 import '../services/frame_stats.dart';
 import 'apple_books/apple_books_design.dart';
 import 'wenku/src/app_haptics.dart';
@@ -30,10 +29,24 @@ class ShellDock extends StatelessWidget {
   static const double _dockHeight = 58.0;
   static const double _dockMaxWidth = 330.0;
 
-  static const _items = <({IconData icon, String label})>[
-    (icon: CupertinoIcons.book_fill, label: '主页'),
-    (icon: CupertinoIcons.rectangle_stack_fill, label: '书库'),
-    (icon: CupertinoIcons.person_crop_circle_fill, label: '我的'),
+  static const _items = <
+    ({IconData icon, IconData activeIcon, String label})
+  >[
+    (
+      icon: CupertinoIcons.book,
+      activeIcon: CupertinoIcons.book_fill,
+      label: '主页',
+    ),
+    (
+      icon: CupertinoIcons.rectangle_stack,
+      activeIcon: CupertinoIcons.rectangle_stack_fill,
+      label: '书库',
+    ),
+    (
+      icon: CupertinoIcons.person_crop_circle,
+      activeIcon: CupertinoIcons.person_crop_circle_fill,
+      label: '我的',
+    ),
   ];
 
   @override
@@ -52,36 +65,26 @@ class ShellDock extends StatelessWidget {
     final padding = MediaQuery.paddingOf(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final basePalette = AppleBooksPalette.of(context);
-    final isEink = basePalette.eink;
-    final isDark = !isEink && (overVideo || basePalette.dark);
-    final isOled = !isEink && basePalette.oled && isDark;
-    final palette = AppleBooksPalette(isDark, eink: isEink, oled: isOled);
+    final isDark = overVideo || basePalette.dark;
+    final palette = AppleBooksPalette(isDark);
 
-    final reduceMotion =
-        palette.eink || MediaQuery.disableAnimationsOf(context);
-    final useBlur =
-        !staticMaterial && !palette.eink && !palette.oled && !highContrast;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final useBlur = !staticMaterial && !highContrast;
 
     final Color fillColor;
     final BorderSide borderSide;
     final List<BoxShadow> shadows;
 
-    if (palette.eink) {
-      fillColor = Colors.white;
-      borderSide = const BorderSide(color: Colors.black, width: 1);
-      shadows = const [];
-    } else if (palette.oled || staticMaterial) {
+    if (staticMaterial) {
       fillColor = palette.surface;
       borderSide = BorderSide(color: palette.separator, width: 0.5);
-      shadows = palette.oled
-          ? const []
-          : const [
-              BoxShadow(
-                color: Color(0x45000000),
-                blurRadius: 20,
-                offset: Offset(0, 8),
-              ),
-            ];
+      shadows = const [
+        BoxShadow(
+          color: Color(0x45000000),
+          blurRadius: 20,
+          offset: Offset(0, 8),
+        ),
+      ];
     } else if (palette.dark) {
       fillColor = const Color(
         0xFF1C1C1E,
@@ -116,11 +119,9 @@ class ShellDock extends StatelessWidget {
       ];
     }
 
-    final indicatorColor = palette.eink
-        ? Colors.black
-        : (palette.dark
-              ? Colors.white.withValues(alpha: 0.12)
-              : Colors.black.withValues(alpha: 0.06));
+    final indicatorColor = palette.dark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.06);
     final activeIndex = selectedIndex.clamp(0, _items.length - 1);
     final alignX = activeIndex - 1.0;
 
@@ -170,7 +171,9 @@ class ShellDock extends StatelessWidget {
                       for (var i = 0; i < _items.length; i++)
                         Expanded(
                           child: _DockSegment(
-                            icon: _items[i].icon,
+                            icon: i == activeIndex
+                                ? _items[i].activeIcon
+                                : _items[i].icon,
                             label: _items[i].label,
                             selected: i == activeIndex,
                             palette: palette,
@@ -242,9 +245,7 @@ class _DockSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected
-        ? (palette.eink ? Colors.white : palette.brandKey)
-        : palette.secondaryInk;
+    final fg = selected ? palette.brandKey : palette.secondaryInk;
 
     return Semantics(
       button: true,
@@ -283,6 +284,4 @@ class _DockSegment extends StatelessWidget {
   }
 }
 
-/// OLED 纯黑只在深色外观下生效；壳层据此决定是否改用静态底板。
-bool shellDockStaticMaterial({required bool overVideo}) =>
-    overVideo || oledActive();
+bool shellDockStaticMaterial({required bool overVideo}) => overVideo;

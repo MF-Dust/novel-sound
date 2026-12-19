@@ -18,7 +18,7 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final category = widget.categories[_selected];
-    final dividerWidth = palette.eink ? 1.0 : 0.5;
+    final dividerWidth = false ? 1.0 : 0.5;
     return LayoutBuilder(
       builder: (context, constraints) {
         final railWidth = constraints.maxWidth >= 960 ? 264.0 : 232.0;
@@ -95,10 +95,10 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
     final category = widget.categories[index];
     final selected = _selected == index;
     final value = category.value;
-    final einkSelected = palette.eink && selected;
+    final einkSelected = false && selected;
     final pillColor = !selected
         ? Colors.transparent
-        : palette.eink
+        : false
         ? Colors.black
         : palette.dark
         ? palette.secondarySurface
@@ -116,7 +116,7 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
       child: InkWell(
         onTap: () => setState(() => _selected = index),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: palette.eink
+        highlightColor: false
             ? Colors.transparent
             : palette.ink.withValues(alpha: 0.04),
         child: Padding(

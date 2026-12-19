@@ -1,44 +1,44 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// The one accent fill the detail page uses for primary actions:
 /// high-contrast Apple Books black CTA in light mode, white CTA in dark mode,
 /// and solid black in e-ink.
-Color detailAccentFill(HomePalette palette) => palette.ctaFill;
+Color detailAccentFill(AppleBooksPalette palette) => palette.ctaFill;
 
 /// Text/icon colour that sits on [detailAccentFill].
-Color detailOnAccent(HomePalette palette) => palette.ctaOnFill;
+Color detailOnAccent(AppleBooksPalette palette) => palette.ctaOnFill;
 
 /// Mockup star gold (`--m-star`), which e-ink replaces with ink.
-Color detailStarColor(HomePalette palette) =>
-    palette.eink ? palette.ink : const Color(0xFFF2A93B);
+Color detailStarColor(AppleBooksPalette palette) =>
+    false ? palette.ink : const Color(0xFFF2A93B);
 
 /// Tabular figures for the score, ID and progress (`font-variant-numeric`).
 /// No font family is set: the detail page keeps the app's own font.
 const List<FontFeature> detailNumericFeatures = [FontFeature.tabularFigures()];
 
 /// Rank pill fill (`--m-cur`): neutral soft surface, black/white on e-ink.
-Color detailRankFill(HomePalette palette) {
-  if (palette.eink) return palette.surface;
-  return palette.soft;
+Color detailRankFill(AppleBooksPalette palette) {
+  if (false) return palette.surface;
+  return palette.secondarySurface;
 }
 
 /// Progress track fill (`--m-soft`).
-Color detailProgressTrack(HomePalette palette) => palette.soft;
+Color detailProgressTrack(AppleBooksPalette palette) => palette.secondarySurface;
 
 /// Progress bar fill: contrast-fitted Apple Books cyan, solid black on e-ink.
-Color detailProgressFill(HomePalette palette) => palette.books.accentGraphic;
+Color detailProgressFill(AppleBooksPalette palette) => palette.accentGraphic;
 
 /// Primary action: high-contrast Apple Books pill CTA.
 ButtonStyle detailPrimaryButtonStyle(
-  HomePalette palette, {
+  AppleBooksPalette palette, {
   Size minimumSize = const Size(110, 50),
 }) => FilledButton.styleFrom(
   backgroundColor: detailAccentFill(palette),
   foregroundColor: detailOnAccent(palette),
-  disabledBackgroundColor: palette.soft,
-  disabledForegroundColor: palette.muted,
+  disabledBackgroundColor: palette.secondarySurface,
+  disabledForegroundColor: palette.secondaryInk,
   elevation: 0,
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
@@ -47,14 +47,14 @@ ButtonStyle detailPrimaryButtonStyle(
 
 /// Secondary action: outlined pill, 1dp on e-ink.
 ButtonStyle detailOutlineButtonStyle(
-  HomePalette palette, {
+  AppleBooksPalette palette, {
   Size minimumSize = const Size(110, 50),
 }) => OutlinedButton.styleFrom(
-  backgroundColor: palette.eink ? palette.surface : palette.soft,
+  backgroundColor: false ? palette.surface : palette.secondarySurface,
   foregroundColor: palette.ink,
-  disabledForegroundColor: palette.muted,
+  disabledForegroundColor: palette.secondaryInk,
   elevation: 0,
-  side: BorderSide(color: palette.ctaFill, width: palette.eink ? 1 : 2),
+  side: BorderSide(color: palette.ctaFill, width: false ? 1 : 2),
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
   shape: const StadiumBorder(),

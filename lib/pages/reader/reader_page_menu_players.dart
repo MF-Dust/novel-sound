@@ -8,7 +8,7 @@ extension _ReaderPageMenuPlayers on _ReaderPageState {
     bookId: widget.bookId,
     builder: (context, currentBook) {
       final reducedMotion =
-          preset.isEink ||
+          false ||
           MediaQuery.disableAnimationsOf(context) ||
           MediaQuery.accessibleNavigationOf(context);
       return Stack(
@@ -21,7 +21,7 @@ extension _ReaderPageMenuPlayers on _ReaderPageState {
             onSwitch: () => _openListening(fromPage: true),
             child: ReaderListenCapsuleHost(
               key: _readerCapsuleKey,
-              monochrome: preset.isEink,
+              monochrome: false,
               // 只在同一本书里收起菜单；借用别书胶囊时保留回到朗读书籍的跳转。
               onOpenBook: currentBook ? () => _setControlsVisible(false) : null,
             ),

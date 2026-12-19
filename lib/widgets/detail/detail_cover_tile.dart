@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
 
 /// 3:4-ish detail cover, tappable to open the zoomable viewer.
@@ -27,7 +27,6 @@ class DetailCoverTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     final width = desktop
         ? (compact
               ? 112.0
@@ -47,7 +46,7 @@ class DetailCoverTile extends StatelessWidget {
         child: ExcludeSemantics(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: palette.eink
+            child: false
                 ? ColorFiltered(
                     colorFilter: const ColorFilter.matrix(<double>[
                       0.2126, 0.7152, 0.0722, 0, 0, //

@@ -55,8 +55,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   ///   Android/iOS，滚轮语义不同，直接禁用。
   /// - 墨水屏：局部刷新代价高，dock 显隐跳变会看到明显残影，完全禁用。
   final DockAutoHide _dockAutoHide = DockAutoHide(
-    disabledProbe: () =>
-        isWindowsDesktop || isLinuxDesktop || einkModeNotifier.value,
+    disabledProbe: () => isWindowsDesktop || isLinuxDesktop,
   );
 
   /// 盖在 RootShell 之上的路由的动画监听：子路由 pop 回 RootShell 时把
@@ -101,7 +100,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
         return;
       }
       if (_visitedTabs.contains(index) ||
-          einkModeNotifier.value ||
           MediaQuery.disableAnimationsOf(context)) {
         // 已访问过 / eink / 减弱动态效果：目标页已挂载（或不需要动画），
         // 直接切换，不走预挂载帧。
@@ -147,7 +145,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   /// [from] 必须在 setState 改变 [_index] 之前捕获（否则起点=终点，
   /// 动画无效）。eink / 系统减弱动态效果不做动画，直接落位。
   void _startPageMotion(double from, int index) {
-    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       _pageMotion.value = 1;
       _pageFrom = index.toDouble();
       return;
@@ -193,18 +191,8 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    // 墨水屏切换后重建壳层:部分子组件据此降级动效。
-    einkModeNotifier.addListener(_onEinkModeChanged);
-    // 初始可见页：页面据此决定是否暂停播放器/定时器。
     shellVisibleTab.value = _index;
     _startBackend();
-  }
-
-  void _onEinkModeChanged() {
-    // 墨水屏开启时 dock 必须常驻（见 _dockAutoHide 的 disabledProbe）：
-    // 切換前若正处于收起态，不主动 reveal 就会永远停在屏幕外。
-    if (einkModeNotifier.value) _dockAutoHide.reveal();
-    if (mounted) setState(() {});
   }
 
   @override
@@ -251,7 +239,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    einkModeNotifier.removeListener(_onEinkModeChanged);
     _dockReveal.detach();
     _homeScroll.dispose();
     _dockAutoHide.dispose();
@@ -301,7 +288,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
       hidden: false,
       bottomInset: usesSideNav ? 0 : null,
     );
-    final palette = HomePalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final lightSystemIcons = isDark;
     return Scaffold(
@@ -312,9 +298,10 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
                     ? SystemUiOverlayStyle.light
                     : SystemUiOverlayStyle.dark)
                 .copyWith(
-                  statusBarColor: palette.canvas,
-                  systemNavigationBarColor: palette.canvas,
-                  systemNavigationBarDividerColor: palette.canvas,
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                  systemNavigationBarContrastEnforced: false,
                   systemNavigationBarIconBrightness: lightSystemIcons
                       ? Brightness.light
                       : Brightness.dark,
@@ -326,8 +313,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
                   expanded: canExpandRail && _railExpanded,
                   collapsedWidth: 72.0,
                   expandedWidth: 196.0,
-                  reduceMotion:
-                      palette.eink || MediaQuery.disableAnimationsOf(context),
+                  reduceMotion: MediaQuery.disableAnimationsOf(context),
                   sidebarBuilder: (context, progress, visualWidth) =>
                       AdaptiveNavRail(
                         selectedIndex: _index,
@@ -348,23 +334,16 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
               : _buildPageStack(),
         ),
       ),
-      // 上游 Wenku8 GlassDock：胶囊、拖动预览和液态玻璃选中区；OLED 纯黑下改用同色静态底板。
-      //
-      // DockAutoHideSlide 把底栏包成“下滚收起 / 上滑露出”（PiliPlus 同参：
-      // 500ms 强调三段曲线）。收起只平移不改变槽位高度（extendBody 下内容
-      // 本来就画在 dock 下方），滚动位置与安全区都不因它变化。
       bottomNavigationBar: usesSideNav
           ? null
           : DockAutoHideSlide(
               hide: _dockAutoHide,
-              // 墨水屏已通过 disabledProbe 完全禁用收起；此处只保证进入 eink 时
-              // reveal 回正的过渡零帧落位，不跑 500ms 残影。
-              reduceMotion: einkModeNotifier.value,
+              reduceMotion: MediaQuery.disableAnimationsOf(context),
               child: ShellDock(
                 selectedIndex: _index,
                 onSelected: _selectTab,
                 overVideo: false,
-                staticMaterial: shellDockStaticMaterial(overVideo: false),
+                staticMaterial: false,
               ),
             ),
     );
@@ -457,7 +436,10 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
                   child: Text(
                     _backendError ?? '',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, color: Colors.red),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

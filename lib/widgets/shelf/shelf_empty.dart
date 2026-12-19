@@ -6,7 +6,7 @@
 // - The three existing empty-state classes keep their names, copy and action
 //   keys (`shelf-browse-button`, `shelf-cached-books-button`,
 //   `collection-find-drama-button`); only the visual grammar changes from the
-//   old HomePalette icon brick to the archive notice.
+//   old AppleBooksPalette icon brick to the archive notice.
 // - `ShelfFilteredEmptyState` is new: a filtered-to-nothing state with a
 //   `shelf-clear-filters` action.
 

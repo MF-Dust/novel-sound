@@ -6,7 +6,6 @@ import '../../models/media_item.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
 import '../media_card.dart';
-import '../home/home_design.dart';
 
 String searchMediaMeta(MediaItem item) => joinMetaSegments([
   if (item.author.isNotEmpty) item.author,
@@ -38,7 +37,7 @@ class SearchNovelRow extends StatelessWidget {
             border: Border(
               bottom: BorderSide(
                 color: palette.separator,
-                width: palette.eink ? 1 : 0.5,
+                width: false ? 1 : 0.5,
               ),
             ),
           ),
@@ -50,7 +49,7 @@ class SearchNovelRow extends StatelessWidget {
                 child: AppleBooksCoverFrame(
                   isAudiobook: item.kind == 'audio',
                   radius: 8,
-                  elevated: !palette.eink,
+                  elevated: !false,
                   child: StoryCover(
                     item: item,
                     cacheWidth: math.max(1, (52 * pixelRatio).ceil()),
@@ -139,7 +138,7 @@ class SearchBookGridTile extends StatelessWidget {
                   child: AppleBooksCoverFrame(
                     isAudiobook: item.kind == 'audio',
                     radius: 8,
-                    elevated: !palette.eink,
+                    elevated: !false,
                     child: StoryCover(
                       item: item,
                       cacheWidth: math.max(1, (width * pixelRatio).ceil()),

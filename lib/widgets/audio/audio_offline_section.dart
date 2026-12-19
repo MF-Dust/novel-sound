@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/media_item.dart';
 import '../../services/audio_download_store.dart';
 import '../../services/audio_downloader.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// 听书页「下载」弹层里的**离线音频**区块。
 ///
@@ -232,7 +233,7 @@ class _AudioOfflineSectionState extends State<AudioOfflineSection> {
                     _downloader.pause(task.itemId, toneId: task.toneId);
                   }
                 },
-                icon: const Icon(Icons.pause_circle_outline),
+                icon: const Icon(CupertinoIcons.pause_circle),
                 label: const Text('暂停下载'),
               )
             else ...[

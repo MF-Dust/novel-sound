@@ -4,7 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../models/audio_extra.dart';
 import '../../services/audio_preferences.dart';
 import '../../services/audio_tone_catalog.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_sheet.dart';
 import 'voice_option_widgets.dart';
 
@@ -54,7 +54,7 @@ class DefaultVoicePickerBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final selectedId = selected.normalizedToneId;
     final cleaned = <AudioTone>[];
     final seenIds = <String>{};
@@ -157,7 +157,7 @@ class DefaultVoicePickerBody extends StatelessWidget {
         Text(
           '实际播放以当前书籍可用音色为准；所选音色不可用时将自动回退。',
           key: const Key('default_voice_fallback_hint'),
-          style: TextStyle(color: palette.muted, fontSize: 12, height: 1.45),
+          style: TextStyle(color: palette.secondaryInk, fontSize: 12, height: 1.45),
         ),
       ],
     );
@@ -177,8 +177,8 @@ class _AutomaticVoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final accent = palette.books.accentGraphic;
+    final palette = AppleBooksPalette.of(context);
+    final accent = palette.accentGraphic;
     const semanticLabel = '自动，跟随当前书籍自动选择可用音色';
     return Semantics(
       key: const Key('default_voice_automatic'),
@@ -195,19 +195,19 @@ class _AutomaticVoiceCard extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: BoxDecoration(
-              color: palette.eink
+              color: false
                   ? Colors.white
                   : selected
                   ? accent.withValues(alpha: 0.12)
-                  : palette.soft,
+                  : palette.secondarySurface,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: palette.eink
+                color: false
                     ? Colors.black
                     : selected
                     ? accent.withValues(alpha: 0.55)
                     : Colors.transparent,
-                width: palette.eink && selected ? 1.5 : 1,
+                width: false && selected ? 1.5 : 1,
               ),
             ),
             child: Row(
@@ -215,7 +215,7 @@ class _AutomaticVoiceCard extends StatelessWidget {
                 Icon(
                   LucideIcons.sparkles,
                   size: 18,
-                  color: selected ? palette.accentText : palette.muted,
+                  color: selected ? palette.accentText : palette.secondaryInk,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -236,7 +236,7 @@ class _AutomaticVoiceCard extends StatelessWidget {
                         '跟随当前书籍自动选择可用音色',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: palette.muted, fontSize: 12),
+                        style: TextStyle(color: palette.secondaryInk, fontSize: 12),
                       ),
                     ],
                   ),
@@ -259,7 +259,7 @@ class _PickerSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Semantics(
       header: true,
       child: Text(

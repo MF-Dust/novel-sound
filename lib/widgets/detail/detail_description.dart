@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../copyable_text.dart';
 import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// `简介` block: the section heading, the clamped summary and an inline
 /// expand/collapse control.
@@ -111,8 +112,8 @@ class _DetailDescriptionState extends State<DetailDescription> {
               turns: _isExpanded ? .5 : 0,
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
-                  : WenkuMotion.enter,
-              curve: WenkuMotion.ease,
+                  : AppleBooksMotion.enter,
+              curve: AppleBooksMotion.ease,
               child: const ArchiveIcon(CupertinoIcons.chevron_down, size: 12),
             ),
           ],
@@ -150,8 +151,8 @@ class _DetailDescriptionState extends State<DetailDescription> {
                         AnimatedSize(
                           duration: MediaQuery.disableAnimationsOf(context)
                               ? Duration.zero
-                              : WenkuMotion.enter,
-                          curve: WenkuMotion.ease,
+                              : AppleBooksMotion.enter,
+                          curve: AppleBooksMotion.ease,
                           alignment: Alignment.topCenter,
                           child: CopyableText(
                             widget.text,

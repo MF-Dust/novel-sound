@@ -17,7 +17,7 @@ import '../../services/poster_cache.dart';
 import '../../services/user_facing_error.dart';
 import '../responsive_layout.dart';
 import 'home_archive.dart';
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'home_feed_states.dart';
 import 'home_shelf.dart';
 import 'home_stream_footer.dart';
@@ -363,11 +363,11 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
   Widget build(BuildContext context) {
     final state = ref.watch(ugcStoriesProvider);
     if (widget.active) _scheduleLoadMoreCheck();
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
-        color: palette.eink ? palette.ink : HomePalette.accent,
+        color: false ? palette.ink : AppleBooksPalette.accentLight,
         backgroundColor: palette.surface,
         onRefresh: _refresh,
         child: LayoutBuilder(
@@ -535,7 +535,7 @@ class _UgcFeedHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Row(
       children: [
         Text(
@@ -548,11 +548,11 @@ class _UgcFeedHeading extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Container(height: 1, color: palette.line)),
+        Expanded(child: Container(height: 1, color: palette.separator)),
         const SizedBox(width: 10),
         Text(
           '$count 篇',
-          style: TextStyle(fontSize: 12, height: 1.2, color: palette.muted),
+          style: TextStyle(fontSize: 12, height: 1.2, color: palette.secondaryInk),
         ),
       ],
     );
@@ -585,14 +585,14 @@ class _UgcStoryCard extends StatelessWidget {
   }
 
   Widget _buildWithWidth(BuildContext context, double availableWidth) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final radius = BorderRadius.circular(16);
     final title = item.title.trim().isEmpty ? '未命名短篇' : item.title.trim();
     final summary = item.summary.replaceAll(RegExp(r'\s+'), ' ').trim();
     final author = item.author.trim();
     final imageWidth = (availableWidth * 0.24).clamp(72.0, 108.0);
     final staticLoading =
-        palette.eink || MediaQuery.disableAnimationsOf(context);
+        false || MediaQuery.disableAnimationsOf(context);
     return HomePressable(
       onTap: onOpen,
       borderRadius: radius,
@@ -601,7 +601,7 @@ class _UgcStoryCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.surface,
           borderRadius: radius,
-          border: Border.all(color: palette.line, width: 0.8),
+          border: Border.all(color: palette.separator, width: 0.8),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -632,9 +632,9 @@ class _UgcStoryCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: palette.soft,
+                            color: palette.secondarySurface,
                             borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: palette.line),
+                            border: Border.all(color: palette.separator),
                           ),
                           child: Text(
                             '短篇',
@@ -656,7 +656,7 @@ class _UgcStoryCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 height: 1.2,
-                                color: palette.muted,
+                                color: palette.secondaryInk,
                               ),
                             ),
                           ),
@@ -684,7 +684,7 @@ class _UgcStoryCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.55,
-                          color: palette.body,
+                          color: palette.secondaryInk,
                         ),
                       ),
                     ],
@@ -697,7 +697,7 @@ class _UgcStoryCard extends StatelessWidget {
                             height: 12,
                             child: CircularProgressIndicator(
                               strokeWidth: 1.5,
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                             ),
                           )
                         else
@@ -725,7 +725,7 @@ class _UgcStoryCard extends StatelessWidget {
                         Icon(
                           LucideIcons.chevron_right,
                           size: 15,
-                          color: palette.muted,
+                          color: palette.secondaryInk,
                         ),
                       ],
                     ),
@@ -748,13 +748,12 @@ class _UgcStoryCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: palette.eink
+          colors: false
               ? const [Colors.white, Colors.white]
               : const [Color(0xFF75695A), Color(0xFF203A35)],
         ),
@@ -771,7 +770,7 @@ class _UgcStoryCover extends StatelessWidget {
               fontSize: 15,
               height: 1.35,
               fontWeight: FontWeight.w700,
-              color: palette.eink ? Colors.black : Colors.white,
+              color: false ? Colors.black : Colors.white,
             ),
           ),
         ),
@@ -787,14 +786,14 @@ class _UgcStoryCover extends StatelessWidget {
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
-        fadeInDuration: palette.eink || MediaQuery.disableAnimationsOf(context)
+        fadeInDuration: false || MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 120),
         placeholder: (_, _) => fallback,
         errorWidget: (_, _, _) => fallback,
       );
     }
-    if (!palette.eink) return cover;
+    if (!false) return cover;
     return ColorFiltered(
       colorFilter: einkCoverFilter,
       child: DecoratedBox(

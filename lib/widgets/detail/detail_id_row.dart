@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'detail_style.dart';
 
 /// The work's id, selectable and copyable.
@@ -27,10 +27,10 @@ class DetailIdRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     if (id.isEmpty) return const SizedBox.shrink();
     final mono = TextStyle(
-      color: palette.muted,
+      color: palette.secondaryInk,
       fontSize: compact ? 12 : 11,
       height: 1.5,
       fontFeatures: detailNumericFeatures,

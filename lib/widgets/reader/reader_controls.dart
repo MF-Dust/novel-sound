@@ -12,6 +12,7 @@ import 'reader_chapter_progress.dart';
 import 'reader_chrome.dart';
 import 'reader_menu_capsule.dart';
 import 'reader_theme.dart';
+import '../apple_books/apple_books_design.dart';
 
 class ReaderControls extends StatelessWidget {
   const ReaderControls({
@@ -111,7 +112,7 @@ class ReaderControls extends StatelessWidget {
                     interactionThreshold: 0,
                     maintainSize: true,
                     slide: const Offset(0, 1.28),
-                    curve: WenkuMotion.settle,
+                    curve: AppleBooksMotion.settle,
                     scaleFrom: .90,
                     clip: false,
                     child: ConstrainedBox(
@@ -133,7 +134,7 @@ class ReaderControls extends StatelessWidget {
                         interactionThreshold: 0,
                         maintainSize: true,
                         slide: const Offset(0, 1),
-                        curve: WenkuMotion.settle,
+                        curve: AppleBooksMotion.settle,
                         scaleFrom: .96,
                         clip: false,
                         child: Align(
@@ -160,7 +161,7 @@ class ReaderControls extends StatelessWidget {
                         interactionThreshold: 0,
                         maintainSize: true,
                         slide: const Offset(0, 1),
-                        curve: WenkuMotion.settle,
+                        curve: AppleBooksMotion.settle,
                         scaleFrom: .96,
                         clip: false,
                         child: ConstrainedBox(

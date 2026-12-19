@@ -28,15 +28,9 @@ import 'package:material_ui/material_ui.dart';
 import '../apple_books/apple_books_design.dart';
 import 'src/app_text.dart';
 import 'wenku_loading.dart';
-import 'wenku_theme.dart';
 
-AppleBooksPalette _resolveToolbarPalette(BuildContext context) {
-  final palette = AppleBooksPalette.of(context);
-  final eink = palette.eink || WenkuTheme.isEinkOf(context);
-  return eink == palette.eink
-      ? palette
-      : AppleBooksPalette(palette.dark, eink: true, oled: false);
-}
+AppleBooksPalette _resolveToolbarPalette(BuildContext context) =>
+    AppleBooksPalette.of(context);
 
 /// A single quiet line shared by the shelf, history and collection tabs.
 ///
@@ -167,7 +161,7 @@ class _ToolbarCategoryPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = AppleBooksShape.superellipse(
       AppleBooksShape.pillRadius,
-      side: palette.eink
+      side: false
           ? const BorderSide(color: Colors.black, width: 1)
           : BorderSide.none,
     );
@@ -175,14 +169,14 @@ class _ToolbarCategoryPill extends StatelessWidget {
       button: true,
       enabled: onPressed != null,
       child: Material(
-        color: palette.eink ? Colors.white : palette.secondarySurface,
+        color: false ? Colors.white : palette.secondarySurface,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
           customBorder: shape,
           splashFactory: NoSplash.splashFactory,
-          highlightColor: palette.eink
+          highlightColor: false
               ? Colors.transparent
               : palette.ink.withValues(alpha: 0.06),
           child: ConstrainedBox(
@@ -243,14 +237,14 @@ class _ToolbarIconPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = AppleBooksShape.superellipse(
       AppleBooksShape.pillRadius,
-      side: palette.eink
+      side: false
           ? const BorderSide(color: Colors.black, width: 1)
           : BorderSide.none,
     );
-    final fill = palette.eink
+    final fill = false
         ? (active ? Colors.black : Colors.white)
         : palette.secondarySurface;
-    final iconColor = palette.eink
+    final iconColor = false
         ? (active ? Colors.white : Colors.black)
         : (active ? palette.accentGraphic : palette.ink);
     return Semantics(
@@ -267,7 +261,7 @@ class _ToolbarIconPill extends StatelessWidget {
             onTap: onPressed,
             customBorder: shape,
             splashFactory: NoSplash.splashFactory,
-            highlightColor: palette.eink
+            highlightColor: false
                 ? Colors.transparent
                 : palette.ink.withValues(alpha: 0.06),
             child: SizedBox(
@@ -296,10 +290,10 @@ class ShelfTodayReadingPill extends StatelessWidget {
     final palette = _resolveToolbarPalette(context);
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: palette.eink ? Colors.white : palette.secondarySurface,
+        color: false ? Colors.white : palette.secondarySurface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: palette.eink
+          side: false
               ? const BorderSide(color: Colors.black, width: 1)
               : BorderSide.none,
         ),

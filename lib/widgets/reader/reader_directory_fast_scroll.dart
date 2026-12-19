@@ -47,7 +47,7 @@ class _ReaderDirectoryFastScrollState extends State<ReaderDirectoryFastScroll>
   bool _reduceMotion = false;
   double _grabOffset = 0;
 
-  bool get _instantFade => widget.preset.isEink || _reduceMotion;
+  bool get _instantFade => false || _reduceMotion;
 
   bool get _canScroll {
     if (widget.indexes.length < 2 || !widget.controller.hasClients) {

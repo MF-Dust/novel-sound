@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// One selectable entry in a voice picker (player 声音设置 and default voice).
 class VoiceOption {
@@ -45,8 +45,8 @@ class VoiceOptionGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (voices.isEmpty) return const SizedBox.shrink();
-    final palette = HomePalette.of(context);
-    final accent = palette.books.accentGraphic;
+    final palette = AppleBooksPalette.of(context);
+    final accent = palette.accentGraphic;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -114,7 +114,7 @@ class _VoiceCard extends StatelessWidget {
   final VoiceOption voice;
   final bool selected;
   final ValueChanged<VoiceOption> onSelect;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
   final Color accent;
 
   const _VoiceCard({
@@ -136,19 +136,19 @@ class _VoiceCard extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 64),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: palette.eink
+          color: false
               ? Colors.white
               : selected
               ? accent.withValues(alpha: 0.12)
-              : palette.soft,
+              : palette.secondarySurface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: palette.eink
+            color: false
                 ? Colors.black
                 : selected
                 ? accent.withValues(alpha: 0.55)
                 : Colors.transparent,
-            width: palette.eink && selected ? 1.5 : 1,
+            width: false && selected ? 1.5 : 1,
           ),
         ),
         child: Stack(
@@ -185,7 +185,7 @@ class _VoiceCard extends StatelessWidget {
                                 size: 14,
                                 color: selected
                                     ? palette.accentText
-                                    : palette.muted,
+                                    : palette.secondaryInk,
                               ),
                             ],
                           ],
@@ -197,7 +197,7 @@ class _VoiceCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                               fontSize: 12,
                             ),
                           ),
@@ -224,10 +224,10 @@ class _VoiceCard extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: palette.eink
+                    color: false
                         ? Colors.white
                         : accent.withValues(alpha: 0.14),
-                    border: palette.eink
+                    border: false
                         ? Border.all(color: Colors.black, width: 1)
                         : null,
                     borderRadius: const BorderRadius.only(

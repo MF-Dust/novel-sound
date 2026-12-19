@@ -36,7 +36,7 @@ extension _AudioListeningLayout on _AudioPageState {
               child: AnimatedSwitcher(
                 duration:
                     MediaQuery.disableAnimationsOf(context) ||
-                        einkModeNotifier.value
+                        false
                     ? Duration.zero
                     : AudioRealExpandedTranscript.transitionDuration,
                 switchInCurve: AudioRealExpandedTranscript.transitionCurve,
@@ -84,7 +84,7 @@ extension _AudioListeningLayout on _AudioPageState {
     required String introSummary,
     required RelatedWork? related,
   }) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final bookTitle = detail?.title.isNotEmpty == true
         ? detail!.title
         : c._title;
@@ -139,12 +139,12 @@ extension _AudioListeningLayout on _AudioPageState {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: palette.eink ? Colors.white : palette.surface,
+                      color: false ? Colors.white : palette.surface,
                       shape: RoundedSuperellipseBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: palette.eink
+                        side: false
                             ? const BorderSide(color: Colors.black, width: 1)
-                            : BorderSide(color: palette.line, width: 0.5),
+                            : BorderSide(color: palette.separator, width: 0.5),
                       ),
                     ),
                     child: Padding(
@@ -157,7 +157,7 @@ extension _AudioListeningLayout on _AudioPageState {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -181,7 +181,7 @@ extension _AudioListeningLayout on _AudioPageState {
 
   Widget _listeningBookHeader({
     required AudioPageTheme theme,
-    required HomePalette palette,
+    required AppleBooksPalette palette,
     required String chapterTitle,
     required String bookTitle,
     required VoidCallback onSwap,
@@ -196,7 +196,7 @@ extension _AudioListeningLayout on _AudioPageState {
           child: AudioCoverImage(
             url: c._cover,
             radius: 10,
-            elevated: !palette.eink,
+            elevated: !false,
           ),
         ),
         const SizedBox(width: 16),
@@ -244,12 +244,12 @@ extension _AudioListeningLayout on _AudioPageState {
           borderRadius: BorderRadius.circular(10),
           child: DecoratedBox(
             decoration: ShapeDecoration(
-              color: palette.eink ? Colors.white : palette.soft,
+              color: false ? Colors.white : palette.secondarySurface,
               shape: RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.circular(10),
-                side: palette.eink
+                side: false
                     ? const BorderSide(color: Colors.black, width: 1)
-                    : BorderSide(color: palette.line, width: 0.5),
+                    : BorderSide(color: palette.separator, width: 0.5),
               ),
             ),
             child: SizedBox(
@@ -297,7 +297,7 @@ extension _AudioListeningLayout on _AudioPageState {
                       horizontal: 20,
                       vertical: 24,
                     ),
-                    child: _statusLine(HomePalette.of(context)),
+                    child: _statusLine(AppleBooksPalette.of(context)),
                   ),
                 )
               else ...[
@@ -319,7 +319,7 @@ extension _AudioListeningLayout on _AudioPageState {
                     right: 20,
                     child: ColoredBox(
                       color: AudioPageThemeScope.of(context).canvas,
-                      child: _statusLine(HomePalette.of(context)),
+                      child: _statusLine(AppleBooksPalette.of(context)),
                     ),
                   ),
               ],
@@ -521,13 +521,12 @@ extension _AudioListeningLayout on _AudioPageState {
     required String introSummary,
     required RelatedWork? related,
   }) async {
-    final eink = einkModeNotifier.value;
     final macosStyle = AppleBooksLayout.isMacOS(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: !macosStyle,
       isScrollControlled: true,
-      backgroundColor: eink ? Colors.white : theme.card,
+      backgroundColor: theme.card,
       clipBehavior: Clip.antiAlias,
       constraints: macosStyle
           ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
@@ -540,13 +539,9 @@ extension _AudioListeningLayout on _AudioPageState {
                 : AppleBooksShape.sheetRadius,
           ),
         ),
-        side: eink
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide.none,
       ),
       builder: (context) => AudioPageThemeScope(
         theme: theme,
-        eink: eink,
         child: SafeArea(
           child: SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.6,

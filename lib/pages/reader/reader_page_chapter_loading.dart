@@ -323,13 +323,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
         _selection = null;
         _selectionBarOpen = false;
       });
-      // 墨水屏切章刷一次：弹窗/翻页之外的残影来源。首章打开不闪
-      // （_lastEinkRefreshChapterId 在 initState 已记为首章）。
-      if (einkModeNotifier.value &&
-          _lastEinkRefreshChapterId != chapter.itemId) {
-        _lastEinkRefreshChapterId = chapter.itemId;
-        unawaited(EinkRefreshService.instance.requestRefresh());
-      }
       if (replacement.error != null) {
         _showMessage('本章替换失败，已显示原文：${replacement.error}');
       }

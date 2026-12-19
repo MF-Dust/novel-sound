@@ -4,7 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../models/audio_time_track.dart';
 import '../../services/audio_page_theme.dart';
 import '../../services/chapter_text_formatter.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 展开态：页内整章正文（样稿「展开态」）。
 ///

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 首页 / 搜索 / 分类共用的胶囊筛选 chip（替换 Material 默认 ChoiceChip）。
 ///
@@ -34,12 +34,12 @@ class HomeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     // eink 下 palette.ink = 黑、palette.canvas = 白，下面两行自然得到
     // 黑底白字 / 白底黑字；非 eink 沿用搜索页的 soft → ink 选中。
-    final background = selected ? palette.ink : palette.soft;
+    final background = selected ? palette.ink : palette.secondarySurface;
     final foreground = selected ? palette.canvas : palette.ink;
-    final side = palette.eink && !selected
+    final side = false && !selected
         ? const BorderSide(color: Colors.black)
         : BorderSide.none;
     return Semantics(

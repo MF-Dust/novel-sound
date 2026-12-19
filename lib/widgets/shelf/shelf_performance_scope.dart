@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_theme.dart';
 import '../wenku/src/performance_preferences.dart';
 
 /// Merges the user's 立体书架 preference with the e-ink and reduced-motion
@@ -56,7 +55,7 @@ class ShelfPerformanceScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eink = einkModeNotifier.value;
+    final eink = false;
     final effectiveShelf3d = shelf3d && !eink;
     final reduce = reduceMotion ?? MediaQuery.disableAnimationsOf(context);
     final preferences = preferencesFor(

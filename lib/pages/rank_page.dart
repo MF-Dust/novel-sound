@@ -12,7 +12,6 @@ import '../services/user_facing_error.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/desktop_shell_scope.dart';
 import '../widgets/home/home_back_button.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/home/home_media_card.dart' show StoryCover;
 import '../widgets/home/home_shelf.dart' show homeGutter;
 import '../widgets/home/home_stream_footer.dart';
@@ -218,7 +217,7 @@ class _RankPageState extends State<RankPage> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     final hasFilters =
@@ -321,7 +320,7 @@ class _RankPageState extends State<RankPage> {
       );
     }
     final hasFooter = _loadingMore || _loadMoreError != null || !_page.hasMore;
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
@@ -363,7 +362,7 @@ class _RankPageState extends State<RankPage> {
                       final entry = _page.entries[index];
                       return DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: palette.eink ? Colors.white : palette.surface,
+                          color: false ? Colors.white : palette.surface,
                           shape: AppleBooksShape.superellipse(
                             AppleBooksShape.cardRadius,
                             side: BorderSide(
@@ -487,7 +486,7 @@ class _RankRow extends StatelessWidget {
             AppleBooksCoverFrame(
               isAudiobook: entry.toMediaItem().kind == 'audio',
               radius: AppleBooksShape.coverRadius,
-              elevated: !palette.eink,
+              elevated: !false,
               child: SizedBox(
                 width: 56,
                 height: entry.toMediaItem().kind == 'audio' ? 56 : 87,

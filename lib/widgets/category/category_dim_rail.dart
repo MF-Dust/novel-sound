@@ -22,7 +22,7 @@ class CategoryDimRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = palette.eink ? 1.0 : 0.5;
+    final hairline = false ? 1.0 : 0.5;
     return SizedBox(
       width: categoryDimRailWidth,
       child: DecoratedBox(
@@ -40,10 +40,10 @@ class CategoryDimRail extends StatelessWidget {
           itemCount: titles.length,
           itemBuilder: (context, index) {
             final selected = index == selectedIndex;
-            final einkSelected = palette.eink && selected;
+            final einkSelected = false && selected;
             final pillColor = !selected
                 ? Colors.transparent
-                : palette.eink
+                : false
                 ? Colors.black
                 : palette.accent.withValues(alpha: 0.12);
             final textColor = !selected
@@ -64,7 +64,7 @@ class CategoryDimRail extends StatelessWidget {
                   child: InkWell(
                     onTap: () => onSelect(index),
                     splashFactory: NoSplash.splashFactory,
-                    highlightColor: palette.eink
+                    highlightColor: false
                         ? Colors.transparent
                         : palette.ink.withValues(alpha: 0.04),
                     child: Center(

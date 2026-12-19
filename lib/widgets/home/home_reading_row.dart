@@ -6,7 +6,6 @@ import '../../services/library_store.dart';
 import '../../services/media_history_store.dart';
 import '../apple_books/apple_books_design.dart';
 import 'home_archive.dart';
-import 'home_design.dart';
 import 'home_media_card.dart';
 
 // 「继续阅读」——推荐页顶上的一张档案条，不是卡片。
@@ -105,14 +104,14 @@ class HomeContinueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final panelRadius = BorderRadius.circular(homePanelRadius);
     final percent = (now.progress * 100).round();
     final cardShape = AppleBooksShape.superellipse(
       homePanelRadius,
-      side: palette.eink
+      side: false
           ? const BorderSide(color: Colors.black, width: 1)
-          : BorderSide(color: palette.line, width: 0.5),
+          : BorderSide(color: palette.separator, width: 0.5),
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
@@ -120,7 +119,7 @@ class HomeContinueRow extends StatelessWidget {
         decoration: ShapeDecoration(
           color: palette.surface,
           shape: cardShape,
-          shadows: palette.eink
+          shadows: false
               ? null
               : [
                   BoxShadow(
@@ -199,7 +198,7 @@ class HomeContinueRow extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 12,
                                         height: 1.25,
-                                        color: palette.muted,
+                                        color: palette.secondaryInk,
                                       ),
                                     ),
                                   ),
@@ -228,7 +227,7 @@ class HomeContinueRow extends StatelessWidget {
                     fontSize: 12,
                     height: 1.2,
                     fontWeight: FontWeight.w600,
-                    color: palette.muted,
+                    color: palette.secondaryInk,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -242,10 +241,10 @@ class HomeContinueRow extends StatelessWidget {
                 child: Center(
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: palette.eink ? Colors.white : palette.soft,
+                      color: false ? Colors.white : palette.secondarySurface,
                       shape: AppleBooksShape.superellipse(
                         AppleBooksShape.pillRadius,
-                        side: palette.eink
+                        side: false
                             ? const BorderSide(color: Colors.black, width: 1)
                             : BorderSide.none,
                       ),
@@ -256,7 +255,7 @@ class HomeContinueRow extends StatelessWidget {
                       child: Icon(
                         CupertinoIcons.xmark,
                         size: 12,
-                        color: palette.muted,
+                        color: palette.secondaryInk,
                         semanticLabel: '隐藏继续阅读',
                       ),
                     ),
@@ -275,12 +274,12 @@ class _ProgressBar extends StatelessWidget {
   const _ProgressBar({required this.progress, required this.palette});
 
   final double progress;
-  final HomePalette palette;
+  final AppleBooksPalette palette;
 
   @override
   Widget build(BuildContext context) {
     final value = progress.clamp(0.0, 1.0);
-    if (palette.eink) {
+    if (false) {
       return SizedBox(
         height: 4,
         child: DecoratedBox(
@@ -314,7 +313,7 @@ class _ProgressBar extends StatelessWidget {
       child: LinearProgressIndicator(
         value: value,
         minHeight: 4,
-        backgroundColor: palette.soft,
+        backgroundColor: palette.secondarySurface,
         valueColor: AlwaysStoppedAnimation(palette.accentText),
       ),
     );

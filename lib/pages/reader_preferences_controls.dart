@@ -140,8 +140,8 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
     final backgroundName =
         _value.customBackgroundColor != null &&
             !_backgroundLocked &&
-            !preset.isEink &&
-            !preset.isOled
+            !false &&
+            !false
         ? '自定义背景'
         : '${preset.label}背景';
     final semantics = [

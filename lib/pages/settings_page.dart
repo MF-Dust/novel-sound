@@ -85,20 +85,10 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsCategory(
         icon: SettingsCategoryIcons.appearance,
         title: '外观',
-        subtitle: isMediaDesktop
-            ? '主题模式、OLED 纯黑'
-            : HapticPreferences.supported
-            ? '主题模式、振动反馈'
-            : '主题模式、OLED 纯黑',
-        // 用 builder 而不是固定 items：切到深色 / 切回浅色后，分类页重建
-        // 时会重新判定，OLED 行不必退出重进就能出现或消失。
+        subtitle: HapticPreferences.supported ? '主题模式、振动反馈' : '主题模式',
         itemsBuilder: (context) => [
           _themeModeItem(),
           if (HapticPreferences.supported) _hapticsItem(),
-          if (isDarkAppearance(
-            systemBrightness: MediaQuery.platformBrightnessOf(context),
-          ))
-            _oledModeItem(),
         ],
       ),
       SettingsCategory(
@@ -153,7 +143,7 @@ class _SettingsPageState extends State<SettingsPage> {
         subtitle: '多端同步、备份与恢复、缓存与历史',
         items: [
           SettingsItem(
-            icon: Icons.person,
+            icon: CupertinoIcons.person,
             title: '番茄账号',
             subtitle: '登录并同步书架、历史与阅读进度',
             onTap: (context, _) => Navigator.push(
@@ -296,14 +286,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // ── 外观 ──────────────────────────────────────────────────────────────
 
-  /// 主题模式（参考 legado 的 themeMode）：跟随系统 / 浅色 / 深色 / 墨水屏
-  /// 四选一，墨水屏既然也是一种外观就并进这个入口，不再单列一个开关。
+  /// 主题模式：跟随系统 / 浅色 / 深色。
   SettingsItem _themeModeItem() => SettingsItem(
     icon: CupertinoIcons.moon_stars,
     title: '主题模式',
-    rowBuilder: (context) => ListenableBuilder(
-      listenable: Listenable.merge([themeModeNotifier, einkModeNotifier]),
-      builder: (context, _) => GlassSettingMenu<_AppearanceChoice>(
+    rowBuilder: (context) => ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeNotifier,
+      builder: (context, _, _) => GlassSettingMenu<_AppearanceChoice>(
         icon: CupertinoIcons.moon_stars,
         label: '主题模式',
         value: _appearance,
@@ -316,44 +305,25 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   );
 
-  /// 当前外观：墨水屏优先级最高（深色反白在墨水屏上残影最重），
-  /// 没有开墨水屏时再按深色模式取值。
-  _AppearanceChoice get _appearance {
-    if (einkModeNotifier.value) return _AppearanceChoice.eink;
-    switch (themeModeNotifier.value) {
-      case ThemeMode.light:
-        return _AppearanceChoice.light;
-      case ThemeMode.dark:
-        return _AppearanceChoice.dark;
-      case ThemeMode.system:
-        return _AppearanceChoice.system;
-    }
-  }
+  _AppearanceChoice get _appearance => switch (themeModeNotifier.value) {
+    ThemeMode.light => _AppearanceChoice.light,
+    ThemeMode.dark => _AppearanceChoice.dark,
+    ThemeMode.system => _AppearanceChoice.system,
+  };
 
-  /// 主题模式落盘：浅色 / 深色 / 跟随系统写 theme_mode，墨水屏另存
-  /// eink_mode。选墨水屏时保留原先的浅色 / 深色值，退出墨水屏能回到它。
   Future<void> _setAppearance(
     BuildContext context,
     _AppearanceChoice choice,
   ) async {
-    final eink = choice == _AppearanceChoice.eink;
     final mode = switch (choice) {
       _AppearanceChoice.system => ThemeMode.system,
       _AppearanceChoice.light => ThemeMode.light,
       _AppearanceChoice.dark => ThemeMode.dark,
-      _AppearanceChoice.eink => themeModeNotifier.value,
     };
-    einkModeNotifier.value = eink;
     themeModeNotifier.value = mode;
-    // 墨水屏恒为浅色外观，OLED 纯黑无从生效：一并关掉，否则以后切回深色
-    // 会被上一次的纯黑默默接管。
-    if (eink) oledModeNotifier.value = false;
     try {
       final sp = await SharedPreferences.getInstance();
-      final modeSaved = await sp.setString(themeModeKey, mode.name);
-      final einkSaved = await sp.setBool(einkModeKey, eink);
-      final oledSaved = eink ? await sp.setBool(oledModeKey, false) : true;
-      if (!modeSaved || !einkSaved || !oledSaved) {
+      if (!await sp.setString(themeModeKey, mode.name)) {
         throw StateError('Appearance preference was not saved');
       }
     } catch (_) {
@@ -421,39 +391,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ),
   );
-
-  /// OLED 纯黑：画布纯黑省电，卡片 / 弹层保持近黑，靠描边撑住层次。
-  /// 只在深色外观下显示（浅色 / 墨水屏没有可省的黑）。
-  SettingsItem _oledModeItem() => SettingsItem(
-    icon: CupertinoIcons.device_phone_portrait,
-    title: 'OLED 纯黑',
-    rowBuilder: (context) => ValueListenableBuilder<bool>(
-      valueListenable: oledModeNotifier,
-      builder: (context, value, _) => SettingsToggleRow(
-        icon: CupertinoIcons.device_phone_portrait,
-        title: 'OLED 纯黑',
-        description: '大面积纯黑省电，仅在深色外观下生效',
-        value: value,
-        onChanged: (v) => _setOledMode(context, v),
-      ),
-    ),
-  );
-
-  Future<void> _setOledMode(BuildContext context, bool value) async {
-    oledModeNotifier.value = value;
-    try {
-      final sp = await SharedPreferences.getInstance();
-      if (!await sp.setBool(oledModeKey, value)) {
-        throw StateError('OLED preference was not saved');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('OLED 纯黑已更新，但未能保存')));
-      }
-    }
-  }
 
   // ── 阅读 ──────────────────────────────────────────────────────────────
 
@@ -581,8 +518,7 @@ class _SettingsPageState extends State<SettingsPage> {
 enum _AppearanceChoice {
   system('跟随系统'),
   light('浅色'),
-  dark('深色'),
-  eink('墨水屏');
+  dark('深色');
 
   const _AppearanceChoice(this.label);
 
@@ -617,7 +553,7 @@ class _DefaultVoiceTrailing extends StatelessWidget {
         ArchiveIcon(
           CupertinoIcons.chevron_forward,
           size: 14,
-          color: palette.eink ? Colors.black : palette.tertiaryInk,
+          color: false ? Colors.black : palette.tertiaryInk,
         ),
       ],
     );
@@ -647,7 +583,7 @@ class _SettingsCategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final badge = palette.eink
+    final badge = false
         ? SizedBox(
             width: 28,
             height: 28,
@@ -679,7 +615,7 @@ class _SettingsCategoryRow extends StatelessWidget {
         onTap();
       },
       splashFactory: NoSplash.splashFactory,
-      highlightColor: palette.eink
+      highlightColor: false
           ? Colors.transparent
           : palette.ink.withValues(alpha: 0.04),
       child: Padding(
@@ -735,7 +671,7 @@ class _SettingsCategoryRow extends StatelessWidget {
             ArchiveIcon(
               CupertinoIcons.chevron_right,
               size: 14,
-              color: palette.eink ? Colors.black : palette.tertiaryInk,
+              color: false ? Colors.black : palette.tertiaryInk,
             ),
           ],
         ),

@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 
-import '../services/app_theme.dart' show einkModeNotifier;
-
 /// 详情页里可长按选中、由系统菜单复制的文本（#477）。
 ///
 /// 长按弹出的是系统的选择手柄与「复制 / 全选」菜单，不是自造的提示条；
@@ -81,7 +79,7 @@ class _CopyableTextState extends State<CopyableText>
   void _setPressed(bool pressed) {
     if (!widget.pressFeedback || _pressed == pressed) return;
     _pressed = pressed;
-    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
+    if (false || MediaQuery.disableAnimationsOf(context)) {
       _scale.stop();
       _scale.value = 1;
       return;

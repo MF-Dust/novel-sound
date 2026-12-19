@@ -24,7 +24,7 @@ import '../services/logging/log_export.dart';
 import '../services/logging/log_viewer_controller.dart';
 import '../services/book_txt_export.dart';
 import '../services/system_share.dart';
-import '../widgets/home/home_design.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_sheet.dart';
 import '../widgets/logs/log_entry_card.dart';
 import '../widgets/logs/log_filter_sheet.dart';
@@ -264,7 +264,7 @@ class _LogViewerPageState extends State<LogViewerPage>
               : '${visible.length} 条 · 系统分享',
           enabled: visible.isNotEmpty,
         ),
-        Divider(height: 17, color: HomePalette.of(context).line),
+        Divider(height: 17, color: AppleBooksPalette.of(context).separator),
         _actionRow(
           _LogAction.clear,
           LucideIcons.trash,
@@ -292,10 +292,10 @@ class _LogViewerPageState extends State<LogViewerPage>
   }
 
   Widget _sheetHint(String text) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Text(text, style: TextStyle(fontSize: 12.5, color: palette.muted)),
+      child: Text(text, style: TextStyle(fontSize: 12.5, color: palette.secondaryInk)),
     );
   }
 
@@ -370,7 +370,7 @@ class _LogViewerPageState extends State<LogViewerPage>
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final displayEntries = _logs.displayEntries;
     final indices = <Key, int>{
       for (var i = 0; i < displayEntries.length; i++)
@@ -413,7 +413,7 @@ class _LogViewerPageState extends State<LogViewerPage>
                 LinearProgressIndicator(
                   minHeight: 2,
                   color: palette.accentText,
-                  backgroundColor: palette.line,
+                  backgroundColor: palette.separator,
                 ),
               Expanded(
                 child: displayEntries.isEmpty

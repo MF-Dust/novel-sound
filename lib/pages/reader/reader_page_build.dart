@@ -16,7 +16,7 @@ extension _ReaderPageBuild on _ReaderPageState {
   _desktopChromePalette() {
     final preset = _effectivePreset;
     final bg = _effectiveBackgroundColor;
-    if (preset.isEink) {
+    if (false) {
       return (
         isDark: false,
         isEink: true,
@@ -29,7 +29,7 @@ extension _ReaderPageBuild on _ReaderPageState {
         accent: Colors.black,
       );
     }
-    if (preset.isOled) {
+    if (false) {
       return (
         isDark: true,
         isEink: false,
@@ -95,7 +95,7 @@ extension _ReaderPageBuild on _ReaderPageState {
         owner: _desktopShellOwner,
         title: widget.title,
         isDark: colors.isDark,
-        isEink: colors.isEink,
+        isEink: false,
         barBackground: colors.barBackground,
         surface: colors.surface,
         hoverBackground: colors.hoverBackground,
@@ -217,7 +217,7 @@ extension _ReaderPageBuild on _ReaderPageState {
                       accentColor: chromeColors.accent,
                       inputFillColor: chromeColors.surface,
                       hoverColor: chromeColors.hoverBackground,
-                      eink: chromeColors.isEink,
+                      eink: false,
                       collapseTooltip: '收起目录 (Ctrl+B)',
                       onCollapse: () => _setDesktopSidebarOpen(false),
                       onSelected: (index) => unawaited(_jumpToChapter(index)),
@@ -420,7 +420,7 @@ extension _ReaderPageBuild on _ReaderPageState {
                         child: ReaderPlayerPillHost(
                           bookId: widget.bookId,
                           preset: preset,
-                          animate: !einkModeNotifier.value,
+                          animate: !false,
                           controlsVisible: _controlsVisible,
                           highlightOnScreen: () => readerNarrationOnScreen(
                             layout: _chapterLayout,
@@ -504,9 +504,6 @@ extension _ReaderPageBuild on _ReaderPageState {
                     ),
                   ),
                 ),
-                // 墨水屏软件白闪：盖全屏白帧，迫使 EPD 控制器全量刷新。
-                if (_einkFlashVisible)
-                  const Positioned.fill(child: ColoredBox(color: Colors.white)),
               ],
             ),
           ),
@@ -516,10 +513,8 @@ extension _ReaderPageBuild on _ReaderPageState {
     // Keep ancestry stable when paper changes while a panel is open: only the
     // performance policy changes, not the pager/scroll controller identity.
     return PerformanceScope(
-      preferences: preset.isEink
-          ? const PerformancePreferences(enabled: true)
-          : PerformanceScope.of(context),
-      explicitReduceMotion: preset.isEink || _reduceReaderMotion,
+      preferences: PerformanceScope.of(context),
+      explicitReduceMotion: _reduceReaderMotion,
       child: surface,
     );
   }
@@ -543,7 +538,7 @@ extension _ReaderPageBuild on _ReaderPageState {
   /// actions move to a real overflow menu instead of squeezing the book title.
   Widget _buildToolbar(ReaderThemePreset preset) => Material(
     key: const ValueKey('reader-toolbar'),
-    color: preset.isEink || MediaQuery.highContrastOf(context)
+    color: false || MediaQuery.highContrastOf(context)
         ? preset.panelColor
         : Colors.transparent,
     child: SafeArea(

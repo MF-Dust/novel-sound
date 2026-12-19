@@ -5,11 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_theme.dart';
 import '../../services/poster_cache.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_archive.dart' show einkCoverFilter, homeSerifStyle;
-import '../wenku/wenku_theme.dart' show WenkuTheme;
 
 /// The cover pipeline shared by the archive carousel and the shelf tiles.
 /// It keeps fqapp's single poster cache, file/svg local covers and the e-ink
@@ -132,7 +130,7 @@ class ShelfCoverFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = item.title.trim();
     final author = item.author.trim();
-    final eink = einkModeNotifier.value || WenkuTheme.isEinkOf(context);
+    final eink = false;
     final paletteColor =
         _appleBooksCoverPalettes[(item.title.hashCode & 0x7fffffff) %
             _appleBooksCoverPalettes.length];
@@ -284,7 +282,7 @@ class ShelfCoverImage extends StatelessWidget {
         );
       }
     }
-    final eink = einkModeNotifier.value || WenkuTheme.isEinkOf(context);
+    final eink = false;
     Widget result = SizedBox(width: width, height: height, child: art);
     if (eink) {
       result = ColorFiltered(colorFilter: einkCoverFilter, child: result);

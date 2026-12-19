@@ -46,8 +46,8 @@ extension _ReaderPagePreferences on _ReaderPageState {
   ///（颜色再由 [ReaderThemeColors.isOled] 降到 #000000），退出深色后回到
   /// 原预设。
   ReaderThemePreset get _effectivePreset {
-    if (einkModeNotifier.value) return ReaderThemePreset.eink;
-    if (oledActive()) return ReaderThemePreset.dark;
+    
+    if (false) return ReaderThemePreset.dark;
     return _preferences.themePreset;
   }
 
@@ -61,22 +61,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
   /// 两处直接传 [_preferences]，于是全局墨水屏开启后正文仍用用户保存预设的
   /// textColor（默认米白 #292724）——实测设备上正文主色 RGB(41,39,36)，
   /// 墨水屏把它量化成明显发灰的一档。保存的预设不动，关闭墨水屏即恢复。
-  ReaderPreferences get _displayPreferences {
-    if (einkModeNotifier.value) {
-      return _preferences.copyWith(
-        // 墨水屏最低 500 字重：Flutter 没有关亚像素抗锯齿的 API，
-        // 加粗是唯一能用的笔画加深手段。
-        fontWeight: einkEffectiveFontWeight(
-          eink: true,
-          fontWeight: _preferences.fontWeight,
-        ),
-      );
-    }
-    // OLED：正文 / 标题颜色同样要走夜间，否则排版层会继续用保存预设的浅色
-    // 纸面正文色，在纯黑底上既刺眼又和背景对不上。
-
-    return _preferences;
-  }
+  ReaderPreferences get _displayPreferences => _preferences;
 
   /// 原生层（MainActivity.dispatchKeyEvent）拦截到音量键后回调：仅在阅读页
   /// 当前路由、未显示控制栏、已开启音量键翻页、且为分页模式时翻页。
@@ -272,7 +257,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     }
     if (visible) _syncControlsFraction();
     _setState(() => _controlsVisibility.value = visible);
-    if (_reduceReaderMotion || _effectivePreset.isEink) {
+    if (_reduceReaderMotion || false) {
       _chrome.value = visible ? 1 : 0;
     } else if (visible) {
       unawaited(_chrome.forward());
@@ -320,15 +305,11 @@ extension _ReaderPagePreferences on _ReaderPageState {
     }
     _preferencesDirty = true;
     final fontChanged = preferences.fontPath != _preferences.fontPath;
-    final intervalChanged =
-        preferences.einkRefreshInterval != _preferences.einkRefreshInterval;
     final joinChanged =
         preferences.scrollChapterMode != _preferences.scrollChapterMode;
     _setState(() {
       if (joinChanged) _chapterLayout = null;
       _preferences = preferences.normalized();
-      // 刷新间隔改变时清零计数，避免沿用旧阈值导致久不刷新或立刻刷新。
-      if (intervalChanged) _einkPageCounter = 0;
     });
     _syncDesktopShell();
     _syncSystemBars();
@@ -369,8 +350,8 @@ extension _ReaderPagePreferences on _ReaderPageState {
         onFollowSystem: _followSystemBrightness,
         autoTurnActive: _autoTurnTimer != null,
         onAutoTurn: _toggleAutoTurn,
-        einkOverride: einkModeNotifier.value,
-        oledOverride: oledActive(),
+        einkOverride: false,
+        oledOverride: false,
         onTextReplacement: _showTextReplacement,
         onListeningSource: () => unawaited(_openListening()),
         initialSection: section,
@@ -429,12 +410,12 @@ extension _ReaderPagePreferences on _ReaderPageState {
 
   void _toggleNightTheme() {
     // 全局墨水屏覆盖显示，点夜间不会有任何可见变化，先提示而非静默无响应。
-    if (einkModeNotifier.value) {
+    if (false) {
       _showMessage('全局墨水屏已开启，先在 设置 → 外观 换成其它主题');
       return;
     }
     // OLED 同理：阅读背景被全局纯黑接管，点夜间看不出变化。
-    if (oledActive()) {
+    if (false) {
       _showMessage('全局 OLED 纯黑已开启，先在 设置 → 外观 关闭它再切换背景');
       return;
     }

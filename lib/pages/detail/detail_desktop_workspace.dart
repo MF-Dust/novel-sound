@@ -2,7 +2,7 @@ part of '../detail_page.dart';
 
 extension _DetailDesktopWorkspace on _DetailPageState {
   Widget _desktopWorkspacePanel(
-    HomePalette palette,
+    AppleBooksPalette palette,
     Widget child, {
     Key? key,
   }) => Material(
@@ -11,12 +11,12 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     clipBehavior: Clip.antiAlias,
     shape: AppleBooksShape.superellipse(
       AppleBooksShape.cardRadius,
-      side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+      side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
     ),
     child: child,
   );
 
-  Widget _desktopWorkspaceHeader(HomePalette palette) => _desktopWorkspacePanel(
+  Widget _desktopWorkspaceHeader(AppleBooksPalette palette) => _desktopWorkspacePanel(
     palette,
     Padding(
       padding: const EdgeInsets.all(20),
@@ -34,7 +34,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
             horizontalDesktop: true,
           ),
           const SizedBox(height: 16),
-          Divider(height: 1, color: palette.line),
+          Divider(height: 1, color: palette.separator),
           const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -60,7 +60,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     key: const Key('desktop_detail_masthead'),
   );
 
-  Widget _desktopWorkspaceResume(HomePalette palette) {
+  Widget _desktopWorkspaceResume(AppleBooksPalette palette) {
     final index = _resumeIndex;
     final progress = _archiveProgress;
     final chapter = index != null && index >= 0 && index < _allChapters.length
@@ -73,7 +73,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         Text(
           index == null ? '尚未开始' : '接着上次读到的地方',
           style: TextStyle(
-            color: palette.muted,
+            color: palette.secondaryInk,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: .3,
@@ -98,7 +98,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     );
   }
 
-  Widget _desktopWorkspaceListenButton(HomePalette palette) =>
+  Widget _desktopWorkspaceListenButton(AppleBooksPalette palette) =>
       OutlinedButton.icon(
         key: const Key('detail_listen_button_desktop'),
         onPressed: _loading || _allChapters.isEmpty ? null : _openListening,
@@ -110,7 +110,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         label: const Text('听书'),
       );
 
-  Widget _desktopWorkspaceDownloadButton(HomePalette palette) =>
+  Widget _desktopWorkspaceDownloadButton(AppleBooksPalette palette) =>
       OutlinedButton.icon(
         key: const Key('detail_download_button_desktop'),
         onPressed: _loading || _allChapters.isEmpty ? null : _toggleDownload,
@@ -123,7 +123,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
       );
 
   Widget _desktopWorkspaceActions(
-    HomePalette palette, {
+    AppleBooksPalette palette, {
     required bool stacked,
   }) {
     final primary = FilledButton.icon(
@@ -174,7 +174,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     );
   }
 
-  Widget _desktopWorkspaceActionStrip(HomePalette palette) =>
+  Widget _desktopWorkspaceActionStrip(AppleBooksPalette palette) =>
       _desktopWorkspacePanel(
         palette,
         Padding(
@@ -209,7 +209,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         key: const Key('desktop_detail_actions'),
       );
 
-  Widget _desktopWorkspaceSynopsis(HomePalette palette) {
+  Widget _desktopWorkspaceSynopsis(AppleBooksPalette palette) {
     final hasReviews =
         _comments.comments.isNotEmpty || _comments.totalCount > 0;
     return _desktopWorkspacePanel(
@@ -222,9 +222,9 @@ extension _DetailDesktopWorkspace on _DetailPageState {
             padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
           ),
           Divider(
-            height: palette.eink ? 1 : 0.5,
-            thickness: palette.eink ? 1 : 0.5,
-            color: palette.line,
+            height: false ? 1 : 0.5,
+            thickness: false ? 1 : 0.5,
+            color: palette.separator,
           ),
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -248,9 +248,9 @@ extension _DetailDesktopWorkspace on _DetailPageState {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Divider(
-              height: palette.eink ? 1 : 0.5,
-              thickness: palette.eink ? 1 : 0.5,
-              color: palette.line,
+              height: false ? 1 : 0.5,
+              thickness: false ? 1 : 0.5,
+              color: palette.separator,
             ),
           ),
           if (_reviewsError != null)
@@ -279,7 +279,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
               action: Text(
                 '暂无',
-                style: TextStyle(color: palette.muted, fontSize: 12),
+                style: TextStyle(color: palette.secondaryInk, fontSize: 12),
               ),
             ),
             Padding(
@@ -307,7 +307,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     onOpenAll: _openDirectory,
   );
 
-  Widget _desktopWorkspaceCards(HomePalette palette, {required bool compact}) =>
+  Widget _desktopWorkspaceCards(AppleBooksPalette palette, {required bool compact}) =>
       LayoutBuilder(
         builder: (context, constraints) {
           if (compact || constraints.maxWidth < 900) {
@@ -332,7 +332,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         },
       );
 
-  Widget _desktopReadingWorkspace(HomePalette palette) {
+  Widget _desktopReadingWorkspace(AppleBooksPalette palette) {
     final size = MediaQuery.sizeOf(context);
     final compact = size.width < 1100;
     final child = !_supported
@@ -362,7 +362,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
             constraints: const BoxConstraints(maxWidth: 1240),
             child: RefreshIndicator(
               onRefresh: _load,
-              color: palette.eink ? palette.ink : HomePalette.accent,
+              color: false ? palette.ink : AppleBooksPalette.accentLight,
               backgroundColor: palette.surface,
               child: SingleChildScrollView(
                 key: Key(
@@ -389,13 +389,13 @@ extension _DetailDesktopWorkspace on _DetailPageState {
 
   /// 桌面两栏布局的左栏卡片（PR #104 评审原型）：封面、书名、元信息、书架/刷新
   /// 和主操作全部收进一张白卡，主按钮不再横跨整个窗口底部。
-  Widget _desktopSideCard(HomePalette palette, {bool compact = false}) {
+  Widget _desktopSideCard(AppleBooksPalette palette, {bool compact = false}) {
     return Material(
       color: palette.surface,
       clipBehavior: Clip.antiAlias,
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.cardRadius,
-        side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+        side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -495,14 +495,14 @@ extension _DetailDesktopWorkspace on _DetailPageState {
   /// 的三节，避免两百多章的目录把详情页拉成一条长滚动；移动端仍按官方顺序整列
   /// 铺开，行为不变。
 
-  Widget _desktopPanel(HomePalette palette, Widget child) {
+  Widget _desktopPanel(AppleBooksPalette palette, Widget child) {
     return Material(
       key: const Key('desktop-detail-panel'),
       color: palette.surface,
       clipBehavior: Clip.antiAlias,
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.cardRadius,
-        side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+        side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
       ),
       child: child,
     );
@@ -513,7 +513,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
   /// 旧版把内容列钉在 760 并居中,宽屏下右侧空出一条;>=1400 的第三栏又只剩两枚
   /// 与资料卡重复的标签,一并去掉。现在内容列随窗口放大(>=1400 给 900,其余
   /// 840),两栏从同一条顶边起算,整组居中而不是内容列居中。
-  Widget _desktopBody(HomePalette palette) {
+  Widget _desktopBody(AppleBooksPalette palette) {
     if (_isBook) return _desktopReadingWorkspace(palette);
     final size = MediaQuery.sizeOf(context);
     final wide = size.width >= 1400;
@@ -532,7 +532,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         : _content(palette, panelMinHeight: panelMinHeight);
     Widget mainScroll() => RefreshIndicator(
       onRefresh: _load,
-      color: palette.eink ? palette.ink : HomePalette.accent,
+      color: false ? palette.ink : AppleBooksPalette.accentLight,
       backgroundColor: palette.surface,
       child: SingleChildScrollView(
         controller: _scroll,
@@ -547,7 +547,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
           _ambientWash(palette, height: 320),
           RefreshIndicator(
             onRefresh: _load,
-            color: palette.eink ? palette.ink : HomePalette.accent,
+            color: false ? palette.ink : AppleBooksPalette.accentLight,
             backgroundColor: palette.surface,
             child: SingleChildScrollView(
               key: const Key('desktop-detail-compact'),
@@ -609,7 +609,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
   }
 
   /// 内容面板:分节栏(标签 + 当前分节摘要 + 细线)与其下的正文合成一张卡。
-  Widget _content(HomePalette palette, {double panelMinHeight = 0}) {
+  Widget _content(AppleBooksPalette palette, {double panelMinHeight = 0}) {
     final hasReviews =
         _comments.comments.isNotEmpty || _comments.totalCount > 0;
     // 分节栏右侧只放正文没有的读数;章节总数由目录列自己给出。
@@ -636,12 +636,12 @@ extension _DetailDesktopWorkspace on _DetailPageState {
                     Text(
                       summary,
                       key: const Key('detail_section_summary'),
-                      style: TextStyle(color: palette.muted, fontSize: 12),
+                      style: TextStyle(color: palette.secondaryInk, fontSize: 12),
                     ),
                 ],
               ),
               const SizedBox(height: 12),
-              Divider(height: 1, thickness: 1, color: palette.line),
+              Divider(height: 1, thickness: 1, color: palette.separator),
               const SizedBox(height: 16),
               ...switch (_desktopSection) {
                 1 => _desktopDirectoryTab(palette, stretch),
@@ -674,7 +674,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     return '${date.month}月${date.day}日';
   }
 
-  Widget _introSection(HomePalette palette, {bool desktop = false}) {
+  Widget _introSection(AppleBooksPalette palette, {bool desktop = false}) {
     final section = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -716,7 +716,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
   }
 
   Widget _reviewsSection(
-    HomePalette palette, {
+    AppleBooksPalette palette, {
     required bool hasReviews,
     required bool showEmpty,
     bool flush = false,
@@ -760,7 +760,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
 
   /// 内嵌目录:面板撑满窗口时目录跟着铺到底,不再在面板下留一截空白。
   List<Widget> _desktopDirectoryTab(
-    HomePalette palette,
+    AppleBooksPalette palette,
     double panelMinHeight,
   ) => [
     DecoratedBox(
@@ -768,7 +768,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         color: palette.canvas,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.cardRadius,
-          side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+          side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
         ),
       ),
       child: AppleBooksClip(

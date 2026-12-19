@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/chapter_directory_index.dart';
 import '../../models/media_item.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'detail_chapter_row.dart';
 import 'detail_states.dart';
 
@@ -143,14 +143,14 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Material(
       key: const Key('desktop_detail_directory'),
       color: palette.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: palette.line),
+        side: BorderSide(color: palette.separator),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -170,7 +170,7 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
     );
   }
 
-  Widget _header(HomePalette palette) {
+  Widget _header(AppleBooksPalette palette) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -195,7 +195,7 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: palette.muted,
+                  color: palette.secondaryInk,
                   fontSize: 12,
                   height: 1.5,
                 ),
@@ -209,9 +209,9 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
     );
   }
 
-  Widget _orderToggle(HomePalette palette) {
+  Widget _orderToggle(AppleBooksPalette palette) {
     final enabled = !widget.orderSaving && widget.chapters.length >= 2;
-    final color = enabled ? palette.ink : palette.muted;
+    final color = enabled ? palette.ink : palette.secondaryInk;
     return _control(
       key: const Key('desktop_detail_directory_order'),
       semanticLabel: '目录顺序',
@@ -222,7 +222,7 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: palette.line),
+          border: Border.all(color: palette.separator),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -239,10 +239,10 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
     );
   }
 
-  Widget _searchField(HomePalette palette) {
+  Widget _searchField(AppleBooksPalette palette) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: palette.line),
+      borderSide: BorderSide(color: palette.separator),
     );
     return TextField(
       key: const Key('desktop_detail_directory_search'),
@@ -251,26 +251,26 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
       decoration: InputDecoration(
         labelText: '搜索目录',
         hintText: '搜索目录',
-        hintStyle: TextStyle(color: palette.muted, fontSize: 13),
-        prefixIcon: Icon(LucideIcons.search, size: 18, color: palette.muted),
+        hintStyle: TextStyle(color: palette.secondaryInk, fontSize: 13),
+        prefixIcon: Icon(LucideIcons.search, size: 18, color: palette.secondaryInk),
         prefixIconConstraints: const BoxConstraints(
           minWidth: 38,
           minHeight: 36,
         ),
         isDense: true,
         filled: true,
-        fillColor: palette.soft,
+        fillColor: palette.secondarySurface,
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(
-          borderSide: BorderSide(color: palette.mark, width: 1.4),
+          borderSide: BorderSide(color: palette.ink, width: 1.4),
         ),
       ),
     );
   }
 
-  Widget _body(HomePalette palette) {
+  Widget _body(AppleBooksPalette palette) {
     final error = widget.error;
     if (error != null) {
       if (widget.retrying) {
@@ -307,19 +307,19 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
     );
   }
 
-  Widget _message(HomePalette palette, String text) {
+  Widget _message(AppleBooksPalette palette, String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Text(
         text,
-        style: TextStyle(color: palette.muted, fontSize: 13, height: 1.5),
+        style: TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.5),
       ),
     );
   }
 
-  Widget _openAll(HomePalette palette) {
+  Widget _openAll(AppleBooksPalette palette) {
     final enabled = widget.chapters.isNotEmpty && widget.error == null;
-    final color = enabled ? palette.ink : palette.muted;
+    final color = enabled ? palette.ink : palette.secondaryInk;
     return _control(
       key: const Key('desktop_detail_directory_all'),
       semanticLabel: '查看完整目录',
@@ -330,7 +330,7 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: palette.line),
+          border: Border.all(color: palette.separator),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

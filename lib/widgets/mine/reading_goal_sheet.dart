@@ -3,7 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/reading_goal_preferences.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_sheet.dart';
 
 /// 每日阅读目标选择弹层：预设档位 + 自定义分钟数。
@@ -70,14 +70,14 @@ class _ReadingGoalSheetBodyState extends State<_ReadingGoalSheetBody> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final current = widget.preferences.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           '统计今日小说与听书累计时长，用于个人页目标进度提示。',
-          style: TextStyle(fontSize: 13, height: 1.5, color: palette.muted),
+          style: TextStyle(fontSize: 13, height: 1.5, color: palette.secondaryInk),
         ),
         const SizedBox(height: 16),
         Wrap(

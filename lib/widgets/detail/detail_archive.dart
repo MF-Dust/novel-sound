@@ -8,7 +8,7 @@
 // `lib/widgets/wenku/ADAPTATIONS.md`):
 // - `Novel`/`NovelChapter` -> fqapp `MediaItem` + `BookDetail`/`Chapter`.
 // - `NovelCover` -> fqapp `StoryCover` (the vendored bytes/legacy cover cache is
-//   not ported) clipped to `ArchiveDesign.coverRadius`; tapping it keeps
+//   not ported) clipped to `AppleBooksShape.coverRadius`; tapping it keeps
 //   fqapp's `showDetailCover` viewer.
 // - `AppText`, `ArchiveIcon`, `ArchiveSection`, `ArchiveCode`, `GlassTextButton`,
 //   `GlassPillButton`, `JellyTapSurface`, `LoadingSkeleton` come from the
@@ -30,7 +30,6 @@ import '../../models/book_detail.dart';
 import '../../models/media_item.dart';
 import '../apple_books/apple_books_design.dart';
 import '../copyable_text.dart';
-import '../home/home_design.dart';
 import '../home/home_media_card.dart';
 import '../wenku/src/easy_glass.dart';
 import '../wenku/wenku_ui.dart';
@@ -130,7 +129,7 @@ class DetailArchiveIdentity extends StatelessWidget {
         child: AppleBooksCoverFrame(
           isAudiobook: item.kind == 'audio',
           radius: AppleBooksShape.largeCoverRadius,
-          elevated: !applePalette.eink,
+          elevated: !false,
           child: SizedBox(
             width: width,
             height: height,
@@ -281,7 +280,7 @@ class DetailArchiveIdentity extends StatelessWidget {
   Widget? _metricBar(BuildContext context, {required bool stackedScale}) {
     final info = detail;
     final applePalette = AppleBooksPalette.of(context);
-    final homePalette = HomePalette.of(context);
+    final homePalette = AppleBooksPalette.of(context);
     final score = info?.score.trim() ?? '';
     final readers = info?.readLabel.trim() ?? '';
     final readLabel = readers.isEmpty
@@ -379,7 +378,7 @@ class DetailArchiveIdentity extends StatelessWidget {
 
     if (segments.isEmpty) return null;
 
-    final hairlineThickness = applePalette.eink ? 1.0 : 0.5;
+    final hairlineThickness = false ? 1.0 : 0.5;
     final hairline = Divider(
       height: hairlineThickness,
       thickness: hairlineThickness,
@@ -472,10 +471,10 @@ class DetailArchiveTags extends StatelessWidget {
         for (final tag in tags)
           DecoratedBox(
             decoration: ShapeDecoration(
-              color: palette.eink ? Colors.white : palette.secondarySurface,
+              color: false ? Colors.white : palette.secondarySurface,
               shape: AppleBooksShape.superellipse(
                 AppleBooksShape.pillRadius,
-                side: palette.eink
+                side: false
                     ? const BorderSide(color: Colors.black, width: 1)
                     : BorderSide.none,
               ),
@@ -488,7 +487,7 @@ class DetailArchiveTags extends StatelessWidget {
                   fontSize: 12.5,
                   height: 1.25,
                   fontWeight: FontWeight.w500,
-                  color: palette.eink ? Colors.black : palette.secondaryInk,
+                  color: false ? Colors.black : palette.secondaryInk,
                 ),
               ),
             ),
@@ -543,10 +542,10 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
     final palette = AppleBooksPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     const style = TextStyle(fontSize: 15, height: 1.75);
-    final cardColor = palette.eink
+    final cardColor = false
         ? Colors.white
         : (palette.dark ? palette.surface : palette.secondarySurface);
-    final borderSide = palette.eink
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
         : (palette.dark
               ? BorderSide(color: palette.separator, width: 0.5)
@@ -589,12 +588,12 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
                     AnimatedSize(
                       duration: reduceMotion
                           ? Duration.zero
-                          : WenkuMotion.enter,
+                          : AppleBooksMotion.enter,
                       reverseDuration: reduceMotion
                           ? Duration.zero
-                          : WenkuMotion.exit,
+                          : AppleBooksMotion.exit,
                       alignment: Alignment.topLeft,
-                      curve: WenkuMotion.ease,
+                      curve: AppleBooksMotion.ease,
                       child: CopyableText(
                         widget.text,
                         textKey: const Key('detail_description_text'),
@@ -629,8 +628,8 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
                                   turns: _isExpanded ? .5 : 0,
                                   duration: reduceMotion
                                       ? Duration.zero
-                                      : WenkuMotion.enter,
-                                  curve: WenkuMotion.ease,
+                                      : AppleBooksMotion.enter,
+                                  curve: AppleBooksMotion.ease,
                                   child: ArchiveIcon(
                                     CupertinoIcons.chevron_down,
                                     size: 12,
@@ -671,7 +670,7 @@ class DetailArchiveProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final homePalette = HomePalette.of(context);
+    final homePalette = AppleBooksPalette.of(context);
     final applePalette = AppleBooksPalette.of(context);
     final style = TextStyle(
       color: applePalette.secondaryInk,
@@ -707,12 +706,12 @@ class DetailArchiveProgress extends StatelessWidget {
         const SizedBox(height: 6),
         Container(
           key: const Key('detail_progress_bar'),
-          height: homePalette.eink ? 5 : 4,
+          height: false ? 5 : 4,
           decoration: ShapeDecoration(
             color: track,
             shape: AppleBooksShape.superellipse(
               AppleBooksShape.pillRadius,
-              side: homePalette.eink
+              side: false
                   ? const BorderSide(color: Colors.black)
                   : BorderSide.none,
             ),
@@ -772,12 +771,12 @@ class DetailArchiveDock extends StatelessWidget {
       primary: primaryLabel,
       secondary: secondaryLabel ?? '',
     );
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final primary = FilledButton.icon(
       key: const Key('detail_read_button'),
       style: detailPrimaryButtonStyle(palette),
       onPressed: primaryLoading ? null : onPrimary,
-      icon: primaryLoading && !palette.eink
+      icon: primaryLoading && !false
           ? const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
@@ -836,7 +835,7 @@ class DetailArchiveDockUnderlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plain =
-        WenkuTheme.isEinkOf(context) ||
+        false ||
         MediaQuery.highContrastOf(context) ||
         !PerformanceScope.of(context).edgeBlur;
     final plateau = DockLayout.bottomPaddingOf(context, viewPadding: true);
@@ -886,7 +885,7 @@ class _RankLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Align(
       alignment: Alignment.center,
       child: Container(
@@ -896,7 +895,7 @@ class _RankLabel extends StatelessWidget {
           color: detailRankFill(palette),
           shape: AppleBooksShape.superellipse(
             AppleBooksShape.pillRadius,
-            side: palette.eink
+            side: false
                 ? BorderSide(color: palette.ink, width: 1)
                 : BorderSide.none,
           ),

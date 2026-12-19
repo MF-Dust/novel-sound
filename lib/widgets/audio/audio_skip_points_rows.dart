@@ -3,7 +3,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/audio_playback_choice.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_design.dart';
 
 /// 更多面板里的「跳过片头 / 跳过片尾」两行。
 ///
@@ -25,7 +24,7 @@ class AudioSkipPointsRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -63,7 +62,7 @@ class AudioSkipPointsRows extends StatelessWidget {
 
   Widget _row({
     required BuildContext context,
-    required HomePalette palette,
+    required AppleBooksPalette palette,
     required Key key,
     required IconData icon,
     required String title,
@@ -92,17 +91,17 @@ class AudioSkipPointsRows extends StatelessWidget {
       ),
       subtitle: Text(
         seconds == 0 ? '不跳过' : '$title $seconds 秒',
-        style: TextStyle(fontSize: 12.5, color: palette.muted),
+        style: TextStyle(fontSize: 12.5, color: palette.secondaryInk),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             seconds == 0 ? '关闭' : '$seconds 秒',
-            style: TextStyle(fontSize: 13, color: palette.muted),
+            style: TextStyle(fontSize: 13, color: palette.secondaryInk),
           ),
           const SizedBox(width: 2),
-          Icon(LucideIcons.chevron_right, size: 14, color: palette.muted),
+          Icon(LucideIcons.chevron_right, size: 14, color: palette.secondaryInk),
         ],
       ),
       onTap: () => _pick(context, title, seconds, onPicked),

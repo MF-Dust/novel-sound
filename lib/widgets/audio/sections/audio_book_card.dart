@@ -50,7 +50,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     if (!widget.realAudio) {
       // Original single-sided card; the width stays capped so narrow screens
       // still shrink it instead of overflowing.
@@ -97,7 +97,7 @@ class _AudioBookCardState extends State<AudioBookCard> {
   /// 「书籍封面显示不完整」。
   static const double _coverAspect = kAppleBooksBookAspectRatio;
 
-  Widget _cover(HomePalette palette) {
+  Widget _cover(AppleBooksPalette palette) {
     final real = widget.realAudio;
     return AspectRatio(
       aspectRatio: _coverAspect,
@@ -109,8 +109,8 @@ class _AudioBookCardState extends State<AudioBookCard> {
             children: [
               _CoverImage(
                 url: widget.cover,
-                placeholder: palette.soft,
-                iconColor: palette.muted,
+                placeholder: palette.secondarySurface,
+                iconColor: palette.secondaryInk,
               ),
               Positioned(
                 left: 0,
@@ -314,7 +314,7 @@ class _IntroSide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(
@@ -334,13 +334,13 @@ class _IntroSide extends StatelessWidget {
                 height: 24,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: palette.soft,
+                  color: palette.secondarySurface,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   LucideIcons.chevron_down,
                   size: 13,
-                  color: palette.muted,
+                  color: palette.secondaryInk,
                 ),
               ),
             ),
@@ -354,7 +354,7 @@ class _IntroSide extends StatelessWidget {
 class _CoverImage extends StatelessWidget {
   final String url;
 
-  /// 占位底色与图标色由调用方给：旧卡片用 HomePalette，简介卡用取色主题。
+  /// 占位底色与图标色由调用方给：旧卡片用 AppleBooksPalette，简介卡用取色主题。
   final Color placeholder;
   final Color iconColor;
 

@@ -4,13 +4,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../services/app_theme.dart';
 import '../../services/audio_floating_routes.dart';
 import '../../services/chapter_text_formatter.dart';
 import '../../services/heif_image_decoder.dart';
 import '../../services/poster_cache.dart';
 import '../heif_image_provider.dart';
-import 'eink_image_provider.dart';
 
 typedef ReaderImageProviderFactory =
     ImageProvider<Object> Function(ChapterImage image);
@@ -67,14 +65,12 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
   @override
   void initState() {
     super.initState();
-    einkModeNotifier.addListener(_onEinkChanged);
     _restartLoadTimer();
   }
 
   @override
   void dispose() {
     _loadTimer?.cancel();
-    einkModeNotifier.removeListener(_onEinkChanged);
     super.dispose();
   }
 
@@ -89,24 +85,11 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
     });
   }
 
-  void _onEinkChanged() {
-    if (!mounted) return;
-    setState(() {
-      _stalled = false;
-      _provider = _createProvider();
-      ++_attempt;
-    });
-    _restartLoadTimer();
-  }
-
   bool get _usesHeifBridge =>
       widget.providerFactory == null && shouldUseHeifBridge(widget.image.url);
 
   ImageProvider<Object> _createProvider() {
-    final base = widget.providerFactory?.call(widget.image) ?? _networkProvider();
-    // 墨水屏：包一层灰度抖动处理，彩色插图不再靠屏幕自己量化。
-    if (einkModeNotifier.value) return EinkImageProvider(base);
-    return base;
+    return widget.providerFactory?.call(widget.image) ?? _networkProvider();
   }
 
   ImageProvider<Object> _networkProvider() {
@@ -177,9 +160,8 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
     final image = widget.image;
     final factory = widget.providerFactory;
     // 墨水屏：查看器也用白底黑字，黑底在墨水屏上是大块反色残影。
-    final eink = einkModeNotifier.value;
-    final chrome = eink ? Colors.white : Colors.black;
-    final onChrome = eink ? Colors.black : Colors.white;
+    final chrome = false ? Colors.white : Colors.black;
+    final onChrome = false ? Colors.black : Colors.white;
     navigator.push<void>(
       MaterialPageRoute(
         builder: (_) => Scaffold(

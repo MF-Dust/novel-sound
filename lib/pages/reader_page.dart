@@ -26,7 +26,6 @@ import '../services/backend_transport.dart' show BackendRequest;
 import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
 import '../services/fanqie_account_service.dart';
-import '../services/app_theme.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_request_tracker.dart';
 import '../services/chapter_text_formatter.dart';
@@ -38,12 +37,10 @@ import '../services/library_store.dart';
 import '../services/listening_session.dart';
 import '../services/reader_device.dart';
 import '../services/reader_follow_poll.dart';
-import '../widgets/reader/eink_reading.dart';
 import '../widgets/reader/reader_player_pill.dart';
 import '../widgets/reader/reader_listen_capsule.dart';
 import '../widgets/reader/reader_narration_visibility.dart';
 import '../widgets/reader/reader_sync_pill.dart';
-import '../services/eink_refresh.dart';
 import '../services/fair_memory.dart';
 import '../services/haptic_preferences.dart';
 import '../services/volume_key.dart';
@@ -392,8 +389,8 @@ class _ReaderPageState extends State<ReaderPage>
     super.initState();
     _chrome = AnimationController(
       vsync: this,
-      duration: WenkuMotion.enter,
-      reverseDuration: WenkuMotion.exit,
+      duration: AppleBooksMotion.enter,
+      reverseDuration: AppleBooksMotion.exit,
     );
     VolumeKeyService.instance.setOnVolumeKey(_onVolumeKey);
     _syncVolumeKeyEnabled();
@@ -429,10 +426,6 @@ class _ReaderPageState extends State<ReaderPage>
         ? 0
         : widget.startIndex.clamp(0, widget.chapters.length - 1);
     _refreshCatalogIndex();
-    _lastEinkRefreshChapterId = widget.chapters.isEmpty
-        ? null
-        : widget.chapters[_index].itemId;
-    EinkRefreshService.instance.flashRequest.addListener(_onEinkFlashRequest);
     _scrollController.addListener(_onScroll);
     _preferencesFuture = _loadPreferences();
     if (widget.chapters.isEmpty) {
@@ -463,7 +456,7 @@ class _ReaderPageState extends State<ReaderPage>
     super.didChangeDependencies();
     AudioFloatingRouteScope.configure(context, hidden: true);
     _reduceReaderMotion =
-        _effectivePreset.isEink ||
+        false ||
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context) ||
         !PerformanceScope.of(context).motion;
@@ -545,10 +538,6 @@ class _ReaderPageState extends State<ReaderPage>
     _settleReadTime();
     _sessionActive = false;
     unawaited(_persistProgress());
-    EinkRefreshService.instance.flashRequest.removeListener(
-      _onEinkFlashRequest,
-    );
-    _einkFlashTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -593,18 +582,6 @@ class _ReaderPageState extends State<ReaderPage>
     // 无关），故此处无需重挂监听；仅同步一次状态即可。
     _followPoll.sync();
     _syncVolumeKeyEnabled();
-  }
-
-  /// 软件白闪：盖一张全屏白帧 150ms 再撤掉。白帧本身就是一次可见闪烁，
-  /// 墨水屏上这正是全刷的观感；连续请求进来时重计时，不叠加多闪。
-  void _onEinkFlashRequest() {
-    if (!mounted) return;
-    _einkFlashTimer?.cancel();
-    if (!_einkFlashVisible) setState(() => _einkFlashVisible = true);
-    _einkFlashTimer = Timer(const Duration(milliseconds: 150), () {
-      if (!mounted) return;
-      setState(() => _einkFlashVisible = false);
-    });
   }
 
   @override

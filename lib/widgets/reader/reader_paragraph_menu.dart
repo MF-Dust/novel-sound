@@ -184,7 +184,7 @@ class ReaderParagraphMenu extends StatelessWidget {
                             child: SizedBox.square(
                               dimension: 44,
                               child: Center(
-                                child: preset.isEink
+                                child: false
                                     ? Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 6,

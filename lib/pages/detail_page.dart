@@ -38,7 +38,6 @@ import '../widgets/detail/detail_review_composer.dart';
 import '../widgets/detail/detail_reviews_sheet.dart';
 import '../widgets/detail/detail_states.dart';
 import '../widgets/detail/detail_style.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/home/home_media_card.dart';
 import '../widgets/home/home_shelf.dart';
 import '../widgets/media_card.dart';
@@ -472,7 +471,7 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final desktop = AppleBooksLayout.isMacOS(context);
     final overlay =
         (palette.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
@@ -528,7 +527,7 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _desktopSectionTabs(HomePalette palette) {
+  Widget _desktopSectionTabs(AppleBooksPalette palette) {
     const labels = ['简介', '目录', '评论'];
     return Row(
       children: [
@@ -545,7 +544,7 @@ class _DetailPageState extends State<DetailPage> {
               shape: AppleBooksShape.superellipse(
                 AppleBooksShape.pillRadius,
                 side: BorderSide(
-                  color: _desktopSection == i ? palette.ink : palette.line,
+                  color: _desktopSection == i ? palette.ink : palette.separator,
                 ),
               ),
               clipBehavior: Clip.antiAlias,

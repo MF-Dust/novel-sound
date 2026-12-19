@@ -36,13 +36,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'src/app_text.dart';
+import 'src/archive_motion.dart';
 import 'src/glass_morph.dart';
 import 'src/glass_overlay_motion.dart';
 import 'src/performance_preferences.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_icons.dart';
-import 'wenku_theme.dart';
+import '../apple_books/apple_books_design.dart';
 
 part 'wenku_overlay_route.dart';
 
@@ -305,7 +305,7 @@ class _GlassOverlaySurfaceState extends State<GlassOverlaySurface> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final eink = WenkuTheme.isEinkOf(context);
+    final eink = false;
     final highContrast = MediaQuery.highContrastOf(context);
     final dark = theme.brightness == Brightness.dark;
     final surfaceTint = eink

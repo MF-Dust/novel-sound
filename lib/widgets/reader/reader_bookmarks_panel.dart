@@ -163,7 +163,7 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
         confirmLabel: '删除书签',
         confirmKey: const ValueKey('reader-bookmark-confirm-delete'),
         cancelKey: const ValueKey('reader-bookmark-cancel-delete'),
-        reduceMotion: widget.preset.isEink,
+        reduceMotion: false,
       );
       if (!mounted || epoch != _epoch || !confirmed) return;
       await store.remove(record.key);

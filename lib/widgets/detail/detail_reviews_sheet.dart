@@ -6,7 +6,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../models/book_comment.dart';
 import '../../services/api_client.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_design.dart';
 import '../home/home_feed_states.dart';
 import '../home/home_stream_footer.dart';
 import 'detail_reviews.dart';
@@ -28,14 +27,13 @@ Future<void> showDetailReviewsSheet(
   useSafeArea: true,
   // 深色 / OLED 弹层取 surface + 发丝边：barrier 在纯黑画布上叠不出
   // 变暗，弹层会和详情页连成一片。
-  backgroundColor: homeSheetColor(HomePalette.of(context)),
+  backgroundColor: (AppleBooksPalette.of(context).sheetSurface),
   barrierColor: Colors.black.withValues(alpha: 0.45),
   clipBehavior: Clip.antiAlias,
   constraints: AppleBooksLayout.isMacOS(context)
       ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
       : null,
-  shape: homeSheetShape(
-    HomePalette.of(context),
+  shape: AppleBooksPalette.of(context).sheetShape(
     top: AppleBooksLayout.isMacOS(context)
         ? AppleBooksShape.macosSheetRadius
         : AppleBooksShape.sheetRadius,
@@ -171,7 +169,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final height = MediaQuery.sizeOf(context).height * 0.82;
 
     return SizedBox(
@@ -185,7 +183,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: palette.line,
+                color: palette.separator,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -214,7 +212,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                           widget.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: palette.muted, fontSize: 12),
+                          style: TextStyle(color: palette.secondaryInk, fontSize: 12),
                         ),
                       ],
                     ],
@@ -232,11 +230,11 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                 IconButton(
                   tooltip: '关闭',
                   onPressed: () => Navigator.pop(context),
-                  icon: Icon(LucideIcons.x, color: palette.muted, size: 20),
+                  icon: Icon(LucideIcons.x, color: palette.secondaryInk, size: 20),
                 ),
               ],
             ),
-          ),          Divider(height: 1, color: palette.line),
+          ),          Divider(height: 1, color: palette.separator),
           // 虚拟化评论列表
           Expanded(
             child: _comments.isEmpty && !_loading
@@ -254,7 +252,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     itemCount: _comments.length + 1,
                     separatorBuilder: (context, index) =>
-                        Divider(height: 1, color: palette.line),
+                        Divider(height: 1, color: palette.separator),
                     itemBuilder: (context, index) {
                       if (index >= _comments.length) return _footer(palette);
                       final comment = _comments[index];
@@ -276,7 +274,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
   /// 流尾：加载中 / 失败重试 / 已到底都走共享三态；只有「还有更多、但没
   /// 在加载」这一档共享组件没有对应态（它没有「加载更多」入口），这里
   /// 按同样的 12sp muted 排版做一个可点入口，滚动监听仍会自动触发。
-  Widget _footer(HomePalette palette) {
+  Widget _footer(AppleBooksPalette palette) {
     if (_loading) return const HomeStreamFooter.loading();
     if (_error != null) {
       return HomeStreamFooter.retry(onRetry: () => unawaited(_loadMore()));
@@ -291,7 +289,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
           child: Center(
             child: Text(
               '加载更多',
-              style: TextStyle(fontSize: 12, height: 1.2, color: palette.muted),
+              style: TextStyle(fontSize: 12, height: 1.2, color: palette.secondaryInk),
             ),
           ),
         ),

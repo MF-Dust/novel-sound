@@ -6,7 +6,7 @@
 //
 // Mechanical substitutions:
 // - `appText(context, value)` -> `value` (fqapp ships one Chinese locale).
-// - `NovelMotion.settle` -> `WenkuMotion.settle`.
+// - `NovelMotion.settle` -> `AppleBooksMotion.settle`.
 // - `ArchiveDesign`/`ArchiveMotionScope` come from the vendored
 //   `lib/widgets/wenku/wenku_archive.dart` / `src/archive_motion.dart`.
 // - The crossfade snapshot controller (`_change`, `_previousSnapshot`,
@@ -22,8 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../apple_books/apple_books_design.dart';
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
-import 'wenku_theme.dart';
+import 'src/archive_motion.dart';
 
 /// Oldest day first, including today. Missing readings keep an empty track.
 class ReadingGoalWeek extends StatelessWidget {
@@ -46,7 +45,7 @@ class ReadingGoalWeek extends StatelessWidget {
                   height: 10,
                   decoration: ShapeDecoration(
                     shape: StadiumBorder(
-                      side: p.eink ? const BorderSide() : BorderSide.none,
+                      side: false ? const BorderSide() : BorderSide.none,
                     ),
                     color: p.readingStreakControl,
                   ),
@@ -115,7 +114,7 @@ class ReadingRhythmChart extends StatelessWidget {
     );
     final maximum = _axisMaximum([...visibleMinutes, ...visibleAverages]);
     final scheme = Theme.of(context).colorScheme;
-    final labelStyle = ArchiveDesign.codeStyle(
+    final labelStyle = AppleBooksTypography.codeStyle(
       context,
     ).copyWith(fontSize: 11, letterSpacing: 0);
     final selectedValue = count == 0
@@ -543,7 +542,7 @@ class ReadingActivityRing extends StatelessWidget {
       duration: reduceMotion || MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 400),
-      curve: WenkuMotion.settle,
+      curve: AppleBooksMotion.settle,
       builder: (context, value, _) {
         final palette = AppleBooksPalette.of(context);
         return CustomPaint(

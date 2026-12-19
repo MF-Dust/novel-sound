@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/chapter_directory_index.dart';
 import '../../models/media_item.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_design.dart';
 import 'detail_chapter_row.dart';
 
 Future<Chapter?> showDetailDirectory(
@@ -18,14 +17,13 @@ Future<Chapter?> showDetailDirectory(
   useSafeArea: true,
   // 与听书页同一规则：深色 / OLED 弹层取 surface + 发丝边，否则 barrier
   // 在纯黑画布上叠不出变暗，弹层和详情页连成一片。
-  backgroundColor: homeSheetColor(HomePalette.of(context)),
+  backgroundColor: (AppleBooksPalette.of(context).sheetSurface),
   barrierColor: Colors.black.withValues(alpha: 0.42),
   clipBehavior: Clip.antiAlias,
   constraints: AppleBooksLayout.isMacOS(context)
       ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
       : null,
-  shape: homeSheetShape(
-    HomePalette.of(context),
+  shape: AppleBooksPalette.of(context).sheetShape(
     top: AppleBooksLayout.isMacOS(context)
         ? AppleBooksShape.macosSheetRadius
         : AppleBooksShape.sheetRadius,
@@ -111,7 +109,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DraggableScrollableSheet(
@@ -137,7 +135,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                         width: 32,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: palette.line,
+                          color: palette.separator,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -160,7 +158,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                           tooltip: '关闭目录',
                           onPressed: () => Navigator.pop(context),
                           style: IconButton.styleFrom(
-                            backgroundColor: palette.soft,
+                            backgroundColor: palette.secondarySurface,
                             foregroundColor: palette.ink,
                           ),
                           icon: const Icon(LucideIcons.x, size: 20),
@@ -170,7 +168,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                     const SizedBox(height: 3),
                     Text(
                       '共 ${widget.chapters.length} ${widget.chapterUnit}',
-                      style: TextStyle(color: palette.muted, fontSize: 12),
+                      style: TextStyle(color: palette.secondaryInk, fontSize: 12),
                     ),
                     const SizedBox(height: 20),
                     TextField(
@@ -182,9 +180,9 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                       style: TextStyle(color: palette.ink, fontSize: 14),
                       decoration: InputDecoration(
                         hintText: '搜索章节名称或序号',
-                        hintStyle: TextStyle(color: palette.muted),
+                        hintStyle: TextStyle(color: palette.secondaryInk),
                         filled: true,
-                        fillColor: palette.soft,
+                        fillColor: palette.secondarySurface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 16,
@@ -192,7 +190,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                         prefixIcon: Icon(
                           LucideIcons.search,
                           size: 19,
-                          color: palette.muted,
+                          color: palette.secondaryInk,
                         ),
                         suffixIcon: _search.text.isEmpty
                             ? null
@@ -202,7 +200,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                                 icon: Icon(
                                   LucideIcons.x,
                                   size: 18,
-                                  color: palette.muted,
+                                  color: palette.secondaryInk,
                                 ),
                               ),
                         border: OutlineInputBorder(
@@ -224,7 +222,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                                 ? '全部章节'
                                 : '找到 $_visibleCount ${widget.chapterUnit}',
                             style: TextStyle(
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                               fontSize: 12,
                             ),
                           ),
@@ -265,7 +263,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                   ),
                   child: Column(
                     children: [
-                      Icon(LucideIcons.search, color: palette.muted, size: 30),
+                      Icon(LucideIcons.search, color: palette.secondaryInk, size: 30),
                       const SizedBox(height: 14),
                       Text(
                         '没有找到匹配章节',
@@ -276,7 +274,7 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                       Text(
                         '换个名称，或输入章节序号',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: palette.muted, fontSize: 12),
+                        style: TextStyle(color: palette.secondaryInk, fontSize: 12),
                       ),
                       TextButton(
                         onPressed: _clearSearch,

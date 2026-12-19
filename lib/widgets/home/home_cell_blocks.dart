@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/home_cell.dart';
 import '../../models/media_item.dart';
 import 'home_archive.dart';
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'home_rank_shelf.dart';
 import 'home_shelf.dart';
 
@@ -159,10 +159,10 @@ class _HomeRankCellState extends State<HomeRankCell> {
     final cell = widget.cell;
     final books = _books;
     if (books.isEmpty) return const SizedBox.shrink();
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final names = homeRankNames(cell);
     final title = cell.name.isEmpty ? '排行榜' : cell.name;
-    final stepped = palette.eink || MediaQuery.disableAnimationsOf(context);
+    final stepped = false || MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final gutter = homeGutterFor(constraints.maxWidth);
@@ -198,7 +198,7 @@ class _HomeRankCellState extends State<HomeRankCell> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: palette.eink ? palette.ink : HomePalette.accent,
+                      color: false ? palette.ink : AppleBooksPalette.accentLight,
                     ),
                   ),
                 ),
@@ -232,7 +232,7 @@ class _BoardNames extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -256,10 +256,10 @@ class _BoardNames extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: index == selectedIndex
-                          ? (palette.eink ? palette.mark : palette.soft)
+                          ? (false ? palette.ink : palette.secondarySurface)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: palette.line),
+                      border: Border.all(color: palette.separator),
                     ),
                     child: Text(
                       names[index],
@@ -271,8 +271,8 @@ class _BoardNames extends StatelessWidget {
                             ? FontWeight.w600
                             : FontWeight.w400,
                         color: index == selectedIndex
-                            ? (palette.eink ? palette.canvas : palette.ink)
-                            : palette.muted,
+                            ? (false ? palette.canvas : palette.ink)
+                            : palette.secondaryInk,
                       ),
                     ),
                   ),

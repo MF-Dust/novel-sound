@@ -153,7 +153,7 @@ extension _AudioPageActions on _AudioPageState {
       children: [
         Builder(
           builder: (sheetContext) {
-            final palette = HomePalette.of(sheetContext);
+            final palette = AppleBooksPalette.of(sheetContext);
             Widget tile(String label, SleepTimerChoice choice, bool selected) {
               return ListTile(
                 title: Text(label),
@@ -206,16 +206,16 @@ extension _AudioPageActions on _AudioPageState {
       children: [
         Builder(
           builder: (sheetContext) {
-            final palette = HomePalette.of(sheetContext);
+            final palette = AppleBooksPalette.of(sheetContext);
             return Material(
-              color: homeSheetCardColor(palette),
+              color: palette.sheetCardSurface,
               borderRadius: BorderRadius.circular(18),
               clipBehavior: Clip.antiAlias,
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: palette.line.withValues(alpha: 0.6),
+                    color: palette.separator.withValues(alpha: 0.6),
                     width: 0.8,
                   ),
                 ),
@@ -252,7 +252,7 @@ extension _AudioPageActions on _AudioPageState {
                       Divider(
                         height: 1,
                         indent: 16,
-                        color: palette.line.withValues(alpha: 0.5),
+                        color: palette.separator.withValues(alpha: 0.5),
                       ),
                       // 官方 du/dq：跳过片头/片尾按书保存，默认关闭。
                       AudioSkipPointsRows(
@@ -263,7 +263,7 @@ extension _AudioPageActions on _AudioPageState {
                       Divider(
                         height: 1,
                         indent: 68,
-                        color: palette.line.withValues(alpha: 0.5),
+                        color: palette.separator.withValues(alpha: 0.5),
                       ),
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -297,13 +297,13 @@ extension _AudioPageActions on _AudioPageState {
                           '共 ${c._chapters.length} ${c._mode == 'narrator' ? '集' : '章'}',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: palette.muted,
+                            color: palette.secondaryInk,
                           ),
                         ),
                         trailing: Icon(
                           LucideIcons.chevron_right,
                           size: 18,
-                          color: palette.muted,
+                          color: palette.secondaryInk,
                         ),
                         onTap: () {
                           Navigator.pop(context);
@@ -313,7 +313,7 @@ extension _AudioPageActions on _AudioPageState {
                       Divider(
                         height: 1,
                         indent: 68,
-                        color: palette.line.withValues(alpha: 0.5),
+                        color: palette.separator.withValues(alpha: 0.5),
                       ),
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -347,7 +347,7 @@ extension _AudioPageActions on _AudioPageState {
                           '当前章节播完后自动连播',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: palette.muted,
+                            color: palette.secondaryInk,
                           ),
                         ),
                         trailing: Switch(
@@ -370,7 +370,7 @@ extension _AudioPageActions on _AudioPageState {
                       Divider(
                         height: 1,
                         indent: 68,
-                        color: palette.line.withValues(alpha: 0.5),
+                        color: palette.separator.withValues(alpha: 0.5),
                       ),
                       ValueListenableBuilder<bool>(
                         valueListenable:
@@ -407,7 +407,7 @@ extension _AudioPageActions on _AudioPageState {
                             '切到后台或锁屏时继续播放并常驻控制卡片',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                             ),
                           ),
                           trailing: Switch(

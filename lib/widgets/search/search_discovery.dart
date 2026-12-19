@@ -29,8 +29,8 @@ class SearchSuggestionList extends StatelessWidget {
       padding: EdgeInsets.only(top: topInset),
       itemCount: suggestions.length,
       separatorBuilder: (context, _) => Divider(
-        height: palette.eink ? 1 : 0.5,
-        thickness: palette.eink ? 1 : 0.5,
+        height: false ? 1 : 0.5,
+        thickness: false ? 1 : 0.5,
         indent: _searchGutter + 27,
         endIndent: _searchGutter,
         color: palette.separator,
@@ -154,7 +154,7 @@ class HotSearchBoard extends StatelessWidget {
           key: const Key('search_hot_words'),
           radius: AppleBooksShape.cardRadius,
           dividerIndent: 44,
-          backgroundColor: palette.eink
+          backgroundColor: false
               ? Colors.white
               : palette.secondarySurface,
           children: [
@@ -222,12 +222,12 @@ class _HotRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: palette.eink
+                    color: false
                         ? Colors.white
                         : palette.accent.withValues(alpha: 0.14),
                     shape: AppleBooksShape.superellipse(
                       6,
-                      side: palette.eink
+                      side: false
                           ? const BorderSide(color: Colors.black, width: 1)
                           : BorderSide.none,
                     ),
@@ -240,7 +240,7 @@ class _HotRow extends StatelessWidget {
                     child: Text(
                       entry.badge,
                       style: TextStyle(
-                        color: palette.eink ? Colors.black : palette.accentText,
+                        color: false ? Colors.black : palette.accentText,
                         fontSize: 11,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
@@ -368,18 +368,13 @@ class _RecentSearches extends StatelessWidget {
               ),
               CupertinoButton(
                 padding: const EdgeInsets.all(6),
-                minimumSize: const Size.square(32),
+                minimumSize: const Size.square(44),
                 onPressed: onClear,
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: palette.eink
-                        ? Colors.white
-                        : palette.secondarySurface,
+                    color: palette.secondarySurface,
                     shape: AppleBooksShape.superellipse(
                       AppleBooksShape.pillRadius,
-                      side: palette.eink
-                          ? const BorderSide(color: Colors.black, width: 1)
-                          : BorderSide.none,
                     ),
                   ),
                   child: SizedBox(
@@ -414,7 +409,7 @@ class _RecentSearches extends StatelessWidget {
                       onTap: () => onRecall(query),
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: palette.eink
+                          color: false
                               ? Colors.white
                               : palette.secondarySurface,
                           shape: AppleBooksShape.superellipse(

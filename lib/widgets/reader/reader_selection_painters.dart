@@ -250,7 +250,7 @@ class ReaderBlockMarkPainter extends CustomPainter {
           rects = range == null ? const [] : _lineRects(range.$1, range.$2);
         }
         for (final rect in rects) {
-          if (!preset.isEink &&
+          if (!false &&
               underline.style != ReaderHighlightStyle.underline) {
             canvas.drawRect(
               rect,

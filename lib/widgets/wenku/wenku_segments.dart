@@ -34,9 +34,8 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 import 'src/app_text.dart';
 import 'src/performance_preferences.dart';
 import 'glass_controls.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
-import 'wenku_theme.dart';
+import '../apple_books/apple_books_design.dart';
 
 class AppGlassSegments<T extends Object> extends StatelessWidget {
   const AppGlassSegments({
@@ -380,7 +379,6 @@ abstract final class WenkuControls {
     bool haptics = true,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final tonal = Theme.of(context).extension<WenkuTonalColors>();
     final highContrast = MediaQuery.highContrastOf(context);
     return AppGlassSwitch(
       key: key,
@@ -389,20 +387,17 @@ abstract final class WenkuControls {
       haptics: haptics,
       activeColor: highContrast
           ? const Color(0xFF747474)
-          : tonal?.active ??
-                Color.lerp(
-                  scheme.onSurface,
-                  scheme.surface,
-                  scheme.brightness == Brightness.dark ? .46 : .48,
-                )!,
-      inactiveColor:
-          tonal?.track ??
-          Color.lerp(
-            scheme.surface,
-            scheme.onSurface,
-            scheme.brightness == Brightness.dark ? .16 : .10,
-          )!,
-      thumbColor: tonal?.thumb ?? ArchiveDesign.milk,
+          : Color.lerp(
+              scheme.onSurface,
+              scheme.surface,
+              scheme.brightness == Brightness.dark ? .46 : .48,
+            )!,
+      inactiveColor: Color.lerp(
+        scheme.surface,
+        scheme.onSurface,
+        scheme.brightness == Brightness.dark ? .16 : .10,
+      )!,
+      thumbColor: const Color(0xFFFDFDFE),
       style: GlassControls.material(context),
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     );
@@ -419,10 +414,7 @@ abstract final class WenkuControls {
     bool dense = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    // fqapp e-ink / high contrast: no grey shadow halo or translucent pill;
-    // the selection is a solid ink capsule with inverted text.
-    final plain =
-        WenkuTheme.isEinkOf(context) || MediaQuery.highContrastOf(context);
+    final plain = MediaQuery.highContrastOf(context);
     return DefaultTextStyle.merge(
       style: TextStyle(
         color: scheme.onSurface,
@@ -444,7 +436,7 @@ abstract final class WenkuControls {
         pillStyle: easy.LiquidGlassSegmentedPillStyle(
           animated: !MediaQuery.disableAnimationsOf(context),
           glass: !plain && PerformanceScope.of(context).glass,
-          duration: WenkuMotion.enter,
+          duration: AppleBooksMotion.enter,
           glassStyle: GlassControls.material(context),
           restStyle: easy.LiquidGlassStyle(
             color: plain

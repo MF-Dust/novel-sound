@@ -7,30 +7,24 @@ import 'package:smooth_sheets/smooth_sheets.dart';
 import '../../services/app_theme.dart';
 import '../responsive_layout.dart';
 
-/// Unified Apple Books design tokens across iOS, macOS, and desktop modes.
+/// Unified Apple Books design tokens (light and dark modes).
 class AppleBooksPalette {
   final bool dark;
-  final bool eink;
-  final bool oled;
 
-  const AppleBooksPalette(this.dark, {this.eink = false, this.oled = false});
+  const AppleBooksPalette(this.dark);
 
-  factory AppleBooksPalette.of(BuildContext context) => AppleBooksPalette(
-    Theme.of(context).brightness == Brightness.dark,
-    eink: einkModeNotifier.value,
-    oled: oledActive(),
-  );
+  factory AppleBooksPalette.of(BuildContext context) =>
+      AppleBooksPalette(Theme.of(context).brightness == Brightness.dark);
 
   static const accentLight = AppTheme.accent;
 
-  /// 官方 `booksOrange` 浅色值，给那些「一块固定底色的图标块」用：设置页的
-  /// 分类图标是 iOS 设置式的彩块，需要单一颜色，而不是跟着外观翻面。
+  /// Fixed badge orange for grouped settings category icon tiles.
   static const booksOrangeLight = Color(0xFFFF9500);
   static const accentStrong = AppTheme.accentStrong;
   static const accentDark = AppTheme.accentDark;
+  static const accentDarkText = AppTheme.accentDarkText;
 
-  Color _pair(int light, int night) =>
-      eink ? Colors.black : Color(dark ? night : light);
+  Color _pair(int light, int night) => Color(dark ? night : light);
   Color get brandKey => _pair(0xff000000, 0xffffffff);
   Color get brandCharcoal => _pair(0xff262626, 0xffffffff);
   Color get booksCyan => accent;
@@ -42,97 +36,51 @@ class AppleBooksPalette {
   Color get booksMagenta => _pair(0xffef274c, 0xffc93c4d);
   Color get tableSelection => _pair(0x2604040f, 0x1febebf5);
   Color get axSeparator => _pair(0x733c3c43, 0x59ebebf5);
-  // macOS 27.3 (26C62) Books.app v9.0 Assets.car & colors.xml tokens
   Color get toolbarTitle => _pair(0xFF4D4D4D, 0xFFE5E5E5);
   Color get sliderFill => _pair(0xB2000000, 0x33FFFFFF);
-  Color get readingStreakBackground =>
-      eink ? Colors.black : Color(dark ? 0xFF333333 : 0x4D3C3C43);
-  Color get readingStreakControl => eink
-      ? Colors.white
-      : oled && dark
-      ? const Color(0xFF1C1C1F)
-      : Color(dark ? 0xFF333333 : 0xFFE5E5E5);
+  Color get readingStreakBackground => _pair(0x4D3C3C43, 0xFF333333);
+  Color get readingStreakControl => _pair(0xFFE5E5E5, 0xFF333333);
   Color get readingStreakPreviousDayBorder => _pair(0x26000000, 0x26FFFFFF);
-  Color get readingStreakFutureDayText => _pair(0x33000000, 0xFF4D4D4D);
   Color get highlightedRow => _pair(0xFFDAD9D8, 0x29F9F9FC);
-  Color get searchField => eink
-      ? Colors.white
-      : oled && dark
-      ? const Color(0xFF1C1C1F)
-      : Color(dark ? 0xFF2C2C2E : 0xFFF0F0F0);
-  Color get searchIcon => _pair(0xFFAFAFB1, 0xFF98989D);
+  Color get searchField => _pair(0xFFF2F2F7, 0xFF1C1C1E);
+  // Light #66666B on #F2F2F7 = 5.12:1; Dark #AEAEB2 on #1C1C1E = 7.69:1.
+  Color get searchFieldPlaceholder => _pair(0xFF66666B, 0xFFAEAEB2);
   Color get booksIconBackground => _pair(0xFF000000, 0x99EBEBF5);
   Color get booksSecondaryIconBackground => _pair(0xFF000000, 0x38EBEBF5);
-  Color get widgetOverlayTop =>
-      eink ? Colors.transparent : Color(dark ? 0x1FFFFFFF : 0x00000000);
-  Color get widgetOverlayBottom =>
-      eink ? Colors.transparent : Color(dark ? 0x00FFFFFF : 0x0F000000);
+  Color get widgetOverlayTop => _pair(0x00000000, 0x1FFFFFFF);
+  Color get widgetOverlayBottom => _pair(0x0F000000, 0x00FFFFFF);
 
-  Color get canvas {
-    if (eink) return Colors.white;
-    if (oled && dark) return Colors.black;
-    return dark ? Colors.black : Colors.white;
-  }
+  Color get canvas => dark ? Colors.black : Colors.white;
+  Color get groupedCanvas => dark ? Colors.black : const Color(0xFFF2F2F7);
+  Color get sidebar => dark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7);
+  Color get surface => dark ? const Color(0xFF1C1C1E) : Colors.white;
+  Color get secondarySurface =>
+      dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
 
-  Color get groupedCanvas {
-    if (eink) return Colors.white;
-    return dark ? Colors.black : const Color(0xFFF2F2F7);
-  }
+  Color get ink => dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+  // Light #626267: 6.07:1 on #FFFFFF, 5.44:1 on #F2F2F7, 4.83:1 on #E5E5EA.
+  // Dark #AEAEB2: 7.69:1 on #1C1C1E, 6.30:1 on #2C2C2E, 5.13:1 on #3A3A3C.
+  Color get secondaryInk =>
+      dark ? const Color(0xFFAEAEB2) : const Color(0xFF626267);
+  // Light #6B6B70: 5.30:1 on #FFFFFF, 4.75:1 on #F2F2F7, 4.87:1 on #F5F5F7.
+  // Dark #939398: 5.56:1 on #1C1C1E, 4.56:1 on #2C2C2E.
+  Color get tertiaryInk =>
+      dark ? const Color(0xFF939398) : const Color(0xFF6B6B70);
 
-  Color get sidebar {
-    if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF0C0C0E);
-    return dark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7);
-  }
+  Color get separator =>
+      dark ? const Color(0x2E545458) : const Color(0x1F3C3C43);
 
-  Color get surface {
-    if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF121214);
-    return dark ? const Color(0xFF1C1C1E) : Colors.white;
-  }
+  Color get accent => dark ? accentDark : accentLight;
 
-  Color get secondarySurface {
-    if (eink) return Colors.white;
-    if (oled && dark) return const Color(0xFF1C1C1F);
-    return dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
-  }
+  /// Accent as a perceivable **graphic** (ring, track, dot): fitted to 3:1
+  /// against the worst surface of the active appearance.
+  Color get accentGraphic =>
+      _fitAccent(dark ? accentDarkText : accentLight, 3);
 
-  Color get ink => eink
-      ? Colors.black
-      : (dark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E));
-
-  Color get secondaryInk => eink
-      ? Colors.black
-      : (dark ? const Color(0xFF98989D) : const Color(0xFF6E6E73));
-
-  Color get tertiaryInk => eink
-      ? Colors.black
-      : (dark ? const Color(0xFF636366) : const Color(0xFF8E8E93));
-
-  Color get separator {
-    if (eink) return Colors.black;
-    if (oled && dark) return const Color(0xFF2C2C2E);
-    return dark ? const Color(0x2E545458) : const Color(0x1F3C3C43);
-  }
-
-  Color get accent => eink ? ink : (dark ? accentDark : accentLight);
-
-  /// Accent as a perceivable **graphic** (ring, track, dot): the raw cyan is
-  /// 3.06:1 on white but only 2.74:1 on a grouped surface, so strokes are
-  /// fitted to 3:1 against the worst surface of the active appearance.
-  Color get accentGraphic => eink ? ink : _fitAccent(accent, 3);
-
-  /// Accent as **text** (4.5:1). Starts from the hand-picked text accent so the
-  /// app has one blue for labels, then fits it only where the surface demands
-  /// more: a custom or night background. A caption in the raw cyan fails on
-  /// every card background, so this cannot be the fill accent.
+  /// Accent as **text** (4.5:1) fitted against stacked surfaces.
   Color get accentText =>
-      eink ? ink : _fitAccent(dark ? accentDark : accentStrong, 4.5);
+      _fitAccent(dark ? accentDarkText : accentStrong, 4.5);
 
-  /// Fits the accent against both stacked surfaces, in order: light text lands
-  /// on `groupedCanvas` and dark text on `surface`, but popovers and grouped
-  /// cards sit one step lighter (`secondarySurface`), so the second pass has to
-  /// cover that too.
   Color _fitAccent(Color preferred, double minRatio) => contrastSafe(
     contrastSafe(preferred, dark ? surface : groupedCanvas, minRatio: minRatio),
     secondarySurface,
@@ -140,7 +88,23 @@ class AppleBooksPalette {
   );
 
   Color get ctaFill => brandKey;
-  Color get ctaOnFill => eink || !dark ? Colors.white : Colors.black;
+  Color get ctaOnFill => !dark ? Colors.white : Colors.black;
+
+  /// Elevated sheet surface (dark sheets lift above the black canvas).
+  Color get sheetSurface => dark ? surface : canvas;
+
+  /// Grouped card surface inside sheets.
+  Color get sheetCardSurface => dark ? secondarySurface : surface;
+
+  /// Consistent rounded top border for bottom sheets.
+  RoundedSuperellipseBorder sheetShape({
+    double top = AppleBooksShape.sheetRadius,
+  }) => RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(top)),
+    side: dark
+        ? BorderSide(color: separator.withValues(alpha: 0.8), width: 0.8)
+        : BorderSide.none,
+  );
 }
 
 /// Adaptive Apple Books style tier switched by window size & dimensions.
@@ -260,6 +224,15 @@ abstract final class AppleBooksTypography {
   static TextStyle chartNumberFor(BuildContext context) => chartNumber.copyWith(
     fontSize: AppleBooksLayout.isMacOS(context) ? 22 : 26,
   );
+  static TextStyle codeStyle(BuildContext context, {Color? color}) => TextStyle(
+    fontFamily: 'Home Mono',
+    fontSize: 11,
+    height: 1.35,
+    letterSpacing: 1.05,
+    fontWeight: FontWeight.w500,
+    color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+  );
+
   static TextStyle goalHeroNumber({required bool narrow}) =>
       chartNumber.copyWith(
         fontSize: narrow ? 56 : 72,
@@ -315,6 +288,18 @@ abstract final class AppleBooksMotion {
   static const scrubberFadeInDuration = Duration(milliseconds: 250);
   static const scrubberFadeOutDuration = Duration(milliseconds: 500);
   static const playLabelDuration = Duration(milliseconds: 300);
+  // Shared interaction & route transition timings (consolidated from legacy WenkuMotion).
+  static const contact = Duration(milliseconds: 120);
+  static const enter = Duration(milliseconds: 420);
+  static const exit = Duration(milliseconds: 320);
+  static const ease = Curves.easeOutCubic;
+  static const retract = Curves.easeInCubic;
+  static const settle = Cubic(.2, 1.08, .34, 1);
+  static const spring = SpringDescription(
+    mass: .64,
+    stiffness: 270,
+    damping: 19,
+  );
 }
 
 class AppleBooksFinishedBadge extends StatefulWidget {
@@ -330,7 +315,7 @@ class _FinishedBadgeState extends State<AppleBooksFinishedBadge>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (einkModeNotifier.value || MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       scale.value = 1;
     } else if (scale.value == 0 && !scale.isAnimating) {
       scale.animateWith(
@@ -442,9 +427,7 @@ class AppleBooksCoverFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final borderSide = palette.eink
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
 
     final inner = Stack(
       fit: StackFit.passthrough,
@@ -460,15 +443,13 @@ class AppleBooksCoverFrame extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: palette.ctaFill,
-                boxShadow: palette.eink
-                    ? null
-                    : const [
-                        BoxShadow(
-                          color: Colors.black54,
-                          offset: Offset(0, 2),
-                          blurRadius: 4,
-                        ),
-                      ],
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black54,
+                    offset: Offset(0, 2),
+                    blurRadius: 4,
+                  ),
+                ],
               ),
               child: Icon(
                 CupertinoIcons.headphones,
@@ -478,7 +459,7 @@ class AppleBooksCoverFrame extends StatelessWidget {
               ),
             ),
           ),
-        if (!palette.eink && !isAudiobook && showSpineCrease)
+        if (!isAudiobook && showSpineCrease)
           const Positioned(
             left: 0,
             top: 0,
@@ -512,7 +493,7 @@ class AppleBooksCoverFrame extends StatelessWidget {
       child: AppleBooksClip(radius: radius, child: inner),
     );
 
-    if (palette.eink || !elevated) return framed;
+    if (!elevated) return framed;
 
     final shadows = palette.dark
         ? const [
@@ -558,28 +539,22 @@ class AppleBooksProgressBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppleBooksPalette.of(context);
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: palette.eink ? Colors.white : const Color(0xB81C1C1E),
-        shape: AppleBooksShape.superellipse(
-          AppleBooksShape.pillRadius,
-          side: palette.eink
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide.none,
-        ),
+        color: const Color(0xB81C1C1E),
+        shape: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
       ),
       child: Padding(
         padding: padding,
         child: Text(
           label,
           maxLines: 1,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 11,
             height: 1.2,
             fontWeight: FontWeight.w600,
-            color: palette.eink ? Colors.black : Colors.white,
-            fontFeatures: const [FontFeature.tabularFigures()],
+            color: Colors.white,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
       ),
@@ -654,8 +629,8 @@ class AppleBooksSectionHeader extends StatelessWidget {
         children: [
           if (showTopDivider) ...[
             Divider(
-              height: palette.eink ? 1 : 0.5,
-              thickness: palette.eink ? 1 : 0.5,
+              height: 0.5,
+              thickness: 0.5,
               color: palette.separator,
             ),
             const SizedBox(height: 12),
@@ -711,17 +686,15 @@ class AppleBooksGroupedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final borderSide = palette.eink
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
 
     final items = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0 && showDividers) {
         items.add(
           Divider(
-            height: palette.eink ? 1 : 0.5,
-            thickness: palette.eink ? 1 : 0.5,
+            height: 0.5,
+            thickness: 0.5,
             indent: dividerIndent,
             color: palette.separator,
           ),
@@ -762,7 +735,7 @@ class AppleBooksGroupedList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final thickness = palette.eink ? 1.0 : 0.5;
+    const thickness = 0.5;
     const radius = Radius.circular(AppleBooksShape.cardRadius);
     return CustomScrollView(
       shrinkWrap: shrinkWrap,
@@ -779,7 +752,7 @@ class AppleBooksGroupedList extends StatelessWidget {
                     shape: AppleBooksShape.superellipse(
                       AppleBooksShape.cardRadius,
                       side: BorderSide(
-                        color: palette.eink ? Colors.black : palette.separator,
+                        color: palette.separator,
                         width: thickness,
                       ),
                     ),
@@ -826,13 +799,12 @@ Future<T?> showAppleBooksSheet<T>({
   bool swipeDismissible = true,
   Color? backgroundColor,
 }) {
-  final eink = einkModeNotifier.value;
-  final reduceMotion = eink || MediaQuery.disableAnimationsOf(context);
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
   return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
     ModalSheetRoute<T>(
       barrierDismissible: barrierDismissible,
       swipeDismissible: swipeDismissible,
-      barrierColor: eink ? Colors.black38 : Colors.black54,
+      barrierColor: Colors.black54,
       transitionDuration: reduceMotion
           ? Duration.zero
           : const Duration(milliseconds: 300),
@@ -840,9 +812,7 @@ Future<T?> showAppleBooksSheet<T>({
         final palette = AppleBooksPalette.of(sheetContext);
         final macosStyle = AppleBooksLayout.isMacOS(sheetContext);
         final sheetBg = backgroundColor ?? palette.surface;
-        final borderSide = palette.eink
-            ? const BorderSide(color: Colors.black, width: 1)
-            : (palette.dark || macosStyle)
+        final borderSide = (palette.dark || macosStyle)
             ? BorderSide(color: palette.separator, width: 0.5)
             : BorderSide.none;
 
@@ -853,7 +823,7 @@ Future<T?> showAppleBooksSheet<T>({
           decoration: MaterialSheetDecoration(
             size: SheetSize.fit,
             color: sheetBg,
-            elevation: macosStyle && !palette.eink ? 16 : 0,
+            elevation: macosStyle ? 16 : 0,
             shape: macosStyle
                 ? AppleBooksShape.superellipse(
                     AppleBooksShape.macosSheetRadius,
@@ -878,9 +848,7 @@ Future<T?> showAppleBooksSheet<T>({
                       width: 36,
                       height: 4,
                       decoration: ShapeDecoration(
-                        color: palette.eink
-                            ? Colors.black
-                            : palette.tertiaryInk.withValues(alpha: 0.45),
+                        color: palette.tertiaryInk.withValues(alpha: 0.45),
                         shape: AppleBooksShape.superellipse(
                           AppleBooksShape.pillRadius,
                         ),
@@ -892,7 +860,7 @@ Future<T?> showAppleBooksSheet<T>({
                     padding: EdgeInsets.fromLTRB(
                       20,
                       macosStyle ? 14 : 6,
-                      12,
+                      8,
                       8,
                     ),
                     child: Row(
@@ -912,22 +880,14 @@ Future<T?> showAppleBooksSheet<T>({
                         if (showCloseButton)
                           CupertinoButton(
                             padding: EdgeInsets.zero,
-                            minimumSize: const Size.square(32),
+                            minimumSize: const Size.square(44),
                             onPressed: () =>
                                 Navigator.of(sheetContext).maybePop(),
                             child: DecoratedBox(
                               decoration: ShapeDecoration(
-                                color: palette.eink
-                                    ? Colors.white
-                                    : palette.secondarySurface,
+                                color: palette.secondarySurface,
                                 shape: AppleBooksShape.superellipse(
                                   AppleBooksShape.pillRadius,
-                                  side: palette.eink
-                                      ? const BorderSide(
-                                          color: Colors.black,
-                                          width: 1,
-                                        )
-                                      : BorderSide.none,
                                 ),
                               ),
                               child: SizedBox(
@@ -1293,4 +1253,247 @@ class _RenderCoverFlowLayer extends RenderProxyBox {
       oldLayer: _opacityLayer.layer,
     );
   }
+}
+
+/// Pointer, keyboard and accessibility activation share the same action.
+class HomePressable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final BorderRadius borderRadius;
+  final String? semanticLabel;
+  final double pressedScale;
+
+  const HomePressable({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.onLongPress,
+    this.borderRadius = const BorderRadius.all(Radius.circular(16)),
+    this.semanticLabel,
+    this.pressedScale = AppleBooksMotion.buttonPressedScale,
+  });
+
+  @override
+  State<HomePressable> createState() => _HomePressableState();
+}
+
+class _HomePressableState extends State<HomePressable>
+    with SingleTickerProviderStateMixin {
+  late final _scale = AnimationController.unbounded(vsync: this, value: 1);
+
+  void _press(bool pressed) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scale.stop();
+      _scale.value = 1;
+      return;
+    }
+    _scale.animateWith(
+      SpringSimulation(
+        AppleBooksMotion.defaultSpring,
+        _scale.value,
+        pressed ? widget.pressedScale : 1,
+        0,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _scale,
+    builder: (context, child) =>
+        Transform.scale(scale: _scale.value, child: child),
+    child: Semantics(
+      label: widget.semanticLabel,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          onTapDown: (_) => _press(true),
+          onTapUp: (_) => _press(false),
+          onTapCancel: () => _press(false),
+          borderRadius: widget.borderRadius,
+          customBorder: RoundedSuperellipseBorder(
+            borderRadius: widget.borderRadius,
+          ),
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Theme.of(
+            context,
+          ).colorScheme.onSurface.withValues(alpha: 0.04),
+          child: widget.child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Fades and lifts a newly arrived child into place.
+class HomeEntrance extends StatelessWidget {
+  final int index;
+  final bool animate;
+  final Widget child;
+
+  const HomeEntrance({
+    super.key,
+    this.index = 0,
+    this.animate = true,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate || MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 380 + index.clamp(0, 5) * 45),
+      curve: Curves.easeOutCubic,
+      child: RepaintBoundary(child: child),
+      builder: (context, value, child) => Opacity(
+        opacity: 0.5 + value * 0.5,
+        child: Transform.translate(
+          offset: Offset(0, 18 * (1 - value)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class ArchiveMasthead extends StatelessWidget {
+  const ArchiveMasthead({
+    super.key,
+    required this.title,
+    this.code = '',
+    this.brand = false,
+  });
+  final String title;
+  final String code;
+  final bool brand;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      if (brand) ...[
+        ExcludeSemantics(
+          child: SizedBox(
+            width: 30,
+            height: 34,
+            child: Center(
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.asset(
+                  'assets/images/app_logo.webp',
+                  key: const ValueKey('discovery-app-icon'),
+                  width: 30,
+                  height: 30,
+                  fit: BoxFit.contain,
+                  cacheWidth: (30 * MediaQuery.devicePixelRatioOf(context))
+                      .ceil(),
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+      ],
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              title,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 28,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.7,
+                shadows: [],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class ArchiveSection extends StatelessWidget {
+  const ArchiveSection({
+    super.key,
+    required this.title,
+    this.code = '',
+    this.subtitle = '',
+  });
+  final String title;
+  final String code;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(
+          fontSize: 20,
+          height: 1.25,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+        ),
+      ),
+      if (subtitle.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.45,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Centered route title in Apple Books style.
+class ArchiveRouteTitle extends StatelessWidget {
+  const ArchiveRouteTitle({super.key, required this.title, this.code = ''});
+  final String title;
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: constraints.maxWidth,
+        child: Text(
+          title,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 17,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ),
+    ),
+  );
 }

@@ -3,7 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../services/app_theme.dart';
 import '../../services/logging/log_models.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// Collapsed summaries keep stack traces from taking over the log list.
 class LogEntryCard extends StatefulWidget {
@@ -21,10 +21,10 @@ class _LogEntryCardState extends State<LogEntryCard> {
 
   /// 级别色：墨水屏一律纯黑，保证警告 / 错误在灰度屏上可读；其余外观
   /// 沿用原来的四档语义色。
-  Color _levelColor(HomePalette palette, LogLevel level) {
-    if (palette.eink) return Colors.black;
+  Color _levelColor(AppleBooksPalette palette, LogLevel level) {
+    if (false) return Colors.black;
     return switch (level) {
-      LogLevel.debug => palette.muted,
+      LogLevel.debug => palette.secondaryInk,
       LogLevel.info => palette.accentText,
       LogLevel.warn =>
         palette.dark ? const Color(0xFFFFCF7C) : const Color(0xFF805300),
@@ -35,7 +35,7 @@ class _LogEntryCardState extends State<LogEntryCard> {
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final color = _levelColor(palette, entry.level);
     final time = entry.time.toLocal();
     final timestamp = time.toIso8601String();
@@ -53,7 +53,7 @@ class _LogEntryCardState extends State<LogEntryCard> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: palette.line, width: 0.6),
+          side: BorderSide(color: palette.separator, width: 0.6),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -90,7 +90,7 @@ class _LogEntryCardState extends State<LogEntryCard> {
                             timestamp.substring(11, 19),
                             style: TextStyle(
                               fontSize: 11,
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -99,7 +99,7 @@ class _LogEntryCardState extends State<LogEntryCard> {
                                 ? LucideIcons.chevron_up
                                 : LucideIcons.chevron_down,
                             size: 18,
-                            color: palette.muted,
+                            color: palette.secondaryInk,
                           ),
                         ],
                       ),
@@ -125,7 +125,7 @@ class _LogEntryCardState extends State<LogEntryCard> {
                   children: [
                     SelectableText(
                       '${timestamp.replaceFirst('T', ' ')} · ${entry.tag}',
-                      style: TextStyle(fontSize: 11, color: palette.muted),
+                      style: TextStyle(fontSize: 11, color: palette.secondaryInk),
                     ),
                     const SizedBox(height: 8),
                     SelectableText(entry.message, style: messageStyle),
@@ -147,13 +147,13 @@ class _LogEntryCardState extends State<LogEntryCard> {
     );
   }
 
-  Widget _levelBadge(HomePalette palette, Color color) {
+  Widget _levelBadge(AppleBooksPalette palette, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: palette.eink ? Colors.transparent : color.withValues(alpha: 0.1),
+        color: false ? Colors.transparent : color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
-        border: palette.eink
+        border: false
             ? Border.all(color: Colors.black, width: 0.6)
             : null,
       ),

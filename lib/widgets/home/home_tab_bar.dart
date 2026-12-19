@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 class HomeCategory {
   final String label;
@@ -41,8 +41,8 @@ class HomeTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final duration = palette.eink || MediaQuery.disableAnimationsOf(context)
+    final palette = AppleBooksPalette.of(context);
+    final duration = false || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
     return ColoredBox(
@@ -68,7 +68,7 @@ class HomeTabBar extends StatelessWidget {
     );
   }
 
-  Widget _tab(int index, Duration duration, HomePalette palette) {
+  Widget _tab(int index, Duration duration, AppleBooksPalette palette) {
     final selected = index == selectedIndex;
     final category = categories[index];
     return Semantics(
@@ -84,10 +84,10 @@ class HomeTabBar extends StatelessWidget {
           decoration: ShapeDecoration(
             color: selected
                 ? palette.ctaFill
-                : (palette.eink ? Colors.white : palette.soft),
+                : (false ? Colors.white : palette.secondarySurface),
             shape: RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(999),
-              side: palette.eink && !selected
+              side: false && !selected
                   ? const BorderSide(color: Colors.black, width: 1)
                   : BorderSide.none,
             ),
@@ -99,7 +99,7 @@ class HomeTabBar extends StatelessWidget {
               fontSize: selected ? selectedSize : unselectedSize,
               height: 1.2,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? palette.ctaOnFill : palette.muted,
+              color: selected ? palette.ctaOnFill : palette.secondaryInk,
             ),
             child: Text(category.label, maxLines: 1),
           ),

@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import '../wenku/app_search_field.dart';
-import '../wenku/wenku_archive.dart';
 import '../wenku/wenku_glass.dart';
 import 'reader_theme.dart';
+import '../apple_books/apple_books_design.dart';
 
 @immutable
 class ReaderFindParagraph {

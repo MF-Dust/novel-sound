@@ -30,7 +30,7 @@ class AudioProgressRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final maximum = duration.inMilliseconds.toDouble();
     final value = (preview ?? position.inMilliseconds.toDouble()).clamp(
       0.0,
@@ -49,7 +49,7 @@ class AudioProgressRow extends StatelessWidget {
             data: SliderTheme.of(context).copyWith(
               trackHeight: 2,
               activeTrackColor: palette.accentText,
-              inactiveTrackColor: palette.line,
+              inactiveTrackColor: palette.separator,
               thumbColor: palette.accentText,
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
@@ -87,15 +87,15 @@ class _SkipIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
       visualDensity: VisualDensity.compact,
       iconSize: 24,
       style: IconButton.styleFrom(
-        foregroundColor: palette.muted,
-        disabledForegroundColor: palette.line,
+        foregroundColor: palette.secondaryInk,
+        disabledForegroundColor: palette.separator,
       ),
       icon: Icon(icon),
     );

@@ -1,12 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../apple_books/apple_books_design.dart';
 import '../responsive_layout.dart';
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
 import 'wenku_glass.dart';
 import 'wenku_icons.dart';
-import 'wenku_theme.dart';
+import 'src/archive_motion.dart';
 
 /// Archive feature page: milk paper, address code and the glass back affordance.
 class ArchiveFeaturePage extends StatelessWidget {
@@ -90,31 +90,20 @@ class FeatureEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final eink = WenkuTheme.isEinkOf(context);
     final dark = theme.brightness == Brightness.dark;
-    final iconBadge = eink
-        ? SizedBox(
-            width: 28,
-            height: 28,
-            child: Center(
-              child: ArchiveIcon(icon, size: 20, color: Colors.black),
-            ),
-          )
-        : Container(
-            width: 28,
-            height: 28,
-            decoration: ShapeDecoration(
-              color: (dark ? Colors.white : scheme.onSurface).withValues(
-                alpha: 0.08,
-              ),
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: Center(
-              child: ArchiveIcon(icon, size: 16, color: scheme.onSurface),
-            ),
-          );
+    final iconBadge = Container(
+      width: 28,
+      height: 28,
+      decoration: ShapeDecoration(
+        color: (dark ? Colors.white : scheme.onSurface).withValues(alpha: 0.08),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+      child: Center(
+        child: ArchiveIcon(icon, size: 16, color: scheme.onSurface),
+      ),
+    );
 
     return ContentPanel(
       onTap: onTap,
@@ -186,7 +175,7 @@ class FeatureEntry extends StatelessWidget {
                     ArchiveIcon(
                       CupertinoIcons.chevron_right,
                       size: 14,
-                      color: eink ? Colors.black : scheme.onSurfaceVariant,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ],
                 ),
@@ -196,7 +185,7 @@ class FeatureEntry extends StatelessWidget {
               ArchiveIcon(
                 CupertinoIcons.chevron_right,
                 size: 14,
-                color: eink ? Colors.black : scheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
               ),
             ],
           ],

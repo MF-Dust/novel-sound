@@ -9,7 +9,6 @@ import '../cover_tag_chip.dart';
 import '../media_card.dart' show mediaLengthLabel;
 import 'home_cover_gradient.dart';
 import 'home_archive.dart';
-import 'home_design.dart';
 
 String homeKindLabel(String kind) => switch (kind) {
   'audio' => '听书',
@@ -51,7 +50,6 @@ class StoryCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
     final fallback = CustomPaint(painter: _CoverArtwork(item));
     final Widget art;
     if (item.cover.isEmpty) {
@@ -72,7 +70,7 @@ class StoryCover extends StatelessWidget {
         errorWidget: (_, _, _) => fallback,
       );
     }
-    if (!palette.eink) return art;
+    if (!false) return art;
     // 墨水屏：封面转灰阶，再压一圈 1dp 黑线（官方墨水屏模式的口径）。
     return ColorFiltered(
       colorFilter: einkCoverFilter,
@@ -264,7 +262,7 @@ class HomeMediaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final scaler = MediaQuery.textScalerOf(context);
     final meta = _metaText(item, showLength: showLength);
@@ -286,7 +284,7 @@ class HomeMediaCard extends StatelessWidget {
                 child: AppleBooksCoverFrame(
                   isAudiobook: item.kind == 'audio',
                   radius: radius,
-                  elevated: !palette.eink,
+                  elevated: true,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -339,7 +337,7 @@ class HomeMediaCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: homeCardMetaSize,
                   height: 1.3,
-                  color: palette.muted,
+                  color: palette.secondaryInk,
                 ),
               ),
             ],

@@ -5,9 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/book_detail.dart' show formatCounter;
 import '../../models/media_item.dart';
-import '../../services/app_theme.dart';
 import '../apple_books/apple_books_design.dart';
-import 'home_design.dart';
 import 'home_media_card.dart';
 
 const double _wideRankBreakpoint = 820;
@@ -93,7 +91,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     final palette = AppleBooksPalette.of(context);
     final books = widget.books;
     if (books.isEmpty) return const SizedBox.shrink();
-    final flat = widget.stepped || palette.eink;
+    final flat = widget.stepped || false;
 
     return Center(
       heightFactor: 1,
@@ -229,7 +227,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     required List<MediaItem> books,
     required bool flat,
   }) {
-    final borderSide = palette.eink
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide(color: palette.separator, width: 0.5);
     final coverFlow = _buildCoverFlow(
@@ -497,7 +495,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
       _targetIndex = null;
       return;
     }
-    final stepped = widget.stepped || einkModeNotifier.value;
+    final stepped = widget.stepped || false;
     if (stepped) {
       _pageController.jumpToPage(next);
       if (_focus.value != next) _focus.value = next;
@@ -548,7 +546,7 @@ class _CoverFlowCard extends StatelessWidget {
             child: AppleBooksCoverFrame(
               isAudiobook: book.kind == 'audio',
               radius: AppleBooksShape.largeCoverRadius,
-              elevated: !palette.eink,
+              elevated: !false,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -588,10 +586,10 @@ class _RankPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top3 = index < 3;
-    final fill = palette.eink
+    final fill = false
         ? Colors.white
         : (top3 ? palette.accentGraphic : palette.ctaFill);
-    final textColor = palette.eink
+    final textColor = false
         ? Colors.black
         : (top3
               ? (palette.dark ? const Color(0xFF1C1C1E) : Colors.white)
@@ -601,7 +599,7 @@ class _RankPill extends StatelessWidget {
         color: fill,
         shape: AppleBooksShape.superellipse(
           8,
-          side: palette.eink
+          side: false
               ? const BorderSide(color: Colors.black, width: 1)
               : BorderSide.none,
         ),
@@ -689,19 +687,14 @@ class _NarrowPager extends StatelessWidget {
       style: IconButton.styleFrom(
         foregroundColor: palette.ink,
         disabledForegroundColor: palette.tertiaryInk.withValues(alpha: 0.45),
-        backgroundColor: palette.eink
-            ? Colors.white
-            : (enabled ? palette.secondarySurface : Colors.transparent),
-        shape: AppleBooksShape.superellipse(
-          AppleBooksShape.pillRadius,
-          side: palette.eink && enabled
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide.none,
-        ),
+        backgroundColor: enabled
+            ? palette.secondarySurface
+            : Colors.transparent,
+        shape: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
         fixedSize: const Size.square(32),
         minimumSize: const Size.square(32),
         padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        tapTargetSize: MaterialTapTargetSize.padded,
       ),
       icon: Icon(icon, size: 15),
     );
@@ -759,8 +752,8 @@ class _CompactDots extends StatelessWidget {
       height: 5,
       decoration: ShapeDecoration(
         color: active
-            ? (palette.eink ? Colors.black : palette.ink)
-            : (palette.eink
+            ? (false ? Colors.black : palette.ink)
+            : (false
                   ? Colors.black.withValues(alpha: 0.25)
                   : palette.tertiaryInk.withValues(alpha: 0.4)),
         shape: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
@@ -792,19 +785,17 @@ class _FloatingCircleButton extends StatelessWidget {
       style: IconButton.styleFrom(
         foregroundColor: palette.ink,
         disabledForegroundColor: palette.tertiaryInk.withValues(alpha: 0.35),
-        backgroundColor: palette.eink
-            ? Colors.white
-            : palette.surface.withValues(alpha: enabled ? 0.92 : 0.45),
+        backgroundColor: palette.surface.withValues(
+          alpha: enabled ? 0.92 : 0.45,
+        ),
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: palette.eink
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide(color: palette.separator, width: 0.5),
+          side: BorderSide(color: palette.separator, width: 0.5),
         ),
         fixedSize: const Size.square(34),
         minimumSize: const Size.square(34),
         padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        tapTargetSize: MaterialTapTargetSize.padded,
       ),
       icon: Icon(icon, size: 16),
     );

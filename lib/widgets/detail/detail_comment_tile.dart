@@ -9,7 +9,7 @@ import '../comment_emoji.dart';
 import '../comment_reply_thread.dart';
 import '../comment_images.dart';
 import '../copyable_text.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'detail_sections.dart';
 
 /// Loads the replies to one review.
@@ -145,7 +145,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final comment = widget.comment;
     final time = comment.relativeTime();
     final readLabel = comment.readDurationLabel;
@@ -188,7 +188,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
                       Text(
                         time,
                         style: TextStyle(
-                          color: palette.muted,
+                          color: palette.secondaryInk,
                           fontSize: 11,
                           height: 1.3,
                         ),
@@ -203,7 +203,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
             const SizedBox(height: 6),
             Text(
               readLabel,
-              style: TextStyle(color: palette.muted, fontSize: 11, height: 1.3),
+              style: TextStyle(color: palette.secondaryInk, fontSize: 11, height: 1.3),
             ),
           ],
           const SizedBox(height: 6),
@@ -251,13 +251,13 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
                           Icon(
                             LucideIcons.reply,
                             size: 13,
-                            color: palette.muted,
+                            color: palette.secondaryInk,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             '回复',
                             style: TextStyle(
-                              color: palette.muted,
+                              color: palette.secondaryInk,
                               fontSize: 11.5,
                             ),
                           ),
@@ -274,7 +274,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
             Text(
               '回复加载失败',
               key: ValueKey('detail_reply_error_${comment.id}'),
-              style: TextStyle(color: palette.muted, fontSize: 11.5),
+              style: TextStyle(color: palette.secondaryInk, fontSize: 11.5),
             ),
           ],
           if (_replies case final CommentReplyPage loaded)
@@ -283,21 +283,21 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
               page: loaded,
               variant: CommentReplyVariant.detail,
               textColor: palette.ink,
-              mutedColor: palette.muted,
+              mutedColor: palette.secondaryInk,
               surfaceColor: palette.surface,
-              softColor: palette.soft,
-              lineColor: palette.line,
-              eink: palette.eink,
+              softColor: palette.secondarySurface,
+              lineColor: palette.separator,
+              eink: false,
             ),
         ],
       ),
     );
   }
 
-  Widget _likeButton(HomePalette palette, BookComment comment) {
+  Widget _likeButton(AppleBooksPalette palette, BookComment comment) {
     final canLike = widget.likeHandler != null && comment.id.isNotEmpty;
     final count = comment.diggCount + (_liked ? 1 : 0);
-    final color = _liked ? palette.accentText : palette.muted;
+    final color = _liked ? palette.accentText : palette.secondaryInk;
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -323,7 +323,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
                 dimension: 13,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: palette.muted,
+                  color: palette.secondaryInk,
                 ),
               )
             : row,
@@ -332,36 +332,36 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
   }
 
   /// 26dp reviewer avatar; falls back to a neutral person glyph.
-  Widget _avatar(HomePalette palette) => CommentAvatar(
+  Widget _avatar(AppleBooksPalette palette) => CommentAvatar(
     url: widget.comment.userAvatar,
     size: 26,
     decodeSize: 56,
-    background: palette.soft,
-    iconColor: palette.muted,
+    background: palette.secondarySurface,
+    iconColor: palette.secondaryInk,
     iconSize: 14,
   );
 
   /// `回复 N` doubles as the expand/collapse control, so the count the official
   /// page shows becomes the way to read them.
-  Widget _replyToggle(HomePalette palette, BookComment comment) {
+  Widget _replyToggle(AppleBooksPalette palette, BookComment comment) {
     final open = _replies != null;
     final canOpen = widget.replyLoader != null;
     final label = _replies?.totalCount ?? comment.replyCount;
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(LucideIcons.message_circle, size: 13, color: palette.muted),
+        Icon(LucideIcons.message_circle, size: 13, color: palette.secondaryInk),
         const SizedBox(width: 4),
         Text(
           canOpen ? '回复 $label' : '$label',
-          style: TextStyle(color: palette.muted, fontSize: 11.5),
+          style: TextStyle(color: palette.secondaryInk, fontSize: 11.5),
         ),
         if (canOpen) ...[
           const SizedBox(width: 2),
           Icon(
             open ? LucideIcons.chevron_up : LucideIcons.chevron_down,
             size: 13,
-            color: palette.muted,
+            color: palette.secondaryInk,
           ),
         ],
       ],
@@ -379,7 +379,7 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
                 dimension: 13,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: palette.muted,
+                  color: palette.secondaryInk,
                 ),
               )
             : row,

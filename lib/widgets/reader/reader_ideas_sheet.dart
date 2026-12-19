@@ -11,7 +11,7 @@ import '../../services/reader_preferences.dart';
 import '../comment_emoji.dart';
 import '../comment_reply_thread.dart';
 import '../comment_images.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import 'reader_theme.dart';
 
 /// Comments for the paragraph whose bubble was tapped.
@@ -702,7 +702,7 @@ class _CommentRowState extends State<_CommentRow> {
                       const Text(
                         '作者',
                         style: TextStyle(
-                          color: HomePalette.accent,
+                          color: AppleBooksPalette.accentLight,
                           fontSize: 11,
                         ),
                       ),
@@ -807,7 +807,7 @@ class _CommentRowState extends State<_CommentRow> {
                             Icon(
                               LucideIcons.heart,
                               size: 20,
-                              color: _liked ? HomePalette.accent : mutedColor,
+                              color: _liked ? AppleBooksPalette.accentLight : mutedColor,
                             ),
                             const SizedBox(width: 5),
                             Text(

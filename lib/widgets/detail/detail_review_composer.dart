@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 一份待发表的书评草稿：正文与 0–10 的评分（0 表示不打分）。
 @immutable
@@ -56,9 +56,9 @@ class _ReviewComposerDialogState extends State<_ReviewComposerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final filled = palette.eink ? palette.ink : HomePalette.accent;
-    final empty = palette.eink ? palette.surface : palette.line;
+    final palette = AppleBooksPalette.of(context);
+    final filled = false ? palette.ink : AppleBooksPalette.accentLight;
+    final empty = false ? palette.surface : palette.separator;
     return AlertDialog(
       key: const Key('detail_review_composer'),
       title: const Text('写书评'),
@@ -98,7 +98,7 @@ class _ReviewComposerDialogState extends State<_ReviewComposerDialog> {
                 Text(
                   key: const Key('detail_review_composer_score'),
                   _score == 0 ? '未评分' : '$_score 分',
-                  style: TextStyle(fontSize: 12, color: palette.muted),
+                  style: TextStyle(fontSize: 12, color: palette.secondaryInk),
                 ),
               ],
             ),

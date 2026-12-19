@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/rank.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_design.dart';
 import '../home/home_shelf.dart' show homeGutter;
 
 /// Apple Books superellipse pill segment shared by rank board tabs and
@@ -32,7 +31,7 @@ class RankPillSegment extends StatelessWidget {
     final palette = AppleBooksPalette.of(context);
     final background = selected ? palette.ctaFill : palette.secondarySurface;
     final foreground = selected ? palette.ctaOnFill : palette.ink;
-    final side = palette.eink && !selected
+    final side = false && !selected
         ? const BorderSide(color: Colors.black, width: 1)
         : BorderSide.none;
 

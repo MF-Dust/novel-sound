@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/logging/log_models.dart';
 import '../home/home_chip.dart';
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 export '../../services/logging/log_models.dart' show LogFilterSelection;
 
@@ -28,7 +28,7 @@ class _LogFilterSheetState extends State<LogFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -81,7 +81,7 @@ class _LogFilterSheetState extends State<LogFilterSheet> {
   Widget _chip(String label, bool selected, VoidCallback onTap) =>
       HomeChip(label: label, selected: selected, onTap: onTap);
 
-  Widget _buttons(HomePalette palette) => Row(
+  Widget _buttons(AppleBooksPalette palette) => Row(
     children: [
       OutlinedButton(
         onPressed: () => setState(() {
@@ -90,7 +90,7 @@ class _LogFilterSheetState extends State<LogFilterSheet> {
         }),
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.ink,
-          side: BorderSide(color: palette.line),
+          side: BorderSide(color: palette.separator),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -117,7 +117,7 @@ class _LogFilterSheetState extends State<LogFilterSheet> {
     ],
   );
 
-  Widget _section(HomePalette palette, String title) => Text(
+  Widget _section(AppleBooksPalette palette, String title) => Text(
     title,
     style: TextStyle(
       fontSize: 13,

@@ -57,7 +57,7 @@ import 'widgets/lazy_indexed_stack.dart';
 import 'widgets/dock_auto_hide.dart';
 import 'widgets/responsive_layout.dart';
 import 'widgets/shell_dock.dart';
-import 'widgets/home/home_design.dart';
+import 'widgets/apple_books/apple_books_design.dart';
 import 'widgets/home/home_skeleton.dart';
 
 part 'root_shell.dart';
@@ -238,10 +238,6 @@ Future<void> _loadLocalData() async {
   themeModeNotifier.value = themeModeFromName(
     savedTheme is String ? savedTheme : null,
   );
-  // 墨水屏模式与深色模式同为可选偏好：读不到退化为关闭，不拖住启动。
-  einkModeNotifier.value = sp.getBool(einkModeKey) ?? false;
-  // OLED 纯黑与墨水屏互斥；两个旧值同时为 true 时墨水屏优先。
-  oledModeNotifier.value = sp.getBool(oledModeKey) ?? false;
 }
 
 class FqApp extends StatefulWidget {
@@ -294,82 +290,60 @@ class _FqAppState extends State<FqApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: einkModeNotifier,
-          builder: (context, eink, _) {
-            return ValueListenableBuilder<bool>(
-              valueListenable: oledModeNotifier,
-              builder: (context, oled, _) {
-                // 墨水屏强制浅色纯黑白：深色反白在墨水屏上残影最重。
-                final effectiveMode = eink ? ThemeMode.light : mode;
-                return MaterialApp(
-                  navigatorKey: _navigatorKey,
-                  navigatorObservers: [
-                    _audioRoutes,
-                    if (isWindowsDesktop) _desktopRoutes,
-                  ],
-                  builder: (context, child) {
-                    final palette = HomePalette.of(context);
-                    final playback = AudioPlaybackScope(
-                      key: _audioScopeKey,
-                      navigatorKey: _navigatorKey,
-                      recentListen: _loadRecentListenWhenReady,
-                      child: child ?? const SizedBox.shrink(),
-                    );
-                    return AnnotatedRegion<SystemUiOverlayStyle>(
-                      // Routes without an AppBar need a live fallback above
-                      // the Navigator; the covered root route cannot paint
-                      // its style. Reader annotations still override
-                      // this default.
-                      value:
-                          (palette.dark
-                                  ? SystemUiOverlayStyle.light
-                                  : SystemUiOverlayStyle.dark)
-                              .copyWith(
-                                statusBarColor: palette.canvas,
-                                systemNavigationBarColor: palette.canvas,
-                                systemNavigationBarDividerColor: palette.canvas,
-                                systemNavigationBarIconBrightness: palette.dark
-                                    ? Brightness.light
-                                    : Brightness.dark,
-                              ),
-                      child: AudioFloatingRouteScope(
-                        routes: _audioRoutes,
-                        child: isWindowsDesktop
-                            ? DesktopAppFrame(child: playback)
-                            : playback,
+        return MaterialApp(
+          navigatorKey: _navigatorKey,
+          navigatorObservers: [
+            _audioRoutes,
+            if (isWindowsDesktop) _desktopRoutes,
+          ],
+          builder: (context, child) {
+            final palette = AppleBooksPalette.of(context);
+            final playback = AudioPlaybackScope(
+              key: _audioScopeKey,
+              navigatorKey: _navigatorKey,
+              recentListen: _loadRecentListenWhenReady,
+              child: child ?? const SizedBox.shrink(),
+            );
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value:
+                  (palette.dark
+                          ? SystemUiOverlayStyle.light
+                          : SystemUiOverlayStyle.dark)
+                      .copyWith(
+                        statusBarColor: Colors.transparent,
+                        systemNavigationBarColor: Colors.transparent,
+                        systemNavigationBarDividerColor: Colors.transparent,
+                        systemNavigationBarContrastEnforced: false,
+                        systemNavigationBarIconBrightness: palette.dark
+                            ? Brightness.light
+                            : Brightness.dark,
                       ),
-                    );
-                  },
-                  title: '什锦铺',
-                  debugShowCheckedModeBanner: false,
-                  // OLED 纯黑只在深色下生效（浅色时 createTheme 直接忽略）。
-                  theme: _theme(Brightness.light, eink: eink, oled: oled),
-                  darkTheme: _theme(Brightness.dark, eink: eink, oled: oled),
-                  themeMode: effectiveMode,
-                  // 全 App 文案是中文，系统文本菜单（复制/粘贴/全选）与 Material
-                  // 内置文案也必须跟着中文：缺 delegates 时一律回退英文（#79）。
-                  locale: const Locale('zh', 'CN'),
-                  supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                  home: AppBootstrap(
-                    onReady: _onLocalDataReady,
-                    child: const RootShell(),
-                  ),
-                );
-              },
+              child: AudioFloatingRouteScope(
+                routes: _audioRoutes,
+                child: isWindowsDesktop
+                    ? DesktopAppFrame(child: playback)
+                    : playback,
+              ),
             );
           },
+          title: '什锦铺',
+          debugShowCheckedModeBanner: false,
+          theme: _theme(Brightness.light),
+          darkTheme: _theme(Brightness.dark),
+          themeMode: mode,
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: AppBootstrap(
+            onReady: _onLocalDataReady,
+            child: const RootShell(),
+          ),
         );
       },
     );
   }
 
-  ThemeData _theme(
-    Brightness brightness, {
-    bool eink = false,
-    bool oled = false,
-  }) => AppTheme.createTheme(brightness, einkMode: eink, oledMode: oled);
+  ThemeData _theme(Brightness brightness) => AppTheme.createTheme(brightness);
 }
 
 /// Opens local data before any page can access LibraryStore's boxes. Failed

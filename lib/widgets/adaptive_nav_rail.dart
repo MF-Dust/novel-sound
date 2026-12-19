@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'apple_books/apple_books_design.dart';
@@ -170,10 +170,24 @@ class AdaptiveNavRail extends StatelessWidget {
   final VoidCallback onToggleExpanded;
   final VoidCallback onOpenSettings;
 
-  static const _destinations = <({IconData icon, String label})>[
-    (icon: LucideIcons.house, label: '主页'),
-    (icon: LucideIcons.library_big, label: '书库'),
-    (icon: LucideIcons.circle_user_round, label: '我的'),
+  static const _destinations = <
+    ({IconData icon, IconData activeIcon, String label})
+  >[
+    (
+      icon: CupertinoIcons.book,
+      activeIcon: CupertinoIcons.book_fill,
+      label: '主页',
+    ),
+    (
+      icon: CupertinoIcons.rectangle_stack,
+      activeIcon: CupertinoIcons.rectangle_stack_fill,
+      label: '书库',
+    ),
+    (
+      icon: CupertinoIcons.person_crop_circle,
+      activeIcon: CupertinoIcons.person_crop_circle_fill,
+      label: '我的',
+    ),
   ];
 
   @override
@@ -188,10 +202,7 @@ class AdaptiveNavRail extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.sidebar,
           border: Border(
-            right: BorderSide(
-              color: palette.separator,
-              width: palette.eink ? 1 : 0.5,
-            ),
+            right: BorderSide(color: palette.separator, width: 0.5),
           ),
         ),
         child: SafeArea(
@@ -227,7 +238,9 @@ class AdaptiveNavRail extends StatelessWidget {
                           for (var i = 0; i < _destinations.length; i++)
                             RailNavItem(
                               key: ValueKey('adaptive-rail-tab-$i'),
-                              icon: _destinations[i].icon,
+                              icon: selectedIndex == i
+                                  ? _destinations[i].activeIcon
+                                  : _destinations[i].icon,
                               label: _destinations[i].label,
                               selected: selectedIndex == i,
                               progress: progress,
@@ -245,8 +258,8 @@ class AdaptiveNavRail extends StatelessWidget {
                     child: SizedBox(
                       width: math.max(0.0, visualWidth - 24),
                       child: Divider(
-                        height: palette.eink ? 1 : 0.5,
-                        thickness: palette.eink ? 1 : 0.5,
+                        height: 0.5,
+                        thickness: 0.5,
                         color: palette.separator,
                       ),
                     ),
@@ -259,7 +272,7 @@ class AdaptiveNavRail extends StatelessWidget {
                   ),
                   RailNavItem(
                     key: const Key('adaptive-rail-settings'),
-                    icon: LucideIcons.settings,
+                    icon: CupertinoIcons.settings,
                     label: '设置',
                     selected: false,
                     progress: progress,
@@ -380,8 +393,8 @@ class _RailHeader extends StatelessWidget {
                 key: const Key('adaptive-rail-toggle'),
                 tooltip: expanded ? '收起导航栏' : '展开导航栏',
                 icon: progress > 0.5
-                    ? LucideIcons.panel_left_close
-                    : LucideIcons.panel_left_open,
+                    ? CupertinoIcons.sidebar_left
+                    : CupertinoIcons.sidebar_left,
                 palette: palette,
                 onTap: onToggleExpanded,
               ),
@@ -417,11 +430,9 @@ class _RailIconButtonState extends State<_RailIconButton> {
   @override
   Widget build(BuildContext context) {
     final palette = widget.palette;
-    final hoverFill = palette.eink
-        ? Colors.white
-        : (palette.dark
-              ? palette.secondarySurface
-              : Colors.black.withValues(alpha: 0.05));
+    final hoverFill = palette.dark
+        ? palette.secondarySurface
+        : Colors.black.withValues(alpha: 0.05);
     return Tooltip(
       message: widget.tooltip,
       child: Semantics(
@@ -435,18 +446,13 @@ class _RailIconButtonState extends State<_RailIconButton> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
             child: AnimatedContainer(
-              duration: palette.eink
-                  ? Duration.zero
-                  : const Duration(milliseconds: 100),
+              duration: const Duration(milliseconds: 100),
               width: 34,
               height: 34,
               decoration: ShapeDecoration(
                 color: _hovered ? hoverFill : Colors.transparent,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(8),
-                  side: (palette.eink && _hovered)
-                      ? const BorderSide(color: Colors.black, width: 1)
-                      : BorderSide.none,
                 ),
               ),
               alignment: Alignment.center,
@@ -533,22 +539,20 @@ class _RailNavItemState extends State<RailNavItem> {
   @override
   Widget build(BuildContext context) {
     final palette = widget.palette;
-    final selectedBg = palette.eink
-        ? Colors.black
-        : palette.brandKey.withValues(alpha: palette.dark ? 0.14 : 0.08);
-    final hoverBg = palette.eink
-        ? Colors.white
-        : (palette.dark
-              ? palette.secondarySurface.withValues(alpha: 0.5)
-              : Colors.black.withValues(alpha: 0.035));
+    final selectedBg = palette.brandKey.withValues(
+      alpha: palette.dark ? 0.14 : 0.08,
+    );
+    final hoverBg = palette.dark
+        ? palette.secondarySurface.withValues(alpha: 0.5)
+        : Colors.black.withValues(alpha: 0.035);
     final bg = widget.selected
         ? selectedBg
         : (_hovered ? hoverBg : Colors.transparent);
     final iconColor = widget.selected
-        ? (palette.eink ? Colors.white : palette.brandKey)
+        ? palette.brandKey
         : palette.secondaryInk;
     final labelColor = widget.selected
-        ? (palette.eink ? Colors.white : palette.brandKey)
+        ? palette.brandKey
         : palette.secondaryInk;
 
     final visualWidth = ui.lerpDouble(
@@ -594,16 +598,11 @@ class _RailNavItemState extends State<RailNavItem> {
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onTap,
                 child: AnimatedContainer(
-                  duration: palette.eink
-                      ? Duration.zero
-                      : const Duration(milliseconds: 110),
+                  duration: const Duration(milliseconds: 110),
                   decoration: ShapeDecoration(
                     color: bg,
                     shape: RoundedSuperellipseBorder(
                       borderRadius: pillBorderRadius,
-                      side: (palette.eink && _hovered && !widget.selected)
-                          ? const BorderSide(color: Colors.black, width: 1)
-                          : BorderSide.none,
                     ),
                   ),
                   child: ClipRSuperellipse(

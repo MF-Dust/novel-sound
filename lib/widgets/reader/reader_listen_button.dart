@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import 'reader_theme.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// The official f7s glyph; playback controls belong to the global capsule.
 class ReaderListenButton extends StatelessWidget {
@@ -28,7 +29,7 @@ class ReaderListenButton extends StatelessWidget {
             _ => 'listen_light',
           };
     final reducedMotion =
-        preset.isEink ||
+        false ||
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
     return Semantics(
@@ -40,9 +41,9 @@ class ReaderListenButton extends StatelessWidget {
           ? '听书，暂无可用资源'
           : '听当前书',
       child: Material(
-        color: preset.isEink ? Colors.white : Colors.transparent,
+        color: false ? Colors.white : Colors.transparent,
         shape: CircleBorder(
-          side: preset.isEink ? const BorderSide() : BorderSide.none,
+          side: false ? const BorderSide() : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -53,7 +54,7 @@ class ReaderListenButton extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  if (preset.isEink)
+                  if (false)
                     const Text(
                       '听',
                       // 42 圆里字框四角离圆心 = 字号×√2/2，要 ≤ 半径 21，
@@ -71,7 +72,7 @@ class ReaderListenButton extends StatelessWidget {
                     SizedBox.square(
                       dimension: 18,
                       child: reducedMotion
-                          ? Icon(Icons.hourglass_empty, color: preset.textColor)
+                          ? Icon(CupertinoIcons.hourglass, color: preset.textColor)
                           : const CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,

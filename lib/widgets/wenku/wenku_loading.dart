@@ -23,7 +23,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'book_collection_layout.dart';
 import 'src/app_text.dart';
-import 'wenku_archive.dart';
+import '../apple_books/apple_books_design.dart';
 
 enum SkeletonLayout { detail, bookRow, actions, inline, cover }
 
@@ -92,7 +92,7 @@ class _SkeletonPainter extends CustomPainter {
     }
 
     if (layout == SkeletonLayout.bookRow) {
-      block(0, 13, 56, 76, ArchiveDesign.coverRadius);
+      block(0, 13, 56, 76, AppleBooksShape.coverRadius);
       block(71, 20, 65, 7);
       block(71, 35, (size.width - 93) * .87, 15);
       block(71, 64, (size.width - 93) * .55, 10);

@@ -41,7 +41,7 @@ extension _SearchPageView on _SearchPageState {
               color: palette.secondarySurface,
               shape: AppleBooksShape.superellipse(
                 AppleBooksShape.pillRadius,
-                side: palette.eink
+                side: false
                     ? const BorderSide(color: Colors.black, width: 1)
                     : BorderSide.none,
               ),
@@ -105,7 +105,7 @@ extension _SearchPageView on _SearchPageState {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                               ),
-                              minimumSize: const Size(36, 40),
+                              minimumSize: const Size(44, 44),
                               onPressed: () {
                                 _ctrl.clear();
                                 _onQueryChanged('');
@@ -428,12 +428,12 @@ extension _SearchPageView on _SearchPageState {
   }) {
     final palette = AppleBooksPalette.of(context);
     final fill = active
-        ? (palette.eink
+        ? (false
               ? Colors.black
               : palette.brandKey.withValues(alpha: palette.dark ? 0.16 : 0.09))
-        : (palette.eink ? Colors.white : palette.secondarySurface);
+        : (false ? Colors.white : palette.secondarySurface);
     final fg = active
-        ? (palette.eink ? Colors.white : palette.brandKey)
+        ? (false ? Colors.white : palette.brandKey)
         : palette.secondaryInk;
     return InkWell(
       customBorder: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
@@ -443,7 +443,7 @@ extension _SearchPageView on _SearchPageState {
           color: fill,
           shape: AppleBooksShape.superellipse(
             AppleBooksShape.pillRadius,
-            side: palette.eink && !active
+            side: false && !active
                 ? const BorderSide(color: Colors.black, width: 1)
                 : BorderSide.none,
           ),
@@ -495,7 +495,7 @@ extension _SearchPageView on _SearchPageState {
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
             child: AppleBooksGroupedCard(
-              backgroundColor: sheetPalette.eink
+              backgroundColor: false
                   ? Colors.white
                   : sheetPalette.secondarySurface,
               children: [

@@ -7,7 +7,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../services/linux_platform.dart' show isLinuxDesktop;
 import '../services/reader_device.dart';
 import '../services/reader_preferences.dart';
-import '../widgets/home/home_design.dart';
+import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/reader/reader_tap_zone_sheet.dart';
 import '../widgets/reader/reader_theme.dart';
 import '../widgets/reader/reader_value_slider.dart';
@@ -751,15 +751,11 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
   );
 
   ReaderThemePreset get _settingsPreset {
-    final palette = HomePalette.of(context);
-    if (palette.eink) return ReaderThemePreset.eink;
+    final palette = AppleBooksPalette.of(context);
     return palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light;
   }
 
-  bool get _backgroundLocked {
-    final palette = HomePalette.of(context);
-    return palette.eink || (palette.dark && palette.oled);
-  }
+  bool get _backgroundLocked => false;
 
   ReaderThemePreset get _selectedPreset =>
       _backgroundLocked ? _settingsPreset : _value.themePreset;

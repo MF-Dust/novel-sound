@@ -222,7 +222,6 @@ abstract final class ReaderAudioBridge {
             builder: (sheetContext, setSheetState) {
               final sheetRoute = ModalRoute.of(sheetContext);
               final staticLoading =
-                  HomePalette.of(sheetContext).eink ||
                   MediaQuery.disableAnimationsOf(sheetContext) ||
                   MediaQuery.accessibleNavigationOf(sheetContext);
               bool sheetIsCurrent() =>
@@ -400,9 +399,9 @@ abstract final class ReaderAudioBridge {
                                 dimension: 24,
                                 child: staticLoading
                                     ? Icon(
-                                        Icons.hourglass_empty,
+                                        CupertinoIcons.hourglass,
                                         size: 20,
-                                        color: HomePalette.of(sheetContext).ink,
+                                        color: AppleBooksPalette.of(sheetContext).ink,
                                       )
                                     : const CircularProgressIndicator(
                                         strokeWidth: 2,

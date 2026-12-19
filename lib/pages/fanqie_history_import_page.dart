@@ -12,7 +12,6 @@ import '../services/fanqie_history_import_service.dart';
 import '../services/fanqie_library_capture_service.dart';
 import '../services/fanqie_library_import_service.dart';
 import '../services/linux_platform.dart';
-import '../widgets/home/home_design.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/wenku/wenku_ui.dart';
@@ -137,10 +136,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         if (mounted) setState(() => _captureProgress = message);
       },
       dark: scheme.brightness == Brightness.dark,
-      // Read the app-level e-ink flag, not the page's WenkuAppearance: this
-      // State sits above the ArchiveFeaturePage/WenkuScope that registers the
-      // extension, and the native login page needs the real global setting.
-      eink: HomePalette.of(context).eink,
+      eink: false,
     );
     if (mounted) {
       setState(() {

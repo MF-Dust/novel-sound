@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../pages/settings_page.dart';
@@ -17,10 +17,24 @@ class DesktopAppFrame extends StatelessWidget {
   const DesktopAppFrame({super.key, required this.child});
   final Widget child;
 
-  static const _destinations = <({IconData icon, String label})>[
-    (icon: LucideIcons.house, label: '主页'),
-    (icon: LucideIcons.library_big, label: '书库'),
-    (icon: LucideIcons.circle_user_round, label: '我的'),
+  static const _destinations = <
+    ({IconData icon, IconData activeIcon, String label})
+  >[
+    (
+      icon: CupertinoIcons.book,
+      activeIcon: CupertinoIcons.book_fill,
+      label: '主页',
+    ),
+    (
+      icon: CupertinoIcons.rectangle_stack,
+      activeIcon: CupertinoIcons.rectangle_stack_fill,
+      label: '书库',
+    ),
+    (
+      icon: CupertinoIcons.person_crop_circle,
+      activeIcon: CupertinoIcons.person_crop_circle_fill,
+      label: '我的',
+    ),
   ];
 
   void _select(int index) {
@@ -82,9 +96,7 @@ class DesktopAppFrame extends StatelessWidget {
                                         border: Border(
                                           top: BorderSide(
                                             color: frameLine,
-                                            width: readerChrome.isEink
-                                                ? 1.0
-                                                : 0.5,
+                                            width: 0.5,
                                           ),
                                         ),
                                       ),
@@ -94,11 +106,8 @@ class DesktopAppFrame extends StatelessWidget {
                                       expanded: expanded,
                                       collapsedWidth: collapsedWidth,
                                       expandedWidth: expandedWidth,
-                                      reduceMotion:
-                                          palette.eink ||
-                                          MediaQuery.disableAnimationsOf(
-                                            context,
-                                          ),
+                                      reduceMotion: MediaQuery
+                                          .disableAnimationsOf(context),
                                       sidebarBuilder:
                                           (context, progress, visualWidth) =>
                                               _DesktopNavPane(
@@ -123,7 +132,7 @@ class DesktopAppFrame extends StatelessWidget {
                                                 ),
                                             side: BorderSide(
                                               color: palette.separator,
-                                              width: palette.eink ? 1.0 : 0.5,
+                                              width: 0.5,
                                             ),
                                           ),
                                         ),
@@ -215,7 +224,11 @@ class _DesktopNavPane extends StatelessWidget {
                                 )
                                   RailNavItem(
                                     key: ValueKey('desktop-nav-tab-$i'),
-                                    icon: DesktopAppFrame._destinations[i].icon,
+                                    icon: (!inSettings && selectedIndex == i)
+                                        ? DesktopAppFrame
+                                              ._destinations[i]
+                                              .activeIcon
+                                        : DesktopAppFrame._destinations[i].icon,
                                     label:
                                         DesktopAppFrame._destinations[i].label,
                                     selected: !inSettings && selectedIndex == i,
@@ -235,8 +248,8 @@ class _DesktopNavPane extends StatelessWidget {
                           child: SizedBox(
                             width: math.max(0.0, visualWidth - 24),
                             child: Divider(
-                              height: palette.eink ? 1 : 0.5,
-                              thickness: palette.eink ? 1 : 0.5,
+                              height: 0.5,
+                              thickness: 0.5,
                               color: palette.separator,
                             ),
                           ),
@@ -249,7 +262,9 @@ class _DesktopNavPane extends StatelessWidget {
                         ),
                         RailNavItem(
                           key: const Key('desktop-settings'),
-                          icon: LucideIcons.settings,
+                          icon: inSettings
+                              ? CupertinoIcons.settings_solid
+                              : CupertinoIcons.settings,
                           label: '设置',
                           selected: inSettings,
                           progress: progress,

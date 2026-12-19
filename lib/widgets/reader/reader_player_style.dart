@@ -10,7 +10,6 @@ extension ReaderPlayerColors on ReaderThemePreset {
     ReaderThemePreset.eyeCare => const Color(0xFF6A7065),
     ReaderThemePreset.parchment => const Color(0xFF7E6E52),
     ReaderThemePreset.dark => const Color(0xFF333333),
-    ReaderThemePreset.eink => Colors.black,
     ReaderThemePreset.mistBlue => const Color(0xFF496A89),
     _ => const Color(0xff333333),
   };
@@ -18,7 +17,7 @@ extension ReaderPlayerColors on ReaderThemePreset {
   Color get playerText => switch (this) {
     ReaderThemePreset.eyeCare => const Color(0xFFEDFAE9),
     ReaderThemePreset.parchment => const Color(0xFFFFF1E0),
-    ReaderThemePreset.dark => const Color(0x99FFFFFF),
+    ReaderThemePreset.dark => const Color(0xCCFFFFFF),
     _ => Colors.white,
   };
 }

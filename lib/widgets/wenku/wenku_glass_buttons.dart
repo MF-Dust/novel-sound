@@ -113,7 +113,7 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
     final appearance = GlassAppearance.of(context);
     final fill = widget.transparent
         ? Colors.transparent
-        : MediaQuery.highContrastOf(context) || WenkuTheme.isEinkOf(context)
+        : MediaQuery.highContrastOf(context)
         ? Theme.of(context).colorScheme.surface
         : GlassAppearance.tintOf(
             context,
@@ -145,9 +145,9 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
                   fixedSize: widget.size,
                   shape: const CircleBorder(),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  animationDuration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : WenkuMotion.contact,
+                    animationDuration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : AppleBooksMotion.contact,
                   splashFactory: NoSplash.splashFactory,
                 ).copyWith(
                   foregroundBuilder: (context, states, child) =>
@@ -264,9 +264,7 @@ class GlassPillButton extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final action = loading ? null : onPressed;
-    final color =
-        (theme.extension<WenkuTonalColors>()?.action ?? scheme.onSurface)
-            .withValues(alpha: action == null ? .45 : 1);
+    final color = scheme.onSurface.withValues(alpha: action == null ? .45 : 1);
     return Semantics(
       button: true,
       enabled: action != null,
@@ -363,8 +361,7 @@ class GlassTextButton extends StatelessWidget {
                     context,
                     opacity: GlassAppearance.of(context).opacity,
                   ),
-                  Theme.of(context).extension<WenkuTonalColors>()?.action ??
-                      Theme.of(context).colorScheme.onSurface,
+                  Theme.of(context).colorScheme.onSurface,
                   .10,
                 )
               : null,
@@ -390,14 +387,9 @@ class GlassTextButton extends StatelessWidget {
                     fontSize: 14,
                     height: 1.4,
                     fontWeight: FontWeight.w500,
-                    color:
-                        ((selected == true
-                                    ? Theme.of(
-                                        context,
-                                      ).extension<WenkuTonalColors>()?.action
-                                    : null) ??
-                                Theme.of(context).colorScheme.onSurface)
-                            .withValues(alpha: onPressed == null ? .45 : 1),
+                    color: Theme.of(context).colorScheme.onSurface.withValues(
+                      alpha: onPressed == null ? .45 : 1,
+                    ),
                   ),
                   child: ArchivePart(
                     start: .24,

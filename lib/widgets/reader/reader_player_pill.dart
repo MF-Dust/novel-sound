@@ -7,6 +7,7 @@ import '../../services/listening_session.dart';
 import '../../services/reader_preferences.dart';
 import 'reader_player_style.dart';
 import 'reader_sync_pill.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// ReaderPlayerButton (ajo.xml): both indicator and text retain their label.
 /// 高亮离屏的稳定期：翻页动画约 300ms，期间短暂离屏不应切换胶囊形态。
@@ -36,10 +37,7 @@ class ReaderPlayerPill extends StatelessWidget {
     // 页脚位（weak）以前是无底 + 半透明深字，在正文上常常糊成一片、看起来
     // 像「没有背景」。统一给胶囊实底，弱态也用实色字，深底上才读得清。
     final foreground = preset.playerText;
-    final motion =
-        animate &&
-        preset != ReaderThemePreset.eink &&
-        !MediaQuery.disableAnimationsOf(context);
+    final motion = animate && !MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
       label: label,
@@ -67,7 +65,7 @@ class ReaderPlayerPill extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      playing ? Icons.pause : Icons.play_arrow,
+                      playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
                       size: MediaQuery.textScalerOf(context).scale(14),
                       color: foreground,
                     ),
@@ -285,9 +283,7 @@ class _ReaderPlayerPillHostState extends State<ReaderPlayerPillHost> {
         normalPage &&
         (sync ? floating : highlightOnScreen && (floating ? !_weak : _weak));
     final motion =
-        widget.animate &&
-        widget.preset != ReaderThemePreset.eink &&
-        !MediaQuery.disableAnimationsOf(context);
+        widget.animate && !MediaQuery.disableAnimationsOf(context);
     return IgnorePointer(
       ignoring: !show,
       child: ExcludeSemantics(

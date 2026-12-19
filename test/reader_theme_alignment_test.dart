@@ -1,14 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/reader_preferences.dart';
-import 'package:fqapp/widgets/reader/eink_reading.dart';
 import 'package:fqapp/widgets/reader/reader_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void _resetGlobals() {
-  einkModeNotifier.value = false;
-  oledModeNotifier.value = false;
   themeModeNotifier.value = ThemeMode.light;
 }
 
@@ -61,7 +58,7 @@ void main() {
       );
       expect(
         ReaderThemeStyle.quiet.preset(false).textColor,
-        const Color(0x99EBEBF5),
+        const Color(0xDCEBEBF5),
       );
       expect(ReaderThemeStyle.quiet.preset(false).isDark, isFalse);
       expect(ReaderThemeStyle.quiet.preset(false).hasDarkBackground, isTrue);
@@ -105,7 +102,7 @@ void main() {
       expect(ReaderThemeStyle.quiet.preset(true).backgroundColor, Colors.black);
       expect(
         ReaderThemeStyle.quiet.preset(true).textColor,
-        const Color(0xFF8D8D93),
+        const Color(0xFFA1A1A6),
       );
       expect(
         ReaderThemeStyle.paper.preset(true).backgroundColor,
@@ -149,13 +146,6 @@ void main() {
         AppTheme.createTheme(Brightness.light),
       );
       expect(built.colorScheme.brightness, Brightness.dark);
-    });
-
-    test('e-ink keeps black on white regardless of style', () {
-      expect(ReaderThemePreset.eink.backgroundColor, Colors.white);
-      expect(ReaderThemePreset.eink.textColor, Colors.black);
-      expect(ReaderThemePreset.eink.accentColor, Colors.black);
-      expect(ReaderThemePreset.eink.style, ReaderThemeStyle.original);
     });
   });
 
@@ -310,7 +300,7 @@ void main() {
       }
     });
 
-    test('underline is red and e-ink collapses to black', () {
+    test('underline is red', () {
       for (final preset in columns) {
         expect(
           AppleBooksHighlightColors.resolve(
@@ -320,13 +310,6 @@ void main() {
           const Color(0xFFFF0000),
         );
       }
-      expect(
-        AppleBooksHighlightColors.resolve(
-          ReaderHighlightStyle.yellow,
-          ReaderThemePreset.eink,
-        ),
-        Colors.black,
-      );
     });
 
     test('a custom background picks the column by luminance', () {
@@ -385,6 +368,12 @@ void main() {
 
     test('light maps to original and light', () async {
       final prefs = await loadLegacy('light');
+      expect(prefs.themeStyle, ReaderThemeStyle.original);
+      expect(prefs.appearanceMode, ReaderAppearanceMode.light);
+    });
+
+    test('legacy eink maps safely to original and light', () async {
+      final prefs = await loadLegacy('eink');
       expect(prefs.themeStyle, ReaderThemeStyle.original);
       expect(prefs.appearanceMode, ReaderAppearanceMode.light);
     });
@@ -558,43 +547,6 @@ void main() {
         AppleBooksZhFontCurves.song,
       );
       expect(AppleBooksZhFontCurves.forFont(''), AppleBooksZhFontCurves.sans);
-    });
-  });
-
-  group('e-ink page turn', () {
-    test('e-ink degrades every page turn style to none', () {
-      for (final style in ReaderPageTurnStyle.values) {
-        expect(
-          einkEffectiveTurnStyle(
-            eink: true,
-            instantSwipeTurn: false,
-            pageTurnStyle: style,
-          ),
-          ReaderPageTurnStyle.none,
-          reason: '$style',
-        );
-      }
-    });
-
-    test('non e-ink keeps fastFade and other styles unchanged', () {
-      expect(
-        einkEffectiveTurnStyle(
-          eink: false,
-          instantSwipeTurn: false,
-          pageTurnStyle: ReaderPageTurnStyle.fastFade,
-        ),
-        ReaderPageTurnStyle.fastFade,
-      );
-      for (final style in ReaderPageTurnStyle.values) {
-        expect(
-          einkEffectiveTurnStyle(
-            eink: false,
-            instantSwipeTurn: false,
-            pageTurnStyle: style,
-          ),
-          style,
-        );
-      }
     });
   });
 }

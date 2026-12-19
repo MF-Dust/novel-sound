@@ -82,7 +82,7 @@ extension _DetailPhoneLayout on _DetailPageState {
     return Stack(
       children: [
         _ambientWash(
-          HomePalette.of(context),
+          AppleBooksPalette.of(context),
           height: safe.top + FrostedHeader.toolbarHeight + 280,
         ),
         Positioned.fill(
@@ -234,7 +234,7 @@ extension _DetailPhoneLayout on _DetailPageState {
             _phoneCard(
               context,
               child: _reviewsSection(
-                HomePalette.of(context),
+                AppleBooksPalette.of(context),
                 hasReviews: hasReviews,
                 showEmpty: true,
                 flush: true,
@@ -291,12 +291,12 @@ extension _DetailPhoneLayout on _DetailPageState {
     );
   }
 
-  Widget _emptyReviews(HomePalette palette) => Padding(
+  Widget _emptyReviews(AppleBooksPalette palette) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text('还没有读者评论', style: TextStyle(color: palette.muted, fontSize: 13)),
+        Text('还没有读者评论', style: TextStyle(color: palette.secondaryInk, fontSize: 13)),
         if (_canWriteReview) ...[
           const SizedBox(height: 8),
           TextButton(
@@ -309,7 +309,7 @@ extension _DetailPhoneLayout on _DetailPageState {
     ),
   );
 
-  Widget _loadingView(HomePalette palette) => Column(
+  Widget _loadingView(AppleBooksPalette palette) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const DetailSkeleton(),
@@ -317,7 +317,7 @@ extension _DetailPhoneLayout on _DetailPageState {
         padding: const EdgeInsets.fromLTRB(homeGutter, 18, homeGutter, 24),
         child: Text(
           '正在加载书籍与目录',
-          style: TextStyle(color: palette.muted, fontSize: 13),
+          style: TextStyle(color: palette.secondaryInk, fontSize: 13),
         ),
       ),
     ],
@@ -328,7 +328,7 @@ extension _DetailPhoneLayout on _DetailPageState {
     required String title,
     required String message,
   }) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -336,12 +336,12 @@ extension _DetailPhoneLayout on _DetailPageState {
         color: palette.surface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.cardRadius,
-          side: BorderSide(color: palette.line, width: palette.eink ? 1 : 0.5),
+          side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
         ),
       ),
       child: Column(
         children: [
-          Icon(icon, color: palette.muted, size: 30),
+          Icon(icon, color: palette.secondaryInk, size: 30),
           const SizedBox(height: 14),
           Text(
             title,
@@ -356,7 +356,7 @@ extension _DetailPhoneLayout on _DetailPageState {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(color: palette.muted, fontSize: 13, height: 1.6),
+            style: TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.6),
           ),
         ],
       ),

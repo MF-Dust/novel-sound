@@ -5,7 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import '../wenku/wenku_ui.dart';
 
 /// Section title above a settings card.
@@ -207,8 +207,7 @@ class _SettingsDisclosureState extends State<SettingsDisclosure>
   }
 
   Duration get _motionDuration {
-    final reduce =
-        MediaQuery.disableAnimationsOf(context) || HomePalette.of(context).eink;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return reduce ? Duration.zero : SettingsDisclosure.duration;
   }
 

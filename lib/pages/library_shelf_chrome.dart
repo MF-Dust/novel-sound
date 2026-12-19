@@ -52,7 +52,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         border: Border(
           bottom: BorderSide(
             color: palette.separator,
-            width: palette.eink ? 1 : 0.5,
+            width: false ? 1 : 0.5,
           ),
         ),
       ),
@@ -91,7 +91,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
   }) {
     final shape = AppleBooksShape.superellipse(
       18,
-      side: palette.eink
+      side: false
           ? const BorderSide(color: Colors.black, width: 1)
           : BorderSide.none,
     );
@@ -103,14 +103,14 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         label: label,
         child: Material(
           key: key,
-          color: palette.eink ? Colors.white : palette.secondarySurface,
+          color: false ? Colors.white : palette.secondarySurface,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
             customBorder: shape,
             splashFactory: NoSplash.splashFactory,
-            highlightColor: palette.eink
+            highlightColor: false
                 ? Colors.transparent
                 : palette.ink.withValues(alpha: 0.08),
             child: SizedBox.square(
@@ -127,7 +127,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     BuildContext context, {
     required Widget Function(VoidCallback onPressed) builder,
   }) {
-    if (einkModeNotifier.value) {
+    if (false) {
       return builder(() => _openEinkMoreSheet(context));
     }
     return PullDownButton(
@@ -165,7 +165,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         border: Border(
           bottom: BorderSide(
             color: palette.separator,
-            width: palette.eink ? 1 : 0.5,
+            width: false ? 1 : 0.5,
           ),
         ),
       ),
@@ -233,13 +233,13 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: palette.ink,
-        backgroundColor: palette.eink ? Colors.white : palette.secondarySurface,
-        side: palette.eink
+        backgroundColor: false ? Colors.white : palette.secondarySurface,
+        side: false
             ? const BorderSide(color: Colors.black, width: 1)
             : BorderSide(color: palette.separator, width: 0.5),
         padding: EdgeInsets.symmetric(horizontal: showLabel ? 14 : 10),
-        minimumSize: const Size(34, 34),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(44, 44),
+        tapTargetSize: MaterialTapTargetSize.padded,
         shape: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
       ),
       child: Row(
@@ -278,7 +278,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
             fontSize: 13,
             height: 1.25,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: palette.eink
+            color: false
                 ? (selected ? Colors.white : Colors.black)
                 : (selected ? palette.ink : palette.secondaryInk),
           ),
@@ -289,8 +289,8 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     final control = CupertinoSlidingSegmentedControl<int>(
       key: const Key('library-tabs'),
       groupValue: _tab,
-      backgroundColor: palette.eink ? Colors.white : palette.secondarySurface,
-      thumbColor: palette.eink ? Colors.black : palette.surface,
+      backgroundColor: false ? Colors.white : palette.secondarySurface,
+      thumbColor: false ? Colors.black : palette.surface,
       padding: const EdgeInsets.all(3),
       children: {0: segmentLabel('书架', 0), 1: segmentLabel('浏览历史', 1)},
       onValueChanged: (value) {
@@ -298,7 +298,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       },
     );
 
-    if (!palette.eink) return control;
+    if (!false) return control;
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: AppleBooksShape.superellipse(
@@ -439,14 +439,14 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     style: TextButton.styleFrom(
       backgroundColor: filled
           ? palette.ctaFill
-          : (palette.eink ? Colors.white : palette.secondarySurface),
+          : (false ? Colors.white : palette.secondarySurface),
       foregroundColor: filled ? palette.ctaOnFill : palette.ink,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       minimumSize: const Size(56, 32),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.pillRadius,
-        side: palette.eink && !filled
+        side: false && !filled
             ? const BorderSide(color: Colors.black, width: 1)
             : BorderSide.none,
       ),
@@ -468,7 +468,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
           border: Border(
             top: BorderSide(
               color: palette.separator,
-              width: palette.eink ? 1 : 0.5,
+              width: false ? 1 : 0.5,
             ),
           ),
         ),
@@ -522,7 +522,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     required bool destructive,
     required VoidCallback? onPressed,
   }) {
-    final fg = palette.eink
+    final fg = false
         ? Colors.black
         : (destructive ? CupertinoColors.destructiveRed : palette.ink);
     return OutlinedButton.icon(
@@ -531,8 +531,8 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       style: OutlinedButton.styleFrom(
         foregroundColor: fg,
         disabledForegroundColor: fg.withValues(alpha: 0.35),
-        backgroundColor: palette.eink ? Colors.white : palette.secondarySurface,
-        side: palette.eink
+        backgroundColor: false ? Colors.white : palette.secondarySurface,
+        side: false
             ? const BorderSide(color: Colors.black, width: 1)
             : BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),

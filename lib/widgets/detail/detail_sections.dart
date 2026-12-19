@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// Five stars filled to [stars] (halves supported), used by review tiles.
 ///
@@ -15,9 +15,9 @@ class DetailStarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final filled = palette.eink ? palette.ink : HomePalette.accent;
-    final empty = palette.eink ? palette.surface : palette.line;
+    final palette = AppleBooksPalette.of(context);
+    final filled = false ? palette.ink : AppleBooksPalette.accentLight;
+    final empty = false ? palette.surface : palette.separator;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

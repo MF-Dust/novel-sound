@@ -31,8 +31,8 @@ part 'search/search_page_view.dart';
 class SearchRoute<T> extends PageRouteBuilder<T> {
   SearchRoute({required WidgetBuilder builder, super.settings})
     : super(
-        transitionDuration: WenkuMotion.enter,
-        reverseTransitionDuration: WenkuMotion.exit,
+        transitionDuration: AppleBooksMotion.enter,
+        reverseTransitionDuration: AppleBooksMotion.exit,
         pageBuilder: (context, _, _) => builder(context),
       );
 

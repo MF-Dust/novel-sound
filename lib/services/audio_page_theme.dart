@@ -53,31 +53,6 @@ class AudioPageTheme {
     accent: Color(0xFF532C2F),
   );
 
-  /// OLED 纯黑外观下画布强制纯黑，与书城页的取舍一致。
-  AudioPageTheme withOled(bool oled) {
-    if (!oled || canvas == const Color(0xFF000000)) return this;
-    return AudioPageTheme(
-      canvas: const Color(0xFF000000),
-      card: card,
-      ink: ink,
-      muted: muted,
-      line: line,
-      accent: accent,
-    );
-  }
-
-  /// 墨水屏：纯黑白，不做封面取色（灰阶量化会出抖动 / 残影）。
-  ///
-  /// accent 也给纯黑：选中态靠实心黑底 / 白字区分，不保留品牌橙。
-  static const eink = AudioPageTheme(
-    canvas: Colors.white,
-    card: Colors.white,
-    ink: Colors.black,
-    muted: Colors.black,
-    line: Colors.black,
-    accent: Colors.black,
-  );
-
   @override
   bool operator ==(Object other) =>
       other is AudioPageTheme &&
@@ -253,16 +228,10 @@ Future<Uint8List?> _coverBytes(String url) async {
 /// 让听书页子树读到这套配色的 InheritedWidget。
 class AudioPageThemeScope extends InheritedWidget {
   final AudioPageTheme theme;
-  final bool oled;
-
-  /// 墨水屏：整页纯黑白，封面取色不参与。
-  final bool eink;
 
   const AudioPageThemeScope({
     super.key,
     required this.theme,
-    this.oled = false,
-    this.eink = false,
     required super.child,
   });
 
@@ -273,19 +242,7 @@ class AudioPageThemeScope extends InheritedWidget {
     return scope?.theme ?? AudioPageTheme.fallback;
   }
 
-  /// OLED 纯黑外观下画布强制纯黑，与书城页的取舍一致。
-  static bool oledOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AudioPageThemeScope>()?.oled ??
-      false;
-
-  /// 墨水屏外观：纯黑白，不读封面取色。
-  static bool einkOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AudioPageThemeScope>()?.eink ??
-      false;
-
   @override
   bool updateShouldNotify(AudioPageThemeScope oldWidget) =>
-      theme != oldWidget.theme ||
-      oled != oldWidget.oled ||
-      eink != oldWidget.eink;
+      theme != oldWidget.theme;
 }

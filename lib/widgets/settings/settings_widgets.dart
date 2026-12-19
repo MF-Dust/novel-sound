@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/app_theme.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_back_button.dart';
-import '../home/home_design.dart';
 import '../home/home_shelf.dart';
 
 /// 设置类页面的共享骨架。
@@ -12,12 +11,12 @@ import '../home/home_shelf.dart';
 /// 收敛点（审查结论）：4 套设置行 / 3 套卡片（20+0.6、18+1.0、16+0.6）/
 /// 2 套开关（Material Switch、SwitchListTile）/ 5 种空错态。这里给出唯一
 /// 一套：卡片圆角 [SettingsGroupCard.radius]、行高 52/64、行内标题 15sp、
-/// 副标题 12.5sp，开关统一走 [SettingsSwitch]。颜色一律 `HomePalette`，
+/// 副标题 12.5sp，开关统一走 [SettingsSwitch]。颜色一律 `AppleBooksPalette`，
 /// 墨水屏自动退化为纯黑白。
 
 /// 设置页统一的 AppBar：画布色、无 elevation / surface tint、Lucide 返回。
 ///
-/// 背景取 [HomePalette.canvas]，与 SettingsScaffold 的 body 同色；只设 body
+/// 背景取 [AppleBooksPalette.canvas]，与 SettingsScaffold 的 body 同色；只设 body
 /// 色的旧页面在 AppBar 与 body 之间不会再出现两色拼接。
 AppBar settingsAppBar(
   BuildContext context, {
@@ -28,7 +27,7 @@ AppBar settingsAppBar(
   // one route; a back button there cannot pop, so the shell can omit it.
   bool showBack = true,
 }) {
-  final palette = HomePalette.of(context);
+  final palette = AppleBooksPalette.of(context);
   return AppBar(
     backgroundColor: palette.groupedCanvas,
     surfaceTintColor: Colors.transparent,
@@ -74,7 +73,7 @@ class SettingsScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Scaffold(
       backgroundColor: palette.groupedCanvas,
       appBar: settingsAppBar(
@@ -124,10 +123,10 @@ class SurfacePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final borderSide = palette.eink
+    final palette = AppleBooksPalette.of(context);
+    final borderSide = false
         ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.line, width: 0.5);
+        : BorderSide(color: palette.separator, width: 0.5);
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(radius),
       side: borderSide,
@@ -170,7 +169,7 @@ class SettingsGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return SurfacePanel(
       ink: true,
       child: Column(
@@ -179,10 +178,10 @@ class SettingsGroupCard extends StatelessWidget {
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0 && showDividers)
               Divider(
-                height: palette.eink ? 1 : 0.5,
-                thickness: palette.eink ? 1 : 0.5,
+                height: false ? 1 : 0.5,
+                thickness: false ? 1 : 0.5,
                 indent: dividerIndent,
-                color: palette.line,
+                color: palette.separator,
               ),
             children[i],
           ],
@@ -233,7 +232,7 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final trailing = this.trailing ?? _defaultTrailing(palette);
     final content = ConstrainedBox(
       constraints: BoxConstraints(
@@ -255,7 +254,7 @@ class SettingsRow extends StatelessWidget {
                       fontSize: 15,
                       height: 1.3,
                       fontWeight: FontWeight.w600,
-                      color: enabled ? palette.ink : palette.muted,
+                      color: enabled ? palette.ink : palette.secondaryInk,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -265,7 +264,7 @@ class SettingsRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.4,
-                        color: palette.muted,
+                        color: palette.secondaryInk,
                       ),
                     ),
                   ],
@@ -286,10 +285,10 @@ class SettingsRow extends StatelessWidget {
     );
   }
 
-  Widget _icon(HomePalette palette) {
+  Widget _icon(AppleBooksPalette palette) {
     final icon = this.icon!;
-    if (!iconTile) return Icon(icon, size: 19, color: palette.muted);
-    if (palette.eink) {
+    if (!iconTile) return Icon(icon, size: 19, color: palette.secondaryInk);
+    if (false) {
       return SizedBox(
         width: 28,
         height: 28,
@@ -298,7 +297,7 @@ class SettingsRow extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: palette.soft,
+        color: palette.secondarySurface,
         shape: AppleBooksShape.superellipse(8),
       ),
       child: SizedBox(
@@ -309,12 +308,12 @@ class SettingsRow extends StatelessWidget {
     );
   }
 
-  Widget? _defaultTrailing(HomePalette palette) {
+  Widget? _defaultTrailing(AppleBooksPalette palette) {
     final chevron = (showChevron ?? onTap != null)
         ? Icon(
             CupertinoIcons.chevron_right,
             size: 14,
-            color: palette.eink ? Colors.black : palette.muted,
+            color: false ? Colors.black : palette.secondaryInk,
           )
         : null;
     if (value == null && chevron == null) return null;
@@ -322,7 +321,7 @@ class SettingsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (value != null)
-          Text(value!, style: TextStyle(fontSize: 13, color: palette.muted)),
+          Text(value!, style: TextStyle(fontSize: 13, color: palette.secondaryInk)),
         if (value != null && chevron != null) const SizedBox(width: 4),
         ?chevron,
       ],
@@ -349,7 +348,7 @@ class SettingsSectionHeader extends StatelessWidget {
       HomeSectionHeader(title: title, gutter: gutter);
 }
 
-/// 设置页开关：HomePalette 驱动，墨水屏纯黑白。
+/// 设置页开关：AppleBooksPalette 驱动，墨水屏纯黑白。
 ///
 /// * 常规：选中 track = accentText、thumb 白；未选中 track = line。
 /// * 墨水屏：选中黑 track / 白 thumb，未选中白 track / 黑 thumb + 黑描边，
@@ -368,8 +367,8 @@ class SettingsSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final eink = palette.eink;
+    final palette = AppleBooksPalette.of(context);
+    final eink = false;
     if (!eink) {
       return Semantics(
         label: semanticLabel,
@@ -379,7 +378,7 @@ class SettingsSwitch extends StatelessWidget {
           activeTrackColor: palette.dark
               ? AppleBooksPalette.accentDark
               : AppleBooksPalette.accentLight,
-          inactiveTrackColor: palette.line,
+          inactiveTrackColor: palette.separator,
         ),
       );
     }
@@ -406,7 +405,7 @@ class SettingsSwitch extends StatelessWidget {
 
 /// 设置页确认框：取消 + 确认（破坏性操作确认键用书架同款删除红）。
 ///
-/// 墨水屏下删除红不进入主题（纯黑白要求），改用 [HomePalette.ink] 黑字
+/// 墨水屏下删除红不进入主题（纯黑白要求），改用 [AppleBooksPalette.ink] 黑字
 /// 并给按钮加 1dp 黑描边：`secondaryContainer` 与对话框底色都是白色，
 /// 没有描边按钮边界会和对话框融为一体。
 /// 返回 true 仅当用户点了确认；点遮罩 / 返回键关闭按取消处理。
@@ -421,7 +420,7 @@ Future<bool> showSettingsConfirmDialog({
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
-      final palette = HomePalette.of(dialogContext);
+      final palette = AppleBooksPalette.of(dialogContext);
       return AlertDialog(
         title: Text(title),
         content: message == null ? null : Text(message),
@@ -434,10 +433,10 @@ Future<bool> showSettingsConfirmDialog({
             onPressed: () => Navigator.pop(dialogContext, true),
             style: destructive
                 ? FilledButton.styleFrom(
-                    foregroundColor: palette.eink
+                    foregroundColor: false
                         ? palette.ink
                         : AppTheme.deleteRed,
-                    side: palette.eink
+                    side: false
                         ? const BorderSide(color: Colors.black)
                         : null,
                   )

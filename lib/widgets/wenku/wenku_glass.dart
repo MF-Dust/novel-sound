@@ -3,17 +3,17 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart' as easy;
 
+import '../apple_books/apple_books_design.dart';
 import '../responsive_layout.dart';
 import 'src/app_haptics.dart';
 import 'src/app_text.dart';
+import 'src/archive_motion.dart';
 import 'src/dock_layout.dart';
 import 'src/easy_glass.dart';
 import 'src/glass_morph.dart';
 import 'src/glass_optics.dart';
 import 'src/performance_preferences.dart';
-import 'wenku_archive.dart';
 import 'wenku_icons.dart';
-import 'wenku_theme.dart';
 
 export 'src/app_haptics.dart';
 
@@ -35,12 +35,16 @@ class GlassAppearance extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<GlassAppearance>() ??
       const GlassAppearance(child: SizedBox.shrink());
 
-  static Color tintOf(BuildContext context, {required double opacity}) =>
-      Theme.of(context).extension<WenkuTonalColors>()?.tint(
-        Theme.of(context).brightness,
-        opacity,
-      ) ??
-      ArchiveDesign.glassTint(Theme.of(context).brightness, opacity: opacity);
+  static Color tintOf(BuildContext context, {required double opacity}) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return dark
+        ? Color.lerp(
+            const Color(0xFFF6F6F6),
+            const Color(0xFF1C1C1E),
+            opacity.clamp(0.0, 1.0),
+          )!
+        : const Color(0xFFFDFDFE);
+  }
 
   @override
   bool updateShouldNotify(GlassAppearance oldWidget) =>
@@ -60,41 +64,12 @@ class Atmosphere extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tonal = theme.extension<WenkuTonalColors>();
-    final appearance = WenkuTheme.appearanceOf(context);
-    final plain = appearance.eink || MediaQuery.highContrastOf(context);
-    final background = archiveBackdrop && !plain
-        ? Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: ArchiveBackdrop(
-                  filmColor: tonal?.milk ?? theme.colorScheme.surface,
-                ),
-              ),
-              child,
-            ],
-          )
-        : child;
+    final plain = MediaQuery.highContrastOf(context);
     final grouped = easy.LiquidGlassScrollEdgeGroup(
       enabled: !plain && PerformanceScope.of(context).edgeBlur,
-      child: background,
+      child: child,
     );
-    if (plain) {
-      return ColoredBox(color: theme.colorScheme.surface, child: grouped);
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: tonal != null
-              ? [tonal.pageStart, tonal.pageEnd]
-              : [theme.scaffoldBackgroundColor, theme.scaffoldBackgroundColor],
-        ),
-      ),
-      child: grouped,
-    );
+    return ColoredBox(color: theme.scaffoldBackgroundColor, child: grouped);
   }
 }
 
@@ -181,10 +156,9 @@ class FrostedHeader extends StatelessWidget {
     );
     final appearance = GlassAppearance.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
-    final eink = WenkuTheme.isEinkOf(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final performance = PerformanceScope.of(context);
-    final showShade = !highContrast && !eink && appearance.blur > 0;
+    final showShade = !highContrast && appearance.blur > 0;
     final showBlur = showShade && performance.edgeBlur;
     final edgeColor = dark
         ? Colors.black.withValues(alpha: DockLayout.topEdgeShadeOpacity)
@@ -195,7 +169,7 @@ class FrostedHeader extends StatelessWidget {
           statusHeight +
           toolbarHeight +
           extraHeight +
-          (highContrast || eink ? 0 : featherHeight),
+          (highContrast ? 0 : featherHeight),
       child: Stack(
         children: [
           if (showShade)
@@ -239,7 +213,7 @@ class FrostedHeader extends StatelessWidget {
                 ),
               ),
             ),
-          if (highContrast || eink)
+          if (highContrast)
             Positioned.fill(
               child: IgnorePointer(
                 child: ColoredBox(color: Theme.of(context).colorScheme.surface),
@@ -313,12 +287,7 @@ class WenkuPage extends StatelessWidget {
   final Widget? bottomNavigationBar;
 
   @override
-  Widget build(BuildContext context) {
-    if (WenkuScope.isActive(context)) return _buildPage(context);
-    return WenkuScope(child: Builder(builder: _buildPage));
-  }
-
-  Widget _buildPage(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     resizeToAvoidBottomInset: resizeToAvoidBottomInset,
     backgroundColor: Colors.transparent,
     bottomNavigationBar: bottomNavigationBar,
@@ -388,9 +357,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
     final appearance = GlassAppearance.of(context);
     final settings = PerformanceScope.of(context);
     final highContrast = media.highContrast;
-    final eink = WenkuTheme.isEinkOf(context);
-    final opaque =
-        !widget.transparent && (highContrast || eink || !settings.glass);
+    final opaque = !widget.transparent && (highContrast || !settings.glass);
     final surface = Theme.of(context).colorScheme.surface;
     final tintOpacity = appearance.opacity;
     final tint =
@@ -439,12 +406,10 @@ class _LiquidGlassState extends State<LiquidGlass> {
       material = interaction;
     } else if (opaque) {
       material = Material(
-        color: highContrast || eink
-            ? surface
-            : tint.withValues(alpha: tintOpacity),
+        color: highContrast ? surface : tint.withValues(alpha: tintOpacity),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(widget.radius),
-          side: highContrast || eink
+          side: highContrast
               ? BorderSide(color: Theme.of(context).colorScheme.outline)
               : BorderSide.none,
         ),
@@ -472,32 +437,16 @@ class _LiquidGlassState extends State<LiquidGlass> {
       duration: media.disableAnimations || _cancelledPress
           ? Duration.zero
           : _pressed
-          ? WenkuMotion.contact
-          : WenkuMotion.enter,
-      curve: WenkuMotion.settle,
+          ? AppleBooksMotion.contact
+          : AppleBooksMotion.enter,
+      curve: AppleBooksMotion.settle,
       child: material,
     );
   }
 }
 
 Widget sectionHeader(BuildContext context, String title, String subtitle) =>
-    ArchiveSection(
-      title: title,
-      subtitle: subtitle,
-      code: switch (title) {
-        '更多书籍' => '02 / ARCHIVE INDEX',
-        '简介' => '01 / SYNOPSIS',
-        '目录' => '02 / CONTENTS',
-        '使用方式' => '00 / READING MODE',
-        '阅读偏好' => '01 / READING PROFILE',
-        '阅读记录' || '最近阅读' => '02 / READING LOG',
-        '离线阅读' => '03 / LOCAL ARCHIVE',
-        '玻璃外观' => '04 / OPTICAL SURFACE',
-        '本地数据' => '05 / DATA MANAGEMENT',
-        '性能诊断' => '06 / DIAGNOSTICS',
-        _ => '01 / CATALOG',
-      },
-    );
+    ArchiveSection(title: title, subtitle: subtitle);
 
 class ContentPanel extends StatefulWidget {
   const ContentPanel({
@@ -516,7 +465,7 @@ class ContentPanel extends StatefulWidget {
 
   /// Default geometry remains observable for callers without a theme scope.
   EdgeInsetsGeometry get padding => _padding ?? const EdgeInsets.all(16);
-  double get radius => _radius ?? ArchiveDesign.panelRadius;
+  double get radius => _radius ?? AppleBooksShape.cardRadius;
   final Color? backgroundColor;
   final VoidCallback? onTap;
   final HapticCue? haptic;
@@ -532,23 +481,23 @@ class _ContentPanelState extends State<ContentPanel> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final eink = WenkuTheme.isEinkOf(context);
-    final borderSide = eink
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: Theme.of(context).dividerColor, width: 0.5);
+    final borderSide = BorderSide(
+      color: Theme.of(context).dividerColor,
+      width: 0.5,
+    );
     return AnimatedScale(
       scale: _pressed && !reduceMotion ? .975 : 1,
       duration: reduceMotion
           ? Duration.zero
           : _pressed
-          ? WenkuMotion.contact
-          : WenkuMotion.enter,
-      curve: WenkuMotion.settle,
+          ? AppleBooksMotion.contact
+          : AppleBooksMotion.enter,
+      curve: AppleBooksMotion.settle,
       child: Material(
         color: widget.backgroundColor ?? Theme.of(context).colorScheme.surface,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(
-            widget._radius ?? ArchiveDesign.panelRadius,
+            widget._radius ?? AppleBooksShape.cardRadius,
           ),
           side: borderSide,
         ),
@@ -610,9 +559,9 @@ class _JellyTapSurfaceState extends State<JellyTapSurface> {
       duration: reduceMotion || _cancelledPress
           ? Duration.zero
           : _pressed
-          ? WenkuMotion.contact
-          : WenkuMotion.enter,
-      curve: WenkuMotion.settle,
+          ? AppleBooksMotion.contact
+          : AppleBooksMotion.enter,
+      curve: AppleBooksMotion.settle,
       child: Material(
         color: Colors.transparent,
         child: InkWell(

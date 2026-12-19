@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../home/home_design.dart';
+import '../apple_books/apple_books_design.dart';
 import '../home/home_sheet.dart';
 import 'voice_option_widgets.dart';
 
@@ -34,7 +34,7 @@ class VoiceSettingsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final noticeText = notice;
     return HomeSheetFrame(
       key: const Key('voice_settings_surface'),
@@ -92,7 +92,7 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return Text(
       text,
       style: TextStyle(
@@ -117,7 +117,7 @@ class _NarratorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return HomePressable(
       key: ValueKey('voice_option_${voice.id}'),
       semanticLabel: voice.title,
@@ -127,19 +127,19 @@ class _NarratorRow extends StatelessWidget {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: palette.eink
+          color: false
               ? Colors.white
               : selected
-              ? palette.books.accentGraphic.withValues(alpha: 0.12)
-              : palette.soft,
+              ? palette.accentGraphic.withValues(alpha: 0.12)
+              : palette.secondarySurface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: palette.eink
+            color: false
                 ? Colors.black
                 : selected
-                ? palette.books.accentGraphic.withValues(alpha: 0.55)
+                ? palette.accentGraphic.withValues(alpha: 0.55)
                 : Colors.transparent,
-            width: palette.eink && selected ? 1.5 : 1,
+            width: false && selected ? 1.5 : 1,
           ),
         ),
         alignment: Alignment.centerLeft,

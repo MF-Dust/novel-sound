@@ -259,9 +259,6 @@ void main() {
   testWidgets('ArchiveFileCarousel CoverFlow does not rebuild wrapper per frame', (
     tester,
   ) async {
-    final prevEink = einkModeNotifier.value;
-    einkModeNotifier.value = false;
-    addTearDown(() => einkModeNotifier.value = prevEink);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

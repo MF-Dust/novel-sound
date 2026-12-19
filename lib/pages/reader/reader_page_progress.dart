@@ -268,17 +268,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       _syncProgressNotifiers();
       return;
     }
-    // 墨水屏滚动模式：按滚动距离累积，每滚够约 3 屏刷一次。
-    if (einkModeNotifier.value && _scrollController.hasClients) {
-      final offset = _scrollController.offset;
-      _einkScrollDistance += (offset - _einkLastScrollOffset).abs();
-      _einkLastScrollOffset = offset;
-      final viewport = _scrollController.position.viewportDimension;
-      if (viewport > 0 && _einkScrollDistance >= viewport * 3) {
-        _einkScrollDistance = 0;
-        unawaited(EinkRefreshService.instance.requestRefresh());
-      }
-    }
     _captureScrollProgress(updateTextOffset: true);
     _syncProgressNotifiers();
     _lastScrollEventMs = DateTime.now().millisecondsSinceEpoch;
@@ -369,7 +358,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       unawaited(_persistProgress());
     }
 
-    if (einkModeNotifier.value ||
+    if (false ||
         _preferences.pageTurnStyle == ReaderPageTurnStyle.none) {
       save();
     } else {
@@ -379,28 +368,9 @@ extension _ReaderPageProgress on _ReaderPageState {
     _recordEinkPageTurn();
   }
 
-  /// 墨水屏：弹窗/菜单关闭后刷一次，清掉弹窗残影。非墨水屏不做事。
-  ///
-  /// 只走厂商全刷接口，绝不走软件白闪回退：关闭弹窗并不改变正文，盖白帧会
-  /// 把正文整页闪没（#172）。非海信设备留给下一次真正的内容变化（切章、
-  /// 翻页、滚够三屏）去清残影。
-  void _maybeEinkRefresh() {
-    if (!einkModeNotifier.value) return;
-    unawaited(EinkRefreshService.instance.refreshIfSupported());
-  }
+  void _maybeEinkRefresh() {}
 
-  /// 墨水屏整屏刷新：翻够 [_preferences.einkRefreshInterval] 页触发一次海信 EPD
-  /// 全刷压残影。全局墨水屏未开或间隔为 0 时直接跳过，计数不累加。
-  void _recordEinkPageTurn() {
-    if (!einkModeNotifier.value) return;
-    final interval = _preferences.einkRefreshInterval;
-    if (interval <= 0) return;
-    _einkPageCounter++;
-    if (_einkPageCounter >= interval) {
-      _einkPageCounter = 0;
-      unawaited(EinkRefreshService.instance.requestRefresh());
-    }
-  }
+  void _recordEinkPageTurn() {}
 
   Future<void> _pageBoundary(int direction) async {
     if (!_progressReady || _changingChapter || _loading) return;
@@ -418,13 +388,10 @@ extension _ReaderPageProgress on _ReaderPageState {
   /// Captures the page on screen so a chapter boundary can animate. Returns
   /// null when paging is off or the reader is set to turn without animation.
   ReaderChapterTurn? _captureChapterTurn(int direction) {
-    if (!_paged ||
-        einkEffectiveTurnStyle(
-              eink: einkModeNotifier.value,
-              instantSwipeTurn: _preferences.instantSwipeTurn,
-              pageTurnStyle: _preferences.pageTurnStyle,
-            ) ==
-            ReaderPageTurnStyle.none) {
+    final effectiveTurn = _preferences.instantSwipeTurn
+        ? ReaderPageTurnStyle.none
+        : _preferences.pageTurnStyle;
+    if (!_paged || effectiveTurn == ReaderPageTurnStyle.none) {
       return null;
     }
     final layout = _chapterLayout;

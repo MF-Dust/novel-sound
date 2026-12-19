@@ -170,7 +170,7 @@ class _AudioSubtitleListState extends State<AudioSubtitleList> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     final cues = widget.track.cues;
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
@@ -195,12 +195,12 @@ class _AudioSubtitleListState extends State<AudioSubtitleList> {
               key: _rowKeys.putIfAbsent(index, GlobalKey.new),
               decoration: BoxDecoration(
                 color: active
-                    ? HomePalette.accent.withValues(alpha: 0.10)
+                    ? AppleBooksPalette.accentLight.withValues(alpha: 0.10)
                     : Colors.transparent,
                 border: Border(
                   left: BorderSide(
                     width: 3,
-                    color: active ? HomePalette.accent : Colors.transparent,
+                    color: active ? AppleBooksPalette.accentLight : Colors.transparent,
                   ),
                 ),
               ),
@@ -214,7 +214,7 @@ class _AudioSubtitleListState extends State<AudioSubtitleList> {
                     fontSize: 14,
                     height: 1.5,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                    color: active ? palette.ink : palette.muted,
+                    color: active ? palette.ink : palette.secondaryInk,
                   ),
                 ),
                 onTap: widget.onSeek == null

@@ -10,7 +10,7 @@ class AudioRelatedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
-    final eink = AudioPageThemeScope.einkOf(context);
+    final eink = false;
     if (works.isEmpty) return const SizedBox.shrink();
     final textScaler = MediaQuery.textScalerOf(context);
     // A horizontal list forces a tight height on its cards, so derive the row

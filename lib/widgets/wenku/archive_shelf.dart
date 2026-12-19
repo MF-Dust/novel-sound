@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../services/app_theme.dart' show einkModeNotifier;
 import '../apple_books/apple_books_design.dart';
 import '../responsive_layout.dart';
 import '../shelf/shelf_cover_image.dart';
@@ -13,7 +12,6 @@ import 'src/app_text.dart';
 import 'src/archive_shelf_entry.dart';
 import 'src/performance_preferences.dart';
 import 'wenku_glass.dart' show AppHaptics, HapticCue, JellyTapSurface;
-import 'wenku_theme.dart' show WenkuMotion;
 
 part 'archive_shelf_controls.dart';
 
@@ -271,7 +269,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
   Widget build(BuildContext context) {
     if (widget.entries.isEmpty) return const SizedBox.shrink();
 
-    final eink = einkModeNotifier.value;
+    final eink = false;
     final reduced =
         widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
     final enable3d = !eink && !reduced && PerformanceScope.of(context).shelf3d;
@@ -402,10 +400,10 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 constraints: const BoxConstraints(maxWidth: 1040),
                 child: Material(
                   key: const ValueKey('archive-shelf-arrival'),
-                  color: palette.eink ? Colors.white : palette.secondarySurface,
+                  color: false ? Colors.white : palette.secondarySurface,
                   shape: AppleBooksShape.superellipse(
                     20,
-                    side: palette.eink
+                    side: false
                         ? const BorderSide(color: Colors.black, width: 1)
                         : BorderSide(color: palette.separator, width: 0.5),
                   ),
@@ -537,10 +535,10 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 3,
-                        color: palette.eink
+                        color: false
                             ? Colors.black
                             : palette.accentGraphic,
-                        backgroundColor: palette.eink
+                        backgroundColor: false
                             ? Colors.black12
                             : palette.separator,
                       ),
@@ -577,10 +575,10 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
 
       return AnimatedSwitcher(
         key: const ValueKey('archive-shelf-information-switch'),
-        duration: reduced ? Duration.zero : WenkuMotion.enter,
-        reverseDuration: reduced ? Duration.zero : WenkuMotion.exit,
-        switchInCurve: WenkuMotion.ease,
-        switchOutCurve: WenkuMotion.retract,
+        duration: reduced ? Duration.zero : AppleBooksMotion.enter,
+        reverseDuration: reduced ? Duration.zero : AppleBooksMotion.exit,
+        switchInCurve: AppleBooksMotion.ease,
+        switchOutCurve: AppleBooksMotion.retract,
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.centerLeft,
           children: [
@@ -661,8 +659,8 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 3,
-                  color: palette.eink ? Colors.black : palette.accentGraphic,
-                  backgroundColor: palette.eink
+                  color: false ? Colors.black : palette.accentGraphic,
+                  backgroundColor: false
                       ? Colors.black12
                       : palette.separator,
                 ),

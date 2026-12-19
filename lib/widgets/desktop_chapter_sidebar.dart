@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/chapter_directory_index.dart';
 import '../models/media_item.dart';
-import 'home/home_design.dart';
+import 'apple_books/apple_books_design.dart';
 
 class DesktopChapterSidebar extends StatefulWidget {
   const DesktopChapterSidebar({
@@ -120,14 +120,14 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
-    final effectiveEink = widget.eink ?? palette.eink;
+    final palette = AppleBooksPalette.of(context);
+    final effectiveEink = false;
     final bg = widget.backgroundColor ?? palette.surface;
-    final border = widget.borderColor ?? palette.line;
+    final border = widget.borderColor ?? palette.separator;
     final ink = widget.textColor ?? palette.ink;
-    final muted = widget.mutedColor ?? palette.muted;
+    final muted = widget.mutedColor ?? palette.secondaryInk;
     final accent =
-        widget.accentColor ?? (effectiveEink ? ink : HomePalette.accent);
+        widget.accentColor ?? (effectiveEink ? ink : AppleBooksPalette.accentLight);
     final isDarkBg = !effectiveEink && bg.computeLuminance() <= 0.179;
     final effectiveHover =
         widget.hoverColor ?? ink.withValues(alpha: isDarkBg ? 0.08 : 0.05);

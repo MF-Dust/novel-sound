@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import 'home_design.dart';
+import '../apple_books/apple_books_design.dart';
 
 /// 页面统一返回键：Lucide chevron_left + tooltip「返回」。
 ///
@@ -23,12 +23,12 @@ class HomeBackButton extends StatelessWidget {
   final double iconSize;
   final double size;
 
-  /// 缺省取 `HomePalette.ink`，深色 / 墨水屏自动跟随。
+  /// 缺省取 `AppleBooksPalette.ink`，深色 / 墨水屏自动跟随。
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final palette = HomePalette.of(context);
+    final palette = AppleBooksPalette.of(context);
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed ?? () => Navigator.maybePop(context),

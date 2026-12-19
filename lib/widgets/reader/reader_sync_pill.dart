@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/reader_preferences.dart';
 import 'reader_chapter_layout.dart';
 import 'reader_player_style.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Official `nj4/i` 「ReaderSyncTtsButton」 / `nj4/h` view, layout
 /// `apktool/res/layout/akc.xml`.
@@ -55,7 +56,7 @@ class ReaderSyncPill extends StatelessWidget {
           children: [
             _SyncAction(
               key: const ValueKey('reader_sync_return_original'),
-              icon: Icons.replay,
+              icon: CupertinoIcons.arrow_counterclockwise,
               label: '原进度',
               showLabel: !narrow,
               // akc.xml: paddingStart 14dp, paddingEnd 11.5dp.
@@ -67,7 +68,7 @@ class ReaderSyncPill extends StatelessWidget {
             SizedBox(width: 0.5, height: 12, child: ColoredBox(color: divider)),
             _SyncAction(
               key: const ValueKey('reader_sync_listen_from_here'),
-              icon: Icons.headphones,
+              icon: CupertinoIcons.headphones,
               label: '从本页听',
               showLabel: true,
               // akc.xml: paddingStart 10dp, paddingEnd 16dp.

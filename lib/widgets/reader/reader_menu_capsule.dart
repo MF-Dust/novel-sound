@@ -86,7 +86,7 @@ class ReaderMenuCapsule extends StatelessWidget {
         ],
       ),
     );
-    if (!preset.isEink && !highContrast) return capsule;
+    if (!false && !highContrast) return capsule;
     // E-ink and high contrast get an explicit hairline so the capsule edge
     // survives without blur or translucency.
     return DecoratedBox(
@@ -94,8 +94,8 @@ class ReaderMenuCapsule extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: StadiumBorder(
           side: BorderSide(
-            color: preset.isEink ? Colors.black : preset.textColor,
-            width: preset.isEink ? 1 : 1.5,
+            color: false ? Colors.black : preset.textColor,
+            width: false ? 1 : 1.5,
           ),
         ),
       ),

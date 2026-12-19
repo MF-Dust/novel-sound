@@ -26,11 +26,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 import '../../models/media_item.dart';
-import '../../services/app_theme.dart' show einkModeNotifier;
 import '../apple_books/apple_books_design.dart';
 import '../cover_tag_chip.dart';
 import '../media_card.dart';
-import '../home/home_design.dart';
 import '../wenku/book_collection_layout.dart';
 import '../wenku/src/app_text.dart';
 import '../wenku/wenku_glass.dart';
@@ -86,7 +84,7 @@ class ShelfSelectionMark extends StatelessWidget {
           ),
           child: selected
               ? Icon(
-                  Icons.check,
+                  CupertinoIcons.check_mark,
                   size: 13,
                   color: Theme.of(context).colorScheme.surface,
                 )
@@ -125,7 +123,7 @@ class ShelfNovelRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = AppleBooksPalette.of(context);
-    final eink = palette.eink;
+    final eink = false;
     final small = MediaQuery.sizeOf(context).width < 380;
     final width = small ? 52.0 : 65.0;
     final metaText = joinMetaSegments([
@@ -293,7 +291,7 @@ class ShelfBookGridTile extends StatelessWidget {
   }
 
   Widget _cover(BuildContext context, double width, double height) {
-    final eink = einkModeNotifier.value;
+    final eink = false;
     final badgeLabel = !editing && !finished ? _progressBadgeLabel() : null;
     if (item.kind == 'audio') height = width;
     return SizedBox(
@@ -417,7 +415,7 @@ class ShelfBookGridTile extends StatelessWidget {
         ),
       ),
     );
-    if (palette.eink) {
+    if (false) {
       return Semantics(
         label: '更多操作',
         button: true,
