@@ -162,7 +162,6 @@ class BackendService {
     final proxyFuture = loadsNetworkProxyPreferences()
         ? NetworkProxyPreferences.instance.load()
         : Future.value(const NetworkProxyConfig());
-    final manifestFuture = AssetManifest.loadFromAssetBundle(_assets);
 
     final configText = await configStrFuture;
     final proxyConfig = await proxyFuture;
@@ -172,8 +171,6 @@ class BackendService {
 
     final poolFile = File('${dir.path}/config/device_pool.json');
     final poolExistsFuture = poolFile.exists();
-    final manifest = await manifestFuture;
-
     final tasks = <Future<void>>[
       _writeBytesIfChanged(File('${dir.path}/config/config.json'), configBytes),
       _copyAsset(
@@ -188,13 +185,6 @@ class BackendService {
 
     if (!await poolExistsFuture) {
       tasks.add(_copyAsset('assets/config/device_pool.example.json', poolFile));
-    }
-
-    for (final asset in manifest.listAssets()) {
-      if (asset.startsWith('assets/filters/')) {
-        final relative = asset.substring('assets/'.length);
-        tasks.add(_copyAsset(asset, File('${dir.path}/$relative')));
-      }
     }
 
     await Future.wait(tasks);

@@ -5,9 +5,15 @@
 //! - [`import`]: capture / bookshelf / reading history / progress parsing and chapter resolution.
 //! - [`ops`]: 20-item chunked bookshelf push, delete, group write, and folder operations.
 
+pub mod backup;
 pub mod import;
 pub mod ops;
 pub mod redact;
+
+pub use backup::{
+    decode_and_validate_backup, normalize_backup_value, validate_and_encode_backup,
+    BACKUP_FORMAT, MAX_BACKUP_BYTES,
+};
 
 pub use import::{
     collect_capture_identities, extract_read_timestamp_ms, fanqie_group_id, normalize_fanqie_id,

@@ -167,19 +167,31 @@ class _MinePageState extends State<MinePage> {
     final history = store.isInitialized
         ? store.historySnapshot()
         : const <Map<String, dynamic>>[];
-    final stats = store.isInitialized
-        ? ReadingStats.fromStore(store, history: history)
-        : ReadingStats.empty;
     final shelfCount = shelf.isReady
         ? shelf.records().where((record) => record.item.kind != 'manga').length
         : 0;
+    final recentHistory = history
+        .where((entry) => entry['kind'] != 'manga')
+        .toList();
+    if (!store.isInitialized) {
+      setState(() {
+        _recentHistory = recentHistory;
+        _stats = ReadingStats.empty;
+        _shelfCount = shelfCount;
+      });
+      return;
+    }
+    final generation = ++_asyncGeneration;
     setState(() {
-      _recentHistory = history
-          .where((entry) => entry['kind'] != 'manga')
-          .toList();
-      _stats = stats;
+      _recentHistory = recentHistory;
       _shelfCount = shelfCount;
     });
+    unawaited(
+      ReadingStats.fromStoreAsync(store, history: history).then((stats) {
+        if (!mounted || generation != _asyncGeneration) return;
+        setState(() => _stats = stats);
+      }),
+    );
   }
 
   Future<void> _reloadAsyncMetrics() async {

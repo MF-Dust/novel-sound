@@ -18,3 +18,21 @@ pub struct FanqieImportPreviewDto {
     pub has_shelf_source: bool,
     pub shelf_source_failed: bool,
 }
+
+#[derive(Debug, Clone)]
+pub struct FanqieHistoryPageDto {
+    pub records_json: String,
+    pub has_more: bool,
+    pub next_offset: i64,
+    pub oldest_timestamp: i64,
+    pub source_count: u32,
+    pub skipped: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct FanqieHistoryPreviewDto {
+    pub records_json: String,
+    pub source_count: u32,
+    pub duplicate_count: u32,
+    pub skipped: u32,
+}

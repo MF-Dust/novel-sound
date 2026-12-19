@@ -242,19 +242,6 @@ abstract final class AppleBooksTypography {
       );
 }
 
-abstract final class AppleBooksSpacing {
-  static const xxxs = 2.0,
-      xxs = 4.0,
-      xs = 6.0,
-      s = 8.0,
-      m = 12.0,
-      l = 16.0,
-      xl = 20.0,
-      xxl = 24.0,
-      xxxl = 32.0,
-      xxxxl = 40.0;
-}
-
 /// `BooksUI.SizeConstants.Gutter` (macOS 27.3 Books.app v9.0).
 abstract final class AppleBooksGutter {
   static const compact = 16.0,
@@ -1460,77 +1447,13 @@ class HomeEntrance extends StatelessWidget {
   }
 }
 
-class ArchiveMasthead extends StatelessWidget {
-  const ArchiveMasthead({
-    super.key,
-    required this.title,
-    this.code = '',
-    this.brand = false,
-  });
-  final String title;
-  final String code;
-  final bool brand;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      if (brand) ...[
-        ExcludeSemantics(
-          child: SizedBox(
-            width: 30,
-            height: 34,
-            child: Center(
-              child: ClipRSuperellipse(
-                borderRadius: BorderRadius.circular(7),
-                child: Image.asset(
-                  'assets/images/app_logo.webp',
-                  key: const ValueKey('discovery-app-icon'),
-                  width: 30,
-                  height: 30,
-                  fit: BoxFit.contain,
-                  cacheWidth: (30 * MediaQuery.devicePixelRatioOf(context))
-                      .ceil(),
-                  excludeFromSemantics: true,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-      ],
-      Expanded(
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: 28,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.7,
-                shadows: [],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
 class ArchiveSection extends StatelessWidget {
   const ArchiveSection({
     super.key,
     required this.title,
-    this.code = '',
     this.subtitle = '',
   });
   final String title;
-  final String code;
   final String subtitle;
 
   @override

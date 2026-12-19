@@ -1,5 +1,5 @@
-//! Shared plumbing for the two read-only account adapters
-//! (`account_history` / `account_library`).
+//! Shared plumbing for the account adapters (`account_history`,
+//! `account_library`, `account_profile`, `account_comment`, `account_login`).
 //!
 //! Both routes take a browser cookie in a bounded POST body, pin one pooled
 //! device, and issue one signed request on the shared no-redirect transport.
@@ -113,13 +113,13 @@ pub(crate) async fn select_device(ctx: &Ctx, device_id: Option<&str>) -> Option<
 
 /// Builds `{ORIGIN}{path}`. Paths and methods come exclusively from the
 /// inspected official RPCs; no caller-provided URL, path or method is accepted.
-pub(crate) fn upstream_url(path: &str) -> Option<reqwest::Url> {
-    reqwest::Url::parse(&format!("{ORIGIN}{path}")).ok()
+pub(crate) fn upstream_url(path: &str) -> Option<url::Url> {
+    url::Url::parse(&format!("{ORIGIN}{path}")).ok()
 }
 
 /// The query every account RPC starts from: the app identity plus the pinned
 /// device. Each adapter appends only its resource-specific parameters after it.
-pub(crate) fn push_base_query(url: &mut reqwest::Url, device: &Device) {
+pub(crate) fn push_base_query(url: &mut url::Url, device: &Device) {
     url.query_pairs_mut().extend_pairs([
         ("aid", "1967"),
         ("app_name", "novelapp"),
@@ -258,7 +258,7 @@ pub(crate) fn merge_cookie_header(existing: &str, headers: &[(String, String)]) 
 /// account cookie across a redirect, and never persist cookies or retry against
 /// other identities).
 pub(crate) async fn signed_request_with_token(
-    url: &reqwest::Url,
+    url: &url::Url,
     cookie: &str,
     x_tt_token: Option<&str>,
     method: &str,
@@ -315,7 +315,7 @@ pub(crate) async fn signed_request_with_token(
 /// Issues a signed `application/x-www-form-urlencoded` POST request matching
 /// official ByteDance passport SDK (`com.bytedance.sdk.account.impl.x.c`).
 pub(crate) async fn signed_form_request(
-    url: &reqwest::Url,
+    url: &url::Url,
     cookie: &str,
     x_tt_token: Option<&str>,
     form_pairs: &[(String, String)],

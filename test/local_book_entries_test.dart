@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/library_stats_fixture.dart';
+import 'support/rust_test_init.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,7 @@ void main() {
   late Directory supportDir;
 
   setUpAll(() async {
+    await initRustForTest();
     supportDir = await Directory.systemTemp.createTemp('fqapp-local-books-');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(

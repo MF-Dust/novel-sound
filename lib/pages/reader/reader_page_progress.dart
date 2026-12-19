@@ -363,12 +363,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     } else {
       _saveTimer = Timer(const Duration(milliseconds: 250), save);
     }
-    // 分页模式的实际翻页：累加墨水屏刷新计数（覆盖音量键/自动翻页/点按翻页）。
-    _recordEinkPageTurn();
   }
-
-
-  void _recordEinkPageTurn() {}
 
   Future<void> _pageBoundary(int direction) async {
     if (!_progressReady || _changingChapter || _loading) return;
@@ -608,8 +603,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       await _pagedKey.currentState?.turnPage(direction);
       return;
     }
-    // 滚动模式的离散翻页（音量键/点按边缘/自动翻页）记一次，连续拖拽不计入。
-    _recordEinkPageTurn();
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     const boundaryTolerance = 2.0;

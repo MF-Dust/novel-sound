@@ -47,14 +47,6 @@ import 'detail_style.dart'
 
 part 'detail_archive_catalogue.dart';
 
-/// `WK-00123` — adapted from upstream `ArchiveDesign.fileCode`, kept
-/// string-safe because fqapp book ids are longer than a 32-bit int.
-String detailArchiveFileCode(String id) {
-  final digits = id.replaceAll(RegExp(r'[^0-9]'), '');
-  if (digits.isEmpty || digits.length > 18) return 'WK-$id';
-  return 'WK-${digits.padLeft(5, '0')}';
-}
-
 /// Editorial book hero: cover in an [AppleBooksCoverFrame] beside the title,
 /// author, category/source meta, update line, rank pill, and an aligned
 /// Apple Books metadata metric bar beneath.

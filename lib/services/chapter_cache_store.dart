@@ -637,53 +637,30 @@ class ChapterCacheStore implements ChapterCache {
 
   Future<List<CachedBookSummary>> books() async {
     if (await _ensureNative()) {
-      final metaRows = await rust.storeKvListPrefixNative(
-        table: 'chapter_cache_meta',
-        prefix: '',
-      );
-      final bookRows = await rust.storeKvListPrefixNative(
-        table: 'chapter_cache_books',
-        prefix: '',
-      );
-      final catalogs = <String, CachedBook>{};
-      for (final row in bookRows) {
-        try {
-          final parsed = CachedBook.fromMap(jsonDecode(utf8.decode(row.value)));
-          if (parsed != null) catalogs[parsed.id] = parsed;
-        } catch (_) {}
-      }
-      final metasByBook = <String, List<Map<String, dynamic>>>{};
-      final bytesByBook = <String, int>{};
-      final lastWriteByBook = <String, int>{};
-      for (final row in metaRows) {
-        try {
-          final meta = jsonDecode(utf8.decode(row.value));
-          if (meta is! Map<String, dynamic>) continue;
-          final bookId = meta['book_id'] as String?;
-          if (bookId == null || bookId.isEmpty) continue;
-          (metasByBook[bookId] ??= <Map<String, dynamic>>[]).add(meta);
-          final bytes = (meta['bytes'] as num?)?.toInt() ?? 0;
-          bytesByBook[bookId] = (bytesByBook[bookId] ?? 0) + bytes;
-          final accessedAt = (meta['accessed_at_us'] as num?)?.toInt() ?? 0;
-          final prev = lastWriteByBook[bookId] ?? 0;
-          if (accessedAt > prev) lastWriteByBook[bookId] = accessedAt;
-        } catch (_) {}
-      }
-      final ids = metasByBook.keys.toList()
-        ..sort(
-          (a, b) =>
-              (lastWriteByBook[b] ?? 0).compareTo(lastWriteByBook[a] ?? 0),
-        );
-      return [
-        for (final id in ids)
+      final rows = await rust.chapterCacheListBooksNative();
+      final result = <CachedBookSummary>[];
+      for (final row in rows) {
+        if (row.chapterCount == BigInt.zero) continue;
+        CachedBook? book;
+        final catalogJson = row.catalogJson;
+        if (catalogJson != null) {
+          try {
+            book = CachedBook.fromMap(jsonDecode(catalogJson));
+          } catch (_) {}
+        }
+        book ??= await cachedBook(row.bookId);
+        if (book == null) continue;
+        result.add(
           CachedBookSummary(
-            catalogs[id] ?? _fallbackBookFromMetaRows(id, metasByBook[id]!),
+            book,
             ChapterCacheStats(
-              chapterCount: metasByBook[id]!.length,
-              byteCount: bytesByBook[id] ?? 0,
+              chapterCount: row.chapterCount.toInt(),
+              byteCount: row.byteCount.toInt(),
             ),
           ),
-      ];
+        );
+      }
+      return result;
     }
     return _enqueue((box) async {
       final ids = _books.keys.toList()

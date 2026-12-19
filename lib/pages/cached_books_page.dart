@@ -8,6 +8,8 @@ import '../services/app_theme.dart';
 import '../services/book_txt_export.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_download_source.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import '../widgets/apple_books/apple_books_design.dart';
 import '../widgets/home/home_back_button.dart';
 import '../widgets/responsive_layout.dart';
@@ -125,7 +127,12 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
         chapterId: chapter.itemId,
       );
       if (cached != null &&
-          exportChapterBody(cached, chapterTitle: chapter.title) != null) {
+          RustLib.instance.initialized &&
+          await rust.exportChapterBodyNative(
+                rawText: cached,
+                chapterTitle: chapter.title,
+              ) !=
+              null) {
         cachedBody = cached;
       }
     } catch (_) {

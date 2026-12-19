@@ -15,40 +15,11 @@ enum ReaderMoreSettingsResult { textReplacement, listeningSource }
 
 enum ReaderBehaviorCategory { all, page, theme, turn, operations, listening }
 
-/// 打开「更多设置」。
-///
-/// 单独一层约 75% 高的面板，而不是首屏内翻页：改动行距 / 字距时页面还露在
-/// 上方，能直接看到实时预览；高度低于首屏，正文不会被完全盖住。
-Future<ReaderMoreSettingsResult?> showReaderMoreSettings({
-  required BuildContext context,
-  required ReaderPreferences initialValue,
-  required ValueChanged<ReaderPreferences> onChanged,
-  required bool backgroundLocked,
-  bool showListeningSource = false,
-}) {
-  return showModalBottomSheet<ReaderMoreSettingsResult>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.transparent,
-    elevation: 0,
-    clipBehavior: Clip.none,
-    builder: (context) => ReaderMoreSettingsSheet(
-      initialValue: initialValue,
-      onChanged: onChanged,
-      backgroundLocked: backgroundLocked,
-      showListeningSource: showListeningSource,
-    ),
-  );
-}
-
 class ReaderMoreSettingsSheet extends StatefulWidget {
   const ReaderMoreSettingsSheet({
     super.key,
     required this.initialValue,
     required this.onChanged,
-    this.backgroundLocked = false,
     this.showListeningSource = false,
     this.category = ReaderBehaviorCategory.all,
     this.embedded = false,
@@ -57,7 +28,6 @@ class ReaderMoreSettingsSheet extends StatefulWidget {
 
   final ReaderPreferences initialValue;
   final ValueChanged<ReaderPreferences> onChanged;
-  final bool backgroundLocked;
   final bool showListeningSource;
   final ReaderBehaviorCategory category;
   final bool embedded;
@@ -151,7 +121,6 @@ class _ReaderMoreSettingsSheetState
         ReaderTypographySettings(
           value: value,
           onChanged: commitPreferences,
-          backgroundLocked: widget.backgroundLocked,
         ),
         const ReaderSettingsDivider(),
       ],

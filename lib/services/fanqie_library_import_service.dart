@@ -1,7 +1,6 @@
 import 'platform_channel.dart';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 
 import '../models/fanqie_library_capture.dart';
@@ -171,7 +170,25 @@ class FanqieLibraryImportService {
             final chapters = (await load(
               record['id'] as String,
             )).expand((volume) => volume).toList();
-            if (resolveFanqieChapter(record, chapters)) {
+            final bool resolved;
+            if (RustLib.instance.initialized) {
+              final raw = await rust.fanqieResolveChapterNative(
+                recordJson: jsonEncode(record),
+                chaptersJson: jsonEncode([
+                  for (final ch in chapters)
+                    {'itemId': ch.itemId, 'title': ch.title},
+                ]),
+              );
+              final decoded = jsonDecode(raw) as Map<String, dynamic>;
+              resolved = decoded['matched'] == true;
+              final updated = decoded['record'];
+              if (updated is Map<String, dynamic>) {
+                records[index] = updated;
+              }
+            } else {
+              resolved = resolveFanqieChapter(record, chapters);
+            }
+            if (resolved) {
               matched++;
             } else {
               unresolved++;
@@ -253,10 +270,10 @@ class FanqieLibraryImportService {
     if (names.isEmpty) {
       return (shelf: shelf, history: history, groups: 0, assignments: 0);
     }
-    final ids = {
-      for (final name in names)
-        name: 'g0-${sha256.convert(utf8.encode('fanqie:$name'))}',
-    };
+    final ids = <String, String>{};
+    for (final name in names) {
+      ids[name] = await rust.fanqieGroupIdNative(name: name);
+    }
     final merged = await ShelfGroupStore.instance.mergeBackup({
       'version': 1,
       'groups': {

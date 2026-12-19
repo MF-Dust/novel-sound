@@ -1,10 +1,14 @@
 import 'platform_channel.dart';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
 import '../models/library_backup.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'library_store.dart';
+import 'rust_error.dart';
 import 'shelf_group_store.dart';
 import 'shelf_store.dart';
 
@@ -46,7 +50,18 @@ class LibraryBackupService {
   }
 
   Future<bool> export(LibraryBackup backup) async {
-    final bytes = await Isolate.run(backup.encode);
+    final Uint8List bytes;
+    if (RustLib.instance.initialized) {
+      try {
+        bytes = await rust.libraryBackupEncodeNative(
+          jsonText: jsonEncode(backup.toJson()),
+        );
+      } catch (error) {
+        throw FormatException(unwrapRustError(error));
+      }
+    } else {
+      bytes = await Isolate.run(backup.encode);
+    }
     final stamp = backup.createdAt
         .toLocal()
         .toIso8601String()
@@ -62,9 +77,16 @@ class LibraryBackupService {
 
   Future<LibraryBackup?> pick() async {
     final bytes = await _channel.invokeMethod<Uint8List>('openBackup');
-    return bytes == null
-        ? null
-        : Isolate.run(() => LibraryBackup.decode(bytes));
+    if (bytes == null) return null;
+    if (RustLib.instance.initialized) {
+      try {
+        final canonical = await rust.libraryBackupDecodeNative(bytes: bytes);
+        return LibraryBackup.fromValidatedJson(canonical);
+      } catch (error) {
+        throw FormatException(unwrapRustError(error));
+      }
+    }
+    return Isolate.run(() => LibraryBackup.decode(bytes));
   }
 
   Future<({int shelf, int history, int groups, int assignments})> restore(

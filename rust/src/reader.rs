@@ -134,6 +134,25 @@ pub struct TxtExportSummary {
     pub failed: u32,
 }
 
+#[derive(Debug, Clone)]
+pub struct SearchParagraphInputDto {
+    pub start: u32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct SearchMatchDto {
+    pub start: u32,
+    pub end: u32,
+    pub paragraph: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct SearchChapterResultDto {
+    pub matches: Vec<SearchMatchDto>,
+    pub truncated: bool,
+}
+
 impl From<fqapi_reader::ParsedBlkSpan> for ParsedBlkSpan {
     fn from(v: fqapi_reader::ParsedBlkSpan) -> Self {
         Self {

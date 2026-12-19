@@ -4,20 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/app_theme.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_back_button.dart';
-import '../home/home_shelf.dart';
 
 /// 设置类页面的共享骨架。
 ///
-/// 收敛点（审查结论）：4 套设置行 / 3 套卡片（20+0.6、18+1.0、16+0.6）/
-/// 2 套开关（Material Switch、SwitchListTile）/ 5 种空错态。这里给出唯一
-/// 一套：卡片圆角 [SettingsGroupCard.radius]、行高 52/64、行内标题 15sp、
-/// 副标题 12.5sp，开关统一走 [SettingsSwitch]。颜色一律 `AppleBooksPalette`，
-/// 墨水屏自动退化为纯黑白。
+/// 卡片圆角 [SettingsGroupCard.radius]、行高 52/64、行内标题 15sp、
+/// 副标题 12.5sp，颜色一律取 `AppleBooksPalette`。
 
 /// 设置页统一的 AppBar：画布色、无 elevation / surface tint、Lucide 返回。
 ///
-/// 背景取 [AppleBooksPalette.canvas]，与 SettingsScaffold 的 body 同色；只设 body
-/// 色的旧页面在 AppBar 与 body 之间不会再出现两色拼接。
+/// 背景取 [AppleBooksPalette.groupedCanvas]，与设置页 body 同色。
 AppBar settingsAppBar(
   BuildContext context, {
   required String title,
@@ -46,47 +41,6 @@ AppBar settingsAppBar(
     actions: actions,
     bottom: bottom,
   );
-}
-
-/// 设置页外壳：分组画布底色 + [settingsAppBar]。
-class SettingsScaffold extends StatelessWidget {
-  const SettingsScaffold({
-    super.key,
-    required this.title,
-    required this.body,
-    this.actions,
-    this.bottom,
-    this.resizeToAvoidBottomInset,
-    this.showBack = true,
-  });
-
-  final String title;
-  final Widget body;
-  final List<Widget>? actions;
-  final PreferredSizeWidget? bottom;
-
-  final bool? resizeToAvoidBottomInset;
-
-  /// Default keeps the original settings behaviour; the feature-page shell
-  /// passes the nearest Navigator's `canPop` for embedded panes.
-  final bool showBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppleBooksPalette.of(context);
-    return Scaffold(
-      backgroundColor: palette.groupedCanvas,
-      appBar: settingsAppBar(
-        context,
-        title: title,
-        actions: actions,
-        bottom: bottom,
-        showBack: showBack,
-      ),
-      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-      body: body,
-    );
-  }
 }
 
 /// A surface panel: `surface` fill, a 0.6dp `line` border and the shared
@@ -320,64 +274,8 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-/// 设置页分区头：与 [HomeSectionHeader] 同一版式。
-///
-/// 设置页的 ListView 通常已经给了 16dp 水平内边距，[gutter] 默认 0，避免
-/// 分区头再缩进一次；放在无内边距容器里时传 `homeGutter`。
-class SettingsSectionHeader extends StatelessWidget {
-  const SettingsSectionHeader({
-    super.key,
-    required this.title,
-    this.gutter = 0,
-  });
-
-  final String title;
-  final double gutter;
-
-  @override
-  Widget build(BuildContext context) =>
-      HomeSectionHeader(title: title, gutter: gutter);
-}
-
-/// 设置页开关：AppleBooksPalette 驱动，墨水屏纯黑白。
-///
-/// * 常规：选中 track = accentText、thumb 白；未选中 track = line。
-/// * 墨水屏：选中黑 track / 白 thumb，未选中白 track / 黑 thumb + 黑描边，
-///   两种状态在灰度上完全分开，不依赖 Material 的 tonal 色。
-class SettingsSwitch extends StatelessWidget {
-  const SettingsSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.semanticLabel,
-  });
-
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppleBooksPalette.of(context);
-    return Semantics(
-      label: semanticLabel,
-      child: CupertinoSwitch(
-        value: value,
-        onChanged: onChanged,
-        activeTrackColor: palette.dark
-            ? AppleBooksPalette.accentDark
-            : AppleBooksPalette.accentLight,
-        inactiveTrackColor: palette.separator,
-      ),
-    );
-  }
-}
-
 /// 设置页确认框：取消 + 确认（破坏性操作确认键用书架同款删除红）。
 ///
-/// 墨水屏下删除红不进入主题（纯黑白要求），改用 [AppleBooksPalette.ink] 黑字
-/// 并给按钮加 1dp 黑描边：`secondaryContainer` 与对话框底色都是白色，
-/// 没有描边按钮边界会和对话框融为一体。
 /// 返回 true 仅当用户点了确认；点遮罩 / 返回键关闭按取消处理。
 Future<bool> showSettingsConfirmDialog({
   required BuildContext context,

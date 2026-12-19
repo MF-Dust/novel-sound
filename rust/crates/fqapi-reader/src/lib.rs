@@ -2,6 +2,7 @@ pub mod dialogue;
 pub mod html_parser;
 pub mod palette;
 pub mod replacement;
+pub mod search;
 pub mod subtitle;
 
 use std::collections::HashMap;
@@ -118,7 +119,6 @@ pub fn prepare_chapter(
         replacement_rules,
     ) {
         ReplacementOutcome::Applied(list) => (list, false, None),
-        ReplacementOutcome::FallbackToDart => (Vec::new(), true, None),
         ReplacementOutcome::Error(err) => (Vec::new(), false, Some(err)),
     };
 
@@ -448,7 +448,6 @@ mod tests {
         let changes = match outcome {
             ReplacementOutcome::Applied(changes) => changes,
             ReplacementOutcome::Error(err) => panic!("expected applied, got error: {err}"),
-            ReplacementOutcome::FallbackToDart => panic!("expected applied, got FallbackToDart"),
         };
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].text, "😀foo-LABAR [foo]😀说「你好」");

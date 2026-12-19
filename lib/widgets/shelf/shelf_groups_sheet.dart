@@ -152,7 +152,7 @@ Future<String?> _chooseAuthor(
     builder: (sheet) => ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       children: [
-        const ArchiveSection(title: '按作者分类', code: 'LIBRARY / AUTHORS'),
+        const ArchiveSection(title: '按作者分类'),
         const SizedBox(height: 16),
         if (authors.isEmpty) const AppText('当前书库暂无作者信息'),
         for (final author in authors)
@@ -189,7 +189,7 @@ class _CategoriesSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const ArchiveSection(title: '书籍分类', code: 'LIBRARY / CATEGORIES'),
+        const ArchiveSection(title: '书籍分类'),
         const SizedBox(height: 16),
         for (final entry in {
           ShelfCategory.all: '全部书籍',
@@ -254,7 +254,7 @@ class _AssignSheet extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
     children: [
-      const ArchiveSection(title: '移至分类', code: 'LIBRARY / ORGANIZE'),
+      const ArchiveSection(title: '移至分类'),
       const SizedBox(height: 16),
       for (final entry in {
         ShelfCategory.unfiled: '未分类',
@@ -285,7 +285,7 @@ class _ReadOnlyCategories extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const ArchiveSection(title: '书籍分类', code: 'LIBRARY / CATEGORIES'),
+        const ArchiveSection(title: '书籍分类'),
         const SizedBox(height: 16),
         const AppText('分类暂不可用，请稍后再试'),
         const SizedBox(height: 12),
@@ -350,7 +350,6 @@ class _GroupNameSheetState extends State<_GroupNameSheet> {
       children: [
         ArchiveSection(
           title: widget.id == null ? '新建分类' : '重命名分类',
-          code: 'LIBRARY / CATEGORY',
         ),
         const SizedBox(height: 20),
         CupertinoTextField(

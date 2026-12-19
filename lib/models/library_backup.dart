@@ -128,6 +128,9 @@ class LibraryBackup {
     return LibraryBackup._fromJson(_map(raw));
   }
 
+  factory LibraryBackup.fromValidatedJson(String canonicalJson) =>
+      LibraryBackup._fromJson(_map(jsonDecode(canonicalJson)));
+
   factory LibraryBackup._fromJson(Map<String, dynamic> raw) {
     final version = raw['version'];
     if (raw['format'] != _format || version != 1) {

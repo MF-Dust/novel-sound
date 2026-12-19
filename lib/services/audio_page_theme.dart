@@ -116,11 +116,6 @@ class AudioPageTheme {
     );
   }
 
-  /// Hue for the official audio capsule; see [coverPaletteHueFromRgba]. The
-  /// page theme above keeps using [dominantFromRgba].
-  static double? paletteHueFromRgba(Uint8List rgba, {int stride = 1}) =>
-      coverPaletteHueFromRgba(rgba, stride: stride);
-
   /// 由封面主色推出整页六档颜色。
   ///
   /// 官方画布 `#F3E9E8` 与封面主色相比是「同色相、压到很高的明度」：把主色

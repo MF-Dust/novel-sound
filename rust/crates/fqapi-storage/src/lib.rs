@@ -23,10 +23,11 @@ pub mod chapter_cache;
 pub mod crypto;
 pub mod db;
 pub mod reader_marks;
+pub mod stats;
 
 pub use chapter_cache::{
-    chapter_cache_key, CachedChapterMeta, ChapterCacheStats, CHAPTER_CACHE_ACCESS_REFRESH_US,
-    CHAPTER_CACHE_MAX_BYTES, CHAPTER_CACHE_MAX_ENTRIES,
+    chapter_cache_key, CachedChapterMeta, ChapterCacheBookSummary, ChapterCacheStats,
+    CHAPTER_CACHE_ACCESS_REFRESH_US, CHAPTER_CACHE_MAX_BYTES, CHAPTER_CACHE_MAX_ENTRIES,
 };
 pub use crypto::{
     decrypt_value, encrypt_value, key_from_bytes, StorageKey, BLOB_VERSION, HEADER_LEN, KEY_LEN,

@@ -2,57 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../models/media_item.dart';
-import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
-
-/// 3:4-ish detail cover, tappable to open the zoomable viewer.
-///
-/// Mockup size is exactly 92×128 at r6 with no shadow, spine or border; e-ink
-/// keeps the shape and paints the artwork in grayscale.
-class DetailCoverTile extends StatelessWidget {
-  final MediaItem item;
-
-  /// 桌面两栏布局：封面放大。
-  final bool desktop;
-  final bool compact;
-  final bool horizontalDesktop;
-
-  const DetailCoverTile({
-    super.key,
-    required this.item,
-    this.desktop = false,
-    this.compact = false,
-    this.horizontalDesktop = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final width = desktop
-        ? (compact
-              ? 112.0
-              : horizontalDesktop
-              ? 142.0
-              : 168.0)
-        : 92.0;
-    final height = desktop ? width * 4 / 3 : 128.0;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: HomePressable(
-        key: const Key('detail_cover_button'),
-        semanticLabel: '查看《${item.title}》封面',
-        onTap: () => showDetailCover(context, item),
-        borderRadius: BorderRadius.circular(6),
-        child: ExcludeSemantics(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: StoryCover(item: item, cacheWidth: 320),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Full-screen zoomable cover viewer. Tapping the cover opens it.
 Future<void> showDetailCover(BuildContext context, MediaItem item) =>

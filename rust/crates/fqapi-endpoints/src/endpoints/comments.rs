@@ -303,9 +303,9 @@ async fn fetch_legacy_idea_comments(ctx: &Ctx, p: &BookReviewParams) -> ApiResul
     set_param(&mut query, "book_id", &p.book_id);
     set_param(&mut query, "item_id", &p.group_id);
     set_param(&mut query, "item_version", &p.item_version);
-    set_param(&mut query, "para_index", &p.para_index.to_string());
-    set_param(&mut query, "count", &p.count.to_string());
-    set_param(&mut query, "offset", &legacy_offset(&p.cursor));
+    set_param(&mut query, "para_index", p.para_index.to_string());
+    set_param(&mut query, "count", p.count.to_string());
+    set_param(&mut query, "offset", legacy_offset(&p.cursor));
 
     let legacy = Upstream::new(ctx.up.clone())
         .json(&UpstreamRequestSpec {

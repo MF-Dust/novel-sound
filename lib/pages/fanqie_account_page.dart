@@ -77,7 +77,6 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
       final scheme = Theme.of(context).colorScheme;
       final ok = await _service.login(
         dark: scheme.brightness == Brightness.dark,
-        eink: false,
       );
       if (!mounted) return;
       if (!ok) {

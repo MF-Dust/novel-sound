@@ -1,5 +1,8 @@
 import '../services/media_history_store.dart';
 import '../services/library_store.dart';
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
+import '../src/rust/storage_audio_dto.dart' as rust_dto;
 
 /// Pre-tracking history entries have no measured time; each one counts as a
 /// flat estimate until the book records real reading time.
@@ -27,9 +30,82 @@ class ReadingStats {
   /// Measured local listening time, already included in [totalMinutes].
   final double listeningMinutes;
 
-  const ReadingStats._(this.dayMinutes, this.rank, this.listeningMinutes);
+  final double? _nativeTotalMinutes;
+  final double? _nativeWeekMinutes;
+  final int? _nativeStreakDays;
+
+  const ReadingStats._(
+    this.dayMinutes,
+    this.rank,
+    this.listeningMinutes, {
+    double? totalMinutes,
+    double? weekMinutes,
+    int? streakDays,
+  }) : _nativeTotalMinutes = totalMinutes,
+       _nativeWeekMinutes = weekMinutes,
+       _nativeStreakDays = streakDays;
 
   static const empty = ReadingStats._({}, [], 0);
+
+  /// Aggregates reading statistics off the Dart UI thread via Rust
+  /// (`fqapi-storage::stats`), falling back to local Dart aggregation only when
+  /// the native core is unavailable (e.g. unit tests without RustLib).
+  static Future<ReadingStats> fromStoreAsync(
+    LibraryStore store, {
+    List<Map<String, dynamic>>? history,
+    DateTime? today,
+  }) async {
+    final rows = history ?? store.historySnapshot();
+    if (!RustLib.instance.initialized) {
+      return ReadingStats.fromStore(store, history: rows);
+    }
+    final now = today ?? DateTime.now();
+    final readTime = store.readTimeSnapshot();
+    final kinds = store.readTimeKindSnapshot();
+    final rtInputs = <rust_dto.ReadTimeEntryInputDto>[
+      for (final book in readTime.entries)
+        for (final day in book.value.entries)
+          rust_dto.ReadTimeEntryInputDto(
+            dayKey: day.key,
+            bookId: book.key,
+            seconds: day.value,
+            kind: kinds[book.key],
+          ),
+    ];
+    final histInputs = <rust_dto.HistoryStatsInputDto>[
+      for (var i = 0; i < rows.length; i++)
+        rust_dto.HistoryStatsInputDto(
+          id: historyStatisticsId(rows[i]),
+          kind: rows[i]['kind']?.toString() ?? 'book',
+          timeMs: (rows[i]['time'] as num?)?.toInt() ?? 0,
+          index: i,
+        ),
+    ];
+    final dto = await rust.computeReadingStatsNative(
+      readTime: rtInputs,
+      history: histInputs,
+      todayYear: now.year,
+      todayMonth: now.month,
+      todayDay: now.day,
+      tzOffsetMs: now.timeZoneOffset.inMilliseconds,
+    );
+    return ReadingStats._(
+      {for (final d in dto.dayMinutes) d.dayKey: d.minutes},
+      [
+        for (final r in dto.rank)
+          ReadingRankItem(
+            entry: r.historyIndex != null && r.historyIndex! < rows.length
+                ? rows[r.historyIndex!]
+                : _historyForStatisticsId(r.id, r.kind),
+            minutes: r.minutes,
+          ),
+      ],
+      dto.listeningMinutes,
+      totalMinutes: dto.totalMinutes,
+      weekMinutes: dto.weekMinutes,
+      streakDays: dto.streakDays,
+    );
+  }
 
   factory ReadingStats.from({
     required List<Map<String, dynamic>> history,
@@ -89,12 +165,14 @@ class ReadingStats {
 
   bool get isEmpty => dayMinutes.isEmpty;
 
-  double get totalMinutes => dayMinutes.values.fold(0, (a, b) => a + b);
+  double get totalMinutes =>
+      _nativeTotalMinutes ?? dayMinutes.values.fold(0, (a, b) => a + b);
 
   double minutesOn(DateTime day) => dayMinutes[readingDayKey(day)] ?? 0;
 
   /// Monday through [today] of the current calendar week.
   double weekMinutes(DateTime today) {
+    if (_nativeWeekMinutes != null) return _nativeWeekMinutes;
     var sum = 0.0;
     for (var back = 0; back < today.weekday; back++) {
       sum += minutesOn(DateTime(today.year, today.month, today.day - back));
@@ -105,6 +183,7 @@ class ReadingStats {
   /// Consecutive days with reading, ending today. A day not yet read keeps
   /// yesterday's streak alive, so the count does not drop to 0 at midnight.
   int streakDays(DateTime today) {
+    if (_nativeStreakDays != null) return _nativeStreakDays;
     var day = DateTime(today.year, today.month, today.day);
     if (minutesOn(day) <= 0) day = DateTime(day.year, day.month, day.day - 1);
     var streak = 0;
@@ -129,15 +208,6 @@ List<DateTime> readingHeatmapDates(DateTime selected) {
     for (var index = 0; index < 112; index++)
       DateTime(start.year, start.month, start.day + index),
   ];
-}
-
-/// Heatmap intensity 0–4 for a day's minutes.
-int readingHeatLevel(double minutes) {
-  if (minutes <= 0) return 0;
-  if (minutes < 10) return 1;
-  if (minutes < 30) return 2;
-  if (minutes < 60) return 3;
-  return 4;
 }
 
 String formatReadingDuration(double minutes) {

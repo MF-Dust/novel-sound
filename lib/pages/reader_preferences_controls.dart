@@ -61,18 +61,15 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
               (s) => s.preset(_value.darkPaper),
             ))
               Semantics(
-                button: !_backgroundLocked,
-                enabled: !_backgroundLocked,
+                button: true,
+                enabled: true,
                 selected:
-                    (_backgroundLocked ||
-                        _value.customBackgroundColor == null) &&
+                    _value.customBackgroundColor == null &&
                     _selectedPreset == preset,
                 label: '${preset.label}阅读背景',
                 child: InkWell(
-                  onTap: _backgroundLocked
-                      ? null
-                      : () =>
-                            _apply((value) => value.selectTheme(preset.style)),
+                  onTap: () =>
+                      _apply((value) => value.selectTheme(preset.style)),
                   borderRadius: BorderRadius.circular(10),
                   child: SizedBox(
                     width: width,
@@ -83,14 +80,12 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color:
-                              (_backgroundLocked ||
-                                      _value.customBackgroundColor == null) &&
+                              _value.customBackgroundColor == null &&
                                   _selectedPreset == preset
                               ? preset.accentColor
                               : preset.borderColor,
                           width:
-                              (_backgroundLocked ||
-                                      _value.customBackgroundColor == null) &&
+                              _value.customBackgroundColor == null &&
                                   _selectedPreset == preset
                               ? 1.5
                               : 0.8,
@@ -118,13 +113,9 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
   );
 
   Widget _readingPreview() {
-    final preset = _backgroundLocked ? _settingsPreset : _value.themePreset;
-    final background = _backgroundLocked
-        ? preset.backgroundColor
-        : _value.effectiveBackgroundColor;
-    final text = _backgroundLocked
-        ? preset.textColor
-        : _value.effectiveTextColor;
+    final preset = _value.themePreset;
+    final background = _value.effectiveBackgroundColor;
+    final text = _value.effectiveTextColor;
     final fontFamily = _value.builtinSerifFont ? 'Home Serif' : _fontFamily;
     final fontName = _value.builtinSerifFont
         ? '宋体'
@@ -137,9 +128,7 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
     final bodyAlign = _value.justifyText ? TextAlign.justify : TextAlign.start;
     final indent = _value.firstLineIndent ? '\u3000\u3000' : '';
     final fontWeight = FontWeight.values[_value.fontWeight ~/ 100 - 1];
-    final backgroundName =
-        _value.customBackgroundColor != null &&
-            !_backgroundLocked
+    final backgroundName = _value.customBackgroundColor != null
         ? '自定义背景'
         : '${preset.label}背景';
     final semantics = [

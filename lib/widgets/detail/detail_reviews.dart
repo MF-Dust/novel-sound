@@ -72,7 +72,6 @@ class DetailReviews extends StatelessWidget {
               Expanded(
                 child: ArchiveSection(
                   title: '书评',
-                  code: '03 / REVIEWS',
                   subtitle: countLabel,
                 ),
               ),

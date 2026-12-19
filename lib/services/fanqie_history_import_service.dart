@@ -58,7 +58,7 @@ class FanqieHistoryImportService {
           throw const FormatException('历史读取设备发生变化，请重新开始导入');
         }
         deviceId ??= selectedDevice;
-        final page = FanqieHistoryPage.parse(envelope);
+        final page = await FanqieHistoryPage.parseAsync(envelope);
         if (request.isCancelled) throw BackendRequestAborted('请求已取消');
         count += page.sourceCount;
         if (count > 10000) throw const FormatException('历史超过 10000 条，未导入');
@@ -80,7 +80,7 @@ class FanqieHistoryImportService {
 
   Future<FanqieHistoryPreview?> pickFile() async {
     final bytes = await _files.invokeMethod<Uint8List>('openBackup');
-    return bytes == null ? null : FanqieHistoryPreview.fromBytes(bytes);
+    return bytes == null ? null : FanqieHistoryPreview.fromBytesAsync(bytes);
   }
 
   Future<int> merge(FanqieHistoryPreview preview) async {

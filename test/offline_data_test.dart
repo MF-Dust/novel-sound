@@ -1,11 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/models/fanqie_history.dart';
 import 'package:fqapp/models/library_backup.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/book_txt_export.dart';
+import 'package:fqapp/src/rust/api.dart' as rust;
+import 'package:fqapp/widgets/reader/reader_find_panel.dart';
+
+import 'support/rust_test_init.dart';
 
 void main() {
+  setUpAll(initRustForTest);
+
   test('backup preserves chapter count and accepts older records', () {
     final backup = LibraryBackup.capture(
       shelf: const [],
@@ -17,6 +26,57 @@ void main() {
     final restored = LibraryBackup.decode(backup.encode());
     expect(restored.history.first['chapterCount'], 42);
     expect(restored.history.last.containsKey('chapterCount'), isFalse);
+  });
+
+  test('Rust-backed find, history preview, and backup round-trip', () async {
+    final search = await findInReader(
+      const [
+        ReaderFindParagraph(start: 0, text: '😀Hello 世界 hello'),
+      ],
+      'HELLO',
+    );
+    expect(search.matches.map((m) => (m.start, m.end)).toList(), [
+      (2, 7),
+      (11, 16),
+    ]);
+
+    final historyBytes = Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'code': 0,
+          'data': {
+            'has_more': false,
+            'next_offset': 0,
+            'data_list': [
+              {
+                'book_id': '12345',
+                'book_name': '测试书',
+                'book_type': 0,
+                'read_timestamp_ms': 1000,
+              },
+              {
+                'book_id': '12345',
+                'book_name': '测试书-新',
+                'book_type': 0,
+                'read_timestamp_ms': 2000,
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    final preview = await FanqieHistoryPreview.fromBytesAsync(historyBytes);
+    expect(preview.sourceCount, 2);
+    expect(preview.duplicateCount, 1);
+    expect(preview.validated.history.single['title'], '测试书-新');
+
+    final encoded = await rust.libraryBackupEncodeNative(
+      jsonText: jsonEncode(preview.validated.toJson()),
+    );
+    final decoded = LibraryBackup.fromValidatedJson(
+      await rust.libraryBackupDecodeNative(bytes: encoded),
+    );
+    expect(decoded.history.single['id'], '12345');
   });
 
   for (final offline in [true, false]) {

@@ -93,9 +93,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
           mode.name,
           mode.label,
           value.appearanceMode == mode,
-          _backgroundLocked
-              ? null
-              : () => _apply(value.copyWith(appearanceMode: mode)),
+          () => _apply(value.copyWith(appearanceMode: mode)),
         ),
     ],
   );
@@ -346,10 +344,9 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     required ReaderThemePreset preset,
     required double width,
   }) {
-    final selected = _backgroundLocked
-        ? choice.style == ReaderThemeStyle.original
-        : value.customBackgroundColor == null &&
-              choice.style == value.themeStyle;
+    final selected =
+        value.customBackgroundColor == null &&
+        choice.style == value.themeStyle;
     final ringColor = preset.accentColor;
     final borderSide = selected
         ? BorderSide(color: ringColor, width: 2.2)
@@ -392,16 +389,13 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
       child: Semantics(
         selected: selected,
         button: true,
-        enabled: !_backgroundLocked,
         label: '${choice.label}阅读背景',
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             key: ValueKey('reader-theme-${choice.name}'),
             customBorder: AppleBooksShape.superellipse(14),
-            onTap: _backgroundLocked
-                ? null
-                : () => _apply(value.selectTheme(choice.style)),
+            onTap: () => _apply(value.selectTheme(choice.style)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -429,9 +423,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                             child: Padding(
                               padding: const EdgeInsets.all(2.5),
                               child: Icon(
-                                _backgroundLocked
-                                    ? CupertinoIcons.lock_fill
-                                    : CupertinoIcons.checkmark,
+                                CupertinoIcons.checkmark,
                                 size: 10,
                                 color: preset.hasDarkBackground
                                     ? Colors.black
@@ -462,9 +454,6 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
         ),
       ),
     );
-    if (_backgroundLocked && !selected) {
-      return Opacity(opacity: 0.48, child: card);
-    }
     return card;
   }
 
@@ -488,9 +477,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
           for (final hex in swatches)
             GestureDetector(
               key: ValueKey('reader-custom-bg-${hex.toRadixString(16)}'),
-              onTap: _backgroundLocked
-                  ? null
-                  : () => _apply(value.copyWith(customBackgroundColor: hex)),
+              onTap: () => _apply(value.copyWith(customBackgroundColor: hex)),
               child: Container(
                 width: 28,
                 height: 28,
@@ -514,9 +501,9 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                 ? '#${(current & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}'
                 : '自定颜色',
             selected: current != null,
-            onTap: _backgroundLocked ? null : _editCustomBackground,
+            onTap: _editCustomBackground,
           ),
-          if (current != null && !_backgroundLocked)
+          if (current != null)
             ReaderSettingsChip(
               key: const ValueKey('reader-custom-bg-clear'),
               label: '清除',

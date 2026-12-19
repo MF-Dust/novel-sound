@@ -155,6 +155,76 @@ pub struct ExtractedFontDto {
 }
 
 #[derive(Debug, Clone)]
+pub struct ChapterCacheBookSummaryDto {
+    pub book_id: String,
+    pub chapter_count: u64,
+    pub byte_count: u64,
+    pub last_accessed_us: i64,
+    pub has_pinned: bool,
+    pub catalog_json: Option<String>,
+}
+
+impl From<fqapi_storage::ChapterCacheBookSummary> for ChapterCacheBookSummaryDto {
+    fn from(v: fqapi_storage::ChapterCacheBookSummary) -> Self {
+        Self {
+            book_id: v.book_id,
+            chapter_count: v.chapter_count,
+            byte_count: v.byte_count,
+            last_accessed_us: v.last_accessed_us,
+            has_pinned: v.has_pinned,
+            catalog_json: v.catalog_json,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ReadTimeEntryInputDto {
+    pub day_key: String,
+    pub book_id: String,
+    pub seconds: f64,
+    pub kind: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct HistoryStatsInputDto {
+    pub id: String,
+    pub kind: String,
+    pub time_ms: i64,
+    pub index: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReadingRankItemDto {
+    pub id: String,
+    pub kind: Option<String>,
+    pub history_index: Option<u32>,
+    pub minutes: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct DayMinutesDto {
+    pub day_key: String,
+    pub minutes: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReadingStatsSummaryDto {
+    pub day_minutes: Vec<DayMinutesDto>,
+    pub rank: Vec<ReadingRankItemDto>,
+    pub listening_minutes: f64,
+    pub total_minutes: f64,
+    pub week_minutes: f64,
+    pub streak_days: u32,
+    pub active_days: u32,
+    pub window_30_minutes: f64,
+    pub window_30_active_days: u32,
+    pub heatmap_window_minutes: f64,
+    pub heatmap_window_active_days: u32,
+    pub heatmap_max_minutes: f64,
+    pub rolling_7_averages: Vec<f64>,
+}
+
+#[derive(Debug, Clone)]
 pub struct AudioTimePointInputDto {
     pub start_time_ms: i64,
     pub start_para: i64,

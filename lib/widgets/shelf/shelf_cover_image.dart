@@ -61,29 +61,15 @@ ImageProvider<Object> shelfCoverImageProvider(
       'No image provider for an empty or SVG cover',
     );
   }
-  return ResizeImage.resizeIfNeeded(decodeWidth, null, FileImage(File(value)));
-}
-
-/// Warms the poster for [url] at the same resolution the face will use.
-/// Local covers and SVGs are skipped: there is no cache entry to warm.
-Future<void> precacheShelfCover(
-  BuildContext context,
-  String url,
-  double width, {
-  double? devicePixelRatio,
-}) async {
-  final value = url.trim();
-  if (!isRemoteCover(value)) return;
-  final ratio = devicePixelRatio ?? MediaQuery.devicePixelRatioOf(context);
-  try {
-    await precacheImage(
-      shelfCoverImageProvider(value, width, ratio),
-      context,
-      onError: (_, _) {},
+  final file = _coverFile(value);
+  if (file == null) {
+    throw ArgumentError.value(
+      url,
+      'url',
+      'No image provider for an invalid local cover path',
     );
-  } catch (_) {
-    // The visible face keeps its normal error/retry path.
   }
+  return ResizeImage.resizeIfNeeded(decodeWidth, null, FileImage(file));
 }
 
 File? _coverFile(String value) {

@@ -14,16 +14,13 @@ class ShellDock extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onSelected,
-    this.overVideo = false,
     required this.staticMaterial,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
-  final bool overVideo;
 
-  /// When true (e.g. OLED or over full-bleed content), skips live BackdropFilter blur and
-  /// renders a solid surface instead.
+  /// When true, skips live BackdropFilter blur and renders a solid surface instead.
   final bool staticMaterial;
 
   static const double _dockHeight = 58.0;
@@ -56,7 +53,7 @@ class ShellDock extends StatelessWidget {
     final result = _buildDock(context);
     FrameStats.mark(
       'dock build ${watch.elapsedMicroseconds ~/ 1000}ms '
-      'static=$staticMaterial overVideo=$overVideo',
+      'static=$staticMaterial',
     );
     return result;
   }
@@ -64,9 +61,7 @@ class ShellDock extends StatelessWidget {
   Widget _buildDock(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
     final highContrast = MediaQuery.highContrastOf(context);
-    final basePalette = AppleBooksPalette.of(context);
-    final isDark = overVideo || basePalette.dark;
-    final palette = AppleBooksPalette(isDark);
+    final palette = AppleBooksPalette.of(context);
 
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final useBlur = !staticMaterial && !highContrast;
@@ -283,5 +278,3 @@ class _DockSegment extends StatelessWidget {
     );
   }
 }
-
-bool shellDockStaticMaterial({required bool overVideo}) => overVideo;

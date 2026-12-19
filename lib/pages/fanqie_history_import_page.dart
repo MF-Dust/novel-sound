@@ -136,7 +136,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         if (mounted) setState(() => _captureProgress = message);
       },
       dark: scheme.brightness == Brightness.dark,
-      eink: false,
     );
     if (mounted) {
       setState(() {

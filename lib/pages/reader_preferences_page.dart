@@ -214,7 +214,6 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
   }
 
   Future<void> _editCustomBackground() async {
-    if (_backgroundLocked) return;
     var hex = _paperHex;
     final formKey = GlobalKey<FormState>();
     final result = await showDialog<int>(
@@ -335,8 +334,6 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
               ),
               _themeChoices(),
               _readingPreview(),
-              if (_backgroundLocked)
-                const ReaderSettingsSectionHeader(title: '全局显示模式已接管阅读纸色'),
               if (_value.customBackgroundColor != null)
                 _navRow(
                   label: '恢复预设纸色',
@@ -362,7 +359,6 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
                 label: '自定义纸色',
                 value: _paperHex,
                 leading: _paperSwatch,
-                enabled: !_backgroundLocked,
                 onTap: _editCustomBackground,
               ),
               if (_value.pageMode == ReaderPageMode.paged)
@@ -731,10 +727,9 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
   }
 
   String get _paperHex {
-    final color = _backgroundLocked
-        ? _selectedPreset.backgroundColor.toARGB32()
-        : _value.customBackgroundColor ??
-              _value.themePreset.backgroundColor.toARGB32();
+    final color =
+        _value.customBackgroundColor ??
+        _value.themePreset.backgroundColor.toARGB32();
     return '#${color.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
   }
 
@@ -742,9 +737,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
     width: 20,
     height: 20,
     decoration: BoxDecoration(
-      color: _backgroundLocked
-          ? _selectedPreset.backgroundColor
-          : _value.effectiveBackgroundColor,
+      color: _value.effectiveBackgroundColor,
       borderRadius: BorderRadius.circular(4),
       border: Border.all(color: _settingsPreset.borderColor),
     ),
@@ -755,10 +748,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
     return palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light;
   }
 
-  bool get _backgroundLocked => false;
-
-  ReaderThemePreset get _selectedPreset =>
-      _backgroundLocked ? _settingsPreset : _value.themePreset;
+  ReaderThemePreset get _selectedPreset => _value.themePreset;
 }
 
 class _Choice {

@@ -262,46 +262,4 @@ class RustReaderBridge {
       ),
     );
   }
-
-  /// Scans dialogue ranges for a display [ChapterContent] off the Dart UI
-  /// thread. Returns null when Rust FFI isn't loaded.
-  static Future<Map<int, List<(int, int)>>?> scanDialogueRanges(
-    ChapterContent content, {
-    required String chapterTitle,
-  }) async {
-    if (!isReady) return null;
-    // The native scanner reads only text, image/caption flags and block order.
-    // Keep image slots for offsets without serializing URLs or timing metadata.
-    final blocks = <ParsedChapterBlock>[
-      for (final block in content.blocks)
-        if (block is ChapterImage)
-          const ParsedChapterBlock(
-            isImage: true,
-            text: '',
-            isImageCaption: false,
-            blkSpans: [],
-            url: '',
-            alt: '',
-          )
-        else if (block is ChapterParagraph)
-          ParsedChapterBlock(
-            isImage: false,
-            text: block.text,
-            isImageCaption: block.isImageCaption,
-            blkSpans: const [],
-            url: '',
-            alt: '',
-          ),
-    ];
-    final rows = await scanDialogueRangesNative(
-      blocks: blocks,
-      chapterTitle: chapterTitle,
-    );
-    return {
-      for (final entry in rows)
-        entry.blockIndex: [
-          for (final range in entry.ranges) (range.start, range.end),
-        ],
-    };
-  }
 }

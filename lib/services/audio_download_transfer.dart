@@ -7,6 +7,7 @@ import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import '../src/rust/storage_audio_dto.dart';
 import 'download_resume_store.dart';
+import 'rust_error.dart';
 
 const audioDownloadConnectTimeout = Duration(seconds: 10);
 const audioDownloadReadTimeout = Duration(seconds: 20);
@@ -463,14 +464,7 @@ Future<int> transferDownload({
   }
 }
 
-String _unwrapRustTransferError(Object error) {
-  final text = '$error';
-  const prefix = 'AnyhowException(';
-  if (text.startsWith(prefix) && text.endsWith(')')) {
-    return text.substring(prefix.length, text.length - 1);
-  }
-  return text;
-}
+String _unwrapRustTransferError(Object error) => unwrapRustError(error);
 
 Future<int> _transferDownloadNative({
   required DownloadRun run,

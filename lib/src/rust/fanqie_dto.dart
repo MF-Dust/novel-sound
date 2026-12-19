@@ -6,6 +6,76 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+class FanqieHistoryPageDto {
+  final String recordsJson;
+  final bool hasMore;
+  final PlatformInt64 nextOffset;
+  final PlatformInt64 oldestTimestamp;
+  final int sourceCount;
+  final int skipped;
+
+  const FanqieHistoryPageDto({
+    required this.recordsJson,
+    required this.hasMore,
+    required this.nextOffset,
+    required this.oldestTimestamp,
+    required this.sourceCount,
+    required this.skipped,
+  });
+
+  @override
+  int get hashCode =>
+      recordsJson.hashCode ^
+      hasMore.hashCode ^
+      nextOffset.hashCode ^
+      oldestTimestamp.hashCode ^
+      sourceCount.hashCode ^
+      skipped.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieHistoryPageDto &&
+          runtimeType == other.runtimeType &&
+          recordsJson == other.recordsJson &&
+          hasMore == other.hasMore &&
+          nextOffset == other.nextOffset &&
+          oldestTimestamp == other.oldestTimestamp &&
+          sourceCount == other.sourceCount &&
+          skipped == other.skipped;
+}
+
+class FanqieHistoryPreviewDto {
+  final String recordsJson;
+  final int sourceCount;
+  final int duplicateCount;
+  final int skipped;
+
+  const FanqieHistoryPreviewDto({
+    required this.recordsJson,
+    required this.sourceCount,
+    required this.duplicateCount,
+    required this.skipped,
+  });
+
+  @override
+  int get hashCode =>
+      recordsJson.hashCode ^
+      sourceCount.hashCode ^
+      duplicateCount.hashCode ^
+      skipped.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieHistoryPreviewDto &&
+          runtimeType == other.runtimeType &&
+          recordsJson == other.recordsJson &&
+          sourceCount == other.sourceCount &&
+          duplicateCount == other.duplicateCount &&
+          skipped == other.skipped;
+}
+
 class FanqieImportPreviewDto {
   final String recordsJson;
   final int matched;

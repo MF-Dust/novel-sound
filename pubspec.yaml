@@ -97,7 +97,6 @@ flutter:
     - assets/config/config.json
     - assets/config/filter.json
     - assets/config/device_pool.example.json
-    - assets/filters/
     - assets/images/app_logo.webp
     - assets/images/wechat_reward.webp
     - assets/images/bubble/

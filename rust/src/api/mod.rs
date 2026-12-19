@@ -30,17 +30,22 @@ use fqapi_upstream::config::Config;
 use fqapi_upstream::device::DevicePool;
 use fqapi_upstream::upstream::UpstreamClient;
 
-pub use crate::fanqie_dto::{FanqieImportPreviewDto, FanqieRedactResultDto};
+pub use crate::fanqie_dto::{
+    FanqieHistoryPageDto, FanqieHistoryPreviewDto, FanqieImportPreviewDto, FanqieRedactResultDto,
+};
 pub use crate::reader::{
     BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ImportedBookDto,
     ImportedChapterDto, ParsedBlkSpan, ParsedChapter, ParsedChapterBlock, PreparedChapterResult,
-    ReplacementRuleInput, RuleValidationOutcome, SubtitleAnchorInput, SubtitleCue,
-    TextOffsetEditDto, TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
+    ReplacementRuleInput, RuleValidationOutcome, SearchChapterResultDto, SearchMatchDto,
+    SearchParagraphInputDto, SubtitleAnchorInput, SubtitleCue, TextOffsetEditDto,
+    TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
 };
 pub use crate::storage_audio_dto::{
     AudioTimePointInputDto, AudioTransferParamsDto, AudioTransferProgressDto,
-    AudioTransferResultDto, BookmarkRecordDto, ChapterCacheStatsDto, ExtractedFontDto,
-    StoreKvEntryDto, UnderlineRecordDto, ZipEntryInputDto,
+    AudioTransferResultDto, BookmarkRecordDto, ChapterCacheBookSummaryDto, ChapterCacheStatsDto,
+    DayMinutesDto, ExtractedFontDto, HistoryStatsInputDto, ReadTimeEntryInputDto,
+    ReadingRankItemDto, ReadingStatsSummaryDto, StoreKvEntryDto, UnderlineRecordDto,
+    ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -78,7 +83,6 @@ static INFLIGHT: LazyLock<Mutex<HashMap<String, (u64, CancelToken)>>> =
 static PRE_CANCELLED: LazyLock<Mutex<Vec<String>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 const PRE_CANCELLED_LIMIT: usize = 256;
 
-/// Backend core version.
 /// Provisions the key used to encrypt the device-pool file at rest
 /// (P1-2). Dart calls this at startup, before `init`, with a 32-byte key
 /// from the secure-storage key infrastructure (separate key material from
@@ -89,6 +93,7 @@ pub fn set_device_pool_key(key: Vec<u8>) -> Result<(), String> {
     fqapi_crypto::pool_crypto::provision_pool_key(key)
 }
 
+/// Backend core version.
 pub fn version() -> String {
     format!("fqapi_core {}", env!("CARGO_PKG_VERSION"))
 }
@@ -283,6 +288,44 @@ pub async fn export_chapter_body_native(
     })
     .await
     .map_err(|e| format!("export_chapter_body task failed: {e}"))
+}
+
+/// Sanitizes a book title into a cross-platform TXT export filename.
+pub fn export_file_name_native(title: String) -> String {
+    fqapi_book_io::export_file_name(&title)
+}
+
+/// Literal Unicode case-insensitive search across chapter paragraphs in UTF-16 offsets.
+pub async fn search_chapter_text_native(
+    paragraphs: Vec<SearchParagraphInputDto>,
+    query: String,
+    limit: u32,
+) -> Result<SearchChapterResultDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let inputs: Vec<fqapi_reader::search::SearchParagraphInput> = paragraphs
+            .into_iter()
+            .map(|p| fqapi_reader::search::SearchParagraphInput {
+                start: p.start,
+                text: p.text,
+            })
+            .collect();
+        fqapi_reader::search::search_chapter_text(&inputs, &query, limit as usize).map(|res| {
+            SearchChapterResultDto {
+                matches: res
+                    .matches
+                    .into_iter()
+                    .map(|m| SearchMatchDto {
+                        start: m.start,
+                        end: m.end,
+                        paragraph: m.paragraph,
+                    })
+                    .collect(),
+                truncated: res.truncated,
+            }
+        })
+    })
+    .await
+    .map_err(|e| format!("search_chapter_text task failed: {e}"))?
 }
 
 /// Assembles a whole-book TXT export directly into `output_path`.
@@ -636,25 +679,93 @@ pub async fn chapter_cache_stats_native(
     let store = get_storage().await?;
     tokio::task::spawn_blocking(move || match book_id.as_deref() {
         None => store.chapter_cache_stats().map(Into::into),
-        Some(id) => {
-            let prefix = format!("{id}\0");
-            let entries = store.list_prefix(fqapi_storage::TableId::ChapterCacheMeta, &prefix)?;
-            let chapter_count = entries.len() as u64;
-            let mut byte_count = 0u64;
-            for (_, raw) in entries {
-                if let Ok(meta) = serde_json::from_slice::<fqapi_storage::CachedChapterMeta>(&raw) {
-                    byte_count = byte_count.saturating_add(meta.bytes);
-                }
-            }
-            Ok(ChapterCacheStatsDto {
-                chapter_count,
-                byte_count,
-                book_count: u64::from(chapter_count > 0),
-            })
-        }
+        Some(id) => store.chapter_cache_stats_for_book(id).map(Into::into),
     })
     .await
     .map_err(|e| format!("chapter_cache_stats task failed: {e}"))?
+}
+
+pub async fn chapter_cache_list_books_native() -> Result<Vec<ChapterCacheBookSummaryDto>, String> {
+    let store = get_storage().await?;
+    tokio::task::spawn_blocking(move || {
+        store
+            .chapter_cache_list_books()
+            .map(|items| items.into_iter().map(Into::into).collect())
+    })
+    .await
+    .map_err(|e| format!("chapter_cache_list_books task failed: {e}"))?
+}
+
+/// Aggregates reading statistics off the Dart UI thread.
+pub async fn compute_reading_stats_native(
+    read_time: Vec<ReadTimeEntryInputDto>,
+    history: Vec<HistoryStatsInputDto>,
+    today_year: i32,
+    today_month: u32,
+    today_day: u32,
+    tz_offset_ms: i64,
+) -> Result<ReadingStatsSummaryDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let rt: Vec<fqapi_storage::stats::ReadTimeEntryInput> = read_time
+            .into_iter()
+            .map(|r| fqapi_storage::stats::ReadTimeEntryInput {
+                day_key: r.day_key,
+                book_id: r.book_id,
+                seconds: r.seconds,
+                kind: r.kind,
+            })
+            .collect();
+        let hist: Vec<fqapi_storage::stats::HistoryStatsInput> = history
+            .into_iter()
+            .map(|h| fqapi_storage::stats::HistoryStatsInput {
+                id: h.id,
+                kind: h.kind,
+                time_ms: h.time_ms,
+                index: h.index,
+            })
+            .collect();
+        let s = fqapi_storage::stats::compute_reading_stats(
+            &rt,
+            &hist,
+            today_year,
+            today_month,
+            today_day,
+            tz_offset_ms,
+        );
+        ReadingStatsSummaryDto {
+            day_minutes: s
+                .day_minutes
+                .into_iter()
+                .map(|d| DayMinutesDto {
+                    day_key: d.day_key,
+                    minutes: d.minutes,
+                })
+                .collect(),
+            rank: s
+                .rank
+                .into_iter()
+                .map(|r| ReadingRankItemDto {
+                    id: r.id,
+                    kind: r.kind,
+                    history_index: r.history_index,
+                    minutes: r.minutes,
+                })
+                .collect(),
+            listening_minutes: s.listening_minutes,
+            total_minutes: s.total_minutes,
+            week_minutes: s.week_minutes,
+            streak_days: s.streak_days,
+            active_days: s.active_days,
+            window_30_minutes: s.window_30_minutes,
+            window_30_active_days: s.window_30_active_days,
+            heatmap_window_minutes: s.heatmap_window_minutes,
+            heatmap_window_active_days: s.heatmap_window_active_days,
+            heatmap_max_minutes: s.heatmap_max_minutes,
+            rolling_7_averages: s.rolling_7_averages,
+        }
+    })
+    .await
+    .map_err(|e| format!("compute_reading_stats task failed: {e}"))
 }
 
 pub async fn chapter_cache_clear_native(include_pinned: bool) -> Result<u32, String> {
@@ -881,6 +992,84 @@ pub async fn fanqie_validate_group_write_native(envelope_json: String) -> Result
     })
     .await
     .map_err(|e| format!("fanqie_validate_group_write task failed: {e}"))?
+}
+
+/// Deterministic SHA-256 group ID matching Dart's `g0-<hash>`.
+pub fn fanqie_group_id_native(name: String) -> String {
+    fqapi_sync::fanqie_group_id(&name)
+}
+
+/// Validates a Fanqie capture shard filename (`part-<n>-<hex>.json`).
+pub fn fanqie_is_valid_part_name_native(name: String) -> bool {
+    fqapi_sync::is_valid_part_name(&name)
+}
+
+/// Parses one Fanqie `read_history` JSON envelope in Rust.
+pub async fn fanqie_parse_history_page_native(
+    envelope_json: String,
+) -> Result<FanqieHistoryPageDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let val: serde_json::Value =
+            serde_json::from_str(&envelope_json).map_err(|_| "番茄历史响应格式不兼容".to_string())?;
+        let page = fqapi_sync::FanqieHistoryPage::parse(&val).map_err(|e| e.to_string())?;
+        let records_json =
+            serde_json::to_string(&page.records).map_err(|e| format!("序列化历史记录失败：{e}"))?;
+        Ok(FanqieHistoryPageDto {
+            records_json,
+            has_more: page.has_more,
+            next_offset: page.next_offset,
+            oldest_timestamp: page.oldest_timestamp,
+            source_count: page.source_count as u32,
+            skipped: page.skipped as u32,
+        })
+    })
+    .await
+    .map_err(|e| format!("fanqie_parse_history_page task failed: {e}"))?
+}
+
+/// Parses and deduplicates a complete Fanqie `read_history` JSON file in Rust.
+pub async fn fanqie_parse_history_preview_native(
+    bytes: Vec<u8>,
+) -> Result<FanqieHistoryPreviewDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let preview =
+            fqapi_sync::FanqieHistoryPreview::from_bytes(&bytes).map_err(|e| e.to_string())?;
+        let records_json = serde_json::to_string(&preview.records)
+            .map_err(|e| format!("序列化历史预览失败：{e}"))?;
+        Ok(FanqieHistoryPreviewDto {
+            records_json,
+            source_count: preview.source_count as u32,
+            duplicate_count: preview.duplicate_count as u32,
+            skipped: preview.skipped as u32,
+        })
+    })
+    .await
+    .map_err(|e| format!("fanqie_parse_history_preview task failed: {e}"))?
+}
+
+/// Validates and decodes a portable `LibraryBackup` JSON file (<= 16 MiB) in Rust.
+pub async fn library_backup_decode_native(bytes: Vec<u8>) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || fqapi_sync::decode_and_validate_backup(&bytes))
+        .await
+        .map_err(|e| format!("library_backup_decode task failed: {e}"))?
+}
+
+/// Validates and encodes a portable `LibraryBackup` JSON payload (<= 16 MiB) in Rust.
+pub async fn library_backup_encode_native(json_text: String) -> Result<Vec<u8>, String> {
+    tokio::task::spawn_blocking(move || fqapi_sync::validate_and_encode_backup(&json_text))
+        .await
+        .map_err(|e| format!("library_backup_encode task failed: {e}"))?
+}
+
+/// Computes the canonical SHA-256 hex digest of an audio download URI.
+pub fn audio_uri_digest_native(uri: String) -> Result<String, String> {
+    let parsed = url::Url::parse(&uri).map_err(|e| format!("无效音频地址：{e}"))?;
+    Ok(fqapi_audio::uri_digest(&parsed))
+}
+
+/// Returns a valid strong HTTP ETag or `None`.
+pub fn audio_strong_etag_native(raw: Option<String>) -> Option<String> {
+    fqapi_audio::strong_tag(raw.as_deref())
 }
 
 pub async fn extract_font_from_zip_native(

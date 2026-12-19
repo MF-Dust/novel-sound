@@ -156,7 +156,6 @@ class _ReaderAppearanceSheetState
   }
 
   ReaderThemePreset get _displayPreset => value.themePreset;
-  bool get _backgroundLocked => false;
   bool get _reduceMotion =>
       MediaQuery.disableAnimationsOf(context) ||
       PerformanceScope.reduceMotionOf(context) ||
@@ -277,7 +276,6 @@ class _ReaderAppearanceSheetState
   }
 
   Future<void> _editCustomBackground() async {
-    if (_backgroundLocked) return;
     _flushAll();
     final initial = value.customBackgroundColor == null
         ? ''
@@ -468,7 +466,6 @@ class _ReaderAppearanceSheetState
       ReaderTypographySettings(
         value: value,
         onChanged: _apply,
-        backgroundLocked: _backgroundLocked,
         category: category,
         sliderBuilder: _slider,
         decorate: _adjustment,
@@ -479,7 +476,6 @@ class _ReaderAppearanceSheetState
       key: _behaviorKey,
       initialValue: value,
       onChanged: _apply,
-      backgroundLocked: _backgroundLocked,
       showListeningSource: widget.onListeningSource != null,
       category: category,
       embedded: true,
@@ -512,7 +508,7 @@ class _ReaderAppearanceSheetState
           onChanged: (on) => _apply(value.copyWith(fontWeight: on ? 600 : 400)),
         ),
       ),
-      if (!_backgroundLocked) _adjustment(_customBackgroundSection()),
+      _adjustment(_customBackgroundSection()),
       _adjustment(
         ReaderSettingsSwitchRow(
           key: const ValueKey('reader-customize-auto-curve'),
@@ -574,7 +570,7 @@ class _ReaderAppearanceSheetState
                   fontPath: '',
                   fontName: '',
                   builtinSerifFont: value.themeStyle == ReaderThemeStyle.paper,
-                  clearCustomBackground: !_backgroundLocked,
+                  clearCustomBackground: true,
                 ),
               ),
               child: Text(

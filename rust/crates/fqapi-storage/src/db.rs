@@ -26,7 +26,7 @@ use redb::{
 use serde::de::DeserializeOwned;
 
 use crate::chapter_cache::ChapterCacheIndex;
-use crate::crypto::{key_from_bytes, RecordCipher, StorageKey, KEY_LEN};
+use crate::crypto::{key_from_bytes, RecordCipher};
 use crate::reader_marks::UnderlineIndex;
 
 /// Key of the encrypted canary row inside [`TableId::Meta`].
@@ -150,7 +150,6 @@ impl TableId {
 /// One encrypted `redb` database plus the key that opens it.
 pub struct EncryptedStore {
     db: Database,
-    key: StorageKey,
     cipher: RecordCipher,
     path: PathBuf,
     pub(crate) cache_write_gate: Mutex<()>,
@@ -205,7 +204,6 @@ impl EncryptedStore {
                 Ok((db, all_tables_present)) => {
                     let store = Self {
                         db,
-                        key,
                         cipher,
                         path: db_path.to_path_buf(),
                         cache_write_gate: Mutex::new(()),
@@ -247,7 +245,6 @@ impl EncryptedStore {
             .map_err(|e| format!("创建存储数据库失败（{}）：{e}", db_path.display()))?;
         let store = Self {
             db,
-            key,
             cipher,
             path: db_path.to_path_buf(),
             cache_write_gate: Mutex::new(()),
@@ -567,12 +564,6 @@ impl EncryptedStore {
         }
     }
 
-    /// Raw key bytes for the crypto helpers.
-    #[allow(dead_code)]
-    pub(crate) fn key_ref(&self) -> &[u8; KEY_LEN] {
-        &self.key
-    }
-
     pub(crate) fn begin_write(&self) -> Result<WriteTransaction, String> {
         self.db
             .begin_write()
@@ -620,30 +611,6 @@ impl EncryptedStore {
             }
             Err(TableError::TableDoesNotExist(_)) => return Ok(Vec::new()),
             Err(e) => return Err(format!("打开 {} 表失败：{e}", table.name())),
-        }
-        Ok(out)
-    }
-
-    /// Decrypted `(key, value)` rows of `table` inside an open write
-    /// transaction, so eviction decisions see the transaction's own writes.
-    #[allow(dead_code)]
-    pub(crate) fn tx_scan_decrypted(
-        &self,
-        tx: &WriteTransaction,
-        table: TableId,
-    ) -> Result<Vec<(String, Vec<u8>)>, String> {
-        let mut out: Vec<(String, Vec<u8>)> = Vec::new();
-        let handle = tx
-            .open_table(table.definition())
-            .map_err(|e| format!("打开 {} 表失败：{e}", table.name()))?;
-        let range = handle
-            .iter()
-            .map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
-        for item in range {
-            let (key, value) = item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
-            let key_str = key.value();
-            let plain = self.cipher.decrypt(table.name(), key_str, value.value())?;
-            out.push((key_str.to_string(), plain));
         }
         Ok(out)
     }

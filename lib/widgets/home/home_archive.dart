@@ -12,7 +12,6 @@ const double homePanelRadius = 16.0;
 
 /// 网格卡片的字号。卡片和网格行高都从这里取，改一处两边同步。
 const double homeCardTitleSize = 14.5;
-const double homeCardCodeSize = 9;
 const double homeCardMetaSize = 11;
 
 /// 等宽编号的文字样式。中文不走这条样式，只有 ASCII 编号和英文标题用它。
@@ -63,29 +62,6 @@ TextStyle homeSerifStyle({
   fontWeight: weight,
   color: color,
 );
-
-/// 墨水屏封面的灰度矩阵：按 Rec.709 亮度加权，再按 mockup 的
-/// 一行等宽编号（`SHIJINPU / STORY ARCHIVE`、`NO.001`、`NOV-12048`）。
-class HomeCode extends StatelessWidget {
-  const HomeCode(this.text, {super.key, this.size = 9, this.color, this.align});
-
-  final String text;
-  final double size;
-  final Color? color;
-  final TextAlign? align;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppleBooksPalette.of(context);
-    return Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: align,
-      style: homeCodeStyle(palette, size: size, color: color),
-    );
-  }
-}
 
 /// Apple Books 分区标题：可选顶部分隔细线 + 20sp 粗体标题 + 右侧操作。
 class HomeSectionLabel extends StatelessWidget {

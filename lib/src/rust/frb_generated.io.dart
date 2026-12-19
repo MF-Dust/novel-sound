@@ -93,7 +93,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeResponse dco_decode_bridge_response(dynamic raw);
 
   @protected
+  ChapterCacheBookSummaryDto dco_decode_chapter_cache_book_summary_dto(
+    dynamic raw,
+  );
+
+  @protected
   ChapterCacheStatsDto dco_decode_chapter_cache_stats_dto(dynamic raw);
+
+  @protected
+  DayMinutesDto dco_decode_day_minutes_dto(dynamic raw);
 
   @protected
   DialogueRangeDto dco_decode_dialogue_range_dto(dynamic raw);
@@ -105,10 +113,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FanqieHistoryPageDto dco_decode_fanqie_history_page_dto(dynamic raw);
+
+  @protected
+  FanqieHistoryPreviewDto dco_decode_fanqie_history_preview_dto(dynamic raw);
+
+  @protected
   FanqieImportPreviewDto dco_decode_fanqie_import_preview_dto(dynamic raw);
 
   @protected
   FanqieRedactResultDto dco_decode_fanqie_redact_result_dto(dynamic raw);
+
+  @protected
+  HistoryStatsInputDto dco_decode_history_stats_input_dto(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -142,7 +159,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BookmarkRecordDto> dco_decode_list_bookmark_record_dto(dynamic raw);
 
   @protected
+  List<ChapterCacheBookSummaryDto>
+  dco_decode_list_chapter_cache_book_summary_dto(dynamic raw);
+
+  @protected
+  List<DayMinutesDto> dco_decode_list_day_minutes_dto(dynamic raw);
+
+  @protected
   List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw);
+
+  @protected
+  List<HistoryStatsInputDto> dco_decode_list_history_stats_input_dto(
+    dynamic raw,
+  );
 
   @protected
   List<ImportedBookDto> dco_decode_list_imported_book_dto(dynamic raw);
@@ -160,13 +189,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ParsedChapterBlock> dco_decode_list_parsed_chapter_block(dynamic raw);
 
   @protected
+  Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ReadTimeEntryInputDto> dco_decode_list_read_time_entry_input_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<ReadingRankItemDto> dco_decode_list_reading_rank_item_dto(dynamic raw);
+
+  @protected
   List<ReplacementRuleInput> dco_decode_list_replacement_rule_input(
+    dynamic raw,
+  );
+
+  @protected
+  List<SearchMatchDto> dco_decode_list_search_match_dto(dynamic raw);
+
+  @protected
+  List<SearchParagraphInputDto> dco_decode_list_search_paragraph_input_dto(
     dynamic raw,
   );
 
@@ -238,10 +286,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreparedChapterResult dco_decode_prepared_chapter_result(dynamic raw);
 
   @protected
+  ReadTimeEntryInputDto dco_decode_read_time_entry_input_dto(dynamic raw);
+
+  @protected
+  ReadingRankItemDto dco_decode_reading_rank_item_dto(dynamic raw);
+
+  @protected
+  ReadingStatsSummaryDto dco_decode_reading_stats_summary_dto(dynamic raw);
+
+  @protected
   ReplacementRuleInput dco_decode_replacement_rule_input(dynamic raw);
 
   @protected
   RuleValidationOutcome dco_decode_rule_validation_outcome(dynamic raw);
+
+  @protected
+  SearchChapterResultDto dco_decode_search_chapter_result_dto(dynamic raw);
+
+  @protected
+  SearchMatchDto dco_decode_search_match_dto(dynamic raw);
+
+  @protected
+  SearchParagraphInputDto dco_decode_search_paragraph_input_dto(dynamic raw);
 
   @protected
   StoreKvEntryDto dco_decode_store_kv_entry_dto(dynamic raw);
@@ -379,9 +445,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeResponse sse_decode_bridge_response(SseDeserializer deserializer);
 
   @protected
+  ChapterCacheBookSummaryDto sse_decode_chapter_cache_book_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ChapterCacheStatsDto sse_decode_chapter_cache_stats_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  DayMinutesDto sse_decode_day_minutes_dto(SseDeserializer deserializer);
 
   @protected
   DialogueRangeDto sse_decode_dialogue_range_dto(SseDeserializer deserializer);
@@ -393,12 +467,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FanqieHistoryPageDto sse_decode_fanqie_history_page_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FanqieHistoryPreviewDto sse_decode_fanqie_history_preview_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FanqieImportPreviewDto sse_decode_fanqie_import_preview_dto(
     SseDeserializer deserializer,
   );
 
   @protected
   FanqieRedactResultDto sse_decode_fanqie_redact_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryStatsInputDto sse_decode_history_stats_input_dto(
     SseDeserializer deserializer,
   );
 
@@ -440,7 +529,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ChapterCacheBookSummaryDto>
+  sse_decode_list_chapter_cache_book_summary_dto(SseDeserializer deserializer);
+
+  @protected
+  List<DayMinutesDto> sse_decode_list_day_minutes_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DialogueRangeDto> sse_decode_list_dialogue_range_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HistoryStatsInputDto> sse_decode_list_history_stats_input_dto(
     SseDeserializer deserializer,
   );
 
@@ -468,13 +571,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ReadTimeEntryInputDto> sse_decode_list_read_time_entry_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ReadingRankItemDto> sse_decode_list_reading_rank_item_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ReplacementRuleInput> sse_decode_list_replacement_rule_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SearchMatchDto> sse_decode_list_search_match_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SearchParagraphInputDto> sse_decode_list_search_paragraph_input_dto(
     SseDeserializer deserializer,
   );
 
@@ -564,12 +690,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReadTimeEntryInputDto sse_decode_read_time_entry_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReadingRankItemDto sse_decode_reading_rank_item_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReadingStatsSummaryDto sse_decode_reading_stats_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ReplacementRuleInput sse_decode_replacement_rule_input(
     SseDeserializer deserializer,
   );
 
   @protected
   RuleValidationOutcome sse_decode_rule_validation_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SearchChapterResultDto sse_decode_search_chapter_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SearchMatchDto sse_decode_search_match_dto(SseDeserializer deserializer);
+
+  @protected
+  SearchParagraphInputDto sse_decode_search_paragraph_input_dto(
     SseDeserializer deserializer,
   );
 
@@ -740,10 +894,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_chapter_cache_book_summary_dto(
+    ChapterCacheBookSummaryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_chapter_cache_stats_dto(
     ChapterCacheStatsDto self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_day_minutes_dto(DayMinutesDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_dialogue_range_dto(
@@ -761,6 +924,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fanqie_history_page_dto(
+    FanqieHistoryPageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fanqie_history_preview_dto(
+    FanqieHistoryPreviewDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_fanqie_import_preview_dto(
     FanqieImportPreviewDto self,
     SseSerializer serializer,
@@ -769,6 +944,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_fanqie_redact_result_dto(
     FanqieRedactResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_stats_input_dto(
+    HistoryStatsInputDto self,
     SseSerializer serializer,
   );
 
@@ -818,8 +999,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_chapter_cache_book_summary_dto(
+    List<ChapterCacheBookSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_day_minutes_dto(
+    List<DayMinutesDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_dialogue_range_dto(
     List<DialogueRangeDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_history_stats_input_dto(
+    List<HistoryStatsInputDto> self,
     SseSerializer serializer,
   );
 
@@ -854,6 +1053,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_f_64_strict(
+    Float64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
@@ -863,8 +1068,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_read_time_entry_input_dto(
+    List<ReadTimeEntryInputDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_reading_rank_item_dto(
+    List<ReadingRankItemDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_replacement_rule_input(
     List<ReplacementRuleInput> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_search_match_dto(
+    List<SearchMatchDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_search_paragraph_input_dto(
+    List<SearchParagraphInputDto> self,
     SseSerializer serializer,
   );
 
@@ -974,6 +1203,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_read_time_entry_input_dto(
+    ReadTimeEntryInputDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_reading_rank_item_dto(
+    ReadingRankItemDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_reading_stats_summary_dto(
+    ReadingStatsSummaryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_replacement_rule_input(
     ReplacementRuleInput self,
     SseSerializer serializer,
@@ -982,6 +1229,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_rule_validation_outcome(
     RuleValidationOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_search_chapter_result_dto(
+    SearchChapterResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_search_match_dto(
+    SearchMatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_search_paragraph_input_dto(
+    SearchParagraphInputDto self,
     SseSerializer serializer,
   );
 

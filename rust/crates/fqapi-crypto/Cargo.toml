@@ -13,5 +13,5 @@ hex = "0.4"
 base64 = "0.22"
 rand = "0.8"
 flate2 = { version = "1", default-features = false, features = ["zlib"] }
-zeroize = { version = "1", features = ["derive"] }
+zeroize = "1"
 url = "2"

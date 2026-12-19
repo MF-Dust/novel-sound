@@ -48,8 +48,6 @@ static REGEX_CACHE: LazyLock<Mutex<RegexCache>> = LazyLock::new(|| {
 
 pub enum ReplacementOutcome {
     Applied(Vec<BlockReplacementDto>),
-    #[allow(dead_code)]
-    FallbackToDart,
     Error(String),
 }
 
@@ -90,7 +88,7 @@ impl Utf16Mapper {
 }
 
 #[inline]
-fn utf16_len(s: &str) -> usize {
+pub(crate) fn utf16_len(s: &str) -> usize {
     if s.is_ascii() {
         s.len()
     } else {

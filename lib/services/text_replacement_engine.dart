@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import '../models/text_replacement_rule.dart';
 import 'chapter_text_formatter.dart';
 import 'rust_reader_bridge.dart';
-
-final _replacementLineBreak = RegExp(r'[\r\n\u0085\u2028\u2029]');
 
 enum TextBoundaryBias { start, end }
 
@@ -218,16 +215,12 @@ class TextReplacementEngine {
       if (!ids.add(rule.id)) throw const FormatException('规则标识重复');
     }
     if (!rules.any((rule) => rule.isRegex)) return;
-    if (RustReaderBridge.isReady) {
-      final outcome = await RustReaderBridge.validateReplacementRules(rules);
-      if (outcome != null) {
-        if (outcome.ok) return;
-        throw FormatException(outcome.error ?? '替换规则无效');
-      }
+    if (!RustReaderBridge.isReady) {
+      throw StateError('Rust 核心尚未初始化，无法校验正则替换规则');
     }
-    for (final rule in rules) {
-      _compileFallback(rule);
-    }
+    final outcome = await RustReaderBridge.validateReplacementRules(rules);
+    if (outcome == null || outcome.ok) return;
+    throw FormatException(outcome.error ?? '替换规则无效');
   }
 
   Future<TextReplacementResult> transform({
@@ -251,47 +244,19 @@ class TextReplacementEngine {
     }
     TextReplacementResult result;
     try {
-      TextReplacementResult? rustResult;
-      if (RustReaderBridge.isReady) {
-        rustResult = await RustReaderBridge.replaceChapterContent(
-          source: source,
-          chapterTitle: chapterTitle,
-          snapshot: snapshot,
-        );
-        if (cancellation?.cancelled == true) return original();
+      if (!RustReaderBridge.isReady) {
+        return original('Rust 核心尚未初始化，无法执行正文替换');
       }
-      if (rustResult != null) {
-        result = rustResult;
-      } else {
-        final changes = _applyFallback(source, chapterTitle, snapshot.rules);
-        if (cancellation?.cancelled == true) return original();
-        result = TextReplacementResult(
-          source: source,
-          snapshotRevision: snapshot.revision,
-          paragraphMaps: Map.unmodifiable(
-            changes.map((i, v) => MapEntry(i, v.$2)),
-          ),
-          content: ChapterContent(
-            blocks: [
-              for (var i = 0; i < source.blocks.length; i++)
-                if (changes[i] case final change?)
-                  ChapterParagraph(
-                    change.$1,
-                    paraIndex: (source.blocks[i] as ChapterParagraph).paraIndex,
-                    startMs: (source.blocks[i] as ChapterParagraph).startMs,
-                    isImageCaption:
-                        (source.blocks[i] as ChapterParagraph).isImageCaption,
-                  )
-                else
-                  source.blocks[i],
-            ],
-            legacyText: source.legacyText,
-            illustrationsChecked: source.illustrationsChecked,
-            paragraphIdsChecked: source.paragraphIdsChecked,
-            timelineChecked: source.timelineChecked,
-          ),
-        );
+      final rustResult = await RustReaderBridge.replaceChapterContent(
+        source: source,
+        chapterTitle: chapterTitle,
+        snapshot: snapshot,
+      );
+      if (cancellation?.cancelled == true) return original();
+      if (rustResult == null) {
+        return original('正文替换引擎不可用');
       }
+      result = rustResult;
     } catch (error) {
       if (cancellation?.cancelled == true) return original();
       result = original(error is FormatException ? error.message : '$error');
@@ -302,140 +267,4 @@ class TextReplacementEngine {
     }
     return result;
   }
-}
-
-RegExp? _compileFallback(TextReplacementRule rule) {
-  rule.validateStructure();
-  if (!rule.isRegex) return null;
-  final regex = RegExp(rule.pattern, unicode: true);
-  final groups = RegExp(
-    '(?:${rule.pattern})|',
-    unicode: true,
-  ).firstMatch('')!.groupCount;
-  _expandTemplateFallback(rule.replacement, groups, (_) => '');
-  return regex;
-}
-
-String _expandTemplateFallback(
-  String template,
-  int groups,
-  String Function(int) group, {
-  int? maxLength,
-}) {
-  final out = StringBuffer();
-  void append(String value) {
-    if (maxLength != null && out.length + value.length > maxLength) {
-      throw const FormatException('替换结果超过大小限制');
-    }
-    out.write(value);
-  }
-
-  for (var i = 0; i < template.length; i++) {
-    final ch = template[i];
-    if (ch != r'$') {
-      append(ch);
-      continue;
-    }
-    if (++i >= template.length) throw const FormatException(r'美元符请写为 $$');
-    if (template[i] == r'$') {
-      append(r'$');
-      continue;
-    }
-    final digit = int.tryParse(template[i]);
-    if (digit == null) throw const FormatException(r'替换模板仅支持 $0…$99 和 $$');
-    var number = digit;
-    final next = i + 1 < template.length ? int.tryParse(template[i + 1]) : null;
-    if (next != null) {
-      number = number * 10 + next;
-      i++;
-    }
-    if (number > groups) throw const FormatException('替换模板引用了不存在的捕获组');
-    append(group(number));
-  }
-  return out.toString();
-}
-
-Map<int, (String, TextOffsetMap)> _applyFallback(
-  ChapterContent source,
-  String title,
-  List<TextReplacementRule> rules,
-) {
-  if (rules.length > 50) throw const FormatException('最多添加 50 条规则');
-  final compiled = [for (final rule in rules) (rule, _compileFallback(rule))];
-  final body = source.withoutLeadingTitle(title).blocks.toSet();
-  final originalLength = source.blocks.whereType<ChapterParagraph>().fold<int>(
-    0,
-    (n, p) => n + p.text.length,
-  );
-  final limit = math.max(65536, originalLength * 4);
-  final changes = <int, (String, TextOffsetMap)>{};
-  var chapterLength = originalLength;
-  var editCount = 0;
-  for (var index = 0; index < source.blocks.length; index++) {
-    final block = source.blocks[index];
-    if (block is! ChapterParagraph ||
-        block.isImageCaption ||
-        !body.contains(block)) {
-      continue;
-    }
-    var text = block.text;
-    final stages = <_MapStage>[];
-    for (final (rule, regex) in compiled) {
-      if (!rule.enabled) continue;
-      final matches = regex?.allMatches(text) ?? rule.pattern.allMatches(text);
-      final buffer = StringBuffer();
-      final edits = <_Edit>[];
-      var cursor = 0;
-      for (final match in matches) {
-        final replacement = regex == null
-            ? rule.replacement
-            : _expandTemplateFallback(
-                rule.replacement,
-                match.groupCount,
-                (i) => match.group(i) ?? '',
-                maxLength:
-                    limit -
-                    (chapterLength -
-                        text.length +
-                        buffer.length +
-                        match.start -
-                        cursor +
-                        text.length -
-                        match.end),
-              );
-        if (_replacementLineBreak.hasMatch(replacement)) {
-          throw const FormatException('替换结果不能包含换行');
-        }
-        final projected =
-            chapterLength -
-            text.length +
-            buffer.length +
-            match.start -
-            cursor +
-            replacement.length +
-            text.length -
-            match.end;
-        if (projected > limit || ++editCount > 200000) {
-          throw const FormatException('替换结果超过大小限制');
-        }
-        buffer.write(text.substring(cursor, match.start));
-        final start = buffer.length;
-        buffer.write(replacement);
-        edits.add(_Edit(match.start, match.end, start, buffer.length));
-        cursor = match.end;
-      }
-      if (edits.isEmpty) continue;
-      buffer.write(text.substring(cursor));
-      chapterLength += buffer.length - text.length;
-      text = buffer.toString();
-      stages.add(_MapStage(edits));
-    }
-    if (stages.isNotEmpty) {
-      changes[index] = (
-        text,
-        TextOffsetMap(block.text.length, text.length, stages),
-      );
-    }
-  }
-  return changes;
 }

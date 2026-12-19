@@ -13,7 +13,6 @@ import 'storage_audio_dto.dart';
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `InflightWatch`, `RaceOutcome`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `drop`, `drop`, `fmt`, `fmt`
 
-/// Backend core version.
 /// Provisions the key used to encrypt the device-pool file at rest
 /// (P1-2). Dart calls this at startup, before `init`, with a 32-byte key
 /// from the secure-storage key infrastructure (separate key material from
@@ -23,6 +22,7 @@ import 'storage_audio_dto.dart';
 Future<void> setDevicePoolKey({required List<int> key}) =>
     RustLib.instance.api.crateApiSetDevicePoolKey(key: key);
 
+/// Backend core version.
 Future<String> version() => RustLib.instance.api.crateApiVersion();
 
 /// Parses upstream chapter HTML markup off the Dart UI thread.
@@ -149,6 +149,21 @@ Future<String?> exportChapterBodyNative({
 }) => RustLib.instance.api.crateApiExportChapterBodyNative(
   rawText: rawText,
   chapterTitle: chapterTitle,
+);
+
+/// Sanitizes a book title into a cross-platform TXT export filename.
+Future<String> exportFileNameNative({required String title}) =>
+    RustLib.instance.api.crateApiExportFileNameNative(title: title);
+
+/// Literal Unicode case-insensitive search across chapter paragraphs in UTF-16 offsets.
+Future<SearchChapterResultDto> searchChapterTextNative({
+  required List<SearchParagraphInputDto> paragraphs,
+  required String query,
+  required int limit,
+}) => RustLib.instance.api.crateApiSearchChapterTextNative(
+  paragraphs: paragraphs,
+  query: query,
+  limit: limit,
 );
 
 /// Assembles a whole-book TXT export directly into `output_path`.
@@ -319,6 +334,26 @@ Future<int> chapterCacheDeleteBookNative({required String bookId}) =>
 Future<ChapterCacheStatsDto> chapterCacheStatsNative({String? bookId}) =>
     RustLib.instance.api.crateApiChapterCacheStatsNative(bookId: bookId);
 
+Future<List<ChapterCacheBookSummaryDto>> chapterCacheListBooksNative() =>
+    RustLib.instance.api.crateApiChapterCacheListBooksNative();
+
+/// Aggregates reading statistics off the Dart UI thread.
+Future<ReadingStatsSummaryDto> computeReadingStatsNative({
+  required List<ReadTimeEntryInputDto> readTime,
+  required List<HistoryStatsInputDto> history,
+  required int todayYear,
+  required int todayMonth,
+  required int todayDay,
+  required PlatformInt64 tzOffsetMs,
+}) => RustLib.instance.api.crateApiComputeReadingStatsNative(
+  readTime: readTime,
+  history: history,
+  todayYear: todayYear,
+  todayMonth: todayMonth,
+  todayDay: todayDay,
+  tzOffsetMs: tzOffsetMs,
+);
+
 Future<int> chapterCacheClearNative({required bool includePinned}) => RustLib
     .instance
     .api
@@ -376,6 +411,43 @@ Future<void> fanqieValidateGroupWriteNative({required String envelopeJson}) =>
     RustLib.instance.api.crateApiFanqieValidateGroupWriteNative(
       envelopeJson: envelopeJson,
     );
+
+/// Deterministic SHA-256 group ID matching Dart's `g0-<hash>`.
+Future<String> fanqieGroupIdNative({required String name}) =>
+    RustLib.instance.api.crateApiFanqieGroupIdNative(name: name);
+
+/// Validates a Fanqie capture shard filename (`part-<n>-<hex>.json`).
+Future<bool> fanqieIsValidPartNameNative({required String name}) =>
+    RustLib.instance.api.crateApiFanqieIsValidPartNameNative(name: name);
+
+/// Parses one Fanqie `read_history` JSON envelope in Rust.
+Future<FanqieHistoryPageDto> fanqieParseHistoryPageNative({
+  required String envelopeJson,
+}) => RustLib.instance.api.crateApiFanqieParseHistoryPageNative(
+  envelopeJson: envelopeJson,
+);
+
+/// Parses and deduplicates a complete Fanqie `read_history` JSON file in Rust.
+Future<FanqieHistoryPreviewDto> fanqieParseHistoryPreviewNative({
+  required List<int> bytes,
+}) =>
+    RustLib.instance.api.crateApiFanqieParseHistoryPreviewNative(bytes: bytes);
+
+/// Validates and decodes a portable `LibraryBackup` JSON file (<= 16 MiB) in Rust.
+Future<String> libraryBackupDecodeNative({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiLibraryBackupDecodeNative(bytes: bytes);
+
+/// Validates and encodes a portable `LibraryBackup` JSON payload (<= 16 MiB) in Rust.
+Future<Uint8List> libraryBackupEncodeNative({required String jsonText}) =>
+    RustLib.instance.api.crateApiLibraryBackupEncodeNative(jsonText: jsonText);
+
+/// Computes the canonical SHA-256 hex digest of an audio download URI.
+Future<String> audioUriDigestNative({required String uri}) =>
+    RustLib.instance.api.crateApiAudioUriDigestNative(uri: uri);
+
+/// Returns a valid strong HTTP ETag or `None`.
+Future<String?> audioStrongEtagNative({String? raw}) =>
+    RustLib.instance.api.crateApiAudioStrongEtagNative(raw: raw);
 
 Future<ExtractedFontDto> extractFontFromZipNative({
   required List<int> zipBytes,

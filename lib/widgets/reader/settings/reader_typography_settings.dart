@@ -26,7 +26,6 @@ class ReaderTypographySettings extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    required this.backgroundLocked,
     this.category = ReaderTypographyCategory.all,
     this.sliderBuilder,
     this.decorate,
@@ -34,7 +33,6 @@ class ReaderTypographySettings extends StatelessWidget {
 
   final ReaderPreferences value;
   final ValueChanged<ReaderPreferences> onChanged;
-  final bool backgroundLocked;
   final ReaderTypographyCategory category;
   final ReaderTypographySliderBuilder? sliderBuilder;
   final Widget Function(Widget)? decorate;
@@ -290,7 +288,7 @@ class ReaderTypographySettings extends StatelessWidget {
               fontPath: '',
               fontName: '',
               builtinSerifFont: false,
-              clearCustomBackground: !backgroundLocked,
+              clearCustomBackground: true,
               themeStyle: ReaderThemeStyle.original,
             ),
           ),

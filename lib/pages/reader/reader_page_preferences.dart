@@ -39,27 +39,11 @@ extension _ReaderPagePreferences on _ReaderPageState {
         kind: 'book',
       );
 
-  /// 全局墨水屏模式覆盖阅读器显示预设（#15/#9）：开启时阅读器强制纯黑白，
-  /// 不改用户保存的预设，关闭后恢复原预设。夜间切换等仍写保存的预设。
-  ///
-  /// 全局 OLED 纯黑同理：只在深色外观下生效，所以阅读背景强制到夜间预设
-  ///（颜色再由 [ReaderThemeColors.isOled] 降到 #000000），退出深色后回到
-  /// 原预设。
-  ReaderThemePreset get _effectivePreset {
-    
-    return _preferences.themePreset;
-  }
+  ReaderThemePreset get _effectivePreset => _preferences.themePreset;
 
   Color get _effectiveBackgroundColor =>
       _displayPreferences.effectiveBackgroundColor;
 
-  /// 排版用的偏好：墨水屏模式下把预设换成 eink，正文/标题才是 #000000。
-  ///
-  /// 页面背景早就走 [_effectivePreset]，但 [ReaderLayoutSpec] 的正文、标题
-  /// 颜色和 [ReaderControls] 自己的读色都取自这里传入的 preferences。之前
-  /// 两处直接传 [_preferences]，于是全局墨水屏开启后正文仍用用户保存预设的
-  /// textColor（默认米白 #292724）——实测设备上正文主色 RGB(41,39,36)，
-  /// 墨水屏把它量化成明显发灰的一档。保存的预设不动，关闭墨水屏即恢复。
   ReaderPreferences get _displayPreferences => _preferences;
 
   /// 原生层（MainActivity.dispatchKeyEvent）拦截到音量键后回调：仅在阅读页

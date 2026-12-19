@@ -53,6 +53,17 @@ pub struct ChapterCacheStats {
     pub book_count: u64,
 }
 
+/// Summary row for one book present in the chapter cache or saved catalogues.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChapterCacheBookSummary {
+    pub book_id: String,
+    pub chapter_count: u64,
+    pub byte_count: u64,
+    pub last_accessed_us: i64,
+    pub has_pinned: bool,
+    pub catalog_json: Option<String>,
+}
+
 fn remove_keys(tx: &WriteTransaction, table: TableId, keys: &[String]) -> Result<u32, String> {
     if keys.is_empty() {
         return Ok(0);
@@ -670,6 +681,72 @@ impl EncryptedStore {
             .read()
             .map_err(|_| "章节缓存索引锁损坏".to_string())?;
         Ok(guard.as_ref().expect("populated above").stats())
+    }
+
+    /// Counters for a single book.
+    pub fn chapter_cache_stats_for_book(&self, book_id: &str) -> Result<ChapterCacheStats, String> {
+        let prefix = format!("{book_id}{SEP}");
+        let entries: Vec<(String, CachedChapterMeta)> =
+            self.scan_json(TableId::ChapterCacheMeta, &prefix)?;
+        let chapter_count = entries.len() as u64;
+        let mut byte_count = 0u64;
+        for (_, meta) in entries {
+            byte_count = byte_count.saturating_add(meta.bytes);
+        }
+        Ok(ChapterCacheStats {
+            chapter_count,
+            byte_count,
+            book_count: u64::from(chapter_count > 0),
+        })
+    }
+
+    /// Lists every cached book (plus saved-catalogue-only books) aggregated in Rust.
+    pub fn chapter_cache_list_books(&self) -> Result<Vec<ChapterCacheBookSummary>, String> {
+        let metas: Vec<(String, CachedChapterMeta)> =
+            self.scan_json(TableId::ChapterCacheMeta, "")?;
+        let catalogs = self.list_prefix(TableId::ChapterCacheBooks, "")?;
+        let mut by_book: HashMap<String, ChapterCacheBookSummary> = HashMap::new();
+        for (_, meta) in metas {
+            let entry = by_book
+                .entry(meta.book_id.clone())
+                .or_insert_with(|| ChapterCacheBookSummary {
+                    book_id: meta.book_id,
+                    chapter_count: 0,
+                    byte_count: 0,
+                    last_accessed_us: 0,
+                    has_pinned: false,
+                    catalog_json: None,
+                });
+            entry.chapter_count += 1;
+            entry.byte_count = entry.byte_count.saturating_add(meta.bytes);
+            if meta.accessed_at_us > entry.last_accessed_us {
+                entry.last_accessed_us = meta.accessed_at_us;
+            }
+            if meta.pinned {
+                entry.has_pinned = true;
+            }
+        }
+        for (book_id, raw) in catalogs {
+            let text = String::from_utf8(raw).ok();
+            let entry = by_book
+                .entry(book_id.clone())
+                .or_insert_with(|| ChapterCacheBookSummary {
+                    book_id,
+                    chapter_count: 0,
+                    byte_count: 0,
+                    last_accessed_us: 0,
+                    has_pinned: false,
+                    catalog_json: None,
+                });
+            entry.catalog_json = text;
+        }
+        let mut list: Vec<ChapterCacheBookSummary> = by_book.into_values().collect();
+        list.sort_by(|a, b| {
+            b.last_accessed_us
+                .cmp(&a.last_accessed_us)
+                .then_with(|| a.book_id.cmp(&b.book_id))
+        });
+        Ok(list)
     }
 
     /// Clears the cache. With `include_pinned == false` pinned chapters and the

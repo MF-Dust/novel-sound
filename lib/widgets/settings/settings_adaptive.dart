@@ -23,7 +23,7 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      ArchiveSection(title: title, code: code, subtitle: subtitle);
+      ArchiveSection(title: title, subtitle: subtitle);
 }
 
 /// A group of settings rows inside `ContentPanel`.

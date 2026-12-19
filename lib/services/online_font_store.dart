@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +8,7 @@ import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import 'api_client.dart';
 import 'app_log.dart';
+import 'rust_error.dart';
 
 /// 官方字体包列表里的一项。
 ///
@@ -148,35 +148,23 @@ class OnlineFontStore {
     }
     if (!await targetDir.exists()) await targetDir.create(recursive: true);
 
-    // 上游给的是 ZIP；个别字体直接给 TTF，按魔数判断而不是按扩展名猜。
-    if (_looksLikeZip(bytes)) {
-      if (!RustLib.instance.initialized) {
-        throw const OnlineFontException('字体包解压缩需要原生核心就绪');
-      }
-      try {
-        final extracted = await rust.extractFontFromZipNative(
-          zipBytes: bytes,
-          preferredFileName: font.fileName,
-        );
-        await target.writeAsBytes(extracted.bytes, flush: true);
-      } catch (error) {
-        if (error is OnlineFontException) rethrow;
-        var msg = '$error';
-        const prefix = 'AnyhowException(';
-        if (msg.startsWith(prefix) && msg.endsWith(')')) {
-          msg = msg.substring(prefix.length, msg.length - 1);
-        }
-        throw OnlineFontException(msg);
-      }
-    } else {
-      await target.writeAsBytes(bytes, flush: true);
+    // 字体包可能是 ZIP 或裸 TTF；解压/魔数识别/落盘全部在 Rust 完成。
+    if (!RustLib.instance.initialized) {
+      throw const OnlineFontException('字体包解压缩需要原生核心就绪');
+    }
+    try {
+      await rust.extractFontToFileNative(
+        bytes: bytes,
+        destPath: target.path,
+        preferredFileName: font.fileName,
+      );
+    } catch (error) {
+      if (error is OnlineFontException) rethrow;
+      throw OnlineFontException(unwrapRustError(error));
     }
     AppLog.d('reader_font', '字体已就绪 ${font.title} -> ${target.path}');
     return target.path;
   }
-
-  static bool _looksLikeZip(List<int> bytes) =>
-      bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
 
   /// 下载一个字体包。CDN 对普通 UA 正常响应；超时给足，字体最大 19MB。
   Future<List<int>> _fetch(String url) async {
@@ -222,8 +210,3 @@ class OnlineFontException implements Exception {
   @override
   String toString() => message;
 }
-
-/// 调试用：把字体列表写成一行 JSON，便于排查。
-@visibleForTesting
-String describeOnlineFonts(List<OnlineFont> fonts) =>
-    jsonEncode(fonts.map((f) => {'id': f.id, 'title': f.title}).toList());

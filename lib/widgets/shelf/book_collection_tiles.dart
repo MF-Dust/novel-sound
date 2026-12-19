@@ -35,26 +35,6 @@ import '../wenku/wenku_glass.dart';
 import '../wenku/wenku_icons.dart';
 import 'shelf_cover_image.dart';
 
-/// FQ-/SQ- archive file code, matching the search result tiles.
-///
-/// The optional flags append the same markers the row can show, so a caller
-/// that only has the code line still sees why the row is marked.
-String archiveFileCode(
-  MediaItem item, {
-  bool cached = false,
-  bool fanqieImported = false,
-}) {
-  final numeric = int.tryParse(item.id);
-  final id = item.id.trim();
-  final code = numeric != null
-      ? 'FQ-${numeric.toString().padLeft(5, '0')}'
-      : id.isEmpty
-      ? 'FQ-UNFILED'
-      : 'FQ-$id';
-  final marks = [if (cached) '缓存', if (fanqieImported) '番茄导入'];
-  return marks.isEmpty ? code : '$code · ${marks.join(' · ')}';
-}
-
 /// The shared selected-state check drawn over a cover.
 class ShelfSelectionMark extends StatelessWidget {
   const ShelfSelectionMark({super.key, required this.selected});

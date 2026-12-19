@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
+import '../../src/rust/api.dart' as rust;
+import '../../src/rust/frb_generated.dart';
+import '../../src/rust/reader.dart' as rust_reader;
 import '../wenku/app_search_field.dart';
 import '../wenku/wenku_glass.dart';
 import 'reader_theme.dart';
@@ -46,36 +48,7 @@ class ReaderFindResult {
   final bool truncated;
 }
 
-ReaderFindResult _searchParagraphs(
-  ({List<ReaderFindParagraph> paragraphs, String query}) input,
-) {
-  final pattern = RegExp(
-    RegExp.escape(input.query),
-    caseSensitive: false,
-    unicode: true,
-  );
-  final matches = <ReaderFindMatch>[];
-  for (var index = 0; index < input.paragraphs.length; index++) {
-    final paragraph = input.paragraphs[index];
-    for (final match in pattern.allMatches(paragraph.text)) {
-      if (matches.length == 500) {
-        return ReaderFindResult(matches, truncated: true);
-      }
-      matches.add(
-        ReaderFindMatch(
-          start: paragraph.start + match.start,
-          end: paragraph.start + match.end,
-          paragraph: index,
-        ),
-      );
-    }
-  }
-  return ReaderFindResult(matches);
-}
-
-/// Literal Unicode case-insensitive chapter search. Work above 64 Ki code units
-/// is isolated; title/image filtering and display-to-source mapping stay with
-/// the reader engine rather than being duplicated in this UI port.
+/// Literal Unicode case-insensitive chapter search executed in Rust (`fqapi-reader::search`).
 Future<ReaderFindResult> findInReader(
   List<ReaderFindParagraph> paragraphs,
   String query,
@@ -84,14 +57,25 @@ Future<ReaderFindResult> findInReader(
   if (term.isEmpty || term.length > 120) {
     return const ReaderFindResult.empty();
   }
-  final input = (
-    paragraphs: List<ReaderFindParagraph>.of(paragraphs),
+  if (!RustLib.instance.initialized) {
+    throw StateError('Rust 核心尚未初始化，无法执行章内查找');
+  }
+  final res = await rust.searchChapterTextNative(
+    paragraphs: [
+      for (final p in paragraphs)
+        rust_reader.SearchParagraphInputDto(start: p.start, text: p.text),
+    ],
     query: term,
+    limit: 500,
   );
-  final length = paragraphs.fold<int>(0, (sum, p) => sum + p.text.length);
-  return length > 64 * 1024
-      ? compute(_searchParagraphs, input)
-      : _searchParagraphs(input);
+  if (res.matches.isEmpty) return const ReaderFindResult.empty();
+  return ReaderFindResult(
+    [
+      for (final m in res.matches)
+        ReaderFindMatch(start: m.start, end: m.end, paragraph: m.paragraph),
+    ],
+    truncated: res.truncated,
+  );
 }
 
 /// Ported from Wenku8_Flutter ebcd7f1 lib/reader_find.dart: header, glass search
@@ -221,7 +205,6 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
                 const Expanded(
                   child: ArchiveSection(
                     title: '章内查找',
-                    code: 'READER / TEXT QUERY',
                   ),
                 ),
                 GlassIconButton(

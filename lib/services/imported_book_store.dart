@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -10,16 +9,10 @@ import '../src/rust/frb_generated.dart';
 import '../src/rust/reader.dart' as rust_reader;
 import 'platform_channel.dart';
 
-part 'imported_manifest_cache.dart';
-
 const _maxBookFileBytes = 32 * 1024 * 1024;
 const _bookIdPattern = r'^local_[0-9]+_[a-f0-9]+$';
-const _coverFilePattern = r'^cover\.(?:png|jpg|svg)$';
 
 /// An imported book and its ordered local chapter catalogue.
-///
-/// [directory] is the book's own private folder and [coverFile] the cover
-/// stored inside it, or null when the source document carried none.
 class ImportedBook {
   final String id;
   final String title;
@@ -29,7 +22,6 @@ class ImportedBook {
   final List<Chapter> chapters;
   final String directory;
   final String? coverFile;
-  final List<String> _chapterFiles;
 
   ImportedBook._({
     required this.id,
@@ -40,9 +32,7 @@ class ImportedBook {
     required this.directory,
     required this.coverFile,
     required List<Chapter> chapters,
-    required List<String> chapterFiles,
-  }) : chapters = List.unmodifiable(chapters),
-       _chapterFiles = List.unmodifiable(chapterFiles);
+  }) : chapters = List.unmodifiable(chapters);
 
   factory ImportedBook._fromDto(rust_reader.ImportedBookDto dto) =>
       ImportedBook._(
@@ -57,7 +47,6 @@ class ImportedBook {
           for (final ch in dto.chapters)
             Chapter(itemId: ch.itemId, title: ch.title, volumeName: ''),
         ],
-        chapterFiles: [for (final ch in dto.chapters) ch.fileName],
       );
 
   /// Absolute path of the stored cover, or null when the book has none.
@@ -67,8 +56,7 @@ class ImportedBook {
     return '$directory${Platform.pathSeparator}$file';
   }
 
-  /// The shelf entry for this book. A book without artwork keeps an empty
-  /// cover so the shelf paints its own default cover instead of a broken image.
+  /// The shelf entry for this book.
   MediaItem toMediaItem() => MediaItem(
     id: id,
     title: title,
@@ -92,9 +80,14 @@ class ImportedBookStore {
 
   final Future<Directory> Function() _rootDirectoryProvider;
   Future<Directory>? _rootFuture;
-  final _chapterManifests = ImportedManifestCache<ImportedBook>();
 
   Future<Directory> _root() => _rootFuture ??= _createRoot();
+
+  static void _requireRust() {
+    if (!RustLib.instance.initialized) {
+      throw StateError('Rust 核心尚未初始化，无法操作本地书籍');
+    }
+  }
 
   Future<ImportedBook?> pickAndImport() async {
     final selected = await _picker.invokeMapMethod<Object?, Object?>(
@@ -132,9 +125,7 @@ class ImportedBookStore {
     if (bytes.lengthInBytes > _maxBookFileBytes) {
       throw const FormatException('请选择小于 32 MB 的 TXT 或 EPUB 文件');
     }
-    if (!RustLib.instance.initialized) {
-      throw StateError('Rust 核心尚未初始化，无法导入本地书籍');
-    }
+    _requireRust();
     final root = await _root();
     try {
       final dto = await rust.importLocalBookFromBytesNative(
@@ -142,7 +133,6 @@ class ImportedBookStore {
         fileName: fileName,
         bytes: bytes,
       );
-      _chapterManifests.remove(dto.id);
       return ImportedBook._fromDto(dto);
     } on Exception {
       rethrow;
@@ -153,93 +143,41 @@ class ImportedBookStore {
 
   Future<ImportedBook?> book(String id) async {
     if (!isLocalBookId(id)) return null;
+    _requireRust();
     final root = await _root();
-    if (RustLib.instance.initialized) {
-      final dto = await rust.loadImportedBookNative(
-        rootDir: root.path,
-        bookId: id,
-      );
-      return dto == null ? null : ImportedBook._fromDto(dto);
-    }
-    final manifest = File(
-      '${root.path}${Platform.pathSeparator}$id${Platform.pathSeparator}book.json',
+    final dto = await rust.loadImportedBookNative(
+      rootDir: root.path,
+      bookId: id,
     );
-    if (!await manifest.exists()) return null;
-    try {
-      final raw = jsonDecode(await manifest.readAsString(encoding: utf8));
-      if (raw is! Map) return null;
-      return _importedBookFromManifest(
-        raw,
-        expectedId: id,
-        directory: '${root.path}${Platform.pathSeparator}$id',
-      );
-    } catch (_) {
-      return null;
-    }
+    return dto == null ? null : ImportedBook._fromDto(dto);
   }
 
   Future<List<ImportedBook>> books() async {
+    _requireRust();
     final root = await _root();
-    if (RustLib.instance.initialized) {
-      final dtos = await rust.listImportedBooksNative(rootDir: root.path);
-      return [for (final dto in dtos) ImportedBook._fromDto(dto)];
-    }
-    final books = <ImportedBook>[];
-    await for (final entity in root.list(followLinks: false)) {
-      if (entity is! Directory) continue;
-      final id = entity.path.replaceAll('\\', '/').split('/').last;
-      if (!isLocalBookId(id)) continue;
-      final book = await this.book(id);
-      if (book != null) books.add(book);
-    }
-    books.sort((a, b) => b.addedAt.compareTo(a.addedAt));
-    return books;
+    final dtos = await rust.listImportedBooksNative(rootDir: root.path);
+    return [for (final dto in dtos) ImportedBook._fromDto(dto)];
   }
 
   /// Deletes one imported book and its private directory.
-  ///
-  /// Used to roll back an import that never reached the shelf. Removing a book
-  /// from the shelf deliberately keeps its files so reading history can still
-  /// open it. A wrong-shaped id is refused rather than resolved, so this can
-  /// never walk out of the book root.
   Future<bool> deleteBook(String id) async {
     if (!isLocalBookId(id)) return false;
-    _chapterManifests.remove(id);
+    _requireRust();
     final root = await _root();
-    if (RustLib.instance.initialized) {
-      return rust.deleteImportedBookNative(rootDir: root.path, bookId: id);
-    }
-    final directory = Directory('${root.path}${Platform.pathSeparator}$id');
-    if (!await directory.exists()) return false;
-    await directory.delete(recursive: true);
-    return true;
+    return rust.deleteImportedBookNative(rootDir: root.path, bookId: id);
   }
 
   Future<String> chapterText(String bookId, String chapterId) async {
+    _requireRust();
     final root = await _root();
-    if (RustLib.instance.initialized) {
-      try {
-        return await rust.readImportedChapterNative(
-          rootDir: root.path,
-          bookId: bookId,
-          chapterId: chapterId,
-        );
-      } catch (error) {
-        throw FileSystemException(error.toString());
-      }
+    try {
+      return await rust.readImportedChapterNative(
+        rootDir: root.path,
+        bookId: bookId,
+        chapterId: chapterId,
+      );
+    } catch (error) {
+      throw FileSystemException(error.toString());
     }
-    final record = await _chapterManifests.resolve(bookId, () => book(bookId));
-    final index = record.chapters.indexWhere(
-      (chapter) => chapter.itemId == chapterId,
-    );
-    if (index < 0) throw const FileSystemException('找不到本地章节');
-    final file = File(
-      [
-        root.path,
-        bookId,
-        record._chapterFiles[index],
-      ].join(Platform.pathSeparator),
-    );
-    return file.readAsString(encoding: utf8);
   }
 }

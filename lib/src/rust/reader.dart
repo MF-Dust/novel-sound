@@ -367,6 +367,69 @@ class RuleValidationOutcome {
           error == other.error;
 }
 
+class SearchChapterResultDto {
+  final List<SearchMatchDto> matches;
+  final bool truncated;
+
+  const SearchChapterResultDto({
+    required this.matches,
+    required this.truncated,
+  });
+
+  @override
+  int get hashCode => matches.hashCode ^ truncated.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchChapterResultDto &&
+          runtimeType == other.runtimeType &&
+          matches == other.matches &&
+          truncated == other.truncated;
+}
+
+class SearchMatchDto {
+  final int start;
+  final int end;
+  final int paragraph;
+
+  const SearchMatchDto({
+    required this.start,
+    required this.end,
+    required this.paragraph,
+  });
+
+  @override
+  int get hashCode => start.hashCode ^ end.hashCode ^ paragraph.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchMatchDto &&
+          runtimeType == other.runtimeType &&
+          start == other.start &&
+          end == other.end &&
+          paragraph == other.paragraph;
+}
+
+class SearchParagraphInputDto {
+  final int start;
+  final String text;
+
+  const SearchParagraphInputDto({required this.start, required this.text});
+
+  @override
+  int get hashCode => start.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SearchParagraphInputDto &&
+          runtimeType == other.runtimeType &&
+          start == other.start &&
+          text == other.text;
+}
+
 class SubtitleAnchorInput {
   final int startPara;
   final int startParaOff;

@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../models/media_item.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
-import 'chapter_text_formatter.dart';
 
 /// Where a finished export landed, as the platform reported it.
 @immutable
@@ -177,13 +176,13 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
       try {
         final text = await chapterLoader(chapter).timeout(timeout);
         if (!_alive(job)) return null;
-        if (RustLib.instance.initialized) {
-          return await rust.exportChapterBodyNative(
-            rawText: text,
-            chapterTitle: chapter.title,
-          );
+        if (!RustLib.instance.initialized) {
+          throw StateError('Rust 核心尚未初始化，无法导出章节');
         }
-        return exportChapterBody(text, chapterTitle: chapter.title);
+        return await rust.exportChapterBodyNative(
+          rawText: text,
+          chapterTitle: chapter.title,
+        );
       } catch (_) {
         // Prefetched failures may never be awaited after cancellation.
         return null;
@@ -226,8 +225,11 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
 
     final ExportTarget target;
     try {
+      final name = RustLib.instance.initialized
+          ? await rust.exportFileNameNative(title: title)
+          : '${title.trim().isEmpty ? 'book' : title.trim()}.txt';
       target = await sink.saveText(
-        fileName: exportFileName(title),
+        fileName: name,
         text: buffer.toString(),
       );
     } catch (_) {
@@ -275,59 +277,3 @@ String _report(String title, ExportTarget target, int completed, int failed) {
   final missing = failed == 0 ? '' : '，$failed 章取文失败，已保留标题';
   return '已导出《$title》$completed 章$missing\n$where';
 }
-
-/// Produces the body placed below one chapter's exported `# title` line.
-///
-/// Cache and network input share this path so title removal and invisible
-/// separator cleanup have one owner. Invisible-only paragraphs are discarded
-/// before the title lookup, allowing captions and images to stay in place while
-/// a later body paragraph that repeats the title remains untouched.
-String? exportChapterBody(String text, {required String chapterTitle}) {
-  final source = ChapterContent.fromCacheText(text);
-  final blocks = <ChapterBlock>[
-    for (final block in source.blocks)
-      if (block is! ChapterParagraph || _hasExportText(block.text)) block,
-  ];
-  final normalized = ChapterContent(
-    blocks: blocks,
-    legacyText: _cleanExportText(source.legacyText),
-    illustrationsChecked: source.illustrationsChecked,
-    paragraphIdsChecked: source.paragraphIdsChecked,
-    timelineChecked: source.timelineChecked,
-  ).withoutLeadingTitle(chapterTitle);
-  final body = _cleanExportText(normalized.legacyText);
-  return body.isEmpty ? null : body;
-}
-
-String _cleanExportText(String text) =>
-    splitChapterParagraphs(text).where(_hasExportText).join('\n');
-
-bool _hasExportText(String text) =>
-    text.replaceAll(_exportBlankMarkers, '').isNotEmpty;
-
-final _exportBlankMarkers = RegExp(r'[\s\u200B\uFEFF]');
-
-/// `<书名>.txt`, folded into a name a Downloads entry accepts: separators and
-/// other reserved characters become `_`, control characters are dropped, and
-/// the stem is capped so no file manager sees a truncated extension.
-String exportFileName(String title) {
-  var name = title
-      .replaceAll(_unsafe, '_')
-      .replaceAll(_control, '')
-      .replaceAll(_whitespace, ' ')
-      .trim();
-  name = name.replaceAll(_edgeDots, '');
-  if (name.isEmpty) name = 'book';
-  // Cap by runes: cutting a surrogate pair would produce an invalid name.
-  final runes = name.runes.toList();
-  if (runes.length > _maxStem) {
-    name = String.fromCharCodes(runes.take(_maxStem)).trimRight();
-  }
-  return '$name.txt';
-}
-
-final _unsafe = RegExp(r'[\\/:*?"<>|]');
-final _control = RegExp(r'[\x00-\x1f\x7f]');
-final _whitespace = RegExp(r'\s+');
-final _edgeDots = RegExp(r'^[.\s]+|[.\s]+$');
-const _maxStem = 80;

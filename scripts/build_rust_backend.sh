@@ -130,7 +130,7 @@ compute_codegen_hash() {
     done < <(cd "$APP_DIR" && find rust/src/api -type f -name '*.rs' | LC_ALL=C sort)
   fi
   local opt
-  for opt in rust/src/reader_dto.rs rust/src/reader/mod.rs rust/crates/fqapi-reader/src/lib.rs; do
+  for opt in rust/src/reader.rs rust/src/fanqie_dto.rs rust/src/storage_audio_dto.rs rust/crates/fqapi-reader/src/lib.rs; do
     if [ -f "$APP_DIR/$opt" ]; then
       inputs+=("$opt")
     fi

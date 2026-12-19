@@ -196,6 +196,45 @@ class BookmarkRecordDto {
           createdAt == other.createdAt;
 }
 
+class ChapterCacheBookSummaryDto {
+  final String bookId;
+  final BigInt chapterCount;
+  final BigInt byteCount;
+  final PlatformInt64 lastAccessedUs;
+  final bool hasPinned;
+  final String? catalogJson;
+
+  const ChapterCacheBookSummaryDto({
+    required this.bookId,
+    required this.chapterCount,
+    required this.byteCount,
+    required this.lastAccessedUs,
+    required this.hasPinned,
+    this.catalogJson,
+  });
+
+  @override
+  int get hashCode =>
+      bookId.hashCode ^
+      chapterCount.hashCode ^
+      byteCount.hashCode ^
+      lastAccessedUs.hashCode ^
+      hasPinned.hashCode ^
+      catalogJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChapterCacheBookSummaryDto &&
+          runtimeType == other.runtimeType &&
+          bookId == other.bookId &&
+          chapterCount == other.chapterCount &&
+          byteCount == other.byteCount &&
+          lastAccessedUs == other.lastAccessedUs &&
+          hasPinned == other.hasPinned &&
+          catalogJson == other.catalogJson;
+}
+
 class ChapterCacheStatsDto {
   final BigInt chapterCount;
   final BigInt byteCount;
@@ -221,6 +260,24 @@ class ChapterCacheStatsDto {
           bookCount == other.bookCount;
 }
 
+class DayMinutesDto {
+  final String dayKey;
+  final double minutes;
+
+  const DayMinutesDto({required this.dayKey, required this.minutes});
+
+  @override
+  int get hashCode => dayKey.hashCode ^ minutes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DayMinutesDto &&
+          runtimeType == other.runtimeType &&
+          dayKey == other.dayKey &&
+          minutes == other.minutes;
+}
+
 class ExtractedFontDto {
   final String fileName;
   final Uint8List bytes;
@@ -237,6 +294,157 @@ class ExtractedFontDto {
           runtimeType == other.runtimeType &&
           fileName == other.fileName &&
           bytes == other.bytes;
+}
+
+class HistoryStatsInputDto {
+  final String id;
+  final String kind;
+  final PlatformInt64 timeMs;
+  final int index;
+
+  const HistoryStatsInputDto({
+    required this.id,
+    required this.kind,
+    required this.timeMs,
+    required this.index,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ kind.hashCode ^ timeMs.hashCode ^ index.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryStatsInputDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          kind == other.kind &&
+          timeMs == other.timeMs &&
+          index == other.index;
+}
+
+class ReadTimeEntryInputDto {
+  final String dayKey;
+  final String bookId;
+  final double seconds;
+  final String? kind;
+
+  const ReadTimeEntryInputDto({
+    required this.dayKey,
+    required this.bookId,
+    required this.seconds,
+    this.kind,
+  });
+
+  @override
+  int get hashCode =>
+      dayKey.hashCode ^ bookId.hashCode ^ seconds.hashCode ^ kind.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReadTimeEntryInputDto &&
+          runtimeType == other.runtimeType &&
+          dayKey == other.dayKey &&
+          bookId == other.bookId &&
+          seconds == other.seconds &&
+          kind == other.kind;
+}
+
+class ReadingRankItemDto {
+  final String id;
+  final String? kind;
+  final int? historyIndex;
+  final double minutes;
+
+  const ReadingRankItemDto({
+    required this.id,
+    this.kind,
+    this.historyIndex,
+    required this.minutes,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ kind.hashCode ^ historyIndex.hashCode ^ minutes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReadingRankItemDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          kind == other.kind &&
+          historyIndex == other.historyIndex &&
+          minutes == other.minutes;
+}
+
+class ReadingStatsSummaryDto {
+  final List<DayMinutesDto> dayMinutes;
+  final List<ReadingRankItemDto> rank;
+  final double listeningMinutes;
+  final double totalMinutes;
+  final double weekMinutes;
+  final int streakDays;
+  final int activeDays;
+  final double window30Minutes;
+  final int window30ActiveDays;
+  final double heatmapWindowMinutes;
+  final int heatmapWindowActiveDays;
+  final double heatmapMaxMinutes;
+  final Float64List rolling7Averages;
+
+  const ReadingStatsSummaryDto({
+    required this.dayMinutes,
+    required this.rank,
+    required this.listeningMinutes,
+    required this.totalMinutes,
+    required this.weekMinutes,
+    required this.streakDays,
+    required this.activeDays,
+    required this.window30Minutes,
+    required this.window30ActiveDays,
+    required this.heatmapWindowMinutes,
+    required this.heatmapWindowActiveDays,
+    required this.heatmapMaxMinutes,
+    required this.rolling7Averages,
+  });
+
+  @override
+  int get hashCode =>
+      dayMinutes.hashCode ^
+      rank.hashCode ^
+      listeningMinutes.hashCode ^
+      totalMinutes.hashCode ^
+      weekMinutes.hashCode ^
+      streakDays.hashCode ^
+      activeDays.hashCode ^
+      window30Minutes.hashCode ^
+      window30ActiveDays.hashCode ^
+      heatmapWindowMinutes.hashCode ^
+      heatmapWindowActiveDays.hashCode ^
+      heatmapMaxMinutes.hashCode ^
+      rolling7Averages.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReadingStatsSummaryDto &&
+          runtimeType == other.runtimeType &&
+          dayMinutes == other.dayMinutes &&
+          rank == other.rank &&
+          listeningMinutes == other.listeningMinutes &&
+          totalMinutes == other.totalMinutes &&
+          weekMinutes == other.weekMinutes &&
+          streakDays == other.streakDays &&
+          activeDays == other.activeDays &&
+          window30Minutes == other.window30Minutes &&
+          window30ActiveDays == other.window30ActiveDays &&
+          heatmapWindowMinutes == other.heatmapWindowMinutes &&
+          heatmapWindowActiveDays == other.heatmapWindowActiveDays &&
+          heatmapMaxMinutes == other.heatmapMaxMinutes &&
+          rolling7Averages == other.rolling7Averages;
 }
 
 class StoreKvEntryDto {

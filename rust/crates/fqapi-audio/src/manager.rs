@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BinaryHeap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -677,12 +677,3 @@ impl AudioDownloadManager {
         self.inner.config.concurrency.max(1)
     }
 }
-
-#[allow(dead_code)]
-fn active_slot_count(inner: &Inner) -> usize {
-    inner.state.lock().unwrap().runs.len()
-}
-
-const _: fn() = || {
-    let _ = AtomicUsize::new(0);
-};

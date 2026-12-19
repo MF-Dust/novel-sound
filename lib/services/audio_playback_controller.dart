@@ -872,50 +872,9 @@ class _AudioPlaybackController extends ChangeNotifier
         candidateTitles: [for (final c in chapters) c.title],
       );
       if (matched != null) return matched;
-      return _index < chapters.length ? _index : 0;
-    }
-    return _narratorChapterIndex(chapters);
-  }
-
-  int _narratorChapterIndex(List<Chapter> chapters) {
-    final want = _chapterCore(_chapters[_index].title);
-    if (want.isNotEmpty) {
-      for (var i = 0; i < chapters.length; i++) {
-        if (_chapterCore(chapters[i].title) == want) return i;
-      }
-    }
-    // Some versions drop the chapter title and only number the installments
-    // (`麻衣风水师01` for `第1章 八鬼抬轿`), often with an extra teaser in
-    // front (`麻衣风水师00片花`). A positional fallback would land on the
-    // teaser there, so match the ordinal number first.
-    final ordinal = _chapterOrdinal(_chapters[_index].title);
-    if (ordinal != null) {
-      for (var i = 0; i < chapters.length; i++) {
-        if (_chapterOrdinal(chapters[i].title) == ordinal) return i;
-      }
     }
     return _index < chapters.length ? _index : 0;
   }
-
-  /// First number a chapter title carries: `第1章 …`, `001 …` and
-  /// `麻衣风水师01` all yield `1`; a title without any number yields `null`.
-  static int? _chapterOrdinal(String title) {
-    final match = RegExp(r'\d+').firstMatch(title);
-    return match == null ? null : int.tryParse(match.group(0)!);
-  }
-
-  /// `第一章合着，我是出生头子！？` / `001 合着，我是出生头子！？`
-  /// both reduce to `合着，我是出生头子！？`.
-  static String _chapterCore(String title) => title
-      .trim()
-      .replaceFirst(
-        RegExp(
-          r'^(?:第\s*[0-9零一二三四五六七八九十百千]+\s*[章节集回话]?|\d+)'
-          r'\s*[、.，,：:·\-]?\s*',
-        ),
-        '',
-      )
-      .trim();
 
   Future<void> close() => _closing ??= _close();
 

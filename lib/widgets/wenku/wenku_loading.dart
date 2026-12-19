@@ -8,10 +8,7 @@
 //   `AppleBooksPalette` tokens.
 // - `archive_design.dart` -> `apple_books_design.dart` (`AppleBooksShape` /
 //   `AppleBooksPalette`).
-// - `archive_shelf_geometry.dart` -> the public sibling port
-//   `src/archive_shelf_geometry.dart` (U4 also uses it for the loaded bank).
-// - `archive_shelf_loading.dart` `archiveLoadingLift` -> the public sibling
-//   port `src/archive_shelf_loading.dart`.
+// Shared archive loading indicator primitives.
 // - `book_collection_layout.dart` -> the sibling fqapp port
 //   `book_collection_layout.dart`. That port also carries the upstream
 //   `book_grid_density.dart` types (`BookGridDensity`, `BookGridViewport`,

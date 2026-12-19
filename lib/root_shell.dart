@@ -341,7 +341,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
               child: ShellDock(
                 selectedIndex: _index,
                 onSelected: _selectTab,
-                overVideo: false,
                 staticMaterial: false,
               ),
             ),

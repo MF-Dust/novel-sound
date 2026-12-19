@@ -14,6 +14,7 @@ import 'fanqie_library_capture_service.dart';
 import 'fanqie_login_session.dart';
 import 'fanqie_library_import_service.dart';
 import 'reader_bookmark_store.dart';
+import 'rust_error.dart';
 import 'shelf_store.dart';
 
 part 'fanqie_account_models.dart';
@@ -139,9 +140,6 @@ class FanqieAccountService extends ChangeNotifier {
       if (!id.startsWith('local_') && RegExp(r'^[0-9]+$').hasMatch(id)) id,
   ];
 
-  static List<String> _remoteBookIds(Iterable<String> ids) =>
-      remoteBookIds(ids);
-
   Future<String?> _sessionCookie() async {
     // 顺序：本会话已加载的 > 站内登录持久化的 > WebView 网页登录的。
     if (_cookie != null) return _cookie;
@@ -210,9 +208,9 @@ class FanqieAccountService extends ChangeNotifier {
   }
 
   /// Show the official login page. Returns false when the user cancelled.
-  Future<bool> login({bool? dark, bool eink = false}) async {
+  Future<bool> login({bool? dark}) async {
     if (!available) return false;
-    final cookie = await _collector.login(dark: dark, eink: eink);
+    final cookie = await _collector.login(dark: dark);
     if (cookie == null) return false;
     // 网页登录成功即接管身份：丢掉站内短信登录留下的那份，避免两份会话打架。
     await _forgetDirectSession();
@@ -607,11 +605,11 @@ class FanqieAccountService extends ChangeNotifier {
     required List<String> add,
     required List<String> remove,
   }) {
-    for (final id in _remoteBookIds(add)) {
+    for (final id in remoteBookIds(add)) {
       if (!_pendingPushAdd.contains(id)) _pendingPushAdd.add(id);
       _pendingPushRemove.remove(id);
     }
-    for (final id in _remoteBookIds(remove)) {
+    for (final id in remoteBookIds(remove)) {
       if (!_pendingPushRemove.contains(id)) _pendingPushRemove.add(id);
       _pendingPushAdd.remove(id);
     }
@@ -665,8 +663,8 @@ class FanqieAccountService extends ChangeNotifier {
       return const FanqiePushResult(0, 0, 0);
     }
     final generation = _sessionGeneration;
-    final remoteAdd = _remoteBookIds(add);
-    final remoteRemove = _remoteBookIds(remove);
+    final remoteAdd = remoteBookIds(add);
+    final remoteRemove = remoteBookIds(remove);
 
     var added = 0;
     var removed = 0;
@@ -773,23 +771,18 @@ class FanqieAccountService extends ChangeNotifier {
     if (!available || !loggedIn) return;
     final cleanBookId = bookId.trim();
     if (!RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return;
-    final cleanItemId = itemId.trim();
-    _pendingProgress['$bookType:$cleanBookId'] = {
-      'book_id': cleanBookId,
-      'item_id': RegExp(r'^[0-9]+$').hasMatch(cleanItemId)
-          ? cleanItemId
-          : cleanBookId,
-      'book_type': bookType,
-      'read_timestamp_ms':
-          readTimestampMs ?? DateTime.now().millisecondsSinceEpoch,
-      if (itemProgressRate != null)
-        'item_progress_rate': (itemProgressRate.clamp(0, 1) * 100).round(),
-      if (progressRate != null)
-        'progress_rate': (progressRate.clamp(0, 1) * 100).round(),
-      'current_play_time': ?currentPlayTime,
-      'player_cumulative_total_duration': ?playerCumulativeTotalDuration,
-      'is_listen_mode': ?isListenMode,
-    };
+    final item = _buildProgressItem(
+      bookId: cleanBookId,
+      itemId: itemId,
+      bookType: bookType,
+      readTimestampMs: readTimestampMs,
+      itemProgressRate: itemProgressRate,
+      progressRate: progressRate,
+      currentPlayTime: currentPlayTime,
+      playerCumulativeTotalDuration: playerCumulativeTotalDuration,
+      isListenMode: isListenMode,
+    );
+    _pendingProgress['$bookType:$cleanBookId'] = item;
     _progressUploadTimer ??= Timer(const Duration(seconds: 15), () {
       _progressUploadTimer = null;
       unawaited(_flushPendingProgress());
@@ -821,6 +814,36 @@ class FanqieAccountService extends ChangeNotifier {
     }
   }
 
+  static Map<String, dynamic> _buildProgressItem({
+    required String bookId,
+    required String itemId,
+    required int bookType,
+    int? readTimestampMs,
+    double? itemProgressRate,
+    double? progressRate,
+    int? currentPlayTime,
+    int? playerCumulativeTotalDuration,
+    bool? isListenMode,
+  }) {
+    final cleanItemId = itemId.trim();
+    return {
+      'book_id': bookId,
+      'item_id': RegExp(r'^[0-9]+$').hasMatch(cleanItemId)
+          ? cleanItemId
+          : bookId,
+      'book_type': bookType,
+      'read_timestamp_ms':
+          readTimestampMs ?? DateTime.now().millisecondsSinceEpoch,
+      if (itemProgressRate != null)
+        'item_progress_rate': (itemProgressRate.clamp(0, 1) * 100).round(),
+      if (progressRate != null)
+        'progress_rate': (progressRate.clamp(0, 1) * 100).round(),
+      'current_play_time': ?currentPlayTime,
+      'player_cumulative_total_duration': ?playerCumulativeTotalDuration,
+      'is_listen_mode': ?isListenMode,
+    };
+  }
+
   /// 上传阅读/听书进度到官方 `read_progress/upload/v1/`（`write_mode: 1` 同时更新历史）。
   Future<bool> pushReadingProgress({
     required String bookId,
@@ -836,27 +859,21 @@ class FanqieAccountService extends ChangeNotifier {
   }) async {
     if (!available) return false;
     final cleanBookId = bookId.trim();
-    final cleanItemId = itemId.trim();
     if (!RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return false;
     final cookie = await _sessionCookie();
     if (cookie == null) return false;
     final generation = _sessionGeneration;
-    final item = <String, dynamic>{
-      'book_id': cleanBookId,
-      'item_id': RegExp(r'^[0-9]+$').hasMatch(cleanItemId)
-          ? cleanItemId
-          : cleanBookId,
-      'book_type': bookType,
-      'read_timestamp_ms':
-          readTimestampMs ?? DateTime.now().millisecondsSinceEpoch,
-      if (itemProgressRate != null)
-        'item_progress_rate': (itemProgressRate.clamp(0, 1) * 100).round(),
-      if (progressRate != null)
-        'progress_rate': (progressRate.clamp(0, 1) * 100).round(),
-      'current_play_time': ?currentPlayTime,
-      'player_cumulative_total_duration': ?playerCumulativeTotalDuration,
-      'is_listen_mode': ?isListenMode,
-    };
+    final item = _buildProgressItem(
+      bookId: cleanBookId,
+      itemId: itemId,
+      bookType: bookType,
+      readTimestampMs: readTimestampMs,
+      itemProgressRate: itemProgressRate,
+      progressRate: progressRate,
+      currentPlayTime: currentPlayTime,
+      playerCumulativeTotalDuration: playerCumulativeTotalDuration,
+      isListenMode: isListenMode,
+    );
     try {
       final payload = await ApiClient.instance.fanqieLibraryResource(
         cookie: cookie,
@@ -899,12 +916,7 @@ class FanqieAccountService extends ChangeNotifier {
         );
         return;
       } catch (error) {
-        var msg = '$error';
-        const prefix = 'AnyhowException(';
-        if (msg.startsWith(prefix) && msg.endsWith(')')) {
-          msg = msg.substring(prefix.length, msg.length - 1);
-        }
-        throw FormatException(msg);
+        throw FormatException(unwrapRustError(error));
       }
     }
     final status = payload['upstream_status'];

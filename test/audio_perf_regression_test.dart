@@ -15,8 +15,11 @@ import 'package:fqapp/widgets/audio/audio_offline_section.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/rust_test_init.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initRustForTest);
 
   group('Hotspot 1: AudioDownloader store event filtering', () {
     test(
@@ -231,31 +234,22 @@ void main() {
         );
 
         final text = buffer.toString();
-        expect(text.length, greaterThan(SubtitleSynthesis.isolateThreshold));
         const duration = Duration(milliseconds: 425000);
         final trackAnchors = AudioTimeTrack(points);
 
-        final syncTrack = SubtitleSynthesis.build(
-          text: text,
-          duration: duration,
-          anchors: trackAnchors,
-        );
         final asyncTrack = await SubtitleSynthesis.buildAsync(
           text: text,
           duration: duration,
           anchors: trackAnchors,
         );
-        final expected = _legacyBuild(
+        final expected = await _legacyBuild(
           text: text,
           duration: duration,
           anchors: trackAnchors,
         );
 
-        expect(syncTrack.cues.length, expected.cues.length);
         expect(asyncTrack.cues.length, expected.cues.length);
         for (var i = 0; i < expected.cues.length; i++) {
-          expect(syncTrack.cues[i].text, expected.cues[i].text);
-          expect(syncTrack.cues[i].startMs, expected.cues[i].startMs);
           expect(asyncTrack.cues[i].text, expected.cues[i].text);
           expect(asyncTrack.cues[i].startMs, expected.cues[i].startMs);
         }
@@ -272,12 +266,12 @@ void main() {
             endParaOff: 12,
           ),
         ]);
-        final singleActual = SubtitleSynthesis.build(
+        final singleActual = await SubtitleSynthesis.buildAsync(
           text: singleText,
           duration: singleDuration,
           anchors: singleAnchors,
         );
-        final singleExpected = _legacyBuild(
+        final singleExpected = await _legacyBuild(
           text: singleText,
           duration: singleDuration,
           anchors: singleAnchors,
@@ -313,7 +307,7 @@ void main() {
           anchors: anchors,
         );
         watch.stop();
-        final expected = _legacyBuild(
+        final expected = await _legacyBuild(
           text: text,
           duration: duration,
           anchors: anchors,
@@ -686,12 +680,12 @@ Future<void> _waitUntil(
 }
 
 /// Exact O(N*M) reference copied from commit 6b00a7b for parity verification.
-SubtitleTrack _legacyBuild({
+Future<SubtitleTrack> _legacyBuild({
   required String text,
   required Duration duration,
   AudioTimeTrack? anchors,
-}) {
-  final sentences = SubtitleSynthesis.splitSentences(text);
+}) async {
+  final sentences = await SubtitleSynthesis.splitSentencesAsync(text);
   if (sentences.isEmpty || duration <= Duration.zero) {
     return SubtitleTrack.empty;
   }

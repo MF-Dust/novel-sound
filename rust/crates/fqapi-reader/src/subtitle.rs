@@ -1,3 +1,5 @@
+use crate::replacement::utf16_len;
+
 /// Maximum sentence length in UTF-16 code units (matching Dart `String.length`).
 pub const MAX_SENTENCE_CHARS: usize = 60;
 
@@ -13,15 +15,6 @@ pub struct SubtitleAnchorInput {
 pub struct SubtitleCue {
     pub start_ms: i32,
     pub text: String,
-}
-
-#[inline]
-fn utf16_len(s: &str) -> usize {
-    if s.is_ascii() {
-        s.len()
-    } else {
-        s.encode_utf16().count()
-    }
 }
 
 #[inline]

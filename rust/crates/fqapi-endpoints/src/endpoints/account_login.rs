@@ -227,8 +227,8 @@ fn build_url(
     path: &str,
     device: &fqapi_upstream::device::Device,
     input: &LoginRequest,
-) -> Option<reqwest::Url> {
-    let mut url = reqwest::Url::parse(&format!("{host}{path}")).ok()?;
+) -> Option<url::Url> {
+    let mut url = url::Url::parse(&format!("{host}{path}")).ok()?;
     push_base_query(&mut url, device);
     if input.action == Action::TokenBeat {
         let scene = if input.scene.trim().is_empty() {

@@ -90,21 +90,29 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
     _reloadTimer = Timer(const Duration(milliseconds: 250), _reloadFromStore);
   }
 
+  int _reloadGeneration = 0;
+
   void _reloadFromStore() {
     if (!mounted || !_visible) return;
     _reloadTimer?.cancel();
     _reloadTimer = null;
     _storeDirty = false;
     final store = LibraryStore.instance;
-    final stats = ReadingStats.fromStore(store);
-    setState(() {
-      _stats = stats;
-      _shelfBooks = ShelfStore.instance
-          .records()
-          .where((record) => record.item.kind != 'manga')
-          .length;
-      _loading = false;
-    });
+    final generation = ++_reloadGeneration;
+    final shelfBooks = ShelfStore.instance
+        .records()
+        .where((record) => record.item.kind != 'manga')
+        .length;
+    unawaited(
+      ReadingStats.fromStoreAsync(store).then((stats) {
+        if (!mounted || generation != _reloadGeneration) return;
+        setState(() {
+          _stats = stats;
+          _shelfBooks = shelfBooks;
+          _loading = false;
+        });
+      }),
+    );
   }
 
   void _openEntry(Map<String, dynamic> entry) => openBookDetail(

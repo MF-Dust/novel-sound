@@ -17,7 +17,6 @@ class FanqieLibraryCaptureService {
     BackendRequest request,
     void Function(String) progress, {
     bool? dark,
-    bool eink = false,
     String? cookie,
     String? xTtToken,
     String? deviceId,
@@ -26,7 +25,7 @@ class FanqieLibraryCaptureService {
     void Function(String token)? onTokenRotated,
     bool persist = true,
   }) async {
-    final session = cookie ?? await login(dark: dark, eink: eink);
+    final session = cookie ?? await login(dark: dark);
     if (session == null) return null;
     final run = _Collection(
       session,
@@ -44,10 +43,9 @@ class FanqieLibraryCaptureService {
 
   /// Present the official login page and return the in-memory cookie copy.
   /// Null means the user cancelled or no valid session cookie was found.
-  Future<String?> login({bool? dark, bool eink = false}) async {
+  Future<String?> login({bool? dark}) async {
     final cookie = await _account.invokeMethod<String>('login', {
       'dark': dark,
-      'eink': eink,
     });
     return cookie == null || cookie.isEmpty ? null : cookie;
   }
@@ -522,73 +520,16 @@ class _Collection {
     }
   }
 
-  static final _credentialKey = RegExp(
-    r'cookie|token|^session(?:id)?(?:_ss)?$|^sid_tt$|^sid_guard$|authorization|password|secret|device.?id|install.?id|^iid$|^headers$',
-    caseSensitive: false,
-  );
-
   Future<dynamic> _cleanAsync(dynamic node) async {
-    if (!RustLib.instance.initialized || node == null) {
-      return _clean(node);
+    if (node == null) return null;
+    if (!RustLib.instance.initialized) {
+      throw StateError('Rust 核心尚未初始化，无法脱敏采集数据');
     }
-    try {
-      final res = await rust.fanqieRedactJsonNative(
-        rawJson: jsonEncode(node),
-        cookie: cookie,
-      );
-      redactedFields += res.redactedFields;
-      return jsonDecode(res.redactedJson);
-    } on FormatException {
-      rethrow;
-    } on JsonUnsupportedObjectError {
-      return _clean(node);
-    }
-  }
-
-  dynamic _clean(dynamic node, [int depth = 0]) {
-    if (depth > 48) throw const FormatException('响应嵌套过深');
-    if (node is Map) {
-      final result = <String, dynamic>{};
-      for (final entry in node.entries) {
-        final key = '${entry.key}';
-        if (_credentialKey.hasMatch(key)) {
-          redactedFields++;
-          continue;
-        }
-        result[key] = _clean(entry.value, depth + 1);
-      }
-      return result;
-    }
-    if (node is List) {
-      return [for (final value in node) _clean(value, depth + 1)];
-    }
-    if (node is String) {
-      var value = cookie.isEmpty ? node : node.replaceAll(cookie, '[removed]');
-      value = value.replaceAll(
-        RegExp(
-          r'(?:sessionid(?:_ss)?|sid_tt|sid_guard|passport_csrf_token)=[^;\s&]+',
-          caseSensitive: false,
-        ),
-        '[removed]',
-      );
-      final uri = Uri.tryParse(value);
-      if (uri != null &&
-          (uri.scheme == 'https' || uri.scheme == 'http') &&
-          (uri.userInfo.isNotEmpty ||
-              uri.queryParameters.keys.any(_credentialKey.hasMatch))) {
-        redactedFields++;
-        value = uri
-            .replace(
-              userInfo: '',
-              queryParameters: {
-                for (final e in uri.queryParametersAll.entries)
-                  if (!_credentialKey.hasMatch(e.key)) e.key: e.value,
-              },
-            )
-            .toString();
-      }
-      return value;
-    }
-    return node;
+    final res = await rust.fanqieRedactJsonNative(
+      rawJson: jsonEncode(node),
+      cookie: cookie,
+    );
+    redactedFields += res.redactedFields;
+    return jsonDecode(res.redactedJson);
   }
 }
