@@ -31,14 +31,16 @@ use fqapi_upstream::device::DevicePool;
 use fqapi_upstream::upstream::UpstreamClient;
 
 pub use crate::fanqie_dto::{
-    FanqieHistoryPageDto, FanqieHistoryPreviewDto, FanqieImportPreviewDto, FanqieRedactResultDto,
+    CaptureIdentitiesDto, FanqieHistoryPageDto, FanqieHistoryPreviewDto, FanqieImportPreviewDto,
+    FanqieRedactResultDto, LocalProxyCandidateDto,
 };
 pub use crate::reader::{
-    BlockDialogueRangesDto, BlockReplacementDto, DialogueRangeDto, ImportedBookDto,
-    ImportedChapterDto, ParsedBlkSpan, ParsedChapter, ParsedChapterBlock, PreparedChapterResult,
-    ReplacementRuleInput, RuleValidationOutcome, SearchChapterResultDto, SearchMatchDto,
-    SearchParagraphInputDto, SubtitleAnchorInput, SubtitleCue, TextOffsetEditDto,
-    TextOffsetStageDto, TxtExportChapterInput, TxtExportSummary,
+    BlockDialogueRangesDto, BlockReplacementDto, CueEntryInputDto, CueLayoutBlockInputDto,
+    CueSpanOutputDto, DialogueRangeDto, ImportedBookDto, ImportedChapterDto, ParsedBlkSpan,
+    ParsedChapter, ParsedChapterBlock, PreparedChapterResult, ReplacementRuleInput,
+    RuleValidationOutcome, SearchChapterResultDto, SearchMatchDto, SearchParagraphInputDto,
+    SubtitleAnchorInput, SubtitleCue, TextOffsetEditDto, TextOffsetStageDto, TextRangeU16Dto,
+    TxtExportChapterInput, TxtExportSummary,
 };
 pub use crate::storage_audio_dto::{
     AudioTimePointInputDto, AudioTransferParamsDto, AudioTransferProgressDto,
@@ -1070,6 +1072,129 @@ pub fn audio_uri_digest_native(uri: String) -> Result<String, String> {
 /// Returns a valid strong HTTP ETag or `None`.
 pub fn audio_strong_etag_native(raw: Option<String>) -> Option<String> {
     fqapi_audio::strong_tag(raw.as_deref())
+}
+
+/// Builds a monotonic `CueSpan` table synchronously in Rust (`fqapi-reader::cue_index`).
+#[flutter_rust_bridge::frb(sync)]
+pub fn build_cue_index_sync(
+    blocks: Vec<CueLayoutBlockInputDto>,
+    cues: Vec<CueEntryInputDto>,
+) -> Vec<CueSpanOutputDto> {
+    let b: Vec<fqapi_reader::cue_index::CueLayoutBlockInput> = blocks
+        .into_iter()
+        .map(|x| fqapi_reader::cue_index::CueLayoutBlockInput {
+            start: x.start,
+            end: x.end,
+            text: x.text,
+            is_image: x.is_image,
+        })
+        .collect();
+    let c: Vec<fqapi_reader::cue_index::CueEntryInput> = cues
+        .into_iter()
+        .map(|x| fqapi_reader::cue_index::CueEntryInput {
+            start_ms: x.start_ms,
+            end_ms: x.end_ms,
+            text: x.text,
+        })
+        .collect();
+    fqapi_reader::cue_index::build_cue_index(&b, &c)
+        .into_iter()
+        .map(|s| CueSpanOutputDto {
+            start: s.start,
+            end: s.end,
+            cue_index: s.cue_index,
+            start_ms: s.start_ms,
+            end_ms: s.end_ms,
+        })
+        .collect()
+}
+
+/// Computes the next surrogate-safe UTF-16 utterance slice for system TTS.
+#[flutter_rust_bridge::frb(sync)]
+pub fn next_sentence_range_sync(
+    text: String,
+    cursor: i32,
+    max_length: i32,
+) -> Option<TextRangeU16Dto> {
+    fqapi_reader::narration::next_sentence_range(&text, cursor, max_length)
+        .map(|r| TextRangeU16Dto {
+            start: r.start,
+            end: r.end,
+        })
+}
+
+/// Computes the sentence UTF-16 range around `offset` within `[lower, upper)`.
+#[flutter_rust_bridge::frb(sync)]
+pub fn sentence_range_at_sync(
+    text: String,
+    offset: i32,
+    lower: i32,
+    upper: i32,
+) -> Option<TextRangeU16Dto> {
+    fqapi_reader::narration::sentence_range_at(&text, offset, lower, upper)
+        .map(|r| TextRangeU16Dto {
+            start: r.start,
+            end: r.end,
+        })
+}
+
+/// Recursively collects book IDs (grouped by `book_type`) and folder IDs from a capture payload.
+pub async fn fanqie_collect_capture_identities_native(
+    payload_json: String,
+    default_book_type: u32,
+) -> Result<CaptureIdentitiesDto, String> {
+    tokio::task::spawn_blocking(move || {
+        let val: serde_json::Value =
+            serde_json::from_str(&payload_json).map_err(|e| format!("解析采集载荷失败：{e}"))?;
+        let mut books = std::collections::BTreeMap::new();
+        let mut folders = std::collections::BTreeSet::new();
+        fqapi_sync::collect_capture_identities(&val, default_book_type, &mut books, &mut folders);
+        let books_by_type_json =
+            serde_json::to_string(&books).map_err(|e| format!("序列化作品 ID 失败：{e}"))?;
+        Ok(CaptureIdentitiesDto {
+            books_by_type_json,
+            folders: folders.into_iter().collect(),
+        })
+    })
+    .await
+    .map_err(|e| format!("fanqie_collect_capture_identities task failed: {e}"))?
+}
+
+/// Encodes already-redacted capture sources into a `fqapp.fanqie-library-part` JSON blob.
+pub async fn fanqie_encode_capture_part_native(
+    sources_json: Vec<String>,
+) -> Result<Vec<u8>, String> {
+    tokio::task::spawn_blocking(move || {
+        let mut sources = Vec::with_capacity(sources_json.len());
+        for raw in sources_json {
+            let val: serde_json::Value =
+                serde_json::from_str(&raw).map_err(|e| format!("解析分片来源失败：{e}"))?;
+            sources.push(val);
+        }
+        fqapi_sync::encode_capture_part(&sources).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("fanqie_encode_capture_part task failed: {e}"))?
+}
+
+/// Probes loopback HTTP/SOCKS5 local proxies in Rust.
+pub async fn discover_local_proxies_native(
+    explicit_endpoints: Option<Vec<String>>,
+    max_concurrent: u32,
+    timeout_ms: u64,
+) -> Vec<LocalProxyCandidateDto> {
+    fqapi_upstream::proxy_discovery::discover_local_proxies(
+        explicit_endpoints,
+        max_concurrent as usize,
+        timeout_ms,
+    )
+    .await
+    .into_iter()
+    .map(|c| LocalProxyCandidateDto {
+        url: c.url,
+        label: c.label,
+    })
+    .collect()
 }
 
 pub async fn extract_font_from_zip_native(

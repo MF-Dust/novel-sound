@@ -13,8 +13,11 @@ import 'package:fqapp/services/system_tts.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/rust_test_init.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initRustForTest);
 
   List<ChapterBlock> bodyOf(String text, String title) =>
       ChapterContent.fromPlainText(text).withoutLeadingTitle(title).blocks;

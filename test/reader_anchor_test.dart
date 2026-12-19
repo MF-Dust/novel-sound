@@ -6,8 +6,11 @@ import 'package:fqapp/widgets/reader/cue_index.dart';
 import 'package:fqapp/services/reader_preferences.dart';
 import 'package:fqapp/widgets/reader/reader_chapter_layout.dart';
 
+import 'support/rust_test_init.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initRustForTest);
 
   final layout = ReaderChapterLayout(
     title: 'Chapter one',

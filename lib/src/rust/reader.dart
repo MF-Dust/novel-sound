@@ -63,6 +63,93 @@ class BlockReplacementDto {
           stages == other.stages;
 }
 
+class CueEntryInputDto {
+  final int startMs;
+  final int endMs;
+  final String text;
+
+  const CueEntryInputDto({
+    required this.startMs,
+    required this.endMs,
+    required this.text,
+  });
+
+  @override
+  int get hashCode => startMs.hashCode ^ endMs.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CueEntryInputDto &&
+          runtimeType == other.runtimeType &&
+          startMs == other.startMs &&
+          endMs == other.endMs &&
+          text == other.text;
+}
+
+class CueLayoutBlockInputDto {
+  final int start;
+  final int end;
+  final String text;
+  final bool isImage;
+
+  const CueLayoutBlockInputDto({
+    required this.start,
+    required this.end,
+    required this.text,
+    required this.isImage,
+  });
+
+  @override
+  int get hashCode =>
+      start.hashCode ^ end.hashCode ^ text.hashCode ^ isImage.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CueLayoutBlockInputDto &&
+          runtimeType == other.runtimeType &&
+          start == other.start &&
+          end == other.end &&
+          text == other.text &&
+          isImage == other.isImage;
+}
+
+class CueSpanOutputDto {
+  final int start;
+  final int end;
+  final int cueIndex;
+  final int startMs;
+  final int endMs;
+
+  const CueSpanOutputDto({
+    required this.start,
+    required this.end,
+    required this.cueIndex,
+    required this.startMs,
+    required this.endMs,
+  });
+
+  @override
+  int get hashCode =>
+      start.hashCode ^
+      end.hashCode ^
+      cueIndex.hashCode ^
+      startMs.hashCode ^
+      endMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CueSpanOutputDto &&
+          runtimeType == other.runtimeType &&
+          start == other.start &&
+          end == other.end &&
+          cueIndex == other.cueIndex &&
+          startMs == other.startMs &&
+          endMs == other.endMs;
+}
+
 class DialogueRangeDto {
   final int start;
   final int end;
@@ -521,6 +608,24 @@ class TextOffsetStageDto {
       other is TextOffsetStageDto &&
           runtimeType == other.runtimeType &&
           edits == other.edits;
+}
+
+class TextRangeU16Dto {
+  final int start;
+  final int end;
+
+  const TextRangeU16Dto({required this.start, required this.end});
+
+  @override
+  int get hashCode => start.hashCode ^ end.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TextRangeU16Dto &&
+          runtimeType == other.runtimeType &&
+          start == other.start &&
+          end == other.end;
 }
 
 class TxtExportChapterInput {

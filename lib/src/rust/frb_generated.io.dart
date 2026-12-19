@@ -81,6 +81,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportedBookDto dco_decode_box_autoadd_imported_book_dto(dynamic raw);
 
   @protected
+  TextRangeU16Dto dco_decode_box_autoadd_text_range_u_16_dto(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -93,12 +96,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeResponse dco_decode_bridge_response(dynamic raw);
 
   @protected
+  CaptureIdentitiesDto dco_decode_capture_identities_dto(dynamic raw);
+
+  @protected
   ChapterCacheBookSummaryDto dco_decode_chapter_cache_book_summary_dto(
     dynamic raw,
   );
 
   @protected
   ChapterCacheStatsDto dco_decode_chapter_cache_stats_dto(dynamic raw);
+
+  @protected
+  CueEntryInputDto dco_decode_cue_entry_input_dto(dynamic raw);
+
+  @protected
+  CueLayoutBlockInputDto dco_decode_cue_layout_block_input_dto(dynamic raw);
+
+  @protected
+  CueSpanOutputDto dco_decode_cue_span_output_dto(dynamic raw);
 
   @protected
   DayMinutesDto dco_decode_day_minutes_dto(dynamic raw);
@@ -163,6 +178,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_list_chapter_cache_book_summary_dto(dynamic raw);
 
   @protected
+  List<CueEntryInputDto> dco_decode_list_cue_entry_input_dto(dynamic raw);
+
+  @protected
+  List<CueLayoutBlockInputDto> dco_decode_list_cue_layout_block_input_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<CueSpanOutputDto> dco_decode_list_cue_span_output_dto(dynamic raw);
+
+  @protected
   List<DayMinutesDto> dco_decode_list_day_minutes_dto(dynamic raw);
 
   @protected
@@ -181,6 +207,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<List<String>> dco_decode_list_list_String(dynamic raw);
+
+  @protected
+  List<LocalProxyCandidateDto> dco_decode_list_local_proxy_candidate_dto(
+    dynamic raw,
+  );
 
   @protected
   List<ParsedBlkSpan> dco_decode_list_parsed_blk_span(dynamic raw);
@@ -245,6 +276,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ZipEntryInputDto> dco_decode_list_zip_entry_input_dto(dynamic raw);
 
   @protected
+  LocalProxyCandidateDto dco_decode_local_proxy_candidate_dto(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -265,10 +299,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportedBookDto? dco_decode_opt_box_autoadd_imported_book_dto(dynamic raw);
 
   @protected
+  TextRangeU16Dto? dco_decode_opt_box_autoadd_text_range_u_16_dto(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw);
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
@@ -323,6 +363,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TextOffsetStageDto dco_decode_text_offset_stage_dto(dynamic raw);
+
+  @protected
+  TextRangeU16Dto dco_decode_text_range_u_16_dto(dynamic raw);
 
   @protected
   TxtExportChapterInput dco_decode_txt_export_chapter_input(dynamic raw);
@@ -431,6 +474,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TextRangeU16Dto sse_decode_box_autoadd_text_range_u_16_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -445,6 +493,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeResponse sse_decode_bridge_response(SseDeserializer deserializer);
 
   @protected
+  CaptureIdentitiesDto sse_decode_capture_identities_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ChapterCacheBookSummaryDto sse_decode_chapter_cache_book_summary_dto(
     SseDeserializer deserializer,
   );
@@ -453,6 +506,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChapterCacheStatsDto sse_decode_chapter_cache_stats_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  CueEntryInputDto sse_decode_cue_entry_input_dto(SseDeserializer deserializer);
+
+  @protected
+  CueLayoutBlockInputDto sse_decode_cue_layout_block_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CueSpanOutputDto sse_decode_cue_span_output_dto(SseDeserializer deserializer);
 
   @protected
   DayMinutesDto sse_decode_day_minutes_dto(SseDeserializer deserializer);
@@ -533,6 +597,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   sse_decode_list_chapter_cache_book_summary_dto(SseDeserializer deserializer);
 
   @protected
+  List<CueEntryInputDto> sse_decode_list_cue_entry_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CueLayoutBlockInputDto> sse_decode_list_cue_layout_block_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CueSpanOutputDto> sse_decode_list_cue_span_output_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DayMinutesDto> sse_decode_list_day_minutes_dto(
     SseDeserializer deserializer,
   );
@@ -559,6 +638,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<List<String>> sse_decode_list_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<LocalProxyCandidateDto> sse_decode_list_local_proxy_candidate_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ParsedBlkSpan> sse_decode_list_parsed_blk_span(
@@ -643,6 +727,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LocalProxyCandidateDto sse_decode_local_proxy_candidate_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -665,10 +754,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TextRangeU16Dto? sse_decode_opt_box_autoadd_text_range_u_16_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -747,6 +844,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TextOffsetStageDto sse_decode_text_offset_stage_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  TextRangeU16Dto sse_decode_text_range_u_16_dto(SseDeserializer deserializer);
 
   @protected
   TxtExportChapterInput sse_decode_txt_export_chapter_input(
@@ -876,6 +976,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_text_range_u_16_dto(
+    TextRangeU16Dto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -894,6 +1000,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_capture_identities_dto(
+    CaptureIdentitiesDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_chapter_cache_book_summary_dto(
     ChapterCacheBookSummaryDto self,
     SseSerializer serializer,
@@ -902,6 +1014,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_chapter_cache_stats_dto(
     ChapterCacheStatsDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cue_entry_input_dto(
+    CueEntryInputDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cue_layout_block_input_dto(
+    CueLayoutBlockInputDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cue_span_output_dto(
+    CueSpanOutputDto self,
     SseSerializer serializer,
   );
 
@@ -1005,6 +1135,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_cue_entry_input_dto(
+    List<CueEntryInputDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cue_layout_block_input_dto(
+    List<CueLayoutBlockInputDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cue_span_output_dto(
+    List<CueSpanOutputDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_day_minutes_dto(
     List<DayMinutesDto> self,
     SseSerializer serializer,
@@ -1037,6 +1185,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_list_String(
     List<List<String>> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_local_proxy_candidate_dto(
+    List<LocalProxyCandidateDto> self,
     SseSerializer serializer,
   );
 
@@ -1146,6 +1300,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_local_proxy_candidate_dto(
+    LocalProxyCandidateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -1173,10 +1333,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_text_range_u_16_dto(
+    TextRangeU16Dto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_list_prim_u_8_strict(
@@ -1274,6 +1443,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_text_offset_stage_dto(
     TextOffsetStageDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_text_range_u_16_dto(
+    TextRangeU16Dto self,
     SseSerializer serializer,
   );
 

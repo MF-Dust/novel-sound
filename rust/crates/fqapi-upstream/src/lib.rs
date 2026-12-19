@@ -3,6 +3,7 @@ pub mod config;
 pub mod device;
 pub mod error;
 pub mod network;
+pub mod proxy_discovery;
 pub mod timeutil;
 pub mod upstream;
 

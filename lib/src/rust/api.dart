@@ -449,6 +449,64 @@ Future<String> audioUriDigestNative({required String uri}) =>
 Future<String?> audioStrongEtagNative({String? raw}) =>
     RustLib.instance.api.crateApiAudioStrongEtagNative(raw: raw);
 
+/// Builds a monotonic `CueSpan` table synchronously in Rust (`fqapi-reader::cue_index`).
+List<CueSpanOutputDto> buildCueIndexSync({
+  required List<CueLayoutBlockInputDto> blocks,
+  required List<CueEntryInputDto> cues,
+}) =>
+    RustLib.instance.api.crateApiBuildCueIndexSync(blocks: blocks, cues: cues);
+
+/// Computes the next surrogate-safe UTF-16 utterance slice for system TTS.
+TextRangeU16Dto? nextSentenceRangeSync({
+  required String text,
+  required int cursor,
+  required int maxLength,
+}) => RustLib.instance.api.crateApiNextSentenceRangeSync(
+  text: text,
+  cursor: cursor,
+  maxLength: maxLength,
+);
+
+/// Computes the sentence UTF-16 range around `offset` within `[lower, upper)`.
+TextRangeU16Dto? sentenceRangeAtSync({
+  required String text,
+  required int offset,
+  required int lower,
+  required int upper,
+}) => RustLib.instance.api.crateApiSentenceRangeAtSync(
+  text: text,
+  offset: offset,
+  lower: lower,
+  upper: upper,
+);
+
+/// Recursively collects book IDs (grouped by `book_type`) and folder IDs from a capture payload.
+Future<CaptureIdentitiesDto> fanqieCollectCaptureIdentitiesNative({
+  required String payloadJson,
+  required int defaultBookType,
+}) => RustLib.instance.api.crateApiFanqieCollectCaptureIdentitiesNative(
+  payloadJson: payloadJson,
+  defaultBookType: defaultBookType,
+);
+
+/// Encodes already-redacted capture sources into a `fqapp.fanqie-library-part` JSON blob.
+Future<Uint8List> fanqieEncodeCapturePartNative({
+  required List<String> sourcesJson,
+}) => RustLib.instance.api.crateApiFanqieEncodeCapturePartNative(
+  sourcesJson: sourcesJson,
+);
+
+/// Probes loopback HTTP/SOCKS5 local proxies in Rust.
+Future<List<LocalProxyCandidateDto>> discoverLocalProxiesNative({
+  List<String>? explicitEndpoints,
+  required int maxConcurrent,
+  required BigInt timeoutMs,
+}) => RustLib.instance.api.crateApiDiscoverLocalProxiesNative(
+  explicitEndpoints: explicitEndpoints,
+  maxConcurrent: maxConcurrent,
+  timeoutMs: timeoutMs,
+);
+
 Future<ExtractedFontDto> extractFontFromZipNative({
   required List<int> zipBytes,
   String? preferredFileName,

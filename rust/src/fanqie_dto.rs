@@ -36,3 +36,15 @@ pub struct FanqieHistoryPreviewDto {
     pub duplicate_count: u32,
     pub skipped: u32,
 }
+
+#[derive(Debug, Clone)]
+pub struct CaptureIdentitiesDto {
+    pub books_by_type_json: String,
+    pub folders: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LocalProxyCandidateDto {
+    pub url: String,
+    pub label: String,
+}

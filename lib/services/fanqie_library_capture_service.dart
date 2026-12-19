@@ -200,7 +200,7 @@ class _Collection {
       for (final source in seed.sources) {
         final type = _integer(source['bookType']) ?? 0;
         if (source['resource'] != 'book_detail') {
-          _identities(source['payload'], type);
+          await _identitiesAsync(source['payload'], type);
         }
         for (final id in source['bookIds'] as List? ?? const []) {
           final value = _id(id);
@@ -307,20 +307,17 @@ class _Collection {
   Future<void> _flush() async {
     if (pending.isEmpty) return;
     try {
+      final Uint8List bytes;
+      if (RustLib.instance.initialized) {
+        bytes = await rust.fanqieEncodeCapturePartNative(
+          sourcesJson: [for (final source in pending) jsonEncode(source)],
+        );
+      } else {
+        throw StateError('Rust 核心尚未初始化，无法编码采集分卷');
+      }
       final name = await const AppMethodChannel('fqapp/library_backup')
-          .invokeMethod<String>('storeFanqieCapturePart', {
-            'bytes': Uint8List.fromList(
-              utf8.encode(
-                jsonEncode({
-                  'format': 'fqapp.fanqie-library-part',
-                  'version': 1,
-                  'sources': pending,
-                }),
-              ),
-            ),
-          });
-      if (name == null ||
-          !RegExp(r'^part-[0-9]+-[a-fA-F0-9-]+\.json$').hasMatch(name)) {
+          .invokeMethod<String>('storeFanqieCapturePart', {'bytes': bytes});
+      if (name == null || !await rust.fanqieIsValidPartNameNative(name: name)) {
         throw _CaptureStorage();
       }
       parts.add(name);
@@ -396,7 +393,7 @@ class _Collection {
         if (!success) 'note': '接口未成功；保留响应供后续分析，未当成空书架',
       });
       if (!success) return null;
-      _identities(payload, type);
+      await _identitiesAsync(payload, type);
       return Map<String, dynamic>.from(payload);
     } on BackendRequestAborted {
       rethrow;
@@ -500,24 +497,22 @@ class _Collection {
         : null;
   }
 
-  void _identities(dynamic node, int type, [int depth = 0]) {
-    if (depth > 32) return;
-    if (node is List) {
-      for (final child in node) {
-        _identities(child, type, depth + 1);
-      }
-    } else if (node is Map) {
-      final currentType = _integer(node['book_type']) ?? type;
-      final id = _id(node['book_id_str']) ?? _id(node['book_id']);
-      if (id != null && const {0, 1, 2, 3, 4, 5, 6, 35}.contains(currentType)) {
-        books.putIfAbsent(currentType, () => <String>{}).add(id);
-      }
-      final folder = _id(node['folder_id']);
-      if (folder != null && folder != '0') folders.add(folder);
-      for (final child in node.values) {
-        _identities(child, currentType, depth + 1);
+  Future<void> _identitiesAsync(dynamic node, int type) async {
+    if (node == null || !RustLib.instance.initialized) return;
+    final res = await rust.fanqieCollectCaptureIdentitiesNative(
+      payloadJson: jsonEncode(node),
+      defaultBookType: type < 0 ? 0 : type,
+    );
+    final rawBooks = jsonDecode(res.booksByTypeJson) as Map<String, dynamic>;
+    for (final entry in rawBooks.entries) {
+      final parsedType = int.tryParse(entry.key);
+      if (parsedType == null || entry.value is! List) continue;
+      final bucket = books.putIfAbsent(parsedType, () => <String>{});
+      for (final id in entry.value as List) {
+        if (id is String) bucket.add(id);
       }
     }
+    folders.addAll(res.folders);
   }
 
   Future<dynamic> _cleanAsync(dynamic node) async {

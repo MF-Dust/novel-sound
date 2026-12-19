@@ -1,5 +1,7 @@
+pub mod cue_index;
 pub mod dialogue;
 pub mod html_parser;
+pub mod narration;
 pub mod palette;
 pub mod replacement;
 pub mod search;

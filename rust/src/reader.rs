@@ -153,6 +153,36 @@ pub struct SearchChapterResultDto {
     pub truncated: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct CueLayoutBlockInputDto {
+    pub start: i32,
+    pub end: i32,
+    pub text: String,
+    pub is_image: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct CueEntryInputDto {
+    pub start_ms: i32,
+    pub end_ms: i32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct CueSpanOutputDto {
+    pub start: i32,
+    pub end: i32,
+    pub cue_index: i32,
+    pub start_ms: i32,
+    pub end_ms: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct TextRangeU16Dto {
+    pub start: i32,
+    pub end: i32,
+}
+
 impl From<fqapi_reader::ParsedBlkSpan> for ParsedBlkSpan {
     fn from(v: fqapi_reader::ParsedBlkSpan) -> Self {
         Self {

@@ -6,6 +6,27 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+class CaptureIdentitiesDto {
+  final String booksByTypeJson;
+  final List<String> folders;
+
+  const CaptureIdentitiesDto({
+    required this.booksByTypeJson,
+    required this.folders,
+  });
+
+  @override
+  int get hashCode => booksByTypeJson.hashCode ^ folders.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CaptureIdentitiesDto &&
+          runtimeType == other.runtimeType &&
+          booksByTypeJson == other.booksByTypeJson &&
+          folders == other.folders;
+}
+
 class FanqieHistoryPageDto {
   final String recordsJson;
   final bool hasMore;
@@ -154,4 +175,22 @@ class FanqieRedactResultDto {
           runtimeType == other.runtimeType &&
           redactedJson == other.redactedJson &&
           redactedFields == other.redactedFields;
+}
+
+class LocalProxyCandidateDto {
+  final String url;
+  final String label;
+
+  const LocalProxyCandidateDto({required this.url, required this.label});
+
+  @override
+  int get hashCode => url.hashCode ^ label.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LocalProxyCandidateDto &&
+          runtimeType == other.runtimeType &&
+          url == other.url &&
+          label == other.label;
 }
