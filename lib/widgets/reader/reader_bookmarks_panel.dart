@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/fanqie_account_service.dart';
 import '../../services/reader_bookmark_store.dart';
 import '../../services/reader_preferences.dart';
 import '../wenku/src/app_text.dart';
@@ -39,6 +40,7 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
   List<ReaderBookmark>? _records;
   bool _loading = true;
   bool _adding = false;
+  bool _syncing = false;
   String? _deleting;
   String? _readError;
   String? _actionError;
@@ -119,6 +121,31 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
     }
   }
 
+  bool get _canSyncCloud =>
+      FanqieAccountService.instance.loggedIn &&
+      RegExp(r'^[0-9]+$').hasMatch(widget.bookId.trim());
+
+  Future<void> _syncCloud() async {
+    if (_syncing || _adding || _deleting != null || !_canSyncCloud) return;
+    final epoch = _epoch;
+    setState(() {
+      _syncing = true;
+      _actionError = null;
+      _retryDelete = null;
+    });
+    try {
+      await FanqieAccountService.instance.syncBookBookmarks(widget.bookId);
+      if (!mounted || epoch != _epoch) return;
+      await _load();
+    } catch (_) {
+      if (mounted && epoch == _epoch) {
+        setState(() => _actionError = '云端书签同步失败，请稍后重试');
+      }
+    } finally {
+      if (mounted && epoch == _epoch) setState(() => _syncing = false);
+    }
+  }
+
   Future<void> _delete(BuildContext context, ReaderBookmark record) async {
     if (_adding || _deleting != null) return;
     final epoch = _epoch;
@@ -189,7 +216,7 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
             math.min(480.0, MediaQuery.sizeOf(context).height * .56),
             previewHeight + (hasError ? 84 : 0),
           );
-    final busy = _adding || _deleting != null;
+    final busy = _adding || _syncing || _deleting != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,6 +232,15 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                 ),
               ),
+              if (_canSyncCloud)
+                GlassIconButton(
+                  key: const ValueKey('reader-sync-bookmarks'),
+                  icon: CupertinoIcons.arrow_2_circlepath,
+                  label: _syncing ? '正在同步云端书签' : '同步云端书签',
+                  liveGlass: false,
+                  transparent: true,
+                  onPressed: busy ? null : _syncCloud,
+                ),
               GlassIconButton(
                 key: const ValueKey('reader-add-bookmark'),
                 icon: CupertinoIcons.add,

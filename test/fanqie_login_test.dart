@@ -259,6 +259,43 @@ Finder glassButton(String label) => find.ancestor(
       expect(loginCaptcha, 'ab12');
       expect(loginRegister, isFalse);
     });
+
+    testWidgets('shows web login CTA when 2046 secondary verify is required', (
+      tester,
+    ) async {
+      var openedWeb = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FanqieSmsLoginForm(
+                onSendCode: (_) async => const FanqieLoginResult.failure(
+                  '需要二次验证',
+                  errorCode: 2046,
+                  verifyConf: '{"scene":"sms"}',
+                ),
+                onLogin: (_, _) async => const FanqieLoginResult.success(),
+                onOpenWebLogin: () => openedWeb++,
+                onLoggedIn: () async {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('fanqie-sms-mobile')),
+        '13800138000',
+      );
+      await tester.pump();
+      await tester.tap(glassButton('获取验证码'));
+      await tester.pump();
+
+      final cta = find.byKey(const ValueKey('fanqie-sms-open-web-login'));
+      expect(cta, findsOneWidget);
+      await tester.tap(cta);
+      expect(openedWeb, 1);
+    });
   });
 }
 

@@ -232,6 +232,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                   captcha: captcha,
                   register: register,
                 ),
+                onOpenWebLogin: () => unawaited(_login()),
                 onLoggedIn: _loggedInBySms,
               ),
             ],

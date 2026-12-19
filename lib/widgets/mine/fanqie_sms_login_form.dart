@@ -19,6 +19,7 @@ class FanqieSmsLoginForm extends StatefulWidget {
     required this.onLoggedIn,
     this.onSendCodeWithCaptcha,
     this.onLoginWithOptions,
+    this.onOpenWebLogin,
     this.enabled = true,
   });
 
@@ -44,6 +45,9 @@ class FanqieSmsLoginForm extends StatefulWidget {
   /// 登录成功后的收尾（同步书架等）。
   final Future<void> Function() onLoggedIn;
 
+  /// 当触发 2046 二次验证时，直接引导用户打开官方网页登录完成验证。
+  final VoidCallback? onOpenWebLogin;
+
   final bool enabled;
 
   @override
@@ -64,6 +68,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
   bool _loginOnly = false;
   Uint8List? _captchaImage;
   bool _needsCaptcha = false;
+  bool _needsSecondaryVerify = false;
   String? _error;
   String? _notice;
 
@@ -86,6 +91,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
 
   void _onChanged() => setState(() {
     _error = null;
+    _needsSecondaryVerify = false;
   });
 
   bool get _mobileReady => _mobile.text.trim().length >= 6;
@@ -137,11 +143,13 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
       _sending = false;
       if (result.ok) {
         _needsCaptcha = false;
+        _needsSecondaryVerify = false;
         _captchaImage = null;
         _captcha.clear();
         _notice = '验证码已发送，请查看手机短信（$_codeLength 位数字）';
       } else {
         _handleCaptchaChallenge(result);
+        _needsSecondaryVerify = result.needsSecondaryVerify;
         _error = result.needsSecondaryVerify
             ? '触发安全二次验证，请改用官方网页登录完成验证。'
             : result.error;
@@ -173,6 +181,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
     if (!result.ok) {
       setState(() {
         _handleCaptchaChallenge(result);
+        _needsSecondaryVerify = result.needsSecondaryVerify;
         _error = result.accountCancelling
             ? '该账号处于注销冷静期，请在官方 App/网页恢复后再登录。'
             : result.needsSecondaryVerify
@@ -314,6 +323,17 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
         if (_error case final error?) ...[
           const SizedBox(height: 10),
           AppText(error, style: TextStyle(fontSize: 12, height: 1.6, color: scheme.error)),
+          if (_needsSecondaryVerify && widget.onOpenWebLogin != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GlassTextButton(
+                key: const ValueKey('fanqie-sms-open-web-login'),
+                onPressed: _busy ? null : widget.onOpenWebLogin,
+                child: const AppText('打开官方网页完成验证'),
+              ),
+            ),
+          ],
         ],
       ],
     );
