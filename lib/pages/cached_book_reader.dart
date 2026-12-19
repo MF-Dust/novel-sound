@@ -6,6 +6,7 @@ import '../models/media_item.dart';
 import '../services/book_updates.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/connectivity_status.dart';
+import '../services/imported_book_store.dart';
 import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import 'reader_page.dart';
@@ -197,6 +198,55 @@ Future<bool> openCachedBook(
         chapterCache: store,
         readerStore: historyStore,
         shelfItem: shelfItem,
+      ),
+    ),
+  );
+  return true;
+}
+
+/// Opens a locally imported TXT/EPUB book directly in the reader.
+///
+/// Local books have no remote catalogue or detail page. History, statistics,
+/// home continue-reading and browsing-history entries all converge here so a
+/// removed shelf entry stays readable while its imported files remain on disk.
+///
+/// Returns false when the imported files are missing or unreadable.
+Future<bool> openLocalBook(
+  BuildContext context,
+  MediaItem item, {
+  ReaderStore? readerStore,
+}) async {
+  if (!ImportedBookStore.isLocalBookId(item.id)) return false;
+  final store = ImportedBookStore.instance;
+  ImportedBook? loaded;
+  try {
+    loaded = await store.book(item.id);
+  } catch (_) {
+    loaded = null;
+  }
+  if (!context.mounted) return false;
+  if (loaded == null || loaded.chapters.isEmpty) return false;
+  final book = loaded;
+  final historyStore = readerStore ?? LibraryStore.instance;
+  Map<String, dynamic>? saved;
+  try {
+    saved = await ReaderHistory(historyStore).load(book.id);
+  } catch (_) {
+    // An unavailable history store must not block the local files.
+  }
+  if (!context.mounted) return false;
+  final startIndex = resumeEpisodeIndex(saved, book.chapters) ?? 0;
+  await Navigator.push<void>(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => ReaderPage(
+        bookId: book.id,
+        title: book.title,
+        chapters: book.chapters,
+        startIndex: startIndex,
+        localOnly: true,
+        readerStore: historyStore,
+        chapterLoader: (chapter) => store.chapterText(book.id, chapter.itemId),
       ),
     ),
   );

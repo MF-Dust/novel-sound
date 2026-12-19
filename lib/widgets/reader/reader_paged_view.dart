@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart' show ClampedSimulation;
@@ -138,6 +139,14 @@ class _CurlTurn {
   });
 }
 
+/// One tap/button turn waiting behind the running page-turn animation.
+class _QueuedPageTurn {
+  const _QueuedPageTurn(this.direction, {this.animate = true});
+
+  final int direction;
+  final bool animate;
+}
+
 class _ReaderPageScrollPhysics extends PageScrollPhysics {
   const _ReaderPageScrollPhysics({super.parent});
 
@@ -228,6 +237,29 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   /// move retreated, false when it advanced.
   bool _curlDragCancelled = false;
 
+  /// Rapid taps shorten the running animation instead of queueing a full one
+  /// each. [_turnEpoch] names the task that currently owns [_turning]; a
+  /// restarted animation bumps it so the superseded await leaves the state
+  /// alone. [_turnCascadeBudgetMs] is the total budget spread over the turns
+  /// still waiting in the queue.
+  static const _maxQueuedTurns = 3;
+  static const _turnCascadeBudgetMs = 150;
+  static const _pageTurnDurationMs = 220;
+  static const _curlTurnDurationMs = 300;
+  int _turnEpoch = 0;
+  int? _activePageTurnTarget;
+  final _queuedTurns = <_QueuedPageTurn>[];
+  int _queuedTurnGeneration = 0;
+  bool _queuedDrainScheduled = false;
+  bool _queuedSwipeActive = false;
+  double _queuedSwipeStartDx = 0;
+  double _queuedSwipeLastDx = 0;
+
+  /// Directions of taps/keys still waiting behind the active turn.
+  List<int> get pendingTurnDirections => [
+    for (final turn in _queuedTurns) turn.direction,
+  ];
+
   ReaderChapterTurn? _cachedTurn;
   ReaderChapterLayout? _cachedTurnLayout;
   int? _cachedTurnPageIndex;
@@ -315,16 +347,23 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       // stays forward forever and a cancel `animateTo(0)` still reports
       // `completed` — jumping on status alone turned the page even when
       // the curl visibly settled back to 0.
-      if (_curlAnimation.value > 0.5) {
-        _controller.jumpToPage(turn.toIndex);
-      }
-      // Settled at 1: the jump already tells the host to rebuild;
-      // settled at 0: a cancelled drag curl, nothing else rebuilds, so
-      // the overlay is dropped here.
-      _curlTurn = null;
-      _turning = false;
-      if (mounted) setState(() {});
+      _finishCurlTurn(turn);
     }
+  }
+
+  void _finishCurlTurn(_CurlTurn turn) {
+    if (!mounted || !identical(turn, _curlTurn) || _curlDragging) return;
+    if (_curlAnimation.value > 0.5) {
+      _controller.jumpToPage(turn.toIndex);
+    }
+    // Settled at 1: the jump already tells the host to rebuild;
+    // settled at 0: a cancelled drag curl, nothing else rebuilds, so
+    // the overlay is dropped here.
+    _curlTurn = null;
+    _turning = false;
+    _activePageTurnTarget = null;
+    setState(() {});
+    _drainQueuedTurns();
   }
 
   /// The controller can be briefly attached to two PageViews during a
@@ -350,6 +389,9 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       _turning ||
       _boundaryPending ||
       _pageDrag != null ||
+      _queuedTurns.isNotEmpty ||
+      _queuedDrainScheduled ||
+      _queuedSwipeActive ||
       (_attachedPosition?.isScrollingNotifier.value ?? false) ||
       _chapterTurnAnimation.isAnimating ||
       _curlAnimation.isAnimating;
@@ -378,8 +420,14 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       final oldController = _controller;
       _controller = _newController();
       _turning = false;
+      _activePageTurnTarget = null;
+      _turnEpoch++;
       _boundaryPending = false;
       _dragStartItem = null;
+      _queuedTurnGeneration++;
+      _queuedTurns.clear();
+      _queuedDrainScheduled = false;
+      _queuedSwipeActive = false;
       // A chapter rebuild invalidates the curl overlay's pages.
       _curlTurn = null;
       _curlDragging = false;
@@ -409,6 +457,10 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   @override
   void dispose() {
     _cancelPageDrag();
+    _queuedTurnGeneration++;
+    _queuedTurns.clear();
+    _queuedDrainScheduled = false;
+    _queuedSwipeActive = false;
     _chapterTurnAnimation.dispose();
     _curlProgress.dispose();
     _curlAnimation.dispose();
@@ -417,11 +469,18 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     super.dispose();
   }
 
-  Future<void> turnPage(int direction) async {
-    if (_turning ||
-        _boundaryPending ||
-        _pageDrag != null ||
-        !_controller.hasClients) {
+  Future<void> turnPage(
+    int direction, {
+    bool animate = true,
+    Duration? duration,
+  }) async {
+    if (direction == 0) return;
+    if (_turning) {
+      if (!_curlDragging) _queueTurn(direction, animate: animate);
+      _accelerateActiveTurn();
+      return;
+    }
+    if (_boundaryPending || _pageDrag != null || !_controller.hasClients) {
       return;
     }
     final current = _attachedPage ?? _controller.initialPage.toDouble();
@@ -429,15 +488,21 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     if ((current - current.round()).abs() > .01) return;
     final target = current.round() + direction;
     if (target < 0 || target >= _itemCount) {
+      _queuedTurns.clear();
+      _queuedTurnGeneration++;
+      _queuedDrainScheduled = false;
       await _requestBoundary(direction);
       return;
     }
     final controller = _controller;
+    final style = animate ? widget.turnStyle : ReaderPageTurnStyle.none;
+    final epoch = ++_turnEpoch;
     _turning = true;
+    _activePageTurnTarget = target;
     try {
-      if (widget.turnStyle == ReaderPageTurnStyle.none) {
+      if (style == ReaderPageTurnStyle.none) {
         controller.jumpToPage(target);
-      } else if (widget.turnStyle == ReaderPageTurnStyle.fastFade) {
+      } else if (style == ReaderPageTurnStyle.fastFade) {
         if (MediaQuery.disableAnimationsOf(context)) {
           controller.jumpToPage(target);
         } else {
@@ -456,27 +521,30 @@ class ReaderPagedViewState extends State<ReaderPagedView>
             _fadeAnimation.forward(from: 0).orCancel.catchError((_) {}),
           );
         }
-      } else if (widget.turnStyle == ReaderPageTurnStyle.curl) {
+      } else if (style == ReaderPageTurnStyle.curl) {
         // Reset before assigning the new turn so dismissed cannot clear it.
         _curlAnimation.reset();
+        _curlAnimation.duration =
+            duration ?? const Duration(milliseconds: _curlTurnDurationMs);
         _curlProgress.curve = AppleBooksMotion.flipCurve;
         // 卷页：PageView 本身不滑动，覆盖层把去页卷到目标页上；动画跑完
         // 时状态回调完成跳页与清理。
         final fromIndex = current.round();
-        setState(() {
-          _curlTurn = _CurlTurn(
-            direction: direction,
-            fromIndex: fromIndex,
-            toIndex: target,
-            outgoing: _pageWidget(fromIndex),
-            incoming: _pageWidget(target),
-          );
-        });
+        final turn = _CurlTurn(
+          direction: direction,
+          fromIndex: fromIndex,
+          toIndex: target,
+          outgoing: _pageWidget(fromIndex),
+          incoming: _pageWidget(target),
+        );
+        setState(() => _curlTurn = turn);
         await _curlAnimation.forward(from: 0).orCancel;
+        _finishCurlTurn(turn);
       } else {
         await controller.animateToPage(
           target,
-          duration: const Duration(milliseconds: 220),
+          duration:
+              duration ?? const Duration(milliseconds: _pageTurnDurationMs),
           curve: AppleBooksMotion.pushCurve,
         );
       }
@@ -484,8 +552,120 @@ class ReaderPagedViewState extends State<ReaderPagedView>
       // Changing the turn style or leaving the reader cancels the old curl.
       // Complete its caller instead of leaving an awaited TickerFuture pending.
     } finally {
-      if (identical(controller, _controller)) _turning = false;
+      if (identical(controller, _controller) && epoch == _turnEpoch) {
+        _turning = false;
+        _activePageTurnTarget = null;
+        _drainQueuedTurns();
+      }
     }
+  }
+
+  /// A new tap arrived while an animation was already running. Shorten what
+  /// is left of it so rapid taps catch up instead of waiting out one full
+  /// animation each.
+  void _accelerateActiveTurn() {
+    if (!mounted) return;
+    final curlTurn = _curlTurn;
+    if (curlTurn != null && !_curlDragging) {
+      final remaining = (1 - _curlAnimation.value).clamp(0.0, 1.0);
+      if (remaining <= 0) return;
+      // The status listener calls _finishCurlTurn when this lands, so bump
+      // the epoch: the superseded await must not also clear `_turning`.
+      _turnEpoch++;
+      final ms = math.max(60, (remaining * _curlTurnDurationMs * 0.35).round());
+      _curlAnimation.duration = Duration(milliseconds: ms);
+      unawaited(_curlAnimation.animateTo(1));
+      return;
+    }
+    final target = _activePageTurnTarget;
+    final controller = _controller;
+    final page = _attachedPage;
+    if (target == null || page == null || _curlDragging) return;
+    final remaining = (target - page).abs().clamp(0.0, 1.0);
+    if (remaining <= 0.001) return;
+    final ms = math.max(60, (remaining * _pageTurnDurationMs * 0.35).round());
+    // Replacing the scroll activity completes the superseded await; the epoch
+    // bump makes its finally leave `_turning` to this new owner.
+    final epoch = ++_turnEpoch;
+    unawaited(() async {
+      try {
+        await controller.animateToPage(
+          target,
+          duration: Duration(milliseconds: ms),
+          curve: AppleBooksMotion.pushCurve,
+        );
+      } on TickerCanceled {
+        return;
+      }
+      if (!mounted ||
+          !identical(controller, _controller) ||
+          epoch != _turnEpoch) {
+        return;
+      }
+      _turning = false;
+      _activePageTurnTarget = null;
+      _drainQueuedTurns();
+    }());
+  }
+
+  void _queueTurn(int direction, {bool animate = true}) {
+    if (direction == 0) return;
+    final normalized = direction.sign;
+    if (_queuedTurns.length < _maxQueuedTurns) {
+      _queuedTurns.add(_QueuedPageTurn(normalized, animate: animate));
+    }
+  }
+
+  void _drainQueuedTurns() {
+    if (!mounted ||
+        _turning ||
+        _boundaryPending ||
+        _pageDrag != null ||
+        _curlDragging ||
+        _queuedDrainScheduled ||
+        _queuedTurns.isEmpty) {
+      return;
+    }
+    final turn = _queuedTurns.first;
+    final generation = _queuedTurnGeneration;
+    final controller = _controller;
+    _queuedDrainScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _queuedDrainScheduled = false;
+      if (generation != _queuedTurnGeneration) return;
+      if (!identical(controller, _controller)) return;
+      if (_turning ||
+          _boundaryPending ||
+          _pageDrag != null ||
+          _curlDragging ||
+          (_attachedPosition?.isScrollingNotifier.value ?? false)) {
+        // The active gesture, scroll settle or turn will resume the queue.
+        return;
+      }
+      if (_queuedTurns.isEmpty || !identical(_queuedTurns.first, turn)) {
+        _drainQueuedTurns();
+        return;
+      }
+      _queuedTurns.removeAt(0);
+      // Still more taps waiting: spend the cascade budget over what is left
+      // so the last one lands soon after the user stops pressing.
+      final waiting = _queuedTurns.length;
+      final budget = waiting == 0
+          ? null
+          : Duration(
+              milliseconds: math.max(
+                50,
+                (_turnCascadeBudgetMs / (waiting + 1)).round(),
+              ),
+            );
+      unawaited(
+        turnPage(turn.direction, animate: turn.animate, duration: budget),
+      );
+    });
+    // A held swipe can finish after the previous animation stopped producing
+    // frames. A post-frame callback alone would then wait for unrelated UI work.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// 听书跟随翻页: lands on the page holding the estimated narration
@@ -568,6 +748,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
           _controller.jumpToPage(widget.pageIndex);
         }
         setState(() => _boundaryPending = false);
+        _drainQueuedTurns();
       }
     }
   }
@@ -576,6 +757,9 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     if (notification.depth != 0 ||
         notification.metrics.axis != Axis.horizontal) {
       return false;
+    }
+    if (notification is ScrollEndNotification) {
+      _drainQueuedTurns();
     }
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
@@ -605,13 +789,43 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     _pageDrag = null;
   }
 
+  void _beginQueuedSwipe(Offset position) {
+    _queuedSwipeActive = true;
+    _queuedSwipeStartDx = position.dx;
+    _queuedSwipeLastDx = position.dx;
+  }
+
+  void _updateQueuedSwipe(Offset position) {
+    if (!_queuedSwipeActive) return;
+    _queuedSwipeLastDx = position.dx;
+  }
+
+  void _finishQueuedSwipe() {
+    if (!_queuedSwipeActive) return;
+    _queuedSwipeActive = false;
+    final delta = _queuedSwipeLastDx - _queuedSwipeStartDx;
+    final threshold = MediaQuery.sizeOf(context).width * 0.2;
+    if (delta.abs() >= threshold) {
+      _queueTurn(delta < 0 ? 1 : -1);
+      _accelerateActiveTurn();
+    }
+  }
+
+  void _cancelQueuedSwipe() {
+    _queuedSwipeActive = false;
+  }
+
   Widget _wrapPageDrag(Widget child) {
     if (!_followsFinger) return child;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       dragStartBehavior: DragStartBehavior.down,
       onHorizontalDragStart: (details) {
-        if (_turning || _boundaryPending) return;
+        if (_turning) {
+          if (!_curlDragging) _beginQueuedSwipe(details.globalPosition);
+          return;
+        }
+        if (_boundaryPending) return;
         final position = _attachedPosition;
         if (position == null ||
             !position.haveDimensions ||
@@ -624,6 +838,10 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         _pageDrag = position.drag(details, () => _pageDrag = null);
       },
       onHorizontalDragUpdate: (details) {
+        if (_queuedSwipeActive) {
+          _updateQueuedSwipe(details.globalPosition);
+          return;
+        }
         final drag = _pageDrag;
         final position = _attachedPosition;
         if (drag == null || position == null) return;
@@ -678,6 +896,10 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         );
       },
       onHorizontalDragEnd: (details) {
+        if (_queuedSwipeActive) {
+          _finishQueuedSwipe();
+          return;
+        }
         final page = _attachedPage;
         final direction = _pageDragDirection;
         final velocity = details.primaryVelocity ?? 0;
@@ -693,8 +915,12 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         }
         _pageDrag?.end(details);
         _pageDrag = null;
+        _drainQueuedTurns();
       },
-      onHorizontalDragCancel: _cancelPageDrag,
+      onHorizontalDragCancel: () {
+        _cancelQueuedSwipe();
+        _cancelPageDrag();
+      },
       child: child,
     );
   }

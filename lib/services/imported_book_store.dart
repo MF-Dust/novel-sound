@@ -197,6 +197,11 @@ class ImportedBookStore {
   }
 
   /// Deletes one imported book and its private directory.
+  ///
+  /// Used to roll back an import that never reached the shelf. Removing a book
+  /// from the shelf deliberately keeps its files so reading history can still
+  /// open it. A wrong-shaped id is refused rather than resolved, so this can
+  /// never walk out of the book root.
   Future<bool> deleteBook(String id) async {
     if (!isLocalBookId(id)) return false;
     _chapterManifests.remove(id);

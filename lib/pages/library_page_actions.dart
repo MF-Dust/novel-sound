@@ -434,35 +434,12 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   Future<void> _openLocalBook(MediaItem item) async {
-    final store = ImportedBookStore.instance;
-    final book = await store.book(item.id);
-    if (!mounted) return;
-    if (book == null || book.chapters.isEmpty) {
-      _showSnack('本地书籍文件不可用');
-      return;
-    }
-    final readerStore = widget.readerStore ?? LibraryStore.instance;
-    Map<String, dynamic>? saved;
-    try {
-      saved = await ReaderHistory(readerStore).load(book.id);
-    } catch (_) {}
-    if (!mounted) return;
-    final startIndex = resumeEpisodeIndex(saved, book.chapters) ?? 0;
-    await Navigator.push<void>(
+    final opened = await openLocalBook(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => ReaderPage(
-          bookId: book.id,
-          title: book.title,
-          chapters: book.chapters,
-          startIndex: startIndex,
-          localOnly: true,
-          readerStore: readerStore,
-          chapterLoader: (chapter) =>
-              store.chapterText(book.id, chapter.itemId),
-        ),
-      ),
+      item,
+      readerStore: widget.readerStore,
     );
+    if (!opened && mounted) _showSnack('本地书籍文件不可用');
   }
 
   /// 仅无网且章节缓存可用时，才抢在联网详情页前面。
@@ -688,7 +665,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
   }
 
   /// 书架 / 收藏 tab 的「移出书架」：只把条目移出本地收藏库，阅读
-  /// 历史保留。
+  /// 历史保留；本地导入书的文件也保留，保证从历史记录仍能打开（#778）。
   ///
   /// 决策：可逆操作勿扰——移出书架有 4s 撤销窗口，直接执行，不再弹确认
   /// 对话框（原对话框的「阅读记录会保留」说明挪进 SnackBar 语义里）。
@@ -709,9 +686,9 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
         ),
     ];
     final keys = [for (final entry in selected) ShelfStore.keyOf(entry.item)];
-    final localEntries = [
+    final localKeys = [
       for (final entry in selected)
-        if (entry.isLocal) entry,
+        if (entry.isLocal) entry.contentKey,
     ];
     final removed = {for (final entry in selected) entry.selectionKey};
     // The list is updated before the write lands: leaving the selection on
@@ -725,20 +702,14 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     });
     try {
       await ShelfStore.instance.removeKeys(keys);
-      if (localEntries.isNotEmpty) {
-        // Clean every removed identity before slow or unavailable file I/O.
+      if (localKeys.isNotEmpty) {
+        // 本地书文件不删除：阅读历史仍指向这些文件，删掉会让历史里的条目
+        // 变成点不进去的死记录（#778）。只清理已移出条目的分组归属。
         try {
-          await ShelfGroupStore.instance.removeAssignments(
-            localEntries.map((entry) => entry.contentKey),
-          );
+          await ShelfGroupStore.instance.removeAssignments(localKeys);
         } catch (error, stack) {
           AppLog.w('shelf', '清理本地书分组失败', error: error, stack: stack);
         }
-      }
-      for (final entry in localEntries) {
-        try {
-          await ImportedBookStore.instance.deleteBook(entry.item.id);
-        } catch (_) {}
       }
     } catch (_) {
       if (mounted) {

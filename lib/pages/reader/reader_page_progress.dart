@@ -40,12 +40,14 @@ extension _ReaderPageProgress on _ReaderPageState {
     if (!reusable) {
       final cachedEntry = _findValidPreparedEntry(
         chapterId: layoutChapter.itemId,
+        version: layoutChapter.version,
         text: _content,
         snapshotRevision: _replacementStore.snapshot.revision,
         spec: spec,
         bubblesVisible: bubblesVisible,
         ideas: layoutIdeas,
         underlines: _underlines,
+        replacement: _replacement,
       );
       if (cachedEntry != null &&
           cachedEntry.layout != null &&
@@ -85,9 +87,11 @@ extension _ReaderPageProgress on _ReaderPageState {
         layoutChapter.itemId,
         _PreparedChapterEntry(
           chapterId: layoutChapter.itemId,
+          version: layoutChapter.version,
           text: _content,
           content: _chapterContent,
           replacement: _replacement,
+          replacementSignature: _replacementSignature(_replacement),
           layout: layout,
           ideas: layoutIdeas,
           underlines: _underlines,
@@ -436,7 +440,22 @@ extension _ReaderPageProgress on _ReaderPageState {
   /// shows through. The chapter switch itself was already committed.
   void _onChapterTurnCompleted() {
     if (!mounted || _chapterTurnRequest == null) return;
-    _setState(() => _chapterTurnRequest = null);
+    final pendingIdeas = _pendingTurnIdeas;
+    final pendingUnderlines = _pendingTurnUnderlines;
+    _pendingTurnIdeas = null;
+    _pendingTurnUnderlines = null;
+    _setState(() {
+      _chapterTurnRequest = null;
+      if (pendingIdeas != null) {
+        _ideas = pendingIdeas;
+        ++_ideasRevision;
+      }
+      if (pendingUnderlines != null) {
+        _underlines = pendingUnderlines.ids;
+        _rangeUnderlines = pendingUnderlines.ranges;
+        ++_underlineRevision;
+      }
+    });
   }
 
   Future<void> _persistProgress() async {

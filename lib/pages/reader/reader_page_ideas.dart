@@ -21,14 +21,20 @@ extension _ReaderPageIdeas on _ReaderPageState {
       if (chapter.itemId != widget.chapters[_index].itemId) return;
       final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
       final previous = _ideasCache[cacheKey];
-      _ideasCache[cacheKey] = (version: chapter.version, ideas: ideas);
-      while (_ideasCache.length > 12) {
-        _ideasCache.remove(_ideasCache.keys.first);
-      }
       final unchanged =
           previous?.version == chapter.version &&
           _sameChapterIdeas(previous!.ideas, ideas);
       if (unchanged) return;
+      _ideasCache[cacheKey] = (version: chapter.version, ideas: ideas);
+      while (_ideasCache.length > 12) {
+        _ideasCache.remove(_ideasCache.keys.first);
+      }
+      if (_chapterTurnRequest != null) {
+        // A boundary animation is mid-flight. Re-measuring the layout now
+        // would swallow it; the result is applied when the turn completes.
+        _pendingTurnIdeas = ideas;
+        return;
+      }
       _setState(() {
         _ideas = ideas;
         ++_ideasRevision;
@@ -130,11 +136,8 @@ extension _ReaderPageIdeas on _ReaderPageState {
             // 登录态互动：未注入缓存（在线）时才接；离线调用方保持只读。
             likeHandler: widget.chapterCache != null
                 ? null
-                : (id, {required liked}) =>
-                      FanqieAccountService.instance.likeComment(
-                        id,
-                        liked: liked,
-                      ),
+                : (id, {required liked}) => FanqieAccountService.instance
+                      .likeComment(id, liked: liked),
             paragraphReplyHandler: widget.chapterCache != null
                 ? null
                 : (text, commentId) =>

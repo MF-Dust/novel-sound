@@ -100,9 +100,11 @@ typedef _LoadedChapter = ({String text, bool fetched});
 class _PreparedChapterEntry {
   const _PreparedChapterEntry({
     required this.chapterId,
+    required this.version,
     required this.text,
     required this.content,
     required this.replacement,
+    required this.replacementSignature,
     required this.layout,
     required this.ideas,
     required this.underlines,
@@ -112,15 +114,73 @@ class _PreparedChapterEntry {
   });
 
   final String chapterId;
+  final String version;
   final String text;
   final ChapterContent content;
   final TextReplacementResult? replacement;
+  final String replacementSignature;
   final ReaderChapterLayout? layout;
   final ChapterIdeas ideas;
   final Map<int, ReaderHighlightStyle> underlines;
   final ReaderLayoutSpec? spec;
   final bool bubblesVisible;
   final Map<int, List<(int, int)>>? dialogueRanges;
+}
+
+/// An in-progress, slice-by-slice layout measurement of one neighbouring
+/// chapter. The entry fields let a finished job populate the same cache as a
+/// foreground layout, and let [_takePreparedLayout] reject stale entries.
+class _PreparedLayoutJob {
+  _PreparedLayoutJob({
+    required this.chapterId,
+    required this.version,
+    required this.spec,
+    required this.bubblesVisible,
+    required this.text,
+    required this.content,
+    required this.replacement,
+    required this.replacementSignature,
+    required this.ideas,
+    required this.underlines,
+    required this.dialogueRanges,
+    required this.builder,
+  });
+
+  final String chapterId;
+  final String version;
+  final ReaderLayoutSpec spec;
+  final bool bubblesVisible;
+  final String text;
+  final ChapterContent content;
+  final TextReplacementResult replacement;
+  final String replacementSignature;
+  final ChapterIdeas ideas;
+  final Map<int, ReaderHighlightStyle> underlines;
+  final Map<int, List<(int, int)>>? dialogueRanges;
+  final ReaderChapterLayoutBuilder builder;
+
+  String get key => '$chapterId@$version@${spec.hashCode}@$bubblesVisible';
+}
+
+String _replacementBlockText(ChapterBlock block) =>
+    block is ChapterParagraph ? block.text : '\uFFFC';
+
+String _replacementSignature(TextReplacementResult? result) {
+  if (result == null) return 'null';
+  final out = StringBuffer()
+    ..write(result.snapshotRevision)
+    ..write('\u0000');
+  for (final block in result.source.blocks) {
+    out
+      ..write('\u0001')
+      ..write(_replacementBlockText(block));
+  }
+  for (final block in result.content.blocks) {
+    out
+      ..write('\u0002')
+      ..write(_replacementBlockText(block));
+  }
+  return out.toString();
 }
 
 class ReaderPage extends StatefulWidget {
@@ -451,6 +511,10 @@ class _ReaderPageState extends State<ReaderPage>
     _controlsFractionNotifier.dispose();
     _narrationRangeNotifier.dispose();
     _preparedLayoutCache.clear();
+    ++_chapterPrefetchGeneration;
+    _layoutPrebuildQueue.clear();
+    _preparedLayoutJob?.builder.dispose();
+    _preparedLayoutJob = null;
     _readerTonesRequest?.cancel();
     _followPoll.dispose();
     _chapterRequestHandles.cancelAll();

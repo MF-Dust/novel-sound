@@ -19,6 +19,88 @@ part 'layout/reader_layout_queries.dart';
 part 'layout/reader_layout_types.dart';
 part 'layout/reader_layout_widgets.dart';
 
+/// Resumable counterpart of the [ReaderChapterLayout] factory.
+///
+/// The synchronous factory measures every paragraph in one pass. This builder
+/// performs the same steps in the same order, but [step] stops after a caller
+/// chosen number of source elements so background pre-building can be spread
+/// over frames without blocking the active chapter.
+class ReaderChapterLayoutBuilder {
+  ReaderChapterLayoutBuilder({
+    required this.title,
+    required ChapterContent content,
+    required this.spec,
+    TextReplacementResult? replacement,
+    Map<int, int> paragraphBubbles = const {},
+    Map<int, ParagraphBubbleVariant> paragraphBubbleVariants = const {},
+    Map<int, ReaderHighlightStyle> underlinedParagraphs = const {},
+    Widget Function(int paraIndex, int count, ParagraphBubbleVariant variant)?
+    bubbleBuilder,
+    this.precomputedDialogueRanges,
+  }) : _prepared = ReaderChapterLayout._prepareInputs(
+         title: title,
+         content: content,
+         replacement: replacement,
+         paragraphBubbles: paragraphBubbles,
+         paragraphBubbleVariants: paragraphBubbleVariants,
+         underlinedParagraphs: underlinedParagraphs,
+         bubbleBuilder: bubbleBuilder,
+       ) {
+    _scratch = _MeasureScratch(spec);
+  }
+
+  final String title;
+  final ReaderLayoutSpec spec;
+  final _PreparedLayoutInputs _prepared;
+  final Map<int, List<(int, int)>>? precomputedDialogueRanges;
+  final List<ReaderContentBlock> _blocks = <ReaderContentBlock>[];
+  double _height = 0;
+  _MeasureScratch? _scratch;
+  ReaderChapterLayout? _result;
+
+  bool get isDone => _result != null;
+
+  ReaderChapterLayout? get result => _result;
+
+  void measureAll() {
+    while (!step(maxElements: 1 << 30)) {
+      // Keep running until the whole chapter is measured.
+    }
+  }
+
+  /// Measures at most [maxElements] source elements.
+  ///
+  /// Returns true once the layout is complete and [result] is available.
+  bool step({int maxElements = 4}) {
+    if (_result != null) return true;
+    if (maxElements <= 0) return false;
+    _height = ReaderChapterLayout._measureBlocks(
+      _prepared.inputs,
+      _blocks,
+      _height,
+      spec,
+      scratch: _scratch,
+      maxNewBlocks: maxElements,
+    );
+    if (_blocks.length < _prepared.inputs.length) return false;
+    _result = ReaderChapterLayout._finishLayout(
+      _prepared,
+      _blocks,
+      _height,
+      spec,
+      title,
+      precomputedDialogueRanges,
+    );
+    dispose();
+    return true;
+  }
+
+  void dispose() {
+    _scratch?.dispose();
+    _scratch = null;
+  }
+}
+
 class ReaderChapterLayout {
   final ReaderLayoutSpec spec;
   final List<ReaderContentBlock> blocks;
@@ -214,11 +296,16 @@ class ReaderChapterLayout {
     Stopwatch? stopwatch,
     Duration frameBudget = Duration.zero,
     _MeasureScratch? scratch,
+    int? maxNewBlocks,
   }) {
     final ownsScratch = scratch == null;
     final activeScratch = scratch ?? _MeasureScratch(spec);
+    final start = blocks.length;
     try {
       while (blocks.length < inputs.length) {
+        if (maxNewBlocks != null && blocks.length >= start + maxNewBlocks) {
+          break;
+        }
         final block = _measureInput(
           inputs[blocks.length],
           top,
@@ -229,7 +316,8 @@ class ReaderChapterLayout {
         if (block.lines.isNotEmpty) {
           top += block.height + spec.paragraphSpacing;
         }
-        if (stopwatch != null &&
+        if (maxNewBlocks == null &&
+            stopwatch != null &&
             blocks.length < inputs.length &&
             stopwatch.elapsed >= frameBudget) {
           break;
@@ -273,35 +361,22 @@ class ReaderChapterLayout {
     bubbleBuilder,
     Map<int, List<(int, int)>>? precomputedDialogueRanges,
   }) {
-    final prepared = _prepareInputs(
+    final builder = ReaderChapterLayoutBuilder(
       title: title,
       content: content,
+      spec: spec,
       replacement: replacement,
       paragraphBubbles: paragraphBubbles,
       paragraphBubbleVariants: paragraphBubbleVariants,
       underlinedParagraphs: underlinedParagraphs,
       bubbleBuilder: bubbleBuilder,
+      precomputedDialogueRanges: precomputedDialogueRanges,
     );
-    final blocks = <ReaderContentBlock>[];
-    final scratch = _MeasureScratch(spec);
     try {
-      final height = _measureBlocks(
-        prepared.inputs,
-        blocks,
-        0,
-        spec,
-        scratch: scratch,
-      );
-      return _finishLayout(
-        prepared,
-        blocks,
-        height,
-        spec,
-        title,
-        precomputedDialogueRanges,
-      );
+      builder.measureAll();
+      return builder.result!;
     } finally {
-      scratch.dispose();
+      builder.dispose();
     }
   }
 
@@ -322,51 +397,36 @@ class ReaderChapterLayout {
     if (isCancelled?.call() == true) {
       throw const ReaderLayoutCancelledException();
     }
-    final prepared = _prepareInputs(
+    final builder = ReaderChapterLayoutBuilder(
       title: title,
       content: content,
+      spec: spec,
       replacement: replacement,
       paragraphBubbles: paragraphBubbles,
       paragraphBubbleVariants: paragraphBubbleVariants,
       underlinedParagraphs: underlinedParagraphs,
       bubbleBuilder: bubbleBuilder,
+      precomputedDialogueRanges: precomputedDialogueRanges,
     );
-    final blocks = <ReaderContentBlock>[];
-    var height = 0.0;
-    final stopwatch = Stopwatch()..start();
-    final scratch = _MeasureScratch(spec);
     try {
-      while (blocks.length < prepared.inputs.length) {
-        height = _measureBlocks(
-          prepared.inputs,
-          blocks,
-          height,
-          spec,
-          stopwatch: stopwatch,
-          frameBudget: frameBudget,
-          scratch: scratch,
-        );
-        if (blocks.length == prepared.inputs.length) break;
+      final stopwatch = Stopwatch()..start();
+      while (!builder.isDone) {
+        builder.step(maxElements: 1);
+        if (builder.isDone) break;
+        if (stopwatch.elapsed < frameBudget) continue;
         await _yieldFrame();
         if (isCancelled?.call() == true) {
           throw const ReaderLayoutCancelledException();
         }
         stopwatch.reset();
       }
+      if (isCancelled?.call() == true) {
+        throw const ReaderLayoutCancelledException();
+      }
+      return builder.result!;
     } finally {
-      scratch.dispose();
+      builder.dispose();
     }
-    if (isCancelled?.call() == true) {
-      throw const ReaderLayoutCancelledException();
-    }
-    return _finishLayout(
-      prepared,
-      blocks,
-      height,
-      spec,
-      title,
-      precomputedDialogueRanges,
-    );
   }
 
   static Future<void> _yieldFrame() async {

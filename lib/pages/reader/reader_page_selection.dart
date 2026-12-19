@@ -564,6 +564,10 @@ extension _ReaderPageSelection on _ReaderPageState {
         mapEquals(previous!.ids, ids) &&
         _sameRangeUnderlines(previous.ranges, ranges);
     if (unchanged) return;
+    if (_chapterTurnRequest != null) {
+      _pendingTurnUnderlines = (ids: ids, ranges: ranges);
+      return;
+    }
     _setState(() {
       _underlines = ids;
       _rangeUnderlines = ranges;

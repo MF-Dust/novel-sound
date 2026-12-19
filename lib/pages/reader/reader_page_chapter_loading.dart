@@ -7,17 +7,21 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
   _PreparedChapterEntry? _findValidPreparedEntry({
     required String chapterId,
+    required String version,
     required String text,
     required int snapshotRevision,
     ReaderLayoutSpec? spec,
     bool? bubblesVisible,
     ChapterIdeas? ideas,
     Map<int, ReaderHighlightStyle>? underlines,
+    TextReplacementResult? replacement,
   }) {
     final entry = _preparedLayoutCache[chapterId];
     if (entry == null) return null;
-    if (entry.text != text ||
-        entry.replacement?.snapshotRevision != snapshotRevision) {
+    if (entry.version != version || entry.text != text) return null;
+    if (entry.replacement?.snapshotRevision != snapshotRevision) return null;
+    if (replacement != null &&
+        entry.replacementSignature != _replacementSignature(replacement)) {
       return null;
     }
     if (spec != null && entry.spec != spec) return null;
@@ -61,6 +65,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
 
     final cached = _findValidPreparedEntry(
       chapterId: chapter.itemId,
+      version: chapter.version,
       text: text,
       snapshotRevision: snapshot.revision,
     );
@@ -94,6 +99,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     }
     final content =
         bundle?.source ?? preParsed ?? ChapterContent.fromCacheText(text);
+    _rememberParsedContent(chapter.itemId, text, content);
 
     if (content.withoutLeadingTitle(chapter.title).isEmpty) {
       throw const ApiException('本章暂无可显示正文，可切换下一章或从目录选择其他章节');
@@ -127,6 +133,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     final snapshotRevision = _replacementStore.snapshot.revision;
     final cached = _findValidPreparedEntry(
       chapterId: chapter.itemId,
+      version: chapter.version,
       text: text,
       snapshotRevision: snapshotRevision,
       spec: spec,
@@ -166,9 +173,11 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
     );
     final entry = _PreparedChapterEntry(
       chapterId: chapter.itemId,
+      version: chapter.version,
       text: text,
       content: prepared.content,
       replacement: prepared.replacement,
+      replacementSignature: _replacementSignature(prepared.replacement),
       layout: layout,
       ideas: ideas,
       underlines: underlines,
@@ -239,7 +248,10 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       _requestedStartAtEnd = startAtEnd;
       _sessionActive = false;
       _chapterTurnRequest = chapterTurn;
+      _pendingTurnIdeas = null;
+      _pendingTurnUnderlines = null;
     });
+    _prunePrebuildForCurrentChapter();
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
 
     try {
@@ -670,37 +682,408 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   }
 
   Future<void> _prefetchAround(int index) async {
-    final generation = _loadGeneration;
+    if (!mounted || !_routeCurrent || _joined) return;
+    if (index < 0 || index >= widget.chapters.length) return;
+    final generation = ++_chapterPrefetchGeneration;
+    // The next chapter goes first: it is the direction most readers take, and
+    // both neighbours still get warmed so going back hits the cache too.
     final nearby = <Chapter>[
-      if (index > 0) widget.chapters[index - 1],
       if (index + 1 < widget.chapters.length) widget.chapters[index + 1],
+      if (index > 0) widget.chapters[index - 1],
     ];
-    await Future.wait(
-      nearby.map((chapter) async {
-        try {
-          final loaded = await _chapterText(chapter);
-          if (!mounted || generation != _loadGeneration) return;
-          final currentSpec = _chapterLayout?.spec;
-          if (currentSpec == null) return;
-          final bubblesVisible = _preferences.showParagraphBubbles;
-          final (ideas, marks) = _cachedDecorations(chapter);
-          await _prepareChapterWithLayout(
-            chapter: chapter,
-            text: loaded.text,
-            spec: currentSpec,
-            ideas: ideas,
-            underlines: marks?.ids ?? const {},
-            bubblesVisible: bubblesVisible,
-            isCancelled: () =>
-                !mounted ||
-                generation != _loadGeneration ||
-                currentSpec != _chapterLayout?.spec,
-          );
-        } catch (_) {
-          // Prefetch is opportunistic; the foreground load still reports a
-          // useful error and offers retry if this chapter is opened later.
-        }
-      }),
+    for (final chapter in nearby) {
+      if (!mounted ||
+          !_routeCurrent ||
+          generation != _chapterPrefetchGeneration) {
+        break;
+      }
+      // Text, paragraph ideas and saved marks all feed the pre-built layout,
+      // so fetch them together and let the builder measure the bubbles once.
+      await Future.wait<void>([
+        _quietly(_chapterText(chapter).then((_) {})),
+        _prefetchChapterIdeas(chapter, generation),
+        _prefetchChapterUnderlines(chapter, generation),
+      ]);
+    }
+    if (!mounted ||
+        !_routeCurrent ||
+        generation != _chapterPrefetchGeneration) {
+      return;
+    }
+    unawaited(_scheduleLayoutPrebuildAround(index, generation));
+  }
+
+  Future<void> _quietly(Future<void> future) async {
+    try {
+      await future;
+    } catch (_) {
+      // Intentionally ignored.
+    }
+  }
+
+  /// Fetches paragraph ideas for a neighbour chapter so the sliced pre-build
+  /// measures paragraph bubbles in the same pass. Mirrors [_loadIdeas]'s
+  /// availability guards; failures stay silent because ideas are decoration.
+  Future<void> _prefetchChapterIdeas(Chapter chapter, int generation) async {
+    if (_joined || widget.localOnly || widget.chapterCache != null) return;
+    try {
+      final ideas = await _defaultIdeas(
+        chapter.itemId,
+      ).timeout(const Duration(seconds: 2));
+      if (!mounted || generation != _chapterPrefetchGeneration) return;
+      final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
+      final previous = _ideasCache[cacheKey];
+      if (previous?.version == chapter.version &&
+          _sameChapterIdeas(previous!.ideas, ideas)) {
+        return;
+      }
+      _ideasCache[cacheKey] = (version: chapter.version, ideas: ideas);
+      while (_ideasCache.length > 12) {
+        _ideasCache.remove(_ideasCache.keys.first);
+      }
+    } catch (_) {
+      // Decoration only; the on-screen load reports its own result.
+    }
+  }
+
+  /// Fetches saved underline marks for a neighbour chapter so the pre-build
+  /// includes them. Without this the first visit applies them after the
+  /// boundary animation, which re-measures the whole chapter.
+  Future<void> _prefetchChapterUnderlines(
+    Chapter chapter,
+    int generation,
+  ) async {
+    if (_joined) return;
+    if (widget.underlineStore == null && !ReaderUnderlineStore.hiveReady) {
+      return;
+    }
+    final store = widget.underlineStore ?? ReaderUnderlineStore.instance;
+    try {
+      final saved = await store.load(widget.bookId, chapter.itemId);
+      final ranges = await store.loadRanges(widget.bookId, chapter.itemId);
+      if (!mounted || generation != _chapterPrefetchGeneration) return;
+      final ids = {for (final entry in saved.values) entry.id: entry.style};
+      final cacheKey = '${widget.bookId}\u0000${chapter.itemId}';
+      final previous = _underlineCache[cacheKey];
+      final unchanged =
+          previous?.version == chapter.version &&
+          mapEquals(previous!.ids, ids) &&
+          _sameRangeUnderlines(previous.ranges, ranges);
+      if (unchanged) return;
+      _underlineCache[cacheKey] = (
+        version: chapter.version,
+        ids: ids,
+        ranges: ranges,
+      );
+      while (_underlineCache.length > 12) {
+        _underlineCache.remove(_underlineCache.keys.first);
+      }
+    } catch (_) {
+      // Marks are decoration; the on-screen load retries when opened.
+    }
+  }
+
+  bool _isPrebuildNeighbour(String chapterId) {
+    if (_joined) return false;
+    for (final delta in const [-1, 1]) {
+      final i = _index + delta;
+      if (i >= 0 &&
+          i < widget.chapters.length &&
+          widget.chapters[i].itemId == chapterId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Drops sliced pre-build work that no longer belongs to a neighbour of the
+  /// chapter now on screen. Work for chapters on either side survives a
+  /// chapter switch instead of being discarded and started over.
+  void _prunePrebuildForCurrentChapter() {
+    if (_joined) {
+      _preparedLayoutJob?.builder.dispose();
+      _preparedLayoutJob = null;
+      _layoutPrebuildQueue.clear();
+      return;
+    }
+    final job = _preparedLayoutJob;
+    if (job != null && !_isPrebuildNeighbour(job.chapterId)) {
+      job.builder.dispose();
+      _preparedLayoutJob = null;
+    }
+    _layoutPrebuildQueue.removeWhere(
+      (chapter) => !_isPrebuildNeighbour(chapter.itemId),
     );
+  }
+
+  Future<void> _scheduleLayoutPrebuildAround(int index, int generation) async {
+    if (_joined ||
+        !mounted ||
+        !_routeCurrent ||
+        generation != _chapterPrefetchGeneration) {
+      return;
+    }
+    var spec = _chapterLayout?.spec;
+    if (spec == null) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          !_routeCurrent ||
+          generation != _chapterPrefetchGeneration) {
+        return;
+      }
+      spec = _chapterLayout?.spec;
+    }
+    if (spec == null) return;
+    final bubblesVisible = _preferences.showParagraphBubbles;
+    for (final candidate in <int>[index + 1, index - 1]) {
+      if (candidate < 0 || candidate >= widget.chapters.length) continue;
+      final chapter = widget.chapters[candidate];
+      if (!_isPrebuildNeighbour(chapter.itemId)) continue;
+      final job = _preparedLayoutJob;
+      if (job != null &&
+          job.chapterId == chapter.itemId &&
+          job.version == chapter.version &&
+          job.spec == spec &&
+          job.bubblesVisible == bubblesVisible) {
+        continue;
+      }
+      if (_layoutPrebuildQueue.any(
+        (queued) => queued.itemId == chapter.itemId,
+      )) {
+        continue;
+      }
+      final text = _chapterCache[chapter.itemId];
+      if (text != null) {
+        final (ideas, marks) = _cachedDecorations(chapter);
+        final cached = _findValidPreparedEntry(
+          chapterId: chapter.itemId,
+          version: chapter.version,
+          text: text,
+          snapshotRevision: _replacementStore.snapshot.revision,
+          spec: spec,
+          bubblesVisible: bubblesVisible,
+          ideas: ideas,
+          underlines: marks?.ids ?? const {},
+        );
+        if (cached != null &&
+            cached.layout != null &&
+            cached.replacement != null) {
+          continue;
+        }
+      }
+      _layoutPrebuildQueue.add(chapter);
+    }
+    _schedulePreparedLayoutPump();
+  }
+
+  Future<void> _startLayoutPrebuild(Chapter chapter) async {
+    if (!mounted || _joined) return;
+    final spec = _chapterLayout?.spec;
+    if (spec == null) return;
+    final bubblesVisible = _preferences.showParagraphBubbles;
+    String text;
+    try {
+      final loaded = await _chapterText(chapter);
+      if (!mounted) return;
+      text = _chapterCache[chapter.itemId] ?? loaded.text;
+    } catch (_) {
+      return;
+    }
+    if (!mounted ||
+        _joined ||
+        _chapterLayout?.spec != spec ||
+        _preferences.showParagraphBubbles != bubblesVisible ||
+        !_isPrebuildNeighbour(chapter.itemId)) {
+      return;
+    }
+    final (ideas, marks) = _cachedDecorations(chapter);
+    final underlines = marks?.ids ?? const <int, ReaderHighlightStyle>{};
+    try {
+      await _replacementStore.load();
+    } catch (_) {
+      return;
+    }
+    if (!mounted ||
+        _joined ||
+        _chapterLayout?.spec != spec ||
+        !_isPrebuildNeighbour(chapter.itemId)) {
+      return;
+    }
+    final snapshotRevision = _replacementStore.snapshot.revision;
+    final cached = _findValidPreparedEntry(
+      chapterId: chapter.itemId,
+      version: chapter.version,
+      text: text,
+      snapshotRevision: snapshotRevision,
+      spec: spec,
+      bubblesVisible: bubblesVisible,
+      ideas: ideas,
+      underlines: underlines,
+    );
+    if (cached != null && cached.layout != null && cached.replacement != null) {
+      return;
+    }
+    final ({
+      ChapterContent content,
+      TextReplacementResult replacement,
+      Map<int, List<(int, int)>>? dialogueRanges,
+    })
+    prepared;
+    try {
+      prepared = await _prepareChapterData(
+        chapter: chapter,
+        text: text,
+        isCancelled: () =>
+            !mounted ||
+            _joined ||
+            _chapterLayout?.spec != spec ||
+            !_isPrebuildNeighbour(chapter.itemId),
+      );
+    } catch (_) {
+      return;
+    }
+    if (!mounted ||
+        _joined ||
+        _chapterLayout?.spec != spec ||
+        _preferences.showParagraphBubbles != bubblesVisible ||
+        _replacementStore.snapshot.revision != snapshotRevision ||
+        !_isPrebuildNeighbour(chapter.itemId) ||
+        _preparedLayoutJob != null) {
+      return;
+    }
+    final (layoutIdeas, layoutMarks) = _cachedDecorations(chapter);
+    final layoutUnderlines =
+        layoutMarks?.ids ?? const <int, ReaderHighlightStyle>{};
+    final builder = ReaderChapterLayoutBuilder(
+      title: chapter.title,
+      content: prepared.content,
+      spec: spec,
+      replacement: prepared.replacement,
+      paragraphBubbles: bubblesVisible ? layoutIdeas.bubbleCounts : const {},
+      paragraphBubbleVariants: bubblesVisible
+          ? layoutIdeas.bubbleVariants
+          : const {},
+      underlinedParagraphs: layoutUnderlines,
+      bubbleBuilder: bubblesVisible
+          ? (paraIndex, count, variant) => _buildParagraphBubble(
+              paraIndex,
+              count,
+              variant,
+              sourceChapter: chapter,
+              sourceIdeas: layoutIdeas,
+            )
+          : null,
+      precomputedDialogueRanges: prepared.dialogueRanges,
+    );
+    _preparedLayoutJob = _PreparedLayoutJob(
+      chapterId: chapter.itemId,
+      version: chapter.version,
+      spec: spec,
+      bubblesVisible: bubblesVisible,
+      text: text,
+      content: prepared.content,
+      replacement: prepared.replacement,
+      replacementSignature: _replacementSignature(prepared.replacement),
+      ideas: layoutIdeas,
+      underlines: layoutUnderlines,
+      dialogueRanges: prepared.dialogueRanges,
+      builder: builder,
+    );
+  }
+
+  void _schedulePreparedLayoutPump({bool requestFrame = true}) {
+    if (!mounted) return;
+    if (_preparedLayoutJob == null && _layoutPrebuildQueue.isEmpty) return;
+    if (_prebuildPumpScheduled) {
+      if (requestFrame) WidgetsBinding.instance.ensureVisualUpdate();
+      return;
+    }
+    _prebuildPumpScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _prebuildPumpScheduled = false;
+      _pumpPreparedLayout();
+    });
+    // A post-frame callback only runs when a frame is produced; an idle reader
+    // page would otherwise never advance the sliced pre-build.
+    if (requestFrame) WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _pumpPreparedLayout() {
+    if (!mounted || _joined) {
+      _preparedLayoutJob?.builder.dispose();
+      _preparedLayoutJob = null;
+      _layoutPrebuildQueue.clear();
+      return;
+    }
+    if (_preparedLayoutJob == null && _layoutPrebuildQueue.isEmpty) return;
+    final blocking =
+        _loading ||
+        !_progressReady ||
+        _changingChapter ||
+        _chapterTurnRequest != null ||
+        !_routeCurrent;
+    if (blocking) {
+      // Loading, a boundary animation or another route is already driving
+      // frames; wait without requesting extra ones.
+      _schedulePreparedLayoutPump(requestFrame: false);
+      return;
+    }
+    final job = _preparedLayoutJob;
+    if (job == null) {
+      if (_layoutPrebuildQueue.isEmpty) return;
+      if (!_prebuildStarting) {
+        _prebuildStarting = true;
+        final chapter = _layoutPrebuildQueue.removeAt(0);
+        unawaited(
+          _startLayoutPrebuild(chapter).whenComplete(() {
+            _prebuildStarting = false;
+            _schedulePreparedLayoutPump();
+          }),
+        );
+      }
+      return;
+    }
+    if (job.spec != _chapterLayout?.spec ||
+        job.bubblesVisible != _preferences.showParagraphBubbles ||
+        !_isPrebuildNeighbour(job.chapterId)) {
+      job.builder.dispose();
+      _preparedLayoutJob = null;
+      _schedulePreparedLayoutPump();
+      return;
+    }
+    // A page-turn animation still owns most of the frame budget, but the
+    // pre-build may keep advancing in small steps instead of stopping.
+    final turning = _pagedKey.currentState?.isTurning ?? false;
+    final watch = Stopwatch()..start();
+    final budgetMs = turning ? 2 : 5;
+    final maxElements = turning ? 2 : 6;
+    while (!job.builder.isDone && watch.elapsedMilliseconds < budgetMs) {
+      job.builder.step(maxElements: maxElements);
+    }
+    if (job.builder.isDone) {
+      _preparedLayoutJob = null;
+      final layout = job.builder.result!;
+      job.builder.dispose();
+      _rememberPreparedLayout(
+        job.chapterId,
+        _PreparedChapterEntry(
+          chapterId: job.chapterId,
+          version: job.version,
+          text: job.text,
+          content: job.content,
+          replacement: job.replacement,
+          replacementSignature: job.replacementSignature,
+          layout: layout,
+          ideas: job.ideas,
+          underlines: job.underlines,
+          spec: job.spec,
+          bubblesVisible: job.bubblesVisible,
+          dialogueRanges: job.dialogueRanges,
+        ),
+      );
+      _schedulePreparedLayoutPump();
+      return;
+    }
+    _schedulePreparedLayoutPump();
   }
 }

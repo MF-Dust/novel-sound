@@ -1,5 +1,6 @@
 import '../widgets/desktop_chapter_sidebar.dart';
 import '../services/desktop_platform.dart';
+
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -21,6 +22,7 @@ import '../services/chapter_cache_store.dart';
 import '../services/chapter_download.dart';
 import '../services/chapter_download_source.dart';
 import '../services/connectivity_status.dart';
+import '../services/imported_book_store.dart';
 import '../services/library_store.dart';
 import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
@@ -838,6 +840,18 @@ Future<void> openBookDetail(
         builder: (_) => AuthorPage(authorId: item.id, fallbackName: item.title),
       ),
     );
+    return;
+  }
+  // 本地导入书没有远端详情页可加载；我的页阅读记录、统计页、首页继续阅读和
+  // 浏览历史都汇到这里，直接进入本地阅读器。移出书架后文件仍保留，因此这些
+  // 入口不会变成点不进去的死记录（#778）。
+  if (ImportedBookStore.isLocalBookId(item.id)) {
+    final opened = await openLocalBook(context, item);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(const SnackBar(content: Text('本地书籍文件不可用')));
+    }
     return;
   }
   final preferences = BookOpenPreferences.instance;

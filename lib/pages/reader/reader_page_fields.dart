@@ -12,6 +12,21 @@ mixin _ReaderPageFields on State<ReaderPage> {
 
   final LinkedHashMap<String, _PreparedChapterEntry> _preparedLayoutCache =
       LinkedHashMap();
+
+  /// Decorations that arrived while a chapter-boundary animation was on
+  /// screen. Applying them re-measures the whole layout and would swallow the
+  /// animation, so they wait for [_onChapterTurnCompleted].
+  ChapterIdeas? _pendingTurnIdeas;
+  ({Map<int, ReaderHighlightStyle> ids, List<ReaderRangeUnderline> ranges})?
+  _pendingTurnUnderlines;
+
+  /// Background sliced layout pre-build state for neighbouring chapters.
+  final _layoutPrebuildQueue = <Chapter>[];
+  _PreparedLayoutJob? _preparedLayoutJob;
+  bool _prebuildStarting = false;
+  bool _prebuildPumpScheduled = false;
+  int _chapterPrefetchGeneration = 0;
+
   Timer? _foregroundLayoutTimer;
   Object? _foregroundLayoutKey;
   ({Object key, ReaderChapterLayout layout})? _foregroundLayout;
