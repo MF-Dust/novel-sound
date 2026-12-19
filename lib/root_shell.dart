@@ -53,7 +53,6 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
   /// - 桌面平台：Flutter 会把 PointerScrollEvent 转成
   ///   UserScrollNotification，鼠标滚轮每格都让 dock 抖一下；PiliPlus 只有
   ///   Android/iOS，滚轮语义不同，直接禁用。
-  /// - 墨水屏：局部刷新代价高，dock 显隐跳变会看到明显残影，完全禁用。
   final DockAutoHide _dockAutoHide = DockAutoHide(
     disabledProbe: () => isWindowsDesktop || isLinuxDesktop,
   );
@@ -101,7 +100,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
       }
       if (_visitedTabs.contains(index) ||
           MediaQuery.disableAnimationsOf(context)) {
-        // 已访问过 / eink / 减弱动态效果：目标页已挂载（或不需要动画），
+        // 已访问过 / 减弱动态效果：目标页已挂载（或不需要动画），
         // 直接切换，不走预挂载帧。
         final from = _currentPage();
         setState(() {
@@ -143,7 +142,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
 
   /// 启动页面滑动：与 dock 高亮的弹簧滑动同帧开始、同起同终。
   /// [from] 必须在 setState 改变 [_index] 之前捕获（否则起点=终点，
-  /// 动画无效）。eink / 系统减弱动态效果不做动画，直接落位。
+  /// 动画无效）。系统减弱动态效果不做动画，直接落位。
   void _startPageMotion(double from, int index) {
     if (MediaQuery.disableAnimationsOf(context)) {
       _pageMotion.value = 1;
@@ -205,7 +204,7 @@ class _RootShellState extends State<RootShell> with TickerProviderStateMixin {
 
   /// 壳层 body 冒泡上来的用户拖动 → 底栏收起/露出。
   ///
-  /// 横轴（频道 pager、卡片横排）由控制器忽略；平台与墨水屏的短路在
+  /// 横轴（频道 pager、卡片横排）由控制器忽略；桌面平台的短路在
   /// disabledProbe 里。返回 false 让通知继续上冒，不影响既有消费者。
   bool _onShellUserScroll(UserScrollNotification notification) {
     _dockAutoHide.handleUserScroll(notification);

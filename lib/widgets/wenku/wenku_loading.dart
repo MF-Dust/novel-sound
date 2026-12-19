@@ -4,9 +4,10 @@
 // - `app_language.dart` `AppText` -> `src/app_text.dart` `AppText`. Chinese
 //   input is returned unchanged; the upstream locale lookup and OpenCC
 //   conversion are intentionally absent.
-// - `app_palette.dart` `AppTonalColors` -> `wenku_theme.dart`
-//   `WenkuTonalColors`; the `milk` / `glassSurface` lookups are the same.
-// - `archive_design.dart` -> `wenku_archive.dart` `ArchiveDesign`.
+// - `app_palette.dart` `AppTonalColors` -> `Theme.of(context).colorScheme` /
+//   `AppleBooksPalette` tokens.
+// - `archive_design.dart` -> `apple_books_design.dart` (`AppleBooksShape` /
+//   `AppleBooksPalette`).
 // - `archive_shelf_geometry.dart` -> the public sibling port
 //   `src/archive_shelf_geometry.dart` (U4 also uses it for the loaded bank).
 // - `archive_shelf_loading.dart` `archiveLoadingLift` -> the public sibling

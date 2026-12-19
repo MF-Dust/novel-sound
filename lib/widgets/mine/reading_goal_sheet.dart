@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/reading_goal_preferences.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_sheet.dart';
 
 /// 每日阅读目标选择弹层：预设档位 + 自定义分钟数。
 Future<void> showReadingGoalSheet(
@@ -14,10 +13,14 @@ Future<void> showReadingGoalSheet(
   final prefs = preferences ?? ReadingGoalPreferences.instance;
   await prefs.load();
   if (!context.mounted) return;
-  await showHomeSheet<void>(
+  await showAppleBooksSheet<void>(
     context: context,
     title: '每日阅读目标',
-    children: [_ReadingGoalSheetBody(preferences: prefs)],
+    useRootNavigator: false,
+    contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+    builder: (_) => SingleChildScrollView(
+      child: _ReadingGoalSheetBody(preferences: prefs),
+    ),
   );
 }
 

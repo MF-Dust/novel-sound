@@ -2,8 +2,11 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../pages/search_page.dart';
 import '../pages/settings_page.dart';
 import '../services/desktop_platform.dart';
 import 'adaptive_nav_rail.dart';
@@ -51,11 +54,174 @@ class DesktopAppFrame extends StatelessWidget {
     );
   }
 
+  void _openSearch() {
+    if (DesktopShellState.onSearchPage.value) return;
+    final navigator = DesktopPlatform.navigatorKey.currentState;
+    final navContext = navigator?.context;
+    if (navigator == null || navContext == null) return;
+    navigator.push(
+      SearchRoute.open<void>(navContext, builder: (_) => const SearchPage()),
+    );
+  }
+
+  void _navigateBack() {
+    DesktopPlatform.navigatorKey.currentState?.maybePop();
+  }
+
+  void _toggleSidebarIfAllowed() {
+    if (DesktopShellState.readerChrome.value != null) return;
+    DesktopShellState.toggleSidebar();
+  }
+
+  Widget _wrapDesktopCommands(Widget content) {
+    final shortcuts = <ShortcutActivator, Intent>{
+      const SingleActivator(LogicalKeyboardKey.digit1, control: true):
+          const _SelectDesktopTabIntent(0),
+      const SingleActivator(LogicalKeyboardKey.digit1, meta: true):
+          const _SelectDesktopTabIntent(0),
+      const SingleActivator(LogicalKeyboardKey.digit2, control: true):
+          const _SelectDesktopTabIntent(1),
+      const SingleActivator(LogicalKeyboardKey.digit2, meta: true):
+          const _SelectDesktopTabIntent(1),
+      const SingleActivator(LogicalKeyboardKey.digit3, control: true):
+          const _SelectDesktopTabIntent(2),
+      const SingleActivator(LogicalKeyboardKey.digit3, meta: true):
+          const _SelectDesktopTabIntent(2),
+      const SingleActivator(LogicalKeyboardKey.comma, control: true):
+          const _OpenDesktopSettingsIntent(),
+      const SingleActivator(LogicalKeyboardKey.comma, meta: true):
+          const _OpenDesktopSettingsIntent(),
+      const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+          const _OpenDesktopSearchIntent(),
+      const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+          const _OpenDesktopSearchIntent(),
+      const SingleActivator(LogicalKeyboardKey.bracketLeft, control: true):
+          const _DesktopBackIntent(),
+      const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true):
+          const _DesktopBackIntent(),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+          const _DesktopBackIntent(),
+      const SingleActivator(LogicalKeyboardKey.keyB, control: true):
+          const _ToggleDesktopSidebarIntent(),
+      const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
+          const _ToggleDesktopSidebarIntent(),
+    };
+    final commandTree = Shortcuts(
+      shortcuts: shortcuts,
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _SelectDesktopTabIntent: CallbackAction<_SelectDesktopTabIntent>(
+            onInvoke: (intent) {
+              _select(intent.index);
+              return null;
+            },
+          ),
+          _OpenDesktopSettingsIntent:
+              CallbackAction<_OpenDesktopSettingsIntent>(
+                onInvoke: (_) {
+                  _openSettings();
+                  return null;
+                },
+              ),
+          _OpenDesktopSearchIntent: CallbackAction<_OpenDesktopSearchIntent>(
+            onInvoke: (_) {
+              _openSearch();
+              return null;
+            },
+          ),
+          _DesktopBackIntent: CallbackAction<_DesktopBackIntent>(
+            onInvoke: (_) {
+              _navigateBack();
+              return null;
+            },
+          ),
+          _ToggleDesktopSidebarIntent:
+              CallbackAction<_ToggleDesktopSidebarIntent>(
+                onInvoke: (_) {
+                  _toggleSidebarIfAllowed();
+                  return null;
+                },
+              ),
+        },
+        child: content,
+      ),
+    );
+    if (defaultTargetPlatform != TargetPlatform.macOS) return commandTree;
+    return PlatformMenuBar(
+      menus: [
+        PlatformMenu(
+          label: '什锦铺',
+          menus: [
+            PlatformMenuItem(
+              label: '设置',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.comma,
+                meta: true,
+              ),
+              onSelected: _openSettings,
+            ),
+          ],
+        ),
+        PlatformMenu(
+          label: '显示',
+          menus: [
+            PlatformMenuItem(
+              label: '主页',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.digit1,
+                meta: true,
+              ),
+              onSelected: () => _select(0),
+            ),
+            PlatformMenuItem(
+              label: '书库',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.digit2,
+                meta: true,
+              ),
+              onSelected: () => _select(1),
+            ),
+            PlatformMenuItem(
+              label: '我的',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.digit3,
+                meta: true,
+              ),
+              onSelected: () => _select(2),
+            ),
+            PlatformMenuItemGroup(
+              members: [
+                PlatformMenuItem(
+                  label: '搜索',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.keyK,
+                    meta: true,
+                  ),
+                  onSelected: _openSearch,
+                ),
+                PlatformMenuItem(
+                  label: '返回',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.bracketLeft,
+                    meta: true,
+                  ),
+                  onSelected: _navigateBack,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+      child: commandTree,
+    );
+  }
+
   @override
   // MaterialApp.builder is above its Navigator. The frame's own tooltips need
   // an overlay here; the page Navigator below cannot host a sibling's tooltip.
   Widget build(BuildContext context) => Overlay.wrap(
-    child: ValueListenableBuilder<bool>(
+    child: _wrapDesktopCommands(
+      ValueListenableBuilder<bool>(
       valueListenable: DesktopPlatform.fullscreen,
       builder: (context, full, _) {
         if (full) return child;
@@ -160,7 +326,29 @@ class DesktopAppFrame extends StatelessWidget {
         );
       },
     ),
+    ),
   );
+}
+
+class _SelectDesktopTabIntent extends Intent {
+  const _SelectDesktopTabIntent(this.index);
+  final int index;
+}
+
+class _OpenDesktopSettingsIntent extends Intent {
+  const _OpenDesktopSettingsIntent();
+}
+
+class _OpenDesktopSearchIntent extends Intent {
+  const _OpenDesktopSearchIntent();
+}
+
+class _DesktopBackIntent extends Intent {
+  const _DesktopBackIntent();
+}
+
+class _ToggleDesktopSidebarIntent extends Intent {
+  const _ToggleDesktopSidebarIntent();
 }
 
 class _DesktopNavPane extends StatelessWidget {

@@ -11,21 +11,18 @@
 // This is the single shared copy of the upstream toggle/slider adapters. The
 // reader and settings units originally vendored prefixed copies
 // (`reader_glass_controls.dart`, `settings_glass_controls.dart`); they are
-// merged here. Archive/settings surfaces use the default `WenkuTonalColors`
-// palette; reader surfaces pass their paper palette explicitly and opt into
+// merged here. Controls read `Theme.of(context).colorScheme` by default;
+// reader surfaces pass their paper palette explicitly and opt into
 // the plain-switch fallback. The shelf port's `WenkuControls.toggle` is the
-// archive-palette adapter over the same shared `AppGlassSwitch`.
+// shared adapter over the same `AppGlassSwitch`.
 //
 // Mechanical substitutions for dependencies fqapp does not carry:
 // - `app_haptics.dart` -> `src/app_haptics.dart` (same HapticCue/AppHaptics
 //   API; the upstream persisted haptics settings service is absent).
-// - `app_ui.dart` -> `wenku_glass.dart` / `wenku_archive.dart` for
-//   GlassAppearance, ContentPanel-era geometry and ArchiveDesign;
-//   `wenku_theme.dart` for WenkuTonalColors.
-// - `AppTonalColors` / `GlassPalette` -> WenkuTonalColors `active`, `track`
-//   and `thumb`, with the upstream lerp fallbacks and const Color(0xFFFDFDFE) thumb.
-// - e-ink has no upstream counterpart: the archive track and thumb invert with
-//   the value so both states stay distinguishable in pure black and white.
+// - `app_ui.dart` -> `wenku_glass.dart` for GlassAppearance and
+//   `apple_books_design.dart` for Apple Books tokens.
+// - `AppTonalColors` / `GlassPalette` -> `Theme.of(context).colorScheme`
+//   active, track and thumb fallbacks with const Color(0xFFFDFDFE) thumb.
 //   Reader surfaces instead fall back to a plain `Switch` (`plainFallback`),
 //   matching the reader's previous prefixed adapter.
 // - `MediaQuery.disableAnimationsOf(context)` supplies the reduce-motion flag,

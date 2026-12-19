@@ -2,14 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../wenku/src/performance_preferences.dart';
 
-/// Merges the user's 立体书架 preference with the e-ink and reduced-motion
-/// signals for the library page.
+/// Merges the user's 立体书架 preference with the reduced-motion signal for
+/// the library page.
 ///
-/// The library page is mounted outside `WenkuScope`
-/// (`F/lib/main.dart`), so `PerformanceScope.of(context)` alone would always
-/// report the default `shelf3d = true`. This scope is placed inside the page
-/// body, around both the skeleton and the carousel, so the loading bank and
-/// the arriving bank share one switch.
+/// `PerformanceScope.of(context)` alone would report the default
+/// `shelf3d = true`. This scope is placed inside the page body, around both the
+/// skeleton and the carousel, so the loading bank and the arriving bank share
+/// one switch.
 class ShelfPerformanceScope extends StatelessWidget {
   const ShelfPerformanceScope({
     super.key,

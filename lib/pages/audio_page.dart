@@ -473,11 +473,13 @@ class _AudioPageState extends State<AudioPage> {
     double snap(double value) => (value * 20).roundToDouble() / 20;
     var draft = snap(c._rate);
 
-    await showHomeSheet<void>(
+    await showAppleBooksSheet<void>(
       context: context,
       title: '播放速度',
-      children: [
-        StatefulBuilder(
+      useRootNavigator: false,
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      builder: (_) => SingleChildScrollView(
+        child: StatefulBuilder(
           builder: (context, setSheetState) {
             final palette = AppleBooksPalette.of(context);
             final muted = TextStyle(fontSize: 12, color: palette.secondaryInk);
@@ -552,7 +554,7 @@ class _AudioPageState extends State<AudioPage> {
             );
           },
         ),
-      ],
+      ),
     );
   }
 
@@ -654,18 +656,19 @@ class _AudioPageState extends State<AudioPage> {
 
   Future<void> _showCatalog() async {
     final unit = c._mode == 'narrator' ? '集' : '章';
-    final selected = await showHomeSheet<int>(
+    final selected = await showAppleBooksSheet<int>(
       context: context,
       title: '目录 · ${c._chapters.length} $unit',
+      useRootNavigator: false,
       // 整宽列表：左右留白由列表项自己给，弹层只留上下。
       contentPadding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
-      children: [
-        _AudioCatalog(
+      builder: (_) => SingleChildScrollView(
+        child: _AudioCatalog(
           chapters: c._chapters,
           currentIndex: c._index,
           unit: unit,
         ),
-      ],
+      ),
     );
     if (!mounted || selected == null || selected == c._index) return;
     await c._openChapter(selected);

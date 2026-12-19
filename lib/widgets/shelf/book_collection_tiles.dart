@@ -6,13 +6,13 @@
 //
 // Mechanical substitutions for dependencies fqapp does not carry:
 // - `Novel` -> `MediaItem`; `NovelCover` -> `ShelfCoverImage` (fqapp's single
-//   poster cache, file/svg covers and e-ink grayscale).
+//   poster cache and file/svg covers).
 // - `LocalLibraryPreferences.authorName` -> the row's `meta` string, which the
 //   page already composes; the tile never invents author text.
-// - `app_ui.dart` AppText -> `src/app_text.dart`; ArchiveCode/ArchiveIcon ->
-//   `wenku_archive.dart`/`wenku_icons.dart`; JellyTapSurface -> `wenku_glass.dart`.
-// - `ArchiveDesign.fileCode` (WK-xxxxx) -> fqapp's FQ-/SQ- convention, matching
-//   the search result tiles.
+// - `app_ui.dart` AppText -> `src/app_text.dart`; ArchiveIcon ->
+//   `wenku_icons.dart`; JellyTapSurface -> `wenku_glass.dart`.
+// - Upstream `ArchiveDesign.fileCode` (WK-xxxxx) -> fqapp's FQ-/SQ- convention,
+//   matching the search result tiles.
 //
 // fqapp additions:
 // - `onLongPress` enters the page's edit mode (the upstream row has no long

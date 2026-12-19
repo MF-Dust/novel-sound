@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'apple_books/apple_books_design.dart';
@@ -535,6 +536,13 @@ class RailNavItem extends StatefulWidget {
 
 class _RailNavItemState extends State<RailNavItem> {
   bool _hovered = false;
+  bool _focusHighlighted = false;
+
+  static const _activateShortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -586,10 +594,25 @@ class _RailNavItemState extends State<RailNavItem> {
         child: SizedBox(
           width: pillWidth,
           height: itemHeight,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
+          child: FocusableActionDetector(
+            shortcuts: _activateShortcuts,
+            actions: <Type, Action<Intent>>{
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (_) {
+                  widget.onTap();
+                  return null;
+                },
+              ),
+            },
+            mouseCursor: SystemMouseCursors.click,
+            onShowHoverHighlight: (show) {
+              if (_hovered != show) setState(() => _hovered = show);
+            },
+            onShowFocusHighlight: (show) {
+              if (_focusHighlighted != show) {
+                setState(() => _focusHighlighted = show);
+              }
+            },
             child: Semantics(
               button: true,
               selected: widget.selected,
@@ -603,6 +626,9 @@ class _RailNavItemState extends State<RailNavItem> {
                     color: bg,
                     shape: RoundedSuperellipseBorder(
                       borderRadius: pillBorderRadius,
+                      side: _focusHighlighted
+                          ? BorderSide(color: palette.accentGraphic, width: 2)
+                          : BorderSide.none,
                     ),
                   ),
                   child: ClipRSuperellipse(

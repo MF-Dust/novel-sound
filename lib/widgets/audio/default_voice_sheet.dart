@@ -5,7 +5,6 @@ import '../../models/audio_extra.dart';
 import '../../services/audio_preferences.dart';
 import '../../services/audio_tone_catalog.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_sheet.dart';
 import 'voice_option_widgets.dart';
 
 /// Opens the default listening-voice picker as a bottom sheet and returns the
@@ -20,14 +19,14 @@ Future<DefaultVoicePreference?> showDefaultVoicePicker({
 }) {
   final initial = selected ?? AudioPreferences.instance.defaultVoice.value;
   final catalog = AudioToneCatalog.instance;
-  return showHomeSheet<DefaultVoicePreference>(
+  return showAppleBooksSheet<DefaultVoicePreference>(
     context: context,
     title: '默认音色',
     maxHeightFactor: 0.82,
     useRootNavigator: true,
     contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-    children: [
-      ListenableBuilder(
+    builder: (_) => SingleChildScrollView(
+      child: ListenableBuilder(
         listenable: catalog.tones,
         builder: (context, _) => DefaultVoicePickerBody(
           selected: initial,
@@ -35,11 +34,11 @@ Future<DefaultVoicePreference?> showDefaultVoicePicker({
           onSelect: (preference) => Navigator.of(context).pop(preference),
         ),
       ),
-    ],
+    ),
   );
 }
 
-/// The picker content inside [HomeSheetFrame].
+/// The picker content inside [showAppleBooksSheet].
 class DefaultVoicePickerBody extends StatelessWidget {
   final DefaultVoicePreference selected;
   final List<AudioTone> catalog;

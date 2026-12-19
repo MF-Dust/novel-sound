@@ -22,7 +22,7 @@
 // - `GlassChoiceGroup.showLabel` / `disabledOptions` (the shelf filter sheet
 //   hides section labels and disables the cached source until the scan ends).
 // - `WenkuControls.toggle` maps the upstream `AppControls.toggle` recipe onto
-//   fqapp's `WenkuTonalColors` active/track/thumb tokens.
+//   fqapp's `Theme.of(context).colorScheme` active/track/thumb tokens.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -368,9 +368,8 @@ class _AppGlassSwitchState extends State<AppGlassSwitch> {
 /// Upstream `AppControls.segments`, kept as the single entry point for archive
 /// segments. Its glass recipe is the shared [GlassControls.material].
 abstract final class WenkuControls {
-  /// Upstream `AppControls.toggle`: the package switch plus the archive's
-  /// active/track/thumb tokens. fqapp maps `AppTonalColors` to
-  /// `WenkuTonalColors`; both carry the same three roles.
+  /// Upstream `AppControls.toggle`: the package switch plus active/track/thumb
+  /// tokens mapped onto `Theme.of(context).colorScheme`.
   static Widget toggle(
     BuildContext context, {
     Key? key,

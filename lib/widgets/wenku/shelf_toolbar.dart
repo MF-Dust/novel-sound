@@ -10,8 +10,8 @@
 // - `CompactMainPageControls` -> constant false (fqapp has no compact
 //   main-page scope). The narrow/large-text count wrap is kept as a plain
 //   width+text-scale rule so the toolbar still never overflows.
-// - `app_ui.dart` AppText -> `src/app_text.dart`; ArchiveIcon/ArchiveCode ->
-//   `wenku_archive.dart`/`wenku_icons.dart`; GlassTextButton/GlassIconButton ->
+// - `app_ui.dart` AppText -> `src/app_text.dart`; ArchiveIcon ->
+//   `wenku_icons.dart`; GlassTextButton/GlassIconButton ->
 //   `wenku_glass.dart` (same APIs).
 // - `package:cupertino_ui/cupertino_ui.dart` -> `package:material_ui/material_ui.dart` plus
 //   `CupertinoIcons`; these widgets only use members both libraries expose.

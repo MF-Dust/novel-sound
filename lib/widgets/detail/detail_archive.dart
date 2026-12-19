@@ -10,10 +10,11 @@
 // - `NovelCover` -> fqapp `StoryCover` (the vendored bytes/legacy cover cache is
 //   not ported) clipped to `AppleBooksShape.coverRadius`; tapping it keeps
 //   fqapp's `showDetailCover` viewer.
-// - `AppText`, `ArchiveIcon`, `ArchiveSection`, `ArchiveCode`, `GlassTextButton`,
-//   `GlassPillButton`, `JellyTapSurface`, `LoadingSkeleton` come from the
-//   shared `lib/widgets/wenku` layer unchanged.
-// - `NovelMotion` -> `WenkuMotion`; `showJellySheet` is not ported, so the
+// - `AppText`, `ArchiveIcon`, `GlassTextButton`, `GlassPillButton`,
+//   `JellyTapSurface`, `LoadingSkeleton` come from the shared
+//   `lib/widgets/wenku` layer; `ArchiveSection` lives in
+//   `apple_books_design.dart`.
+// - `NovelMotion` -> `AppleBooksMotion`; `showJellySheet` is not ported, so the
 //   chapter-cache entry stays on fqapp's existing bottom sheet.
 // - `NovelVolume.of` -> `detailArchiveVolumes` below, grouping fqapp chapters by
 //   their `volumeName` (empty names render no volume header, as upstream).
@@ -46,8 +47,8 @@ import 'detail_style.dart'
 
 part 'detail_archive_catalogue.dart';
 
-/// `WK-00123` — upstream `ArchiveDesign.fileCode`, kept string-safe because
-/// fqapp book ids are longer than a 32-bit int.
+/// `WK-00123` — adapted from upstream `ArchiveDesign.fileCode`, kept
+/// string-safe because fqapp book ids are longer than a 32-bit int.
 String detailArchiveFileCode(String id) {
   final digits = id.replaceAll(RegExp(r'[^0-9]'), '');
   if (digits.isEmpty || digits.length > 18) return 'WK-$id';

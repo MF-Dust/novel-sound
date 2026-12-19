@@ -1,14 +1,11 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../apple_books/apple_books_design.dart';
 
-/// 底部弹层的统一基座：拖拽柄 + 标题 + Lucide 关闭 + 可滚动内容。
+/// 底部弹层内容壳层：拖拽柄 + 标题 + Apple Books 圆形关闭按钮 + 可滚动内容。
 ///
-/// 几何取阅读设置面板 [ReaderSettingsSheetFrame] 的一套并固定下来：
-/// 顶部圆角 22、标题 19sp w600、关闭图标 Lucide x 20、拖拽柄 36×4。
-/// 历史上弹层圆角有 12/16/20/22/24 五套、标题字号五套、关闭图标四种，
-/// 新增弹层一律走这里；`homeSheetShape` 的默认 24 保留给已上线的旧调用方。
+/// 供需要直接嵌入弹层框架的子面板复用；打开新的底部弹层请使用
+/// [showAppleBooksSheet]。
 class HomeSheetFrame extends StatelessWidget {
   const HomeSheetFrame({
     super.key,
@@ -63,8 +60,9 @@ class HomeSheetFrame extends StatelessWidget {
         (macosStyle ? 0.0 : MediaQuery.paddingOf(context).bottom);
     final borderSide = palette.sheetShape(top: radius).side;
     final card = AnimatedContainer(
-      // 墨水屏：插值动画会留残影，面板直接跳变。
-      duration: const Duration(milliseconds: 160),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
       ),
@@ -74,14 +72,11 @@ class HomeSheetFrame extends StatelessWidget {
             ? AppleBooksShape.superellipse(
                 AppleBooksShape.macosSheetRadius,
                 side: BorderSide(
-                        color: palette.separator.withValues(alpha: 0.8),
-                        width: 0.5,
-                      ),
+                  color: palette.separator.withValues(alpha: 0.8),
+                  width: 0.5,
+                ),
               )
-            : AppleBooksShape.topSuperellipse(
-                radius,
-                side: borderSide,
-              ),
+            : AppleBooksShape.topSuperellipse(radius, side: borderSide),
         shadows: macosStyle
             ? const [
                 BoxShadow(
@@ -166,57 +161,12 @@ class HomeSheetFrame extends StatelessWidget {
             ).copyWith(color: palette.ink),
           ),
         ),
-        IconButton(
+        AppleBooksSheetCloseButton(
           key: closeKey,
           tooltip: closeTooltip,
           onPressed: onClose ?? () => Navigator.maybePop(context),
-          color: palette.ink,
-          icon: const Icon(CupertinoIcons.xmark, size: 18),
         ),
       ],
-    ),
-  );
-}
-
-/// 以 [HomeSheetFrame] 为基座打开底部弹层。
-///
-/// 与直接调用 `showModalBottomSheet` 的差别：配色 / 圆角 / 拖拽柄 / 关闭
-/// 按钮全部统一，调用方只给标题与内容。[children] 构建的是内容列，等宽
-/// 排列；需要局部刷新时在 children 里放 `StatefulBuilder`。
-Future<T?> showHomeSheet<T>({
-  required BuildContext context,
-  required String title,
-  List<Widget> children = const [],
-  Widget? scrollable,
-  String? closeTooltip,
-  double maxHeightFactor = 0.82,
-  EdgeInsetsGeometry contentPadding = const EdgeInsets.fromLTRB(20, 4, 20, 16),
-  bool showHandle = true,
-  Key? scrollKey,
-  bool useRootNavigator = false,
-}) {
-  final palette = AppleBooksPalette.of(context);
-  final macosStyle = AppleBooksLayout.isMacOS(context);
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    useRootNavigator: useRootNavigator,
-    backgroundColor: macosStyle ? Colors.transparent : palette.sheetSurface,
-    elevation: macosStyle ? 0 : null,
-    clipBehavior: macosStyle ? Clip.none : Clip.antiAlias,
-    shape: macosStyle
-        ? null
-        : palette.sheetShape(top: HomeSheetFrame.radius),
-    builder: (sheetContext) => HomeSheetFrame(
-      title: title,
-      closeTooltip: closeTooltip ?? '关闭',
-      maxHeightFactor: maxHeightFactor,
-      contentPadding: contentPadding,
-      showHandle: showHandle,
-      scrollKey: scrollKey,
-      scrollable: scrollable,
-      children: children,
     ),
   );
 }

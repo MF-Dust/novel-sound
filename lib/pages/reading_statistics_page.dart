@@ -4,7 +4,7 @@
 // `ReadingStatisticsData` (range picker, bookmarks, collection, touch modules)
 // is not ported wholesale: every section fqapp's stores can fill is rendered,
 // 「当前文库」 reads `ShelfStore.records()` and `ReadingStats.rank`, and no
-// upstream-only statistic is invented. The category `GlassDock` is not mounted
+// upstream-only statistic is invented. No legacy category dock is mounted
 // because fqapp opens statistics as a standalone route.
 //
 // The store reload / visibility gating (TickerMode, debounce, history and

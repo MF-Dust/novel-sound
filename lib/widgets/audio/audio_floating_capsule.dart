@@ -238,41 +238,54 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
   /// 的听书按钮、胶囊的播放键都算。
   Future<void> _showListenEngineSheet(BuildContext context) async {
     final current = AudioPreferences.instance.listenEngine.value;
-    final picked = await showHomeSheet<ListenEngine>(
+    final picked = await showAppleBooksSheet<ListenEngine>(
       context: context,
       title: '选择播放引擎',
-      children: [
-        for (final engine in ListenEngine.values)
-          Builder(
-            builder: (tileContext) {
-              final palette = AppleBooksPalette.of(tileContext);
-              final smart = engine == ListenEngine.smart;
-              return ListTile(
-                key: ValueKey('listen-engine-${engine.name}'),
-                leading: Icon(
-                  smart ? LucideIcons.headphones : LucideIcons.mic,
-                  color: palette.secondaryInk,
-                ),
-                title: Text(
-                  smart ? '智能朗读' : '系统朗读',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                    color: palette.ink,
-                  ),
-                ),
-                subtitle: Text(
-                  smart ? '作品自带朗读音频，音色可换，需要联网' : '手机已装的 TTS 引擎，离线可用，音色由系统决定',
-                  style: TextStyle(fontSize: 12.5, color: palette.secondaryInk),
-                ),
-                trailing: engine == current
-                    ? Icon(LucideIcons.check, color: palette.accentText)
-                    : null,
-                onTap: () => Navigator.pop(tileContext, engine),
-              );
-            },
-          ),
-      ],
+      useRootNavigator: false,
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      builder: (_) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final engine in ListenEngine.values)
+              Builder(
+                builder: (tileContext) {
+                  final palette = AppleBooksPalette.of(tileContext);
+                  final smart = engine == ListenEngine.smart;
+                  return ListTile(
+                    key: ValueKey('listen-engine-${engine.name}'),
+                    leading: Icon(
+                      smart ? LucideIcons.headphones : LucideIcons.mic,
+                      color: palette.secondaryInk,
+                    ),
+                    title: Text(
+                      smart ? '智能朗读' : '系统朗读',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: palette.ink,
+                      ),
+                    ),
+                    subtitle: Text(
+                      smart
+                          ? '作品自带朗读音频，音色可换，需要联网'
+                          : '手机已装的 TTS 引擎，离线可用，音色由系统决定',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: palette.secondaryInk,
+                      ),
+                    ),
+                    trailing: engine == current
+                        ? Icon(LucideIcons.check, color: palette.accentText)
+                        : null,
+                    onTap: () => Navigator.pop(tileContext, engine),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
     );
     if (picked == null || !mounted) return;
     await AudioPreferences.instance.setListenEngine(picked);

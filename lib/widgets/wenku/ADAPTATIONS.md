@@ -43,7 +43,8 @@ Non-identical mechanical substitutions:
   `AppControls.toggle` / `slider` as `GlassControls`, plus the reader's compact
   `chip`. The reader and settings units originally vendored prefixed copies
   (`reader_glass_controls.dart`, `settings_glass_controls.dart`); this is the
-  single shared copy. Archive surfaces use the `WenkuTonalColors` palette;
+  single shared copy. Archive surfaces use the `Theme.of(context).colorScheme`
+  palette;
   reader surfaces pass their paper palette explicitly and opt into the
   plain-switch fallback. The retired optical reflection painter is still not
   carried. `wenku_segments.dart` carries `AppGlassSegments`,
@@ -123,7 +124,8 @@ its own mechanical substitutions; this list is the index.
 - `../shelf/book_collection_tiles.dart` — upstream `NovelRow`,
   `BookGridTile`, `BookGridFailure` and the archive selection mark.
   `Novel` becomes `MediaItem`; `NovelCover` becomes `ShelfCoverImage`;
-  `ArchiveDesign.fileCode` uses fqapp's FQ-/SQ- convention.
+  Upstream `ArchiveDesign.fileCode` is adapted to fqapp's string-safe FQ-/SQ-
+  convention.
 - `../shelf/shelf_collection_view.dart` — upstream
   `BookCollectionView.builder` composition with a region toolbar and an
   optional carousel as leading slivers; an empty collection renders a plain
@@ -139,7 +141,8 @@ The shelf page itself (`lib/pages/library_page*.dart`) keeps fqapp's
 three-tab data model, edit/undo, history confirmation, direct-read routing,
 offline cache, update detection, local import, pull-to-refresh, edit-mode
 back interception and hidden-tab retention. Its visual grammar is the
-upstream archive page: `WenkuPage`/`WenkuScope`, `ArchiveMasthead`,
+upstream archive page (originally `WenkuPage`/`WenkuScope`, now themed via
+`AppleBooksPalette`): `ArchiveMasthead`,
 `WenkuControls.segments`, `ShelfToolbar`, `ArchiveFileCarousel`,
 `ShelfNovelRow`/`ShelfBookGridTile`, `showJellySheet`, `GlassMenuAnchor` and
 `confirmArchiveAction`.

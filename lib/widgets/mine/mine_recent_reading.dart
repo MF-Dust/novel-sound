@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/media_history_store.dart';
 import '../apple_books/apple_books_design.dart';
 import '../home/home_media_card.dart';
-import '../home/home_sheet.dart';
 import '../wenku/wenku_ui.dart';
 
 typedef MineRecentOpen = void Function(Map<String, dynamic> entry);
@@ -63,10 +62,11 @@ Future<void> showMineRecentReadingSheet(
   List<Map<String, dynamic>> history,
   MineRecentOpen onOpen,
 ) async {
-  await showHomeSheet<void>(
+  await showAppleBooksSheet<void>(
     context: context,
     title: '最近阅读 (${history.length})',
-    scrollable: AppleBooksGroupedList(
+    useRootNavigator: false,
+    builder: (_) => AppleBooksGroupedList(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       shrinkWrap: true,
       dividerIndent: 64,

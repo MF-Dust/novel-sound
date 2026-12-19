@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -339,18 +340,41 @@ class _TitleBarIconButton extends StatefulWidget {
 
 class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
   bool _hovered = false;
+  bool _focusHighlighted = false;
+
+  static const _activateShortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  };
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
     return Tooltip(
       message: widget.tooltip,
-      child: Semantics(
-        button: true,
-        label: widget.tooltip,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
+      child: FocusableActionDetector(
+        shortcuts: _activateShortcuts,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
+          ),
+        },
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (show) {
+          if (_hovered != show) setState(() => _hovered = show);
+        },
+        onShowFocusHighlight: (show) {
+          if (_focusHighlighted != show) {
+            setState(() => _focusHighlighted = show);
+          }
+        },
+        child: Semantics(
+          button: true,
+          label: widget.tooltip,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
@@ -362,6 +386,9 @@ class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
                 color: _hovered ? widget.hoverColor : Colors.transparent,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(7),
+                  side: _focusHighlighted
+                      ? BorderSide(color: palette.accentGraphic, width: 2)
+                      : BorderSide.none,
                 ),
               ),
               alignment: Alignment.center,

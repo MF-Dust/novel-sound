@@ -25,7 +25,6 @@ import '../services/logging/log_viewer_controller.dart';
 import '../services/book_txt_export.dart';
 import '../services/system_share.dart';
 import '../widgets/apple_books/apple_books_design.dart';
-import '../widgets/home/home_sheet.dart';
 import '../widgets/logs/log_entry_card.dart';
 import '../widgets/logs/log_filter_sheet.dart';
 import '../widgets/logs/log_viewer_chrome.dart';
@@ -221,58 +220,66 @@ class _LogViewerPageState extends State<LogViewerPage>
     final all = List<LogEntry>.of(_logs.entries);
     final appAll = List<LogEntry>.of(AppLog.instance.entries);
     final source = _logs.source;
-    final action = await showHomeSheet<_LogAction>(
+    final action = await showAppleBooksSheet<_LogAction>(
       context: context,
       title: '${source.label}日志',
-      children: [
-        _sheetHint('导出为 TXT 文件，保留完整内容'),
-        _actionRow(
-          _LogAction.copy,
-          LucideIcons.copy,
-          '复制筛选结果',
-          '${visible.length} 条 · 当前查看的结果',
-          enabled: visible.isNotEmpty,
+      useRootNavigator: false,
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      builder: (_) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sheetHint('导出为 TXT 文件，保留完整内容'),
+            _actionRow(
+              _LogAction.copy,
+              LucideIcons.copy,
+              '复制筛选结果',
+              '${visible.length} 条 · 当前查看的结果',
+              enabled: visible.isNotEmpty,
+            ),
+            _actionRow(
+              _LogAction.exportVisible,
+              LucideIcons.download,
+              '导出筛选结果',
+              '${visible.length} 条 · 保存为 TXT',
+              enabled: visible.isNotEmpty && !_exporting,
+            ),
+            _actionRow(
+              _LogAction.exportAll,
+              LucideIcons.file_down,
+              '导出全部',
+              '${all.length} 条 · 当前来源，不受筛选影响',
+              enabled: all.isNotEmpty && !_exporting,
+            ),
+            _actionRow(
+              _LogAction.exportBoth,
+              LucideIcons.files,
+              '导出应用 + 核心',
+              '应用 ${appAll.length} 条 + 核心日志 · 导出前读取最新内容',
+              // The core may have logs even if its tab has never been opened.
+              enabled: !_exporting,
+            ),
+            _actionRow(
+              _LogAction.share,
+              LucideIcons.share_2,
+              '分享筛选结果',
+              visible.length > 500
+                  ? '仅分享最近 500 条，完整内容请导出 TXT'
+                  : '${visible.length} 条 · 系统分享',
+              enabled: visible.isNotEmpty,
+            ),
+            Divider(height: 17, color: AppleBooksPalette.of(context).separator),
+            _actionRow(
+              _LogAction.clear,
+              LucideIcons.trash,
+              '清空当前视图',
+              source == LogSource.app ? '保留已保存的日志文件' : '核心日志由服务维护，不支持清空',
+              enabled: source == LogSource.app && all.isNotEmpty,
+            ),
+          ],
         ),
-        _actionRow(
-          _LogAction.exportVisible,
-          LucideIcons.download,
-          '导出筛选结果',
-          '${visible.length} 条 · 保存为 TXT',
-          enabled: visible.isNotEmpty && !_exporting,
-        ),
-        _actionRow(
-          _LogAction.exportAll,
-          LucideIcons.file_down,
-          '导出全部',
-          '${all.length} 条 · 当前来源，不受筛选影响',
-          enabled: all.isNotEmpty && !_exporting,
-        ),
-        _actionRow(
-          _LogAction.exportBoth,
-          LucideIcons.files,
-          '导出应用 + 核心',
-          '应用 ${appAll.length} 条 + 核心日志 · 导出前读取最新内容',
-          // The core may have logs even if its tab has never been opened.
-          enabled: !_exporting,
-        ),
-        _actionRow(
-          _LogAction.share,
-          LucideIcons.share_2,
-          '分享筛选结果',
-          visible.length > 500
-              ? '仅分享最近 500 条，完整内容请导出 TXT'
-              : '${visible.length} 条 · 系统分享',
-          enabled: visible.isNotEmpty,
-        ),
-        Divider(height: 17, color: AppleBooksPalette.of(context).separator),
-        _actionRow(
-          _LogAction.clear,
-          LucideIcons.trash,
-          '清空当前视图',
-          source == LogSource.app ? '保留已保存的日志文件' : '核心日志由服务维护，不支持清空',
-          enabled: source == LogSource.app && all.isNotEmpty,
-        ),
-      ],
+      ),
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -338,10 +345,14 @@ class _LogViewerPageState extends State<LogViewerPage>
 
   Future<void> _pickFilters() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final result = await showHomeSheet<LogFilterSelection>(
+    final result = await showAppleBooksSheet<LogFilterSelection>(
       context: context,
       title: '筛选日志',
-      children: [LogFilterSheet(initial: _logs.filters)],
+      useRootNavigator: false,
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      builder: (_) => SingleChildScrollView(
+        child: LogFilterSheet(initial: _logs.filters),
+      ),
     );
     if (!mounted || result == null) return;
     _logs.setFilters(result);

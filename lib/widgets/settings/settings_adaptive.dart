@@ -140,9 +140,8 @@ class SettingsAction extends StatelessWidget {
 ///
 /// Deliberately not `ExpansionTile`: that wraps a `ListTile`, and Flutter
 /// animates `ListTile` text styles whenever `ListTileTheme` changes. Moving
-/// between the classic theme (which defines one) and the archive `WenkuScope`
-/// theme (which does not) makes `TextStyle.lerp` fail on mismatched `inherit`
-/// values.
+/// between routes whose `ListTileTheme` differs makes `TextStyle.lerp` fail on
+/// mismatched `inherit` values.
 ///
 /// The height/chevron animation is driven by an explicit controller and
 /// `SizeTransition`, not `AnimatedSize`: inside a list, an `AnimatedSize` whose

@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
@@ -786,17 +787,65 @@ class AppleBooksGroupedList extends StatelessWidget {
   }
 }
 
+/// Shared circular close button used by Apple Books sheets.
+class AppleBooksSheetCloseButton extends StatelessWidget {
+  const AppleBooksSheetCloseButton({
+    super.key,
+    required this.onPressed,
+    this.tooltip = '关闭',
+  });
+
+  final VoidCallback onPressed;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(44),
+          onPressed: onPressed,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: palette.secondarySurface,
+              shape: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
+            ),
+            child: SizedBox(
+              width: 30,
+              height: 30,
+              child: Icon(
+                CupertinoIcons.xmark,
+                size: 15,
+                color: palette.secondaryInk,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Presents an Apple Books modal sheet using `smooth_sheets` physics and
-/// native G2 top superellipse corners, respecting e-ink and reduced motion.
+/// native G2 top superellipse corners, respecting reduced motion.
 Future<T?> showAppleBooksSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   String? title,
+  String closeTooltip = '关闭',
   bool showGrabber = true,
   bool showCloseButton = true,
   bool useRootNavigator = true,
   bool barrierDismissible = true,
   bool swipeDismissible = true,
+  double? maxHeightFactor,
+  EdgeInsetsGeometry? contentPadding,
   Color? backgroundColor,
 }) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -815,29 +864,17 @@ Future<T?> showAppleBooksSheet<T>({
         final borderSide = (palette.dark || macosStyle)
             ? BorderSide(color: palette.separator, width: 0.5)
             : BorderSide.none;
-
-        final sheet = Sheet(
-          scrollConfiguration: const SheetScrollConfiguration(
-            scrollSyncMode: SheetScrollHandlingBehavior.onlyFromTop,
-          ),
-          decoration: MaterialSheetDecoration(
-            size: SheetSize.fit,
-            color: sheetBg,
-            elevation: macosStyle ? 16 : 0,
-            shape: macosStyle
-                ? AppleBooksShape.superellipse(
-                    AppleBooksShape.macosSheetRadius,
-                    side: borderSide,
-                  )
-                : AppleBooksShape.topSuperellipse(
-                    AppleBooksShape.sheetRadius,
-                    side: borderSide,
-                  ),
-            clipBehavior: Clip.antiAlias,
-          ),
-          child: SafeArea(
-            top: false,
-            bottom: !macosStyle,
+        final rawBody = builder(sheetContext);
+        final body = contentPadding == null
+            ? rawBody
+            : Padding(padding: contentPadding, child: rawBody);
+        final sheetContent = SafeArea(
+          top: false,
+          bottom: !macosStyle,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -878,36 +915,53 @@ Future<T?> showAppleBooksSheet<T>({
                               : const SizedBox.shrink(),
                         ),
                         if (showCloseButton)
-                          CupertinoButton(
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size.square(44),
+                          AppleBooksSheetCloseButton(
+                            tooltip: closeTooltip,
                             onPressed: () =>
                                 Navigator.of(sheetContext).maybePop(),
-                            child: DecoratedBox(
-                              decoration: ShapeDecoration(
-                                color: palette.secondarySurface,
-                                shape: AppleBooksShape.superellipse(
-                                  AppleBooksShape.pillRadius,
-                                ),
-                              ),
-                              child: SizedBox(
-                                width: 30,
-                                height: 30,
-                                child: Icon(
-                                  CupertinoIcons.xmark,
-                                  size: 15,
-                                  color: palette.secondaryInk,
-                                ),
-                              ),
-                            ),
                           ),
                       ],
                     ),
                   ),
-                Flexible(child: builder(sheetContext)),
+                Flexible(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: body,
+                  ),
+                ),
               ],
             ),
           ),
+        );
+
+        final sheet = Sheet(
+          scrollConfiguration: const SheetScrollConfiguration(
+            scrollSyncMode: SheetScrollHandlingBehavior.onlyFromTop,
+          ),
+          decoration: MaterialSheetDecoration(
+            size: SheetSize.fit,
+            color: sheetBg,
+            elevation: macosStyle ? 16 : 0,
+            shape: macosStyle
+                ? AppleBooksShape.superellipse(
+                    AppleBooksShape.macosSheetRadius,
+                    side: borderSide,
+                  )
+                : AppleBooksShape.topSuperellipse(
+                    AppleBooksShape.sheetRadius,
+                    side: borderSide,
+                  ),
+            clipBehavior: Clip.antiAlias,
+          ),
+          child: maxHeightFactor == null
+              ? sheetContent
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight:
+                        MediaQuery.sizeOf(sheetContext).height * maxHeightFactor,
+                  ),
+                  child: sheetContent,
+                ),
         );
         if (!macosStyle) return sheet;
         return Align(
@@ -1281,6 +1335,13 @@ class HomePressable extends StatefulWidget {
 class _HomePressableState extends State<HomePressable>
     with SingleTickerProviderStateMixin {
   late final _scale = AnimationController.unbounded(vsync: this, value: 1);
+  bool _focusHighlighted = false;
+
+  static const _activateShortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  };
 
   void _press(bool pressed) {
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -1305,35 +1366,66 @@ class _HomePressableState extends State<HomePressable>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _scale,
-    builder: (context, child) =>
-        Transform.scale(scale: _scale.value, child: child),
-    child: Semantics(
-      label: widget.semanticLabel,
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
-          onTapDown: (_) => _press(true),
-          onTapUp: (_) => _press(false),
-          onTapCancel: () => _press(false),
-          borderRadius: widget.borderRadius,
-          customBorder: RoundedSuperellipseBorder(
-            borderRadius: widget.borderRadius,
+  Widget build(BuildContext context) {
+    final palette = AppleBooksPalette.of(context);
+    return AnimatedBuilder(
+      animation: _scale,
+      builder: (context, child) =>
+          Transform.scale(scale: _scale.value, child: child),
+      child: FocusableActionDetector(
+        shortcuts: _activateShortcuts,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
           ),
-          splashFactory: NoSplash.splashFactory,
-          splashColor: Colors.transparent,
-          highlightColor: Theme.of(
-            context,
-          ).colorScheme.onSurface.withValues(alpha: 0.04),
-          child: widget.child,
+        },
+        onShowFocusHighlight: (show) {
+          if (_focusHighlighted != show) {
+            setState(() => _focusHighlighted = show);
+          }
+        },
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _focusHighlighted
+              ? ShapeDecoration(
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: widget.borderRadius,
+                    side: BorderSide(color: palette.accentGraphic, width: 2),
+                  ),
+                )
+              : const BoxDecoration(),
+          child: Semantics(
+            label: widget.semanticLabel,
+            button: true,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                canRequestFocus: false,
+                onTap: widget.onTap,
+                onLongPress: widget.onLongPress,
+                onTapDown: (_) => _press(true),
+                onTapUp: (_) => _press(false),
+                onTapCancel: () => _press(false),
+                borderRadius: widget.borderRadius,
+                customBorder: RoundedSuperellipseBorder(
+                  borderRadius: widget.borderRadius,
+                ),
+                splashFactory: NoSplash.splashFactory,
+                splashColor: Colors.transparent,
+                highlightColor: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.04),
+                child: widget.child,
+              ),
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Fades and lifts a newly arrived child into place.

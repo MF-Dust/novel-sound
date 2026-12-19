@@ -12,7 +12,7 @@ String logTimeWindowLabel(Duration? window) {
   return '最近 ${window.inHours} 小时';
 }
 
-/// 日志筛选面板内容：由 `showHomeSheet` 提供标题、拖拽柄与滚动。
+/// 日志筛选面板内容：由 `showAppleBooksSheet` 提供标题、拖拽柄与滚动。
 class LogFilterSheet extends StatefulWidget {
   const LogFilterSheet({super.key, required this.initial});
 

@@ -7,8 +7,8 @@
 // Mechanical substitutions:
 // - `appText(context, value)` -> `value` (fqapp ships one Chinese locale).
 // - `NovelMotion.settle` -> `AppleBooksMotion.settle`.
-// - `ArchiveDesign`/`ArchiveMotionScope` come from the vendored
-//   `lib/widgets/wenku/wenku_archive.dart` / `src/archive_motion.dart`.
+// - `ArchiveMotionScope` comes from `src/archive_motion.dart`; typography/color
+//   tokens come from `apple_books_design.dart`.
 // - The crossfade snapshot controller (`_change`, `_previousSnapshot`,
 //   `snapshot()`) is not carried over: this statistics route keeps one fixed
 //   range, so the measured trace only needs the entrance reveal and the

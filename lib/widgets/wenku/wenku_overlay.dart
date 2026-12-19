@@ -19,7 +19,7 @@
 // - The route re-scopes the page's derived reduce-motion choice
 //   (`MediaQuery.disableAnimations` + `PerformanceScope(explicitReduceMotion)`)
 //   into its subtree, because the route is pushed above the page-level
-//   `WenkuScope`; upstream relies on an app-level scope instead.
+//   performance/motion scope; upstream relies on an app-level scope instead.
 // - `GlassMenuItem` keeps desktop operable: focus ring, Enter/Space activate,
 //   Up/Down traverse in `order` sequence, and an `enabled` state.
 // - `confirmArchiveAction` carries `destructive`, `confirmKey` and `cancelKey`
@@ -164,9 +164,8 @@ Future<T?> showGlassMenu<T>({
   final appearance = GlassAppearance.of(context);
   final source = captureSource ? _captureGlassSource(context, navigator) : null;
   final sourceBox = source?.box ?? box;
-  // The page's performance/e-ink/reduce-motion choice lives below the root
-  // Navigator (`WenkuScope` is inside the page), so the route must carry it
-  // for its contents to read the same choice.
+  // The page's performance/reduce-motion choice lives below the root
+  // Navigator, so the route must carry it for its contents to read it.
   final reduce =
       reduceMotion ||
       PerformanceScope.reduceMotionOf(context) ||

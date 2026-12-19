@@ -147,43 +147,43 @@ extension _AudioPageActions on _AudioPageState {
     } else {
       current = const SleepTimerChoice.off();
     }
-    final picked = await showHomeSheet<SleepTimerChoice>(
+    final picked = await showAppleBooksSheet<SleepTimerChoice>(
       context: context,
       title: '定时关闭',
-      children: [
-        Builder(
-          builder: (sheetContext) {
-            final palette = AppleBooksPalette.of(sheetContext);
-            Widget tile(String label, SleepTimerChoice choice, bool selected) {
-              return ListTile(
-                title: Text(label),
-                trailing: selected
-                    ? Icon(LucideIcons.check, color: palette.accentText)
-                    : null,
-                onTap: () => Navigator.pop(sheetContext, choice),
-              );
-            }
+      useRootNavigator: false,
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      builder: (sheetContext) {
+        final palette = AppleBooksPalette.of(sheetContext);
+        Widget tile(String label, SleepTimerChoice choice, bool selected) {
+          return ListTile(
+            title: Text(label),
+            trailing: selected
+                ? Icon(LucideIcons.check, color: palette.accentText)
+                : null,
+            onTap: () => Navigator.pop(sheetContext, choice),
+          );
+        }
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              tile(
+                '听完本章',
+                const SleepTimerChoice.endOfChapter(),
+                current.endOfChapter,
+              ),
+              for (final minutes in _sleepMinuteOptions)
                 tile(
-                  '听完本章',
-                  const SleepTimerChoice.endOfChapter(),
-                  current.endOfChapter,
+                  _sleepLabel(minutes),
+                  SleepTimerChoice.minutes(minutes),
+                  !current.endOfChapter && current.minutes == minutes,
                 ),
-                for (final minutes in _sleepMinuteOptions)
-                  tile(
-                    _sleepLabel(minutes),
-                    SleepTimerChoice.minutes(minutes),
-                    !current.endOfChapter && current.minutes == minutes,
-                  ),
-                tile('关闭定时', const SleepTimerChoice.off(), current.isOff),
-              ],
-            );
-          },
-        ),
-      ],
+              tile('关闭定时', const SleepTimerChoice.off(), current.isOff),
+            ],
+          ),
+        );
+      },
     );
     if (!mounted || picked == null) return;
     _applySleepTimerChoice(c, picked);
@@ -199,12 +199,13 @@ extension _AudioPageActions on _AudioPageState {
 
   Future<void> _showMore() async {
     c._publishMoreState();
-    await showHomeSheet<void>(
+    await showAppleBooksSheet<void>(
       context: context,
       title: '播放设置',
+      useRootNavigator: false,
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      children: [
-        Builder(
+      builder: (sheetContext) => SingleChildScrollView(
+        child: Builder(
           builder: (sheetContext) {
             final palette = AppleBooksPalette.of(sheetContext);
             return Material(
@@ -438,7 +439,7 @@ extension _AudioPageActions on _AudioPageState {
             );
           },
         ),
-      ],
+      ),
     );
   }
 

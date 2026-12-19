@@ -136,7 +136,7 @@ class _GlassOverlayRoute<T> extends PopupRoute<T>
     final surface = surfaceWrapper?.call(material) ?? material;
     // Scope the page's reduce-motion choice into the route subtree. The route
     // is pushed on the root Navigator, so it does not inherit the page-level
-    // `WenkuScope` MediaQuery/PerformanceScope; without this, controls inside
+    // `MediaQuery`/`PerformanceScope`; without this, controls inside
     // the sheet (jelly press, animated segments) keep animating.
     return themes.wrap(
       MediaQuery(
