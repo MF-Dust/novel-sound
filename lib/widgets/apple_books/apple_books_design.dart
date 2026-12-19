@@ -855,111 +855,151 @@ Future<T?> showAppleBooksSheet<T>({
         final body = contentPadding == null
             ? rawBody
             : Padding(padding: contentPadding, child: rawBody);
-        final sheetContent = SafeArea(
-          top: false,
-          bottom: !macosStyle,
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (showGrabber && !macosStyle)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10, bottom: 4),
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: ShapeDecoration(
-                        color: palette.tertiaryInk.withValues(alpha: 0.45),
-                        shape: AppleBooksShape.superellipse(
-                          AppleBooksShape.pillRadius,
-                        ),
+        final innerColumn = Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showGrabber && !macosStyle)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 4),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: ShapeDecoration(
+                      color: palette.tertiaryInk.withValues(alpha: 0.45),
+                      shape: AppleBooksShape.superellipse(
+                        AppleBooksShape.pillRadius,
                       ),
                     ),
                   ),
-                if (title != null || showCloseButton)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      macosStyle ? 14 : 6,
-                      8,
-                      8,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: title != null
-                              ? Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppleBooksTypography.navBarTitleFor(
-                                    sheetContext,
-                                  ).copyWith(color: palette.ink),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        if (showCloseButton)
-                          AppleBooksSheetCloseButton(
-                            tooltip: closeTooltip,
-                            onPressed: () =>
-                                Navigator.of(sheetContext).maybePop(),
-                          ),
-                      ],
-                    ),
+                ),
+              if (title != null || showCloseButton)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    macosStyle ? 12 : 6,
+                    8,
+                    8,
                   ),
-                Flexible(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: body,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: title != null
+                            ? Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppleBooksTypography.navBarTitleFor(
+                                  sheetContext,
+                                ).copyWith(color: palette.ink),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      if (showCloseButton)
+                        AppleBooksSheetCloseButton(
+                          tooltip: closeTooltip,
+                          onPressed: () =>
+                              Navigator.of(sheetContext).maybePop(),
+                        ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              Flexible(
+                child: Material(type: MaterialType.transparency, child: body),
+              ),
+            ],
           ),
         );
+        final constrainedContent = maxHeightFactor == null
+            ? innerColumn
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight:
+                      MediaQuery.sizeOf(sheetContext).height * maxHeightFactor,
+                ),
+                child: innerColumn,
+              );
 
-        final sheet = Sheet(
+        if (!macosStyle) {
+          return Sheet(
+            scrollConfiguration: const SheetScrollConfiguration(
+              scrollSyncMode: SheetScrollHandlingBehavior.onlyFromTop,
+            ),
+            decoration: MaterialSheetDecoration(
+              size: SheetSize.fit,
+              color: sheetBg,
+              elevation: 0,
+              shape: AppleBooksShape.topSuperellipse(
+                AppleBooksShape.sheetRadius,
+                side: borderSide,
+              ),
+              clipBehavior: Clip.antiAlias,
+            ),
+            child: SafeArea(top: false, bottom: true, child: constrainedContent),
+          );
+        }
+
+        // Keep `Sheet` directly under `ModalSheetRoute`'s `SheetViewport` so it
+        // receives `_SheetConstraints`; float the macOS-style card inside it.
+        final cardShape = AppleBooksShape.superellipse(
+          AppleBooksShape.macosSheetRadius,
+          side: borderSide,
+        );
+        final floatingCard = DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: cardShape,
+            shadows: const [
+              BoxShadow(
+                color: Color(0x2E000000),
+                blurRadius: 28,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Material(
+            color: sheetBg,
+            elevation: 0,
+            shape: cardShape,
+            clipBehavior: Clip.antiAlias,
+            child: constrainedContent,
+          ),
+        );
+        return Sheet(
           scrollConfiguration: const SheetScrollConfiguration(
             scrollSyncMode: SheetScrollHandlingBehavior.onlyFromTop,
           ),
-          decoration: MaterialSheetDecoration(
+          decoration: const MaterialSheetDecoration(
             size: SheetSize.fit,
-            color: sheetBg,
-            elevation: macosStyle ? 16 : 0,
-            shape: macosStyle
-                ? AppleBooksShape.superellipse(
-                    AppleBooksShape.macosSheetRadius,
-                    side: borderSide,
-                  )
-                : AppleBooksShape.topSuperellipse(
-                    AppleBooksShape.sheetRadius,
-                    side: borderSide,
-                  ),
-            clipBehavior: Clip.antiAlias,
+            type: MaterialType.transparency,
+            color: Colors.transparent,
+            elevation: 0,
           ),
-          child: maxHeightFactor == null
-              ? sheetContent
-              : ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight:
-                        MediaQuery.sizeOf(sheetContext).height * maxHeightFactor,
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: Stack(
+              alignment: Alignment.bottomCenter,
+              children: [
+                if (barrierDismissible)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: () => Navigator.of(sheetContext).maybePop(),
+                    ),
                   ),
-                  child: sheetContent,
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppleBooksLayout.compactSheetMaxWidth,
+                    ),
+                    child: floatingCard,
+                  ),
                 ),
-        );
-        if (!macosStyle) return sheet;
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppleBooksLayout.compactSheetMaxWidth,
-              ),
-              child: sheet,
+              ],
             ),
           ),
         );

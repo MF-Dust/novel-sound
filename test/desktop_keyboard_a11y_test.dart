@@ -1,6 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/models/media_item.dart';
+import 'package:fqapp/pages/detail_page.dart';
 import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/desktop_platform.dart';
 import 'package:fqapp/widgets/adaptive_nav_rail.dart';
@@ -204,5 +206,110 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     expect(DesktopShellState.sidebarExpanded.value, isFalse);
+  });
+
+  testWidgets('showAppleBooksSheet works in wide macOS-style window (1280x800)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.createTheme(Brightness.light),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => showAppleBooksSheet<int>(
+                  context: context,
+                  title: '更多操作',
+                  builder: (sheet) => SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          title: const Text('打开详情'),
+                          onTap: () => Navigator.pop(sheet, 0),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    expect(find.text('更多操作'), findsOneWidget);
+    expect(find.text('打开详情'), findsOneWidget);
+
+    final itemRect = tester.getRect(find.text('打开详情'));
+    expect(itemRect.left, greaterThan(300));
+    expect(itemRect.right, lessThan(980));
+
+    // Clicking the transparent side margin dismisses the floating card.
+    await tester.tapAt(const Offset(100, 700));
+    await tester.pumpAndSettle();
+    expect(find.text('更多操作'), findsNothing);
+  });
+
+  testWidgets('DetailPage shows back bar in wide window without DesktopAppFrame', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final item = MediaItem(
+      id: '999',
+      title: '测试书籍',
+      cover: '',
+      author: '作者',
+      badge: '',
+      ep: '',
+      kind: 'book',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.createTheme(Brightness.light),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => DetailPage(
+                      item: item,
+                      directoryLoader: (bookId, {String tab = ''}) async =>
+                          const [],
+                    ),
+                  ),
+                ),
+                child: const Text('进入详情'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('进入详情'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('desktop_detail_back')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('desktop_detail_back')));
+    await tester.pumpAndSettle();
+    expect(find.text('进入详情'), findsOneWidget);
   });
 }

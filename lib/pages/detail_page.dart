@@ -27,6 +27,7 @@ import '../services/reader_history.dart';
 import '../services/shelf_store.dart';
 import '../services/user_facing_error.dart';
 import '../widgets/apple_books/apple_books_design.dart';
+import '../widgets/desktop_shell_scope.dart';
 import '../widgets/detail/detail_archive.dart';
 import '../widgets/detail/detail_description.dart';
 import '../widgets/detail/detail_directory_sheet.dart';

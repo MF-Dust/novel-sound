@@ -223,7 +223,9 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
       onPressed: () async {
         final action = await showAppleBooksSheet<int>(
           context: context,
-          builder: (sheet) => SafeArea(
+          title: entry.item.title,
+          builder: (sheet) => SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

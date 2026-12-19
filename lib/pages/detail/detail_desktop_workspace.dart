@@ -513,7 +513,84 @@ extension _DetailDesktopWorkspace on _DetailPageState {
   /// 旧版把内容列钉在 760 并居中,宽屏下右侧空出一条;>=1400 的第三栏又只剩两枚
   /// 与资料卡重复的标签,一并去掉。现在内容列随窗口放大(>=1400 给 900,其余
   /// 840),两栏从同一条顶边起算,整组居中而不是内容列居中。
+  Widget _desktopBackBar(AppleBooksPalette palette) => SafeArea(
+    bottom: false,
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: palette.canvas,
+        border: Border(
+          bottom: BorderSide(color: palette.separator, width: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: '返回',
+            excludeSemantics: true,
+            child: HomePressable(
+              key: const Key('desktop_detail_back'),
+              semanticLabel: '返回',
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => Navigator.maybePop(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      CupertinoIcons.back,
+                      size: 18,
+                      color: palette.accentText,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      '返回',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: palette.accentText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _pageTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: palette.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _desktopBody(AppleBooksPalette palette) {
+    final content = _desktopBodyContent(palette);
+    if (DesktopShellScope.hasFrameOf(context) || !Navigator.canPop(context)) {
+      return content;
+    }
+    return Column(
+      children: [
+        _desktopBackBar(palette),
+        Expanded(child: content),
+      ],
+    );
+  }
+
+  Widget _desktopBodyContent(AppleBooksPalette palette) {
     if (_isBook) return _desktopReadingWorkspace(palette);
     final size = MediaQuery.sizeOf(context);
     final wide = size.width >= 1400;
