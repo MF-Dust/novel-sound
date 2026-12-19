@@ -25,14 +25,23 @@ class AudioPreferences {
   static const _listenEngineKey = 'audio_listen_engine';
 
   static const _defaultVoiceKey = 'audio_default_listening_voice';
-  final defaultVoice = ValueNotifier(DefaultListeningVoice.automatic);
+  final defaultVoice = ValueNotifier(const DefaultVoicePreference.automatic());
 
-  Future<void> setDefaultVoice(DefaultListeningVoice voice) async {
+  Future<void> setDefaultVoice(DefaultVoicePreference voice) async {
+    final normalized = voice.isAutomatic
+        ? const DefaultVoicePreference.automatic()
+        : DefaultVoicePreference.tone(
+            toneId: voice.normalizedToneId,
+            title: voice.normalizedTitle,
+          );
     final preferences = await SharedPreferences.getInstance();
-    if (!await preferences.setString(_defaultVoiceKey, voice.name)) {
+    if (!await preferences.setString(
+      _defaultVoiceKey,
+      normalized.toStorageValue(),
+    )) {
       throw StateError('Could not save default listening voice');
     }
-    defaultVoice.value = voice;
+    defaultVoice.value = normalized;
   }
 
   /// 倍速锁定：锁定后点倍速项不再弹面板（官方 `a4g`「已经锁定2x倍速」）。
@@ -86,21 +95,49 @@ class AudioPreferences {
     _loaded = true;
     try {
       final sp = await SharedPreferences.getInstance();
-      final voice = sp.getString(_defaultVoiceKey);
-      defaultVoice.value = DefaultListeningVoice.values.firstWhere(
-        (option) => option.name == voice,
-        orElse: () => DefaultListeningVoice.automatic,
+      // Read with `get` and validate every type: one corrupt or old-format
+      // value must not abort loading the rest of the listening preferences.
+      final rawVoice = sp.get(_defaultVoiceKey);
+      final voice = DefaultVoicePreference.decode(rawVoice);
+      defaultVoice.value = voice;
+      if (DefaultVoicePreference.isLegacyStoredValue(rawVoice)) {
+        try {
+          await sp.setString(_defaultVoiceKey, voice.toStorageValue());
+        } catch (_) {
+          // The migrated value is still active in memory for this session.
+        }
+      }
+      final background = sp.get(_backgroundPlaybackKey);
+      backgroundPlayback.value = background is bool ? background : true;
+      final savedRateEngine = sp.get(_rateEngineKey);
+      rateEngine.value = AudioRateEngine.fromName(
+        savedRateEngine is String ? savedRateEngine : null,
       );
-      backgroundPlayback.value = sp.getBool(_backgroundPlaybackKey) ?? true;
-      rateEngine.value = AudioRateEngine.fromName(sp.getString(_rateEngineKey));
-      rateLocked = sp.getBool(_rateLockedKey) ?? false;
-      sleepAtChapterEnd = sp.getBool(_sleepAtChapterEndKey) ?? false;
-      listenEngine.value = sp.getString(_listenEngineKey) == 'system'
+      final locked = sp.get(_rateLockedKey);
+      rateLocked = locked is bool ? locked : false;
+      final sleepAtEnd = sp.get(_sleepAtChapterEndKey);
+      sleepAtChapterEnd = sleepAtEnd is bool ? sleepAtEnd : false;
+      final rawEngine = sp.get(_listenEngineKey);
+      listenEngine.value = rawEngine == 'system'
           ? ListenEngine.system
           : ListenEngine.smart;
     } catch (_) {
       // 异常时退回默认值（后台播放开、系统变速、未锁定、分钟档）
     }
+  }
+
+  /// 重置测试状态，让下一次 [load] 重新读取 SharedPreferences。
+  void resetForTest() {
+    _loaded = false;
+    defaultVoice.value = const DefaultVoicePreference.automatic();
+    backgroundPlayback.value = true;
+    rateEngine.value = AudioRateEngine.builtIn;
+    rateLocked = false;
+    sleepAtChapterEnd = false;
+    listenEngine.value = ListenEngine.smart;
+    _skipIntro.clear();
+    _skipOutro.clear();
+    _skipLoaded.clear();
   }
 
   /// 把这本书的跳过片头/片尾读进内存（控制器需要在开章时同步读）。

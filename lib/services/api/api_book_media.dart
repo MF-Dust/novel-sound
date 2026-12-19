@@ -228,10 +228,12 @@ extension ApiBookMedia on ApiClient {
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;
-    return decodeResponseBody(
+    final tones = await decodeResponseBody(
       bytes.length,
       () => AudioToneSet.fromPayload(_decodeEnvelope(status, bytes)),
     );
+    unawaited(AudioToneCatalog.instance.recordTones(tones.ttsTones));
+    return tones;
   }
 
   /// 边听边读 subtitles for one chapter.

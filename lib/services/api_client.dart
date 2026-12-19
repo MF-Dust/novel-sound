@@ -23,6 +23,7 @@ import '../models/search_discovery.dart';
 import '../models/ugc_story.dart';
 import 'app_log.dart';
 import 'api_response_decoder.dart';
+import 'audio_tone_catalog.dart';
 import 'backend_service.dart';
 import 'backend_transport.dart';
 import 'chapter_text_formatter.dart';

@@ -278,7 +278,6 @@ extension _AudioPageReadAlong on _AudioPageState {
             onPressed: () => c._openChapter(
               c._index,
               restoreHistory: true,
-              toneId: c._toneId,
               refreshSource: true,
             ),
             style: FilledButton.styleFrom(

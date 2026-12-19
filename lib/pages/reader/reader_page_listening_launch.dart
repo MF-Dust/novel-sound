@@ -104,7 +104,14 @@ extension _ReaderPageListeningLaunch on _ReaderPageState {
           }
           offset += block.text.length + 1;
         }
-        if (!found) offset = 0;
+        if (!found) {
+          offset = 0;
+        } else if (offset > 0) {
+          // Starting at the chapter's first body paragraph keeps offset 0 so
+          // narration opens with the chapter title, like smart audio does.
+          // Later paragraphs shift past the spoken title prefix.
+          offset += systemTtsTitlePrefixLength(chapter.title, body);
+        }
       }
       // Capture data and source references before awaiting; the app session
       // never calls this State's cache/prefetch methods after the page leaves.
