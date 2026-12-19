@@ -1,9 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 import 'audio_download_store.dart';
 import 'encrypted_hive.dart';
 import 'secure_key_provider.dart';
@@ -55,15 +55,19 @@ class DownloadIdentity {
   final String? effectiveDigest;
   final String? strongETag;
 
-  static String uriDigest(Uri uri) =>
-      sha256.convert(utf8.encode('$uri')).toString();
+  static String uriDigest(Uri uri) {
+    if (!RustLib.instance.initialized) {
+      throw StateError('Rust 核心尚未初始化，无法计算音频摘要');
+    }
+    return rust.audioUriDigestSync(uri: '$uri');
+  }
 
   static String? strongTag(String? value) {
-    if (value == null ||
-        !RegExp(r'^"[\x21\x23-\x7e\x80-\xff]*"$').hasMatch(value)) {
-      return null;
+    if (value == null) return null;
+    if (!RustLib.instance.initialized) {
+      throw StateError('Rust 核心尚未初始化，无法校验 ETag');
     }
-    return value;
+    return rust.audioStrongEtagSync(raw: value);
   }
 
   Map<String, Object?> toMap() => {

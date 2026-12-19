@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/services/audio_download_transfer.dart';
 import 'package:fqapp/services/download_resume_store.dart';
 
+import 'support/rust_test_init.dart';
+
 List<int> audioPayload(int length, int seed) =>
     List<int>.generate(length, (index) => (index * 31 + seed) & 0xff);
 
@@ -69,6 +71,7 @@ Future<int> _runTransfer({
 }
 
 void main() {
+  setUpAll(initRustForTest);
   late Directory root;
 
   setUp(() async {

@@ -128,6 +128,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FanqieCountResultDto dco_decode_fanqie_count_result_dto(dynamic raw);
+
+  @protected
+  FanqieFolderCreateResultDto dco_decode_fanqie_folder_create_result_dto(
+    dynamic raw,
+  );
+
+  @protected
+  FanqieFolderDto dco_decode_fanqie_folder_dto(dynamic raw);
+
+  @protected
+  FanqieFoldersResultDto dco_decode_fanqie_folders_result_dto(dynamic raw);
+
+  @protected
   FanqieHistoryPageDto dco_decode_fanqie_history_page_dto(dynamic raw);
 
   @protected
@@ -137,7 +151,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FanqieImportPreviewDto dco_decode_fanqie_import_preview_dto(dynamic raw);
 
   @protected
+  FanqiePushResultDto dco_decode_fanqie_push_result_dto(dynamic raw);
+
+  @protected
   FanqieRedactResultDto dco_decode_fanqie_redact_result_dto(dynamic raw);
+
+  @protected
+  FanqieSessionUpdateDto dco_decode_fanqie_session_update_dto(dynamic raw);
 
   @protected
   HistoryStatsInputDto dco_decode_history_stats_input_dto(dynamic raw);
@@ -193,6 +213,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw);
+
+  @protected
+  List<FanqieFolderDto> dco_decode_list_fanqie_folder_dto(dynamic raw);
 
   @protected
   List<HistoryStatsInputDto> dco_decode_list_history_stats_input_dto(
@@ -531,6 +554,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FanqieCountResultDto sse_decode_fanqie_count_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FanqieFolderCreateResultDto sse_decode_fanqie_folder_create_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FanqieFolderDto sse_decode_fanqie_folder_dto(SseDeserializer deserializer);
+
+  @protected
+  FanqieFoldersResultDto sse_decode_fanqie_folders_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FanqieHistoryPageDto sse_decode_fanqie_history_page_dto(
     SseDeserializer deserializer,
   );
@@ -546,7 +587,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FanqiePushResultDto sse_decode_fanqie_push_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FanqieRedactResultDto sse_decode_fanqie_redact_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FanqieSessionUpdateDto sse_decode_fanqie_session_update_dto(
     SseDeserializer deserializer,
   );
 
@@ -618,6 +669,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DialogueRangeDto> sse_decode_list_dialogue_range_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<FanqieFolderDto> sse_decode_list_fanqie_folder_dto(
     SseDeserializer deserializer,
   );
 
@@ -1054,6 +1110,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fanqie_count_result_dto(
+    FanqieCountResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fanqie_folder_create_result_dto(
+    FanqieFolderCreateResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fanqie_folder_dto(
+    FanqieFolderDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fanqie_folders_result_dto(
+    FanqieFoldersResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_fanqie_history_page_dto(
     FanqieHistoryPageDto self,
     SseSerializer serializer,
@@ -1072,8 +1152,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_fanqie_push_result_dto(
+    FanqiePushResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_fanqie_redact_result_dto(
     FanqieRedactResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fanqie_session_update_dto(
+    FanqieSessionUpdateDto self,
     SseSerializer serializer,
   );
 
@@ -1161,6 +1253,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_dialogue_range_dto(
     List<DialogueRangeDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_fanqie_folder_dto(
+    List<FanqieFolderDto> self,
     SseSerializer serializer,
   );
 

@@ -922,6 +922,252 @@ pub async fn put_books_in_folder<E: LibraryExecutor + ?Sized>(
     Ok(ok)
 }
 
+/// Result summary of a chunked shelf push with failed IDs and updated session metadata.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FanqiePushDetailedResult {
+    pub added: usize,
+    pub removed: usize,
+    pub failed_add_ids: Vec<String>,
+    pub failed_remove_ids: Vec<String>,
+    pub device_id: Option<String>,
+    pub x_tt_token: Option<String>,
+}
+
+/// Pushes local shelf additions and removals in deterministic 20-item batches while
+/// tracking rotated `x_tt_token`, pinned `device_id`, and exact failed IDs for retry.
+pub async fn push_shelf_with_session<E: LibraryExecutor + ?Sized>(
+    executor: &E,
+    cookie: &str,
+    device_id: &mut Option<String>,
+    x_tt_token: &mut Option<String>,
+    add_ids: &[String],
+    remove_ids: &[String],
+    modify_time_ms: i64,
+) -> Result<FanqiePushDetailedResult, OpsError> {
+    let mut add_batches = build_shelf_add_batches(cookie, device_id.as_deref(), add_ids)?;
+    let remove_batches = build_shelf_delete_batches(cookie, device_id.as_deref(), remove_ids)?;
+    for batch in &mut add_batches {
+        batch.modify_time = modify_time_ms;
+    }
+
+    let mut result = FanqiePushDetailedResult::default();
+    for mut batch in add_batches {
+        apply_session(&mut batch, device_id, x_tt_token);
+        let ids = batch.book_ids.clone();
+        match executor.execute(batch).await {
+            Ok(env) => {
+                remember_device(device_id, &env);
+                remember_token(x_tt_token, &env);
+                if is_batch_envelope_ok(&env) && upstream_code(&env).unwrap_or(0) == 0 {
+                    result.added += ids.len();
+                } else {
+                    result.failed_add_ids.extend(ids);
+                }
+            }
+            Err(_) => result.failed_add_ids.extend(ids),
+        }
+    }
+
+    for mut batch in remove_batches {
+        apply_session(&mut batch, device_id, x_tt_token);
+        let ids = batch.book_ids.clone();
+        match executor.execute(batch).await {
+            Ok(env) => {
+                remember_device(device_id, &env);
+                remember_token(x_tt_token, &env);
+                if is_batch_envelope_ok(&env) && upstream_code(&env).unwrap_or(0) == 0 {
+                    result.removed += ids.len();
+                } else {
+                    result.failed_remove_ids.extend(ids);
+                }
+            }
+            Err(_) => result.failed_remove_ids.extend(ids),
+        }
+    }
+    result.device_id = device_id.clone();
+    result.x_tt_token = x_tt_token.clone();
+    Ok(result)
+}
+
+/// Writes an ordinary bookshelf group across 20-item batches while preserving token/device rotation.
+pub async fn write_shelf_group_with_session<E: LibraryExecutor + ?Sized>(
+    executor: &E,
+    cookie: &str,
+    device_id: &mut Option<String>,
+    x_tt_token: &mut Option<String>,
+    book_ids: &[String],
+    group_name: &str,
+    modify_time_ms: i64,
+) -> Result<usize, OpsError> {
+    let batches = build_shelf_update_batches(
+        cookie,
+        device_id.as_deref(),
+        book_ids,
+        group_name,
+        modify_time_ms,
+    )?;
+    let mut updated = 0usize;
+    for mut batch in batches {
+        apply_session(&mut batch, device_id, x_tt_token);
+        let count = batch.book_ids.len();
+        let envelope = executor.execute(batch).await?;
+        remember_device(device_id, &envelope);
+        remember_token(x_tt_token, &envelope);
+        validate_shelf_group_write_response(&envelope)?;
+        updated += count;
+    }
+    Ok(updated)
+}
+
+/// Lists the account's bookshelf collection folders while preserving token/device rotation.
+pub async fn list_folders_with_session<E: LibraryExecutor + ?Sized>(
+    executor: &E,
+    cookie: &str,
+    device_id: &mut Option<String>,
+    x_tt_token: &mut Option<String>,
+) -> Result<Vec<FanqieFolder>, OpsError> {
+    let cookie = require_cookie(cookie)?;
+    let mut req =
+        LibraryBatchRequest::base(cookie, device_id.as_deref(), LibraryResource::FolderList);
+    apply_session(&mut req, device_id, x_tt_token);
+    let envelope = executor.execute(req).await?;
+    remember_device(device_id, &envelope);
+    remember_token(x_tt_token, &envelope);
+    let Some(payload) = envelope.get("payload") else {
+        return Ok(Vec::new());
+    };
+    Ok(FanqieFolder::list_from_payload(payload))
+}
+
+/// Creates a bookshelf collection folder while preserving token/device rotation.
+pub async fn create_folder_with_session<E: LibraryExecutor + ?Sized>(
+    executor: &E,
+    cookie: &str,
+    device_id: &mut Option<String>,
+    x_tt_token: &mut Option<String>,
+    name: &str,
+    modify_time_ms: i64,
+) -> FanqieFolderResult {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return FanqieFolderResult::failure("分组名不能为空");
+    }
+    let mut req = match build_folder_update_request(
+        cookie,
+        device_id.as_deref(),
+        FolderOperate::Create,
+        None,
+        trimmed,
+        modify_time_ms,
+    ) {
+        Ok(req) => req,
+        Err(OpsError::NotLoggedIn) => {
+            return FanqieFolderResult::failure("未取得登录态，请重新登录");
+        }
+        Err(e) => return FanqieFolderResult::failure(e.to_string()),
+    };
+    apply_session(&mut req, device_id, x_tt_token);
+
+    let envelope = match executor.execute(req).await {
+        Ok(env) => env,
+        Err(e) => return FanqieFolderResult::failure(friendly_folder_error(&e.to_string())),
+    };
+    remember_device(device_id, &envelope);
+    remember_token(x_tt_token, &envelope);
+
+    if let Some(code) = upstream_code(&envelope) {
+        if code != 0 {
+            let msg =
+                upstream_message(&envelope).unwrap_or_else(|| format!("新建分组失败（{code}）"));
+            return FanqieFolderResult::failure(msg);
+        }
+    }
+
+    if let Some(payload) = envelope.get("payload") {
+        let created = FanqieFolder::list_from_payload(payload);
+        if let Some(first) = created.first() {
+            return FanqieFolderResult::success(first.id.clone());
+        }
+    }
+
+    if let Ok(all) = list_folders_with_session(executor, cookie, device_id, x_tt_token).await {
+        if let Some(found) = all.iter().find(|f| f.name == trimmed) {
+            return FanqieFolderResult::success(found.id.clone());
+        }
+        if let Some(first) = all.first() {
+            return FanqieFolderResult::success(first.id.clone());
+        }
+    }
+
+    FanqieFolderResult::failure("分组已提交但未能确认，请刷新查看")
+}
+
+/// Adds, moves, or deletes books in a bookshelf collection folder while preserving token/device rotation.
+#[allow(clippy::too_many_arguments)]
+pub async fn put_books_in_folder_with_session<E: LibraryExecutor + ?Sized>(
+    executor: &E,
+    cookie: &str,
+    device_id: &mut Option<String>,
+    x_tt_token: &mut Option<String>,
+    folder_id: &str,
+    book_ids: &[String],
+    operate: FolderItemOperate,
+    modify_time_ms: i64,
+    origin_folder_id: Option<&str>,
+) -> Result<usize, OpsError> {
+    let batches = build_folder_item_batches(
+        cookie,
+        device_id.as_deref(),
+        operate,
+        folder_id,
+        book_ids,
+        modify_time_ms,
+        origin_folder_id,
+    )?;
+    let mut ok = 0usize;
+    for mut batch in batches {
+        apply_session(&mut batch, device_id, x_tt_token);
+        let count = batch.book_ids.len();
+        if let Ok(env) = executor.execute(batch).await {
+            remember_device(device_id, &env);
+            remember_token(x_tt_token, &env);
+            if is_batch_envelope_ok(&env) && upstream_code(&env).unwrap_or(0) == 0 {
+                ok += count;
+            }
+        }
+    }
+    Ok(ok)
+}
+
+fn apply_session(
+    batch: &mut LibraryBatchRequest,
+    device_id: &Option<String>,
+    x_tt_token: &Option<String>,
+) {
+    if batch.device_id.is_none() {
+        batch.device_id = device_id.clone();
+    }
+    if batch.x_tt_token.is_empty() {
+        if let Some(tok) = x_tt_token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            batch.x_tt_token = tok.to_owned();
+        }
+    }
+}
+
+fn remember_token(slot: &mut Option<String>, envelope: &Value) {
+    let candidate = envelope
+        .get("x_tt_token")
+        .or_else(|| envelope.get("_fqapp_x_tt_token"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(tok) = candidate {
+        if slot.as_deref() != Some(tok) {
+            *slot = Some(tok.to_owned());
+        }
+    }
+}
+
 fn remember_device(slot: &mut Option<String>, envelope: &Value) {
     if slot.as_deref().is_some_and(|s| !s.is_empty()) {
         return;

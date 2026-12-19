@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 433825083;
+  int get rustContentHash => -1338376569;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -97,14 +97,14 @@ abstract class RustLibApi extends BaseApi {
     required List<String> candidateTitles,
   });
 
-  Future<String?> crateApiAudioStrongEtagNative({String? raw});
+  String? crateApiAudioStrongEtagSync({String? raw});
 
   Stream<AudioTransferProgressDto> crateApiAudioTransferDownloadNative({
     required String requestId,
     required AudioTransferParamsDto params,
   });
 
-  Future<String> crateApiAudioUriDigestNative({required String uri});
+  String crateApiAudioUriDigestSync({required String uri});
 
   Future<String> crateApiBaseUrl();
 
@@ -223,6 +223,14 @@ abstract class RustLibApi extends BaseApi {
     required int defaultBookType,
   });
 
+  Future<FanqieFolderCreateResultDto> crateApiFanqieCreateFolderNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required String name,
+    required PlatformInt64 modifyTimeMs,
+  });
+
   Future<Uint8List> crateApiFanqieEncodeCapturePartNative({
     required List<String> sourcesJson,
   });
@@ -230,6 +238,12 @@ abstract class RustLibApi extends BaseApi {
   Future<String> crateApiFanqieGroupIdNative({required String name});
 
   Future<bool> crateApiFanqieIsValidPartNameNative({required String name});
+
+  Future<FanqieFoldersResultDto> crateApiFanqieListFoldersNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+  });
 
   Future<FanqieHistoryPageDto> crateApiFanqieParseHistoryPageNative({
     required String envelopeJson,
@@ -241,6 +255,26 @@ abstract class RustLibApi extends BaseApi {
 
   Future<FanqieImportPreviewDto> crateApiFanqiePrepareImportNative({
     required List<String> sourcesJson,
+  });
+
+  Future<FanqiePushResultDto> crateApiFanqiePushShelfNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required List<String> addIds,
+    required List<String> removeIds,
+    required PlatformInt64 modifyTimeMs,
+  });
+
+  Future<FanqieCountResultDto> crateApiFanqiePutBooksInFolderNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required String folderId,
+    required List<String> bookIds,
+    required String operate,
+    required PlatformInt64 modifyTimeMs,
+    String? originFolderId,
   });
 
   Future<FanqieRedactResultDto> crateApiFanqieRedactJsonNative({
@@ -255,6 +289,15 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiFanqieValidateGroupWriteNative({
     required String envelopeJson,
+  });
+
+  Future<FanqieSessionUpdateDto> crateApiFanqieWriteShelfGroupNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required List<String> bookIds,
+    required String groupName,
+    required PlatformInt64 modifyTimeMs,
   });
 
   Future<ParsedChapter> crateApiFetchAndParseChapterNative({
@@ -555,33 +598,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<String?> crateApiAudioStrongEtagNative({String? raw}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+  String? crateApiAudioStrongEtagSync({String? raw}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_opt_String(raw, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 4,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiAudioStrongEtagNativeConstMeta,
+        constMeta: kCrateApiAudioStrongEtagSyncConstMeta,
         argValues: [raw],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiAudioStrongEtagNativeConstMeta =>
+  TaskConstMeta get kCrateApiAudioStrongEtagSyncConstMeta =>
       const TaskConstMeta(
-        debugName: "audio_strong_etag_native",
+        debugName: "audio_strong_etag_sync",
         argNames: ["raw"],
       );
 
@@ -632,35 +670,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<String> crateApiAudioUriDigestNative({required String uri}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+  String crateApiAudioUriDigestSync({required String uri}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(uri, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 6,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiAudioUriDigestNativeConstMeta,
+        constMeta: kCrateApiAudioUriDigestSyncConstMeta,
         argValues: [uri],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiAudioUriDigestNativeConstMeta =>
-      const TaskConstMeta(
-        debugName: "audio_uri_digest_native",
-        argNames: ["uri"],
-      );
+  TaskConstMeta get kCrateApiAudioUriDigestSyncConstMeta => const TaskConstMeta(
+    debugName: "audio_uri_digest_sync",
+    argNames: ["uri"],
+  );
 
   @override
   Future<String> crateApiBaseUrl() {
@@ -1604,6 +1636,47 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<FanqieFolderCreateResultDto> crateApiFanqieCreateFolderNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required String name,
+    required PlatformInt64 modifyTimeMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cookie, serializer);
+          sse_encode_opt_String(deviceId, serializer);
+          sse_encode_opt_String(xTtToken, serializer);
+          sse_encode_String(name, serializer);
+          sse_encode_i_64(modifyTimeMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 34,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_fanqie_folder_create_result_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiFanqieCreateFolderNativeConstMeta,
+        argValues: [cookie, deviceId, xTtToken, name, modifyTimeMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFanqieCreateFolderNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "fanqie_create_folder_native",
+        argNames: ["cookie", "deviceId", "xTtToken", "name", "modifyTimeMs"],
+      );
+
+  @override
   Future<Uint8List> crateApiFanqieEncodeCapturePartNative({
     required List<String> sourcesJson,
   }) {
@@ -1615,7 +1688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1646,7 +1719,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1677,7 +1750,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1699,6 +1772,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<FanqieFoldersResultDto> crateApiFanqieListFoldersNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cookie, serializer);
+          sse_encode_opt_String(deviceId, serializer);
+          sse_encode_opt_String(xTtToken, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_fanqie_folders_result_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiFanqieListFoldersNativeConstMeta,
+        argValues: [cookie, deviceId, xTtToken],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFanqieListFoldersNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "fanqie_list_folders_native",
+        argNames: ["cookie", "deviceId", "xTtToken"],
+      );
+
+  @override
   Future<FanqieHistoryPageDto> crateApiFanqieParseHistoryPageNative({
     required String envelopeJson,
   }) {
@@ -1710,7 +1820,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1743,7 +1853,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1776,7 +1886,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1798,6 +1908,128 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<FanqiePushResultDto> crateApiFanqiePushShelfNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required List<String> addIds,
+    required List<String> removeIds,
+    required PlatformInt64 modifyTimeMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cookie, serializer);
+          sse_encode_opt_String(deviceId, serializer);
+          sse_encode_opt_String(xTtToken, serializer);
+          sse_encode_list_String(addIds, serializer);
+          sse_encode_list_String(removeIds, serializer);
+          sse_encode_i_64(modifyTimeMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 42,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_fanqie_push_result_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiFanqiePushShelfNativeConstMeta,
+        argValues: [
+          cookie,
+          deviceId,
+          xTtToken,
+          addIds,
+          removeIds,
+          modifyTimeMs,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFanqiePushShelfNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "fanqie_push_shelf_native",
+        argNames: [
+          "cookie",
+          "deviceId",
+          "xTtToken",
+          "addIds",
+          "removeIds",
+          "modifyTimeMs",
+        ],
+      );
+
+  @override
+  Future<FanqieCountResultDto> crateApiFanqiePutBooksInFolderNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required String folderId,
+    required List<String> bookIds,
+    required String operate,
+    required PlatformInt64 modifyTimeMs,
+    String? originFolderId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cookie, serializer);
+          sse_encode_opt_String(deviceId, serializer);
+          sse_encode_opt_String(xTtToken, serializer);
+          sse_encode_String(folderId, serializer);
+          sse_encode_list_String(bookIds, serializer);
+          sse_encode_String(operate, serializer);
+          sse_encode_i_64(modifyTimeMs, serializer);
+          sse_encode_opt_String(originFolderId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 43,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_fanqie_count_result_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiFanqiePutBooksInFolderNativeConstMeta,
+        argValues: [
+          cookie,
+          deviceId,
+          xTtToken,
+          folderId,
+          bookIds,
+          operate,
+          modifyTimeMs,
+          originFolderId,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFanqiePutBooksInFolderNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "fanqie_put_books_in_folder_native",
+        argNames: [
+          "cookie",
+          "deviceId",
+          "xTtToken",
+          "folderId",
+          "bookIds",
+          "operate",
+          "modifyTimeMs",
+          "originFolderId",
+        ],
+      );
+
+  @override
   Future<FanqieRedactResultDto> crateApiFanqieRedactJsonNative({
     required String rawJson,
     required String cookie,
@@ -1811,7 +2043,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 44,
             port: port_,
           );
         },
@@ -1846,7 +2078,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1879,7 +2111,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 46,
             port: port_,
           );
         },
@@ -1901,6 +2133,63 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<FanqieSessionUpdateDto> crateApiFanqieWriteShelfGroupNative({
+    required String cookie,
+    String? deviceId,
+    String? xTtToken,
+    required List<String> bookIds,
+    required String groupName,
+    required PlatformInt64 modifyTimeMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cookie, serializer);
+          sse_encode_opt_String(deviceId, serializer);
+          sse_encode_opt_String(xTtToken, serializer);
+          sse_encode_list_String(bookIds, serializer);
+          sse_encode_String(groupName, serializer);
+          sse_encode_i_64(modifyTimeMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 47,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_fanqie_session_update_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiFanqieWriteShelfGroupNativeConstMeta,
+        argValues: [
+          cookie,
+          deviceId,
+          xTtToken,
+          bookIds,
+          groupName,
+          modifyTimeMs,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFanqieWriteShelfGroupNativeConstMeta =>
+      const TaskConstMeta(
+        debugName: "fanqie_write_shelf_group_native",
+        argNames: [
+          "cookie",
+          "deviceId",
+          "xTtToken",
+          "bookIds",
+          "groupName",
+          "modifyTimeMs",
+        ],
+      );
+
+  @override
   Future<ParsedChapter> crateApiFetchAndParseChapterNative({
     required String requestId,
     required String itemId,
@@ -1918,7 +2207,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 48,
             port: port_,
           );
         },
@@ -1959,7 +2248,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 44,
+            funcId: 49,
             port: port_,
           );
         },
@@ -2002,7 +2291,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 50,
             port: port_,
           );
         },
@@ -2045,7 +2334,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 46,
+            funcId: 51,
             port: port_,
           );
         },
@@ -2095,7 +2384,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 47,
+            funcId: 52,
             port: port_,
           );
         },
@@ -2126,7 +2415,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 53,
             port: port_,
           );
         },
@@ -2159,7 +2448,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 49,
+            funcId: 54,
             port: port_,
           );
         },
@@ -2192,7 +2481,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 50,
+            funcId: 55,
             port: port_,
           );
         },
@@ -2227,7 +2516,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 51,
+            funcId: 56,
             port: port_,
           );
         },
@@ -2261,7 +2550,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(text, serializer);
           sse_encode_i_32(cursor, serializer);
           sse_encode_i_32(maxLength, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_text_range_u_16_dto,
@@ -2292,7 +2581,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 53,
+            funcId: 58,
             port: port_,
           );
         },
@@ -2327,7 +2616,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 54,
+            funcId: 59,
             port: port_,
           );
         },
@@ -2368,7 +2657,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 55,
+            funcId: 60,
             port: port_,
           );
         },
@@ -2417,7 +2706,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 56,
+            funcId: 61,
             port: port_,
           );
         },
@@ -2460,7 +2749,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 57,
+            funcId: 62,
             port: port_,
           );
         },
@@ -2494,7 +2783,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 58,
+            funcId: 63,
             port: port_,
           );
         },
@@ -2531,7 +2820,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 59,
+            funcId: 64,
             port: port_,
           );
         },
@@ -2567,7 +2856,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_32(offset, serializer);
           sse_encode_i_32(lower, serializer);
           sse_encode_i_32(upper, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_text_range_u_16_dto,
@@ -2595,7 +2884,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 61,
+            funcId: 66,
             port: port_,
           );
         },
@@ -2623,7 +2912,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 62,
+            funcId: 67,
             port: port_,
           );
         },
@@ -2650,7 +2939,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 63,
+            funcId: 68,
             port: port_,
           );
         },
@@ -2678,7 +2967,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 64,
+            funcId: 69,
             port: port_,
           );
         },
@@ -2708,7 +2997,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 65,
+            funcId: 70,
             port: port_,
           );
         },
@@ -2742,7 +3031,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 66,
+            funcId: 71,
             port: port_,
           );
         },
@@ -2773,7 +3062,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 67,
+            funcId: 72,
             port: port_,
           );
         },
@@ -2808,7 +3097,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 68,
+            funcId: 73,
             port: port_,
           );
         },
@@ -2843,7 +3132,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 69,
+            funcId: 74,
             port: port_,
           );
         },
@@ -2877,7 +3166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 70,
+            funcId: 75,
             port: port_,
           );
         },
@@ -2914,7 +3203,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 71,
+            funcId: 76,
             port: port_,
           );
         },
@@ -2950,7 +3239,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 72,
+            funcId: 77,
             port: port_,
           );
         },
@@ -2981,7 +3270,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 73,
+            funcId: 78,
             port: port_,
           );
         },
@@ -3012,7 +3301,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 74,
+            funcId: 79,
             port: port_,
           );
         },
@@ -3042,7 +3331,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 75,
+            funcId: 80,
             port: port_,
           );
         },
@@ -3072,7 +3361,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 76,
+            funcId: 81,
             port: port_,
           );
         },
@@ -3107,7 +3396,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 77,
+            funcId: 82,
             port: port_,
           );
         },
@@ -3140,7 +3429,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 78,
+            funcId: 83,
             port: port_,
           );
         },
@@ -3173,7 +3462,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 79,
+            funcId: 84,
             port: port_,
           );
         },
@@ -3203,7 +3492,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 80,
+            funcId: 85,
             port: port_,
           );
         },
@@ -3564,6 +3853,61 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FanqieCountResultDto dco_decode_fanqie_count_result_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return FanqieCountResultDto(
+      count: dco_decode_u_32(arr[0]),
+      deviceId: dco_decode_opt_String(arr[1]),
+      xTtToken: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  FanqieFolderCreateResultDto dco_decode_fanqie_folder_create_result_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return FanqieFolderCreateResultDto(
+      id: dco_decode_opt_String(arr[0]),
+      error: dco_decode_opt_String(arr[1]),
+      deviceId: dco_decode_opt_String(arr[2]),
+      xTtToken: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  FanqieFolderDto dco_decode_fanqie_folder_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return FanqieFolderDto(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      itemCount: dco_decode_i_64(arr[2]),
+    );
+  }
+
+  @protected
+  FanqieFoldersResultDto dco_decode_fanqie_folders_result_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return FanqieFoldersResultDto(
+      folders: dco_decode_list_fanqie_folder_dto(arr[0]),
+      deviceId: dco_decode_opt_String(arr[1]),
+      xTtToken: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
   FanqieHistoryPageDto dco_decode_fanqie_history_page_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -3615,6 +3959,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FanqiePushResultDto dco_decode_fanqie_push_result_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return FanqiePushResultDto(
+      added: dco_decode_u_32(arr[0]),
+      removed: dco_decode_u_32(arr[1]),
+      failedAddIds: dco_decode_list_String(arr[2]),
+      failedRemoveIds: dco_decode_list_String(arr[3]),
+      deviceId: dco_decode_opt_String(arr[4]),
+      xTtToken: dco_decode_opt_String(arr[5]),
+    );
+  }
+
+  @protected
   FanqieRedactResultDto dco_decode_fanqie_redact_result_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -3623,6 +3983,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return FanqieRedactResultDto(
       redactedJson: dco_decode_String(arr[0]),
       redactedFields: dco_decode_u_32(arr[1]),
+    );
+  }
+
+  @protected
+  FanqieSessionUpdateDto dco_decode_fanqie_session_update_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return FanqieSessionUpdateDto(
+      deviceId: dco_decode_opt_String(arr[0]),
+      xTtToken: dco_decode_opt_String(arr[1]),
     );
   }
 
@@ -3764,6 +4136,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<DialogueRangeDto> dco_decode_list_dialogue_range_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_dialogue_range_dto).toList();
+  }
+
+  @protected
+  List<FanqieFolderDto> dco_decode_list_fanqie_folder_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_fanqie_folder_dto).toList();
   }
 
   @protected
@@ -4747,6 +5125,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FanqieCountResultDto sse_decode_fanqie_count_result_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_count = sse_decode_u_32(deserializer);
+    var var_deviceId = sse_decode_opt_String(deserializer);
+    var var_xTtToken = sse_decode_opt_String(deserializer);
+    return FanqieCountResultDto(
+      count: var_count,
+      deviceId: var_deviceId,
+      xTtToken: var_xTtToken,
+    );
+  }
+
+  @protected
+  FanqieFolderCreateResultDto sse_decode_fanqie_folder_create_result_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_opt_String(deserializer);
+    var var_error = sse_decode_opt_String(deserializer);
+    var var_deviceId = sse_decode_opt_String(deserializer);
+    var var_xTtToken = sse_decode_opt_String(deserializer);
+    return FanqieFolderCreateResultDto(
+      id: var_id,
+      error: var_error,
+      deviceId: var_deviceId,
+      xTtToken: var_xTtToken,
+    );
+  }
+
+  @protected
+  FanqieFolderDto sse_decode_fanqie_folder_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_itemCount = sse_decode_i_64(deserializer);
+    return FanqieFolderDto(
+      id: var_id,
+      name: var_name,
+      itemCount: var_itemCount,
+    );
+  }
+
+  @protected
+  FanqieFoldersResultDto sse_decode_fanqie_folders_result_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_folders = sse_decode_list_fanqie_folder_dto(deserializer);
+    var var_deviceId = sse_decode_opt_String(deserializer);
+    var var_xTtToken = sse_decode_opt_String(deserializer);
+    return FanqieFoldersResultDto(
+      folders: var_folders,
+      deviceId: var_deviceId,
+      xTtToken: var_xTtToken,
+    );
+  }
+
+  @protected
   FanqieHistoryPageDto sse_decode_fanqie_history_page_dto(
     SseDeserializer deserializer,
   ) {
@@ -4816,6 +5254,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FanqiePushResultDto sse_decode_fanqie_push_result_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_added = sse_decode_u_32(deserializer);
+    var var_removed = sse_decode_u_32(deserializer);
+    var var_failedAddIds = sse_decode_list_String(deserializer);
+    var var_failedRemoveIds = sse_decode_list_String(deserializer);
+    var var_deviceId = sse_decode_opt_String(deserializer);
+    var var_xTtToken = sse_decode_opt_String(deserializer);
+    return FanqiePushResultDto(
+      added: var_added,
+      removed: var_removed,
+      failedAddIds: var_failedAddIds,
+      failedRemoveIds: var_failedRemoveIds,
+      deviceId: var_deviceId,
+      xTtToken: var_xTtToken,
+    );
+  }
+
+  @protected
   FanqieRedactResultDto sse_decode_fanqie_redact_result_dto(
     SseDeserializer deserializer,
   ) {
@@ -4825,6 +5284,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return FanqieRedactResultDto(
       redactedJson: var_redactedJson,
       redactedFields: var_redactedFields,
+    );
+  }
+
+  @protected
+  FanqieSessionUpdateDto sse_decode_fanqie_session_update_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_deviceId = sse_decode_opt_String(deserializer);
+    var var_xTtToken = sse_decode_opt_String(deserializer);
+    return FanqieSessionUpdateDto(
+      deviceId: var_deviceId,
+      xTtToken: var_xTtToken,
     );
   }
 
@@ -5042,6 +5514,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DialogueRangeDto>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_dialogue_range_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<FanqieFolderDto> sse_decode_list_fanqie_folder_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <FanqieFolderDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_fanqie_folder_dto(deserializer));
     }
     return ans_;
   }
@@ -6194,6 +6680,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_fanqie_count_result_dto(
+    FanqieCountResultDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.count, serializer);
+    sse_encode_opt_String(self.deviceId, serializer);
+    sse_encode_opt_String(self.xTtToken, serializer);
+  }
+
+  @protected
+  void sse_encode_fanqie_folder_create_result_dto(
+    FanqieFolderCreateResultDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.id, serializer);
+    sse_encode_opt_String(self.error, serializer);
+    sse_encode_opt_String(self.deviceId, serializer);
+    sse_encode_opt_String(self.xTtToken, serializer);
+  }
+
+  @protected
+  void sse_encode_fanqie_folder_dto(
+    FanqieFolderDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_i_64(self.itemCount, serializer);
+  }
+
+  @protected
+  void sse_encode_fanqie_folders_result_dto(
+    FanqieFoldersResultDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_fanqie_folder_dto(self.folders, serializer);
+    sse_encode_opt_String(self.deviceId, serializer);
+    sse_encode_opt_String(self.xTtToken, serializer);
+  }
+
+  @protected
   void sse_encode_fanqie_history_page_dto(
     FanqieHistoryPageDto self,
     SseSerializer serializer,
@@ -6239,6 +6770,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_fanqie_push_result_dto(
+    FanqiePushResultDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.added, serializer);
+    sse_encode_u_32(self.removed, serializer);
+    sse_encode_list_String(self.failedAddIds, serializer);
+    sse_encode_list_String(self.failedRemoveIds, serializer);
+    sse_encode_opt_String(self.deviceId, serializer);
+    sse_encode_opt_String(self.xTtToken, serializer);
+  }
+
+  @protected
   void sse_encode_fanqie_redact_result_dto(
     FanqieRedactResultDto self,
     SseSerializer serializer,
@@ -6246,6 +6791,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.redactedJson, serializer);
     sse_encode_u_32(self.redactedFields, serializer);
+  }
+
+  @protected
+  void sse_encode_fanqie_session_update_dto(
+    FanqieSessionUpdateDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.deviceId, serializer);
+    sse_encode_opt_String(self.xTtToken, serializer);
   }
 
   @protected
@@ -6425,6 +6980,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_dialogue_range_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_fanqie_folder_dto(
+    List<FanqieFolderDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_fanqie_folder_dto(item, serializer);
     }
   }
 

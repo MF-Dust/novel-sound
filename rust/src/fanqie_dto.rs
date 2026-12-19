@@ -48,3 +48,48 @@ pub struct LocalProxyCandidateDto {
     pub url: String,
     pub label: String,
 }
+
+#[derive(Debug, Clone)]
+pub struct FanqieFolderDto {
+    pub id: String,
+    pub name: String,
+    pub item_count: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct FanqieSessionUpdateDto {
+    pub device_id: Option<String>,
+    pub x_tt_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FanqiePushResultDto {
+    pub added: u32,
+    pub removed: u32,
+    pub failed_add_ids: Vec<String>,
+    pub failed_remove_ids: Vec<String>,
+    pub device_id: Option<String>,
+    pub x_tt_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FanqieFoldersResultDto {
+    pub folders: Vec<FanqieFolderDto>,
+    pub device_id: Option<String>,
+    pub x_tt_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FanqieFolderCreateResultDto {
+    pub id: Option<String>,
+    pub error: Option<String>,
+    pub device_id: Option<String>,
+    pub x_tt_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FanqieCountResultDto {
+    pub count: u32,
+    pub device_id: Option<String>,
+    pub x_tt_token: Option<String>,
+}

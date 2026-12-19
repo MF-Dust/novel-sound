@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'reader.dart';
 import 'storage_audio_dto.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `get_storage`, `init_core`, `new`, `parse_table_id`, `race_dispatch`, `release_inflight`, `start_inflight_watch`, `take_pre_cancelled`, `timeout_response`
+// These functions are ignored because they are not marked as `pub`: `cancelled_response`, `get_core_server`, `get_storage`, `init_core`, `new`, `parse_table_id`, `race_dispatch`, `release_inflight`, `start_inflight_watch`, `take_pre_cancelled`, `timeout_response`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Core`, `InflightRegistration`, `InflightWatch`, `RaceOutcome`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `drop`, `drop`, `fmt`, `fmt`
 
@@ -441,13 +441,94 @@ Future<String> libraryBackupDecodeNative({required List<int> bytes}) =>
 Future<Uint8List> libraryBackupEncodeNative({required String jsonText}) =>
     RustLib.instance.api.crateApiLibraryBackupEncodeNative(jsonText: jsonText);
 
-/// Computes the canonical SHA-256 hex digest of an audio download URI.
-Future<String> audioUriDigestNative({required String uri}) =>
-    RustLib.instance.api.crateApiAudioUriDigestNative(uri: uri);
+/// Computes the canonical SHA-256 hex digest of an audio download URI synchronously.
+String audioUriDigestSync({required String uri}) =>
+    RustLib.instance.api.crateApiAudioUriDigestSync(uri: uri);
 
-/// Returns a valid strong HTTP ETag or `None`.
-Future<String?> audioStrongEtagNative({String? raw}) =>
-    RustLib.instance.api.crateApiAudioStrongEtagNative(raw: raw);
+/// Returns a valid strong HTTP ETag or `None` synchronously.
+String? audioStrongEtagSync({String? raw}) =>
+    RustLib.instance.api.crateApiAudioStrongEtagSync(raw: raw);
+
+/// Pushes shelf additions/deletions in 20-item batches directly in Rust (`fqapi-sync::ops`).
+Future<FanqiePushResultDto> fanqiePushShelfNative({
+  required String cookie,
+  String? deviceId,
+  String? xTtToken,
+  required List<String> addIds,
+  required List<String> removeIds,
+  required PlatformInt64 modifyTimeMs,
+}) => RustLib.instance.api.crateApiFanqiePushShelfNative(
+  cookie: cookie,
+  deviceId: deviceId,
+  xTtToken: xTtToken,
+  addIds: addIds,
+  removeIds: removeIds,
+  modifyTimeMs: modifyTimeMs,
+);
+
+/// Writes an ordinary bookshelf group across 20-item batches directly in Rust (`fqapi-sync::ops`).
+Future<FanqieSessionUpdateDto> fanqieWriteShelfGroupNative({
+  required String cookie,
+  String? deviceId,
+  String? xTtToken,
+  required List<String> bookIds,
+  required String groupName,
+  required PlatformInt64 modifyTimeMs,
+}) => RustLib.instance.api.crateApiFanqieWriteShelfGroupNative(
+  cookie: cookie,
+  deviceId: deviceId,
+  xTtToken: xTtToken,
+  bookIds: bookIds,
+  groupName: groupName,
+  modifyTimeMs: modifyTimeMs,
+);
+
+/// Lists Fanqie bookshelf folders directly in Rust (`fqapi-sync::ops`).
+Future<FanqieFoldersResultDto> fanqieListFoldersNative({
+  required String cookie,
+  String? deviceId,
+  String? xTtToken,
+}) => RustLib.instance.api.crateApiFanqieListFoldersNative(
+  cookie: cookie,
+  deviceId: deviceId,
+  xTtToken: xTtToken,
+);
+
+/// Creates a Fanqie bookshelf folder directly in Rust (`fqapi-sync::ops`).
+Future<FanqieFolderCreateResultDto> fanqieCreateFolderNative({
+  required String cookie,
+  String? deviceId,
+  String? xTtToken,
+  required String name,
+  required PlatformInt64 modifyTimeMs,
+}) => RustLib.instance.api.crateApiFanqieCreateFolderNative(
+  cookie: cookie,
+  deviceId: deviceId,
+  xTtToken: xTtToken,
+  name: name,
+  modifyTimeMs: modifyTimeMs,
+);
+
+/// Adds, moves, or deletes books in a Fanqie folder directly in Rust (`fqapi-sync::ops`).
+Future<FanqieCountResultDto> fanqiePutBooksInFolderNative({
+  required String cookie,
+  String? deviceId,
+  String? xTtToken,
+  required String folderId,
+  required List<String> bookIds,
+  required String operate,
+  required PlatformInt64 modifyTimeMs,
+  String? originFolderId,
+}) => RustLib.instance.api.crateApiFanqiePutBooksInFolderNative(
+  cookie: cookie,
+  deviceId: deviceId,
+  xTtToken: xTtToken,
+  folderId: folderId,
+  bookIds: bookIds,
+  operate: operate,
+  modifyTimeMs: modifyTimeMs,
+  originFolderId: originFolderId,
+);
 
 /// Builds a monotonic `CueSpan` table synchronously in Rust (`fqapi-reader::cue_index`).
 List<CueSpanOutputDto> buildCueIndexSync({

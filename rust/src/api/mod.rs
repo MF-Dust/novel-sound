@@ -31,8 +31,10 @@ use fqapi_upstream::device::DevicePool;
 use fqapi_upstream::upstream::UpstreamClient;
 
 pub use crate::fanqie_dto::{
-    CaptureIdentitiesDto, FanqieHistoryPageDto, FanqieHistoryPreviewDto, FanqieImportPreviewDto,
-    FanqieRedactResultDto, LocalProxyCandidateDto,
+    CaptureIdentitiesDto, FanqieCountResultDto, FanqieFolderCreateResultDto, FanqieFolderDto,
+    FanqieFoldersResultDto, FanqieHistoryPageDto, FanqieHistoryPreviewDto,
+    FanqieImportPreviewDto, FanqiePushResultDto, FanqieRedactResultDto, FanqieSessionUpdateDto,
+    LocalProxyCandidateDto,
 };
 pub use crate::reader::{
     BlockDialogueRangesDto, BlockReplacementDto, CueEntryInputDto, CueLayoutBlockInputDto,
@@ -1063,15 +1065,188 @@ pub async fn library_backup_encode_native(json_text: String) -> Result<Vec<u8>, 
         .map_err(|e| format!("library_backup_encode task failed: {e}"))?
 }
 
-/// Computes the canonical SHA-256 hex digest of an audio download URI.
-pub fn audio_uri_digest_native(uri: String) -> Result<String, String> {
+/// Computes the canonical SHA-256 hex digest of an audio download URI synchronously.
+#[flutter_rust_bridge::frb(sync)]
+pub fn audio_uri_digest_sync(uri: String) -> Result<String, String> {
     let parsed = url::Url::parse(&uri).map_err(|e| format!("无效音频地址：{e}"))?;
     Ok(fqapi_audio::uri_digest(&parsed))
 }
 
-/// Returns a valid strong HTTP ETag or `None`.
-pub fn audio_strong_etag_native(raw: Option<String>) -> Option<String> {
+/// Returns a valid strong HTTP ETag or `None` synchronously.
+#[flutter_rust_bridge::frb(sync)]
+pub fn audio_strong_etag_sync(raw: Option<String>) -> Option<String> {
     fqapi_audio::strong_tag(raw.as_deref())
+}
+
+async fn get_core_server() -> Result<Arc<Server>, String> {
+    let guard = CORE.read().await;
+    guard
+        .as_ref()
+        .map(|core| core.server.clone())
+        .ok_or_else(|| "backend not initialized".to_string())
+}
+
+/// Pushes shelf additions/deletions in 20-item batches directly in Rust (`fqapi-sync::ops`).
+#[allow(clippy::too_many_arguments)]
+pub async fn fanqie_push_shelf_native(
+    cookie: String,
+    device_id: Option<String>,
+    x_tt_token: Option<String>,
+    add_ids: Vec<String>,
+    remove_ids: Vec<String>,
+    modify_time_ms: i64,
+) -> Result<FanqiePushResultDto, String> {
+    let server = get_core_server().await?;
+    let executor = fqapi_sync::EndpointLibraryExecutor::new(&server.ctx);
+    let mut dev = device_id;
+    let mut tok = x_tt_token;
+    let res = fqapi_sync::push_shelf_with_session(
+        &executor,
+        &cookie,
+        &mut dev,
+        &mut tok,
+        &add_ids,
+        &remove_ids,
+        modify_time_ms,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(FanqiePushResultDto {
+        added: res.added as u32,
+        removed: res.removed as u32,
+        failed_add_ids: res.failed_add_ids,
+        failed_remove_ids: res.failed_remove_ids,
+        device_id: res.device_id,
+        x_tt_token: res.x_tt_token,
+    })
+}
+
+/// Writes an ordinary bookshelf group across 20-item batches directly in Rust (`fqapi-sync::ops`).
+pub async fn fanqie_write_shelf_group_native(
+    cookie: String,
+    device_id: Option<String>,
+    x_tt_token: Option<String>,
+    book_ids: Vec<String>,
+    group_name: String,
+    modify_time_ms: i64,
+) -> Result<FanqieSessionUpdateDto, String> {
+    let server = get_core_server().await?;
+    let executor = fqapi_sync::EndpointLibraryExecutor::new(&server.ctx);
+    let mut dev = device_id;
+    let mut tok = x_tt_token;
+    fqapi_sync::write_shelf_group_with_session(
+        &executor,
+        &cookie,
+        &mut dev,
+        &mut tok,
+        &book_ids,
+        &group_name,
+        modify_time_ms,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(FanqieSessionUpdateDto {
+        device_id: dev,
+        x_tt_token: tok,
+    })
+}
+
+/// Lists Fanqie bookshelf folders directly in Rust (`fqapi-sync::ops`).
+pub async fn fanqie_list_folders_native(
+    cookie: String,
+    device_id: Option<String>,
+    x_tt_token: Option<String>,
+) -> Result<FanqieFoldersResultDto, String> {
+    let server = get_core_server().await?;
+    let executor = fqapi_sync::EndpointLibraryExecutor::new(&server.ctx);
+    let mut dev = device_id;
+    let mut tok = x_tt_token;
+    let folders = fqapi_sync::list_folders_with_session(&executor, &cookie, &mut dev, &mut tok)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(FanqieFoldersResultDto {
+        folders: folders
+            .into_iter()
+            .map(|f| FanqieFolderDto {
+                id: f.id,
+                name: f.name,
+                item_count: f.item_count,
+            })
+            .collect(),
+        device_id: dev,
+        x_tt_token: tok,
+    })
+}
+
+/// Creates a Fanqie bookshelf folder directly in Rust (`fqapi-sync::ops`).
+pub async fn fanqie_create_folder_native(
+    cookie: String,
+    device_id: Option<String>,
+    x_tt_token: Option<String>,
+    name: String,
+    modify_time_ms: i64,
+) -> Result<FanqieFolderCreateResultDto, String> {
+    let server = get_core_server().await?;
+    let executor = fqapi_sync::EndpointLibraryExecutor::new(&server.ctx);
+    let mut dev = device_id;
+    let mut tok = x_tt_token;
+    let res = fqapi_sync::create_folder_with_session(
+        &executor,
+        &cookie,
+        &mut dev,
+        &mut tok,
+        &name,
+        modify_time_ms,
+    )
+    .await;
+    Ok(FanqieFolderCreateResultDto {
+        id: res.id,
+        error: res.error,
+        device_id: dev,
+        x_tt_token: tok,
+    })
+}
+
+/// Adds, moves, or deletes books in a Fanqie folder directly in Rust (`fqapi-sync::ops`).
+#[allow(clippy::too_many_arguments)]
+pub async fn fanqie_put_books_in_folder_native(
+    cookie: String,
+    device_id: Option<String>,
+    x_tt_token: Option<String>,
+    folder_id: String,
+    book_ids: Vec<String>,
+    operate: String,
+    modify_time_ms: i64,
+    origin_folder_id: Option<String>,
+) -> Result<FanqieCountResultDto, String> {
+    let op = match operate.as_str() {
+        "add" => fqapi_sync::FolderItemOperate::Add,
+        "move" => fqapi_sync::FolderItemOperate::Move,
+        "delete" => fqapi_sync::FolderItemOperate::Delete,
+        other => return Err(format!("不支持的分组操作：{other}")),
+    };
+    let server = get_core_server().await?;
+    let executor = fqapi_sync::EndpointLibraryExecutor::new(&server.ctx);
+    let mut dev = device_id;
+    let mut tok = x_tt_token;
+    let count = fqapi_sync::put_books_in_folder_with_session(
+        &executor,
+        &cookie,
+        &mut dev,
+        &mut tok,
+        &folder_id,
+        &book_ids,
+        op,
+        modify_time_ms,
+        origin_folder_id.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(FanqieCountResultDto {
+        count: count as u32,
+        device_id: dev,
+        x_tt_token: tok,
+    })
 }
 
 /// Builds a monotonic `CueSpan` table synchronously in Rust (`fqapi-reader::cue_index`).

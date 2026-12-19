@@ -27,6 +27,106 @@ class CaptureIdentitiesDto {
           folders == other.folders;
 }
 
+class FanqieCountResultDto {
+  final int count;
+  final String? deviceId;
+  final String? xTtToken;
+
+  const FanqieCountResultDto({
+    required this.count,
+    this.deviceId,
+    this.xTtToken,
+  });
+
+  @override
+  int get hashCode => count.hashCode ^ deviceId.hashCode ^ xTtToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieCountResultDto &&
+          runtimeType == other.runtimeType &&
+          count == other.count &&
+          deviceId == other.deviceId &&
+          xTtToken == other.xTtToken;
+}
+
+class FanqieFolderCreateResultDto {
+  final String? id;
+  final String? error;
+  final String? deviceId;
+  final String? xTtToken;
+
+  const FanqieFolderCreateResultDto({
+    this.id,
+    this.error,
+    this.deviceId,
+    this.xTtToken,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ error.hashCode ^ deviceId.hashCode ^ xTtToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieFolderCreateResultDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          error == other.error &&
+          deviceId == other.deviceId &&
+          xTtToken == other.xTtToken;
+}
+
+class FanqieFolderDto {
+  final String id;
+  final String name;
+  final PlatformInt64 itemCount;
+
+  const FanqieFolderDto({
+    required this.id,
+    required this.name,
+    required this.itemCount,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode ^ itemCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieFolderDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          itemCount == other.itemCount;
+}
+
+class FanqieFoldersResultDto {
+  final List<FanqieFolderDto> folders;
+  final String? deviceId;
+  final String? xTtToken;
+
+  const FanqieFoldersResultDto({
+    required this.folders,
+    this.deviceId,
+    this.xTtToken,
+  });
+
+  @override
+  int get hashCode => folders.hashCode ^ deviceId.hashCode ^ xTtToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieFoldersResultDto &&
+          runtimeType == other.runtimeType &&
+          folders == other.folders &&
+          deviceId == other.deviceId &&
+          xTtToken == other.xTtToken;
+}
+
 class FanqieHistoryPageDto {
   final String recordsJson;
   final bool hasMore;
@@ -156,6 +256,45 @@ class FanqieImportPreviewDto {
           shelfSourceFailed == other.shelfSourceFailed;
 }
 
+class FanqiePushResultDto {
+  final int added;
+  final int removed;
+  final List<String> failedAddIds;
+  final List<String> failedRemoveIds;
+  final String? deviceId;
+  final String? xTtToken;
+
+  const FanqiePushResultDto({
+    required this.added,
+    required this.removed,
+    required this.failedAddIds,
+    required this.failedRemoveIds,
+    this.deviceId,
+    this.xTtToken,
+  });
+
+  @override
+  int get hashCode =>
+      added.hashCode ^
+      removed.hashCode ^
+      failedAddIds.hashCode ^
+      failedRemoveIds.hashCode ^
+      deviceId.hashCode ^
+      xTtToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqiePushResultDto &&
+          runtimeType == other.runtimeType &&
+          added == other.added &&
+          removed == other.removed &&
+          failedAddIds == other.failedAddIds &&
+          failedRemoveIds == other.failedRemoveIds &&
+          deviceId == other.deviceId &&
+          xTtToken == other.xTtToken;
+}
+
 class FanqieRedactResultDto {
   final String redactedJson;
   final int redactedFields;
@@ -175,6 +314,24 @@ class FanqieRedactResultDto {
           runtimeType == other.runtimeType &&
           redactedJson == other.redactedJson &&
           redactedFields == other.redactedFields;
+}
+
+class FanqieSessionUpdateDto {
+  final String? deviceId;
+  final String? xTtToken;
+
+  const FanqieSessionUpdateDto({this.deviceId, this.xTtToken});
+
+  @override
+  int get hashCode => deviceId.hashCode ^ xTtToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FanqieSessionUpdateDto &&
+          runtimeType == other.runtimeType &&
+          deviceId == other.deviceId &&
+          xTtToken == other.xTtToken;
 }
 
 class LocalProxyCandidateDto {

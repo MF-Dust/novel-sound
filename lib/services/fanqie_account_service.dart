@@ -665,79 +665,28 @@ class FanqieAccountService extends ChangeNotifier {
     final generation = _sessionGeneration;
     final remoteAdd = remoteBookIds(add);
     final remoteRemove = remoteBookIds(remove);
-
-    var added = 0;
-    var removed = 0;
-    final failedAdd = <String>[];
-    final failedRemove = <String>[];
-    final addChunks = RustLib.instance.initialized
-        ? await rust.fanqieChunkBookIdsNative(bookIds: remoteAdd, chunkSize: 20)
-        : _chunks(remoteAdd, 20);
-    for (final chunk in addChunks) {
-      try {
-        final payload = await ApiClient.instance.fanqieLibraryResource(
-          cookie: cookie,
-          resource: 'shelf_add',
-          deviceId: _deviceId,
-          xTtToken: _xTtToken,
-          bookIds: chunk,
-          modifyTime: DateTime.now().millisecondsSinceEpoch,
-        );
-        _rememberDevice(payload, generation: generation);
-        await _rememberToken(payload, generation: generation);
-        if (_isRemoteSuccess(payload)) {
-          added += chunk.length;
-        } else {
-          failedAdd.addAll(chunk);
-          AppLog.w(
-            'fanqie_account',
-            '推送书架新增被拒: ${_upstreamCode(payload)} ${_upstreamMessage(payload) ?? ''}',
-          );
-        }
-      } catch (error, stack) {
-        failedAdd.addAll(chunk);
-        AppLog.w('fanqie_account', '推送书架新增失败', error: error, stack: stack);
-      }
+    if (!RustLib.instance.initialized) {
+      _retainPendingPush(add: remoteAdd, remove: remoteRemove);
+      return const FanqiePushResult(0, 0, 0);
     }
-    if (!_isCurrentSession(cookie)) return FanqiePushResult(added, 0, 0);
-    final removeChunks = RustLib.instance.initialized
-        ? await rust.fanqieChunkBookIdsNative(
-            bookIds: remoteRemove,
-            chunkSize: 20,
-          )
-        : _chunks(remoteRemove, 20);
-    for (final chunk in removeChunks) {
-      try {
-        final payload = await ApiClient.instance.fanqieLibraryResource(
-          cookie: cookie,
-          resource: 'shelf_delete',
-          deviceId: _deviceId,
-          xTtToken: _xTtToken,
-          bookIds: chunk,
-        );
-        _rememberDevice(payload, generation: generation);
-        await _rememberToken(payload, generation: generation);
-        if (_isRemoteSuccess(payload)) {
-          removed += chunk.length;
-        } else {
-          failedRemove.addAll(chunk);
-          AppLog.w(
-            'fanqie_account',
-            '推送书架移除被拒: ${_upstreamCode(payload)} ${_upstreamMessage(payload) ?? ''}',
-          );
-        }
-      } catch (error, stack) {
-        failedRemove.addAll(chunk);
-        AppLog.w('fanqie_account', '推送书架移除失败', error: error, stack: stack);
-      }
+    final res = await rust.fanqiePushShelfNative(
+      cookie: cookie,
+      deviceId: _deviceId,
+      xTtToken: _xTtToken,
+      addIds: remoteAdd,
+      removeIds: remoteRemove,
+      modifyTimeMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    if (!_isCurrentSession(cookie)) {
+      return FanqiePushResult(res.added, res.removed, 0);
     }
-    if (!_isCurrentSession(cookie)) return FanqiePushResult(added, removed, 0);
-    if (failedAdd.isNotEmpty || failedRemove.isNotEmpty) {
-      _retainPendingPush(add: failedAdd, remove: failedRemove);
+    await _rememberSession(res.deviceId, res.xTtToken, generation: generation);
+    if (res.failedAddIds.isNotEmpty || res.failedRemoveIds.isNotEmpty) {
+      _retainPendingPush(add: res.failedAddIds, remove: res.failedRemoveIds);
     }
     await _persist();
     notifyListeners();
-    return FanqiePushResult(added, removed, 0);
+    return FanqiePushResult(res.added, res.removed, 0);
   }
 
   void _retainPendingPush({
@@ -896,82 +845,60 @@ class FanqieAccountService extends ChangeNotifier {
   Future<void> writeShelfGroup(List<String> bookIds, String name) async {
     final cookie = await _sessionCookie();
     if (cookie == null) throw const FanqieNotLoggedInException();
-      final payload = await ApiClient.instance.fanqieLibraryResource(
+    if (!RustLib.instance.initialized) {
+      throw StateError('Rust 核心尚未初始化，无法写入分组');
+    }
+    final generation = _sessionGeneration;
+    try {
+      final session = await rust.fanqieWriteShelfGroupNative(
         cookie: cookie,
-        resource: 'shelf_update',
         deviceId: _deviceId,
         xTtToken: _xTtToken,
         bookIds: bookIds,
         groupName: name,
-        modifyTime: DateTime.now().millisecondsSinceEpoch,
+        modifyTimeMs: DateTime.now().millisecondsSinceEpoch,
       );
       if (_isCurrentSession(cookie)) {
-        _rememberDevice(payload);
-        await _rememberToken(payload);
-      }
-    if (RustLib.instance.initialized) {
-      try {
-        await rust.fanqieValidateGroupWriteNative(
-          envelopeJson: jsonEncode(payload),
+        await _rememberSession(
+          session.deviceId,
+          session.xTtToken,
+          generation: generation,
         );
-        return;
-      } catch (error) {
-        throw FormatException(unwrapRustError(error));
       }
-    }
-    final status = payload['upstream_status'];
-    if (status is! int ||
-        status < 200 ||
-        status >= 300 ||
-        _upstreamCode(payload) != 0) {
-      throw FormatException(_upstreamMessage(payload) ?? '番茄没有确认分组写入');
-    }
-    final data = (payload['payload'] as Map)['data'];
-    if (data is! Map ||
-        ['error_update_info', 'retryable_update_info'].any((key) {
-          final failures = data[key];
-          return failures != null && (failures is! List || failures.isNotEmpty);
-        })) {
-      throw const FormatException('有小说未获番茄确认，请刷新官方书架核对');
+    } catch (error) {
+      throw FormatException(unwrapRustError(error));
     }
   }
 
   /// 番茄书架的分组（官方 `bookshelf_folder`）。
-  ///
-  /// 与本地 `ShelfGroupStore` 是**两套独立的东西**：官方分组存在账号上、跨设备
-  /// 可见，本地分组只影响本机视图。要同步过去必须显式调这里。
   Future<List<FanqieFolder>> listFolders() async {
     final cookie = await _sessionCookie();
-    if (cookie == null) return const [];
+    if (cookie == null || !RustLib.instance.initialized) return const [];
+    final generation = _sessionGeneration;
     try {
-      final payload = await ApiClient.instance.fanqieLibraryResource(
+      final res = await rust.fanqieListFoldersNative(
         cookie: cookie,
-        resource: 'folder_list',
         deviceId: _deviceId,
         xTtToken: _xTtToken,
       );
       if (_isCurrentSession(cookie)) {
-        _rememberDevice(payload);
-        await _rememberToken(payload);
+        await _rememberSession(
+          res.deviceId,
+          res.xTtToken,
+          generation: generation,
+        );
       }
-      // 只记键名不记值：登录态不完整时书架接口仍回 code:0 但数据是降级的，
-      // 靠这份键名清单能判断缺了哪些会话项。
-      AppLog.d(
-        'fanqie_account',
-        'cookie 键: ${cookie.split(';').map((e) => e.trim().split('=').first).where((k) => k.isNotEmpty).join(',')}',
-      );
-      AppLog.d('fanqie_account', '分组列表响应: $payload');
-      return FanqieFolder.listFromPayload(payload);
+      return [
+        for (final f in res.folders)
+          FanqieFolder(id: f.id, name: f.name, itemCount: f.itemCount.toInt()),
+      ];
     } catch (error, stack) {
       AppLog.w('fanqie_account', '读取番茄书架分组失败', error: error, stack: stack);
       return const [];
     }
   }
 
-  /// 新建番茄书架分组。成功返回分组 id，失败返回带**上游原话**的错误。
-  ///
-  /// 上游对重名回 `120003 已经有同名的收藏夹，换一个试试吧！`；把这句话原样
-  /// 交给用户，比笼统的「失败」有用得多。
+  /// 新建番茄书架分组。成功返回分组 id，失败返回带上游原话的错误。
   Future<FanqieFolderResult> createFolder(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return const FanqieFolderResult.failure('分组名不能为空');
@@ -980,45 +907,52 @@ class FanqieAccountService extends ChangeNotifier {
       AppLog.w('fanqie_account', '新建分组：拿不到登录态 cookie');
       return const FanqieFolderResult.failure('未取得登录态，请重新登录');
     }
-    AppLog.d('fanqie_account', '新建分组：cookie 长度 ${cookie.length}，名称 $trimmed');
+    if (!RustLib.instance.initialized) {
+      return const FanqieFolderResult.failure('原生核心尚未就绪，请稍后重试');
+    }
+    final generation = _sessionGeneration;
     try {
-      final payload = await ApiClient.instance.fanqieLibraryResource(
+      final res = await rust.fanqieCreateFolderNative(
         cookie: cookie,
-        resource: 'folder_update',
         deviceId: _deviceId,
         xTtToken: _xTtToken,
-        folderOperate: 'create',
-        folderName: trimmed,
-        modifyTime: DateTime.now().millisecondsSinceEpoch,
+        name: trimmed,
+        modifyTimeMs: DateTime.now().millisecondsSinceEpoch,
       );
       if (_isCurrentSession(cookie)) {
-        _rememberDevice(payload);
-        await _rememberToken(payload);
+        await _rememberSession(
+          res.deviceId,
+          res.xTtToken,
+          generation: generation,
+        );
       }
-      // 上游把业务错误放在 `payload.code`（外层 `code` 恒为 0）。
-      final code = _upstreamCode(payload);
-      if (code != null && code != 0) {
-        final message = _upstreamMessage(payload) ?? '新建分组失败（$code）';
-        AppLog.w('fanqie_account', '新建分组被拒：$code $message');
-        return FanqieFolderResult.failure(message);
-      }
-      // 上游在 `data.folders[]` 里回**本次新建的那个分组**，直接取第一个即可。
-      final created = FanqieFolder.listFromPayload(payload);
-      if (created.isNotEmpty) {
-        return FanqieFolderResult.success(created.first.id);
-      }
-      // 上游偶尔只回成功不回列表；再拉一次，取列表里同名或最新那个。
-      final all = await listFolders();
-      for (final folder in all) {
-        if (folder.name == trimmed) {
-          return FanqieFolderResult.success(folder.id);
-        }
-      }
-      if (all.isNotEmpty) return FanqieFolderResult.success(all.first.id);
-      return const FanqieFolderResult.failure('分组已提交但未能确认，请刷新查看');
+      if (res.id != null) return FanqieFolderResult.success(res.id!);
+      return FanqieFolderResult.failure(res.error ?? '新建分组失败，请稍后重试');
     } catch (error, stack) {
       AppLog.w('fanqie_account', '新建番茄分组失败', error: error, stack: stack);
-      return FanqieFolderResult.failure(_friendlyError(error));
+      return const FanqieFolderResult.failure('新建分组失败，请稍后重试');
+    }
+  }
+
+  Future<void> _rememberSession(
+    String? deviceId,
+    String? xTtToken, {
+    int? generation,
+  }) async {
+    if (generation != null && generation != _sessionGeneration) return;
+    if ((_deviceId == null || _deviceId!.isEmpty) &&
+        deviceId != null &&
+        deviceId.trim().isNotEmpty) {
+      final id = deviceId.trim();
+      _deviceId = id;
+      unawaited(FanqieLoginSession.instance.writeDeviceId(id));
+      AppLog.d('fanqie_account', '固定设备身份: $id');
+    }
+    if (xTtToken != null &&
+        xTtToken.trim().isNotEmpty &&
+        xTtToken.trim() != _xTtToken) {
+      _xTtToken = xTtToken.trim();
+      await FanqieLoginSession.instance.writeToken(_xTtToken!);
     }
   }
 
@@ -1057,23 +991,6 @@ class FanqieAccountService extends ChangeNotifier {
     return int.tryParse('$code');
   }
 
-  /// 上游业务消息（`payload.message`）。
-  static String? _upstreamMessage(Map<String, dynamic> payload) {
-    final inner = payload['payload'];
-    if (inner is! Map) return null;
-    final message = '${inner['message'] ?? ''}'.trim();
-    return message.isEmpty ? null : message;
-  }
-
-  /// 把异常翻成用户能读懂的一句话。
-  static String _friendlyError(Object error) {
-    final text = '$error';
-    if (text.contains('超时') || text.contains('timeout')) {
-      return '网络超时，请稍后重试';
-    }
-    return '新建分组失败，请稍后重试';
-  }
-
   /// 把一批书放进（或移出）番茄分组。
   ///
   /// [operate] 取 `add` / `move` / `delete`。返回成功的书数。
@@ -1085,40 +1002,31 @@ class FanqieAccountService extends ChangeNotifier {
   }) async {
     if (bookIds.isEmpty) return 0;
     final cookie = await _sessionCookie();
-    if (cookie == null) return 0;
-    var ok = 0;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final chunks = RustLib.instance.initialized
-        ? await rust.fanqieChunkBookIdsNative(bookIds: bookIds, chunkSize: 20)
-        : _chunks(bookIds, 20);
-    for (final chunk in chunks) {
-      try {
-        final payload = await ApiClient.instance.fanqieLibraryResource(
-          cookie: cookie,
-          resource: 'folder_item_update',
-          deviceId: _deviceId,
-          xTtToken: _xTtToken,
-          itemOperate: operate,
-          folderId: folderId,
-          bookIds: chunk,
-          modifyTime: now,
-          originFolderId: originFolderId,
+    if (cookie == null || !RustLib.instance.initialized) return 0;
+    final generation = _sessionGeneration;
+    try {
+      final res = await rust.fanqiePutBooksInFolderNative(
+        cookie: cookie,
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        folderId: folderId,
+        bookIds: bookIds,
+        operate: operate,
+        modifyTimeMs: DateTime.now().millisecondsSinceEpoch,
+        originFolderId: originFolderId,
+      );
+      if (_isCurrentSession(cookie)) {
+        await _rememberSession(
+          res.deviceId,
+          res.xTtToken,
+          generation: generation,
         );
-        _rememberDevice(payload);
-        await _rememberToken(payload);
-        if (_isRemoteSuccess(payload)) {
-          ok += chunk.length;
-        } else {
-          AppLog.w(
-            'fanqie_account',
-            '番茄分组操作被拒: ${_upstreamCode(payload)} ${_upstreamMessage(payload) ?? ''}',
-          );
-        }
-      } catch (error, stack) {
-        AppLog.w('fanqie_account', '番茄分组操作失败', error: error, stack: stack);
       }
+      return res.count;
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '番茄分组操作失败', error: error, stack: stack);
+      return 0;
     }
-    return ok;
   }
 
   /// 评论互动结果：成功与否，外加给用户看的一句话。
