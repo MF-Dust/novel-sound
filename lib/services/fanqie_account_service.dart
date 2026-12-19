@@ -1047,15 +1047,16 @@ class FanqieAccountService extends ChangeNotifier {
 
   /// 评论互动结果：成功与否，外加给用户看的一句话。
   Future<bool> _commentAct(
-    Future<Map<String, dynamic>> Function(String cookie) send,
+    Future<Map<String, dynamic>> Function(String cookie, String? xTtToken) send,
   ) async {
     if (!available) return false;
     final cookie = await _sessionCookie();
     if (cookie == null) return false;
     try {
       final generation = _sessionGeneration;
-      final payload = await send(cookie);
+      final payload = await send(cookie, _xTtToken);
       _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
       return true;
     } catch (error, stack) {
       AppLog.w('fanqie_account', '评论互动失败', error: error, stack: stack);
@@ -1066,8 +1067,9 @@ class FanqieAccountService extends ChangeNotifier {
   /// 点赞/取消点赞一条书评或段评（[objectId] 为评论 id）。
   Future<bool> likeComment(String objectId, {required bool liked}) =>
       _commentAct(
-        (cookie) => ApiClient.instance.fanqieCommentAction(
+        (cookie, token) => ApiClient.instance.fanqieCommentAction(
           cookie: cookie,
+          xTtToken: token,
           action: 'like_comment',
           deviceId: _deviceId,
           objectId: objectId,
@@ -1077,8 +1079,9 @@ class FanqieAccountService extends ChangeNotifier {
 
   /// 点赞/取消点赞一条回复。
   Future<bool> likeReply(String objectId, {required bool liked}) => _commentAct(
-    (cookie) => ApiClient.instance.fanqieCommentAction(
+    (cookie, token) => ApiClient.instance.fanqieCommentAction(
       cookie: cookie,
+      xTtToken: token,
       action: 'like_reply',
       deviceId: _deviceId,
       objectId: objectId,
@@ -1092,8 +1095,9 @@ class FanqieAccountService extends ChangeNotifier {
     required String text,
     int score = 0,
   }) => _commentAct(
-    (cookie) => ApiClient.instance.fanqieCommentAction(
+    (cookie, token) => ApiClient.instance.fanqieCommentAction(
       cookie: cookie,
+      xTtToken: token,
       action: 'add_comment',
       deviceId: _deviceId,
       groupId: bookId,
@@ -1114,8 +1118,9 @@ class FanqieAccountService extends ChangeNotifier {
     required int paraIndex,
     required String text,
   }) => _commentAct(
-    (cookie) => ApiClient.instance.fanqieCommentAction(
+    (cookie, token) => ApiClient.instance.fanqieCommentAction(
       cookie: cookie,
+      xTtToken: token,
       action: 'add_comment',
       deviceId: _deviceId,
       groupId: itemId,
@@ -1139,8 +1144,9 @@ class FanqieAccountService extends ChangeNotifier {
     String parentReplyId = '',
     String replyToUserId = '',
   }) => _commentAct(
-    (cookie) => ApiClient.instance.fanqieCommentAction(
+    (cookie, token) => ApiClient.instance.fanqieCommentAction(
       cookie: cookie,
+      xTtToken: token,
       action: 'add_reply',
       deviceId: _deviceId,
       groupId: bookId,
@@ -1165,8 +1171,9 @@ class FanqieAccountService extends ChangeNotifier {
     required String commentId,
     required String text,
   }) => _commentAct(
-    (cookie) => ApiClient.instance.fanqieCommentAction(
+    (cookie, token) => ApiClient.instance.fanqieCommentAction(
       cookie: cookie,
+      xTtToken: token,
       action: 'add_reply',
       deviceId: _deviceId,
       groupId: itemId,
@@ -1185,8 +1192,9 @@ class FanqieAccountService extends ChangeNotifier {
   /// 删除自己发表的评论。
   Future<bool> deleteComment(String commentId, {int serviceId = 1}) =>
       _commentAct(
-        (cookie) => ApiClient.instance.fanqieCommentAction(
+        (cookie, token) => ApiClient.instance.fanqieCommentAction(
           cookie: cookie,
+          xTtToken: token,
           action: 'del_comment',
           deviceId: _deviceId,
           objectId: commentId,
@@ -1194,6 +1202,93 @@ class FanqieAccountService extends ChangeNotifier {
           groupType: 1,
         ),
       );
+
+  /// 获取指定书籍的云端书签列表（官方 `GET /reading/reader/bookmark/list/`）。
+  Future<List<Map<String, dynamic>>> listBookmarks(
+    String bookId, {
+    int offset = 0,
+  }) async {
+    if (!available || !RegExp(r'^[0-9]+$').hasMatch(bookId.trim())) {
+      return const [];
+    }
+    final cookie = await _sessionCookie();
+    if (cookie == null) return const [];
+    try {
+      final generation = _sessionGeneration;
+      final payload = await ApiClient.instance.fanqieLibraryResource(
+        cookie: cookie,
+        resource: 'bookmark_list',
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        bookIds: [bookId.trim()],
+        offset: offset,
+      );
+      _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
+      if (!_isRemoteSuccess(payload)) return const [];
+      final inner = payload['payload'];
+      final data = inner is Map ? inner['data'] : null;
+      final list = data is Map ? data['bookmark_data'] : null;
+      if (list is! List) return const [];
+      return [
+        for (final item in list)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '读取番茄书签列表失败', error: error, stack: stack);
+      return const [];
+    }
+  }
+
+  /// 同步书签增删（官方 `POST /reading/reader/bookmark/sync/`）。
+  Future<bool> syncBookmarks({
+    List<Map<String, dynamic>> add = const [],
+    List<String> deleteIds = const [],
+  }) async {
+    if (!available || (add.isEmpty && deleteIds.isEmpty)) return false;
+    final cookie = await _sessionCookie();
+    if (cookie == null) return false;
+    try {
+      final generation = _sessionGeneration;
+      final payload = await ApiClient.instance.fanqieLibraryResource(
+        cookie: cookie,
+        resource: 'bookmark_sync',
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        addBookmarkData: add,
+        delBookmarkIds: deleteIds,
+      );
+      _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
+      return _isRemoteSuccess(payload);
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '同步番茄书签失败', error: error, stack: stack);
+      return false;
+    }
+  }
+
+  /// 上报书架置顶（官方 `POST /reading/bookapi/bookshelf/topping/report/v1/`）。
+  Future<bool> reportTopping(List<Map<String, dynamic>> datas) async {
+    if (!available || datas.isEmpty) return false;
+    final cookie = await _sessionCookie();
+    if (cookie == null) return false;
+    try {
+      final generation = _sessionGeneration;
+      final payload = await ApiClient.instance.fanqieLibraryResource(
+        cookie: cookie,
+        resource: 'topping_report',
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        toppingDatas: datas,
+      );
+      _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
+      return _isRemoteSuccess(payload);
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '上报番茄书架置顶失败', error: error, stack: stack);
+      return false;
+    }
+  }
 
   static Iterable<List<T>> _chunks<T>(List<T> values, int size) sync* {
     for (var i = 0; i < values.length; i += size) {

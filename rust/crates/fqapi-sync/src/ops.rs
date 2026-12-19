@@ -205,6 +205,11 @@ pub enum LibraryResource {
     ShelfUpdate,
     FolderUpdate,
     FolderItemUpdate,
+    ProgressUpload,
+    HistoryUpdate,
+    BookmarkList,
+    BookmarkSync,
+    ToppingReport,
 }
 
 /// Operation kinds for `folder_update`.
@@ -290,6 +295,40 @@ pub struct LibraryBatchRequest {
     pub item_operate: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin_folder_id: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub server_time: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub x_tt_token: String,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub add_book_source: u8,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub progress_items: Vec<Value>,
+    #[serde(default = "default_write_mode", skip_serializing_if = "is_default_write_mode")]
+    pub write_mode: u8,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history_items: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub add_bookmark_data: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub del_bookmark_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub topping_datas: Vec<Value>,
+}
+
+fn is_zero_i64(v: &i64) -> bool {
+    *v == 0
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+fn default_write_mode() -> u8 {
+    1
+}
+
+fn is_default_write_mode(v: &u8) -> bool {
+    *v == 1
 }
 
 impl LibraryBatchRequest {
@@ -311,6 +350,15 @@ impl LibraryBatchRequest {
             folder_name: String::new(),
             item_operate: String::new(),
             origin_folder_id: None,
+            server_time: 0,
+            x_tt_token: String::new(),
+            add_book_source: 0,
+            progress_items: Vec::new(),
+            write_mode: 1,
+            history_items: Vec::new(),
+            add_bookmark_data: Vec::new(),
+            del_bookmark_ids: Vec::new(),
+            topping_datas: Vec::new(),
         }
     }
 

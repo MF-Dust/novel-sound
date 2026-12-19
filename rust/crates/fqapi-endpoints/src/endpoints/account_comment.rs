@@ -22,8 +22,9 @@ use serde_json::{json, Value};
 
 use crate::dispatch::{Request, Response};
 use crate::endpoints::account::{
-    check_request, failure, no_store_json, push_base_query, select_device, signed_request,
-    upstream_url, valid_cookie, RequestFailure, INVALID_SESSION, RESPONSE_LIMIT,
+    check_request, extract_header, failure, no_store_json, push_base_query, select_device,
+    signed_request_with_token, upstream_url, valid_cookie, valid_token, RequestFailure,
+    INVALID_SESSION, RESPONSE_LIMIT,
 };
 use crate::endpoints::Ctx;
 
@@ -116,6 +117,8 @@ struct CommentRequest {
     parent_reply_id: String,
     #[serde(default)]
     reply_to_user_id: String,
+    #[serde(default)]
+    x_tt_token: String,
 }
 
 fn numeric_id(value: &str) -> bool {
@@ -248,9 +251,17 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     if !valid_cookie(cookie) {
         return failure(400, INVALID_SESSION);
     }
-    if !valid(&input) {
+    if !valid(&input) || (!input.x_tt_token.is_empty() && !valid_token(input.x_tt_token.trim())) {
         return failure(400, "评论互动参数超出允许范围");
     }
+    let req_token = {
+        let t = input.x_tt_token.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    };
     // 一次互动固定一个身份；失败不静默换设备（与书架写入一致）。
     let Some(device) = select_device(ctx, input.device_id.as_deref()).await else {
         return failure(503, "评论互动所需设备不可用，请重新开始");
@@ -265,23 +276,33 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         Ok(body) => body,
         Err(_) => return failure(500, "无法构造评论互动请求"),
     };
-    let upstream = match signed_request(&url, cookie, "POST", Some(body)).await {
-        Ok(response) => response,
-        Err(RequestFailure::Transport) => return failure(503, "无法初始化评论连接"),
-        Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄评论接口，请稍后重试"),
-    };
+    let upstream =
+        match signed_request_with_token(&url, cookie, req_token, "POST", Some(body)).await {
+            Ok(response) => response,
+            Err(RequestFailure::Transport) => return failure(503, "无法初始化评论连接"),
+            Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄评论接口，请稍后重试"),
+        };
     if upstream.status != 200 {
         return failure(502, "番茄未接受评论互动请求，登录态可能不兼容 App 接口");
     }
     if upstream.body.len() > RESPONSE_LIMIT {
         return failure(502, "番茄评论响应过大，已停止读取");
     }
-    let payload: Value = match serde_json::from_slice(&upstream.body) {
+    let next_token = extract_header(&upstream.headers, "x-tt-token");
+    let log_id = extract_header(&upstream.headers, "x-tt-logid");
+    let mut payload: Value = match serde_json::from_slice(&upstream.body) {
         Ok(Value::Object(payload)) => Value::Object(payload),
         _ => return failure(502, "番茄评论响应格式不受支持"),
     };
     if payload.get("code").and_then(Value::as_i64) != Some(0) {
         return failure(401, "评论互动未获授权，请重新登录");
+    }
+    payload["_fqapp_device_id"] = Value::String(device.device_id);
+    if !next_token.is_empty() {
+        payload["_fqapp_x_tt_token"] = Value::String(next_token);
+    }
+    if !log_id.is_empty() {
+        payload["_fqapp_log_id"] = Value::String(log_id);
     }
     no_store_json(200, &payload)
 }

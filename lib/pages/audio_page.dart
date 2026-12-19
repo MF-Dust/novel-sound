@@ -32,6 +32,7 @@ import '../services/book_updates.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_text_formatter.dart';
 import '../services/fair_memory.dart';
+import '../services/fanqie_account_service.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import '../services/library_store.dart';

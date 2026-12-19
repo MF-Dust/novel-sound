@@ -40,6 +40,15 @@ extension ApiFanqie on ApiClient {
 
     /// `history_update` 的条目列表（官方 `ReadHistoryData` JSON）。
     List<Map<String, dynamic>> historyItems = const [],
+
+    /// `bookmark_sync` 待新增的书签对象列表（官方 `ApiBookmarkData` JSON）。
+    List<Map<String, dynamic>> addBookmarkData = const [],
+
+    /// `bookmark_sync` 待删除的书签 ID 列表。
+    List<String> delBookmarkIds = const [],
+
+    /// `topping_report` 的置顶记录数组（官方 `ReportBookShelfToppingRequest.datas`）。
+    List<Map<String, dynamic>> toppingDatas = const [],
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/library',
@@ -66,6 +75,10 @@ extension ApiFanqie on ApiClient {
             if (progressItems.isNotEmpty) 'progress_items': progressItems,
             'write_mode': ?writeMode,
             if (historyItems.isNotEmpty) 'history_items': historyItems,
+            if (addBookmarkData.isNotEmpty)
+              'add_bookmark_data': addBookmarkData,
+            if (delBookmarkIds.isNotEmpty) 'del_bookmark_ids': delBookmarkIds,
+            if (toppingDatas.isNotEmpty) 'topping_datas': toppingDatas,
           }),
         ),
       ),
@@ -194,6 +207,7 @@ extension ApiFanqie on ApiClient {
     required String cookie,
     required String action,
     String? deviceId,
+    String? xTtToken,
     String objectId = '',
     bool? liked,
     String groupId = '',
@@ -220,6 +234,7 @@ extension ApiFanqie on ApiClient {
             'cookie': cookie,
             'action': action,
             'device_id': ?deviceId,
+            if (xTtToken != null && xTtToken.isNotEmpty) 'x_tt_token': xTtToken,
             if (objectId.isNotEmpty) 'object_id': objectId,
             'liked': ?liked,
             if (groupId.isNotEmpty) 'group_id': groupId,

@@ -280,6 +280,7 @@ pub struct FanqieLibraryImport {
     book_groups: HashMap<String, BookGroupEntry>,
     has_shelf_source: bool,
     shelf_source_failed: bool,
+    server_time: i64,
     received: usize,
     failed: usize,
     skipped: usize,
@@ -304,6 +305,14 @@ impl FanqieLibraryImport {
 
     pub fn shelf_ids(&self) -> &BTreeSet<String> {
         &self.shelf_ids
+    }
+
+    pub fn deleted_shelf_ids(&self) -> &BTreeSet<String> {
+        &self.deleted_shelf_ids
+    }
+
+    pub fn server_time(&self) -> i64 {
+        self.server_time
     }
 
     pub fn has_shelf_source(&self) -> bool {
@@ -416,6 +425,27 @@ impl FanqieLibraryImport {
             if let Some(map) = data.as_object() {
                 if resource != Some("folder_detail") {
                     self.read_shelf_groups(resource, map);
+                    if resource == Some("shelf_list") {
+                        if let Some(st) = map.get("server_time").and_then(parse_integer) {
+                            if st > self.server_time {
+                                self.server_time = st;
+                            }
+                        }
+                        if let Some(deleted) = map
+                            .get("book_shelf_info_update")
+                            .and_then(|u| u.get("del_book_data"))
+                            .and_then(Value::as_array)
+                        {
+                            for raw in deleted {
+                                if let Some(row) = raw.as_object() {
+                                    if let Some(key) = shelf_key_from_map(row) {
+                                        self.deleted_shelf_ids.insert(key.clone());
+                                        self.shelf_ids.remove(&key);
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             self.visit_shelf(data);

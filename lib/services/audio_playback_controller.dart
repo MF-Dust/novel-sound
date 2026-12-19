@@ -593,23 +593,40 @@ class _AudioPlaybackController extends ChangeNotifier
     final seconds =
         _listenTime.elapsedMicroseconds / Duration.microsecondsPerSecond;
     _listenTime.reset();
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final chapterId = _chapters[index].itemId;
+    final chapterFraction = duration > Duration.zero
+        ? position.inMilliseconds / duration.inMilliseconds
+        : 0.0;
+    final bookFraction = _chapters.isNotEmpty
+        ? (index + chapterFraction.clamp(0.0, 1.0)) / _chapters.length
+        : chapterFraction;
+    FanqieAccountService.instance.scheduleReadingProgress(
+      bookId: _bookId,
+      itemId: chapterId,
+      bookType: 1,
+      readTimestampMs: nowMs,
+      itemProgressRate: chapterFraction,
+      progressRate: bookFraction,
+      currentPlayTime: position.inMilliseconds,
+      playerCumulativeTotalDuration: duration.inMilliseconds,
+      isListenMode: true,
+    );
     return _history.save({
       'id': _bookId,
       'bookId': _bookId,
       'kind': 'audio',
       'title': _title,
       'cover': _cover,
-      'chapterId': _chapters[index].itemId,
-      'episodeId': _chapters[index].itemId,
+      'chapterId': chapterId,
+      'episodeId': chapterId,
       'episode': index,
       // Lets the cold-start capsule show whole-book progress.
       'chapterCount': _chapters.length,
       'position': position.inMilliseconds / 1000,
       'duration': duration.inMilliseconds / 1000,
       'maxScroll': duration.inMilliseconds / 1000,
-      'progress': duration > Duration.zero
-          ? position.inMilliseconds / duration.inMilliseconds
-          : 0.0,
+      'progress': chapterFraction,
       'toneId': _toneId,
       if (!_automaticTone) 'requestedToneId': _requestedToneId,
       'automaticTone': _automaticTone,
@@ -617,7 +634,7 @@ class _AudioPlaybackController extends ChangeNotifier
       'autoAdvance': _autoAdvance,
       'inShelf': _inShelf,
       'completed': _completed,
-      'time': DateTime.now().millisecondsSinceEpoch,
+      'time': nowMs,
     }, listenedSeconds: seconds);
   }
 

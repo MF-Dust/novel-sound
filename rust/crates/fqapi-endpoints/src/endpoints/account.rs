@@ -250,23 +250,13 @@ pub(crate) fn merge_cookie_header(existing: &str, headers: &[(String, String)]) 
         .join("; ")
 }
 
-/// Issues one signed, cookie-bearing account request.
+/// Issues one signed, cookie-bearing account request, additionally attaching
+/// `X-Tt-Token` and the official passport/token SDK version headers
+/// (`TTTokenManager.addRequestHeader`).
 ///
 /// Separate no-redirect transport (shared process-wide: never forward an
 /// account cookie across a redirect, and never persist cookies or retry against
-/// other identities). Rebuilding the TLS client per request was pure overhead,
-/// so it is fetched once here.
-pub(crate) async fn signed_request(
-    url: &reqwest::Url,
-    cookie: &str,
-    method: &str,
-    body: Option<Vec<u8>>,
-) -> Result<RawResponse, RequestFailure> {
-    signed_request_with_token(url, cookie, None, method, body).await
-}
-
-/// Same as [`signed_request`], additionally attaching `X-Tt-Token` and the
-/// official passport/token SDK version headers (`TTTokenManager.addRequestHeader`).
+/// other identities).
 pub(crate) async fn signed_request_with_token(
     url: &reqwest::Url,
     cookie: &str,

@@ -43,6 +43,12 @@ enum Resource {
     ProgressUpload,
     /// 更新阅读历史（官方 `UpdateReadHistoryRequest{update_datas}`）。
     HistoryUpdate,
+    /// 获取某本书的云端书签列表（官方 `GET /reading/reader/bookmark/list/`）。
+    BookmarkList,
+    /// 双向同步书签（官方 `SyncBookmarkRequest{add_bookmark_data, del_bookmark_ids}`）。
+    BookmarkSync,
+    /// 上报书架置顶（官方 `ReportBookShelfToppingRequest{datas}`）。
+    ToppingReport,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +100,15 @@ struct CaptureRequest {
     /// `history_update` 的条目列表（官方 `ReadHistoryData` JSON 对象数组）。
     #[serde(default)]
     history_items: Vec<Value>,
+    /// `bookmark_sync` 待新增的书签对象列表（官方 `ApiBookmarkData` JSON 对象数组）。
+    #[serde(default)]
+    add_bookmark_data: Vec<Value>,
+    /// `bookmark_sync` 待删除的书签 ID 列表。
+    #[serde(default)]
+    del_bookmark_ids: Vec<String>,
+    /// `topping_report` 的置顶记录数组（官方 `ReportBookShelfToppingRequest.datas`）。
+    #[serde(default)]
+    topping_datas: Vec<Value>,
 }
 
 fn default_write_mode() -> u8 {
@@ -203,7 +218,11 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         || input.book_ids.len() > 50
         || input.progress_items.len() > 50
         || input.history_items.len() > 50
+        || input.add_bookmark_data.len() > 50
+        || input.del_bookmark_ids.len() > 50
+        || input.topping_datas.len() > 50
         || input.book_ids.iter().any(|id| numeric_id(id).is_none())
+        || input.del_bookmark_ids.iter().any(|id| id.trim().is_empty() || id.len() > 64)
         || input
             .folder_id
             .as_deref()
@@ -212,9 +231,14 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             .device_id
             .as_deref()
             .is_some_and(|id| numeric_id(id).is_none())
-        || (matches!(input.resource, Resource::ProgressBatch) && input.book_ids.is_empty())
+        || (matches!(input.resource, Resource::ProgressBatch | Resource::BookmarkList)
+            && input.book_ids.is_empty())
         || (matches!(input.resource, Resource::ProgressUpload) && input.progress_items.is_empty())
         || (matches!(input.resource, Resource::HistoryUpdate) && input.history_items.is_empty())
+        || (matches!(input.resource, Resource::BookmarkSync)
+            && input.add_bookmark_data.is_empty()
+            && input.del_bookmark_ids.is_empty())
+        || (matches!(input.resource, Resource::ToppingReport) && input.topping_datas.is_empty())
         || (matches!(input.resource, Resource::FolderDetail) && input.folder_id.is_none())
         || (matches!(input.resource, Resource::FolderUpdate)
             && !matches!(
@@ -265,6 +289,9 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         ),
         Resource::ProgressUpload => ("POST", "/reading/bookapi/read_progress/upload/v1/"),
         Resource::HistoryUpdate => ("POST", "/reading/bookapi/read_history/update/v1/"),
+        Resource::BookmarkList => ("GET", "/reading/reader/bookmark/list/"),
+        Resource::BookmarkSync => ("POST", "/reading/reader/bookmark/sync/"),
+        Resource::ToppingReport => ("POST", "/reading/bookapi/bookshelf/topping/report/v1/"),
     };
     let Some(mut url) = upstream_url(path) else {
         return account_failure(500, "书架采集接口配置无效");
@@ -456,6 +483,25 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
                 return account_failure(400, "历史更新参数无效");
             };
             body = Some(payload_body);
+        }
+        // 官方 `ListBookmarkRequest`: book_id, limit, offset
+        Resource::BookmarkList => {
+            let Some(book_id) = input.book_ids.first() else {
+                return account_failure(400, "查询书签需要 book_id");
+            };
+            url.query_pairs_mut().extend_pairs([
+                ("book_id", book_id.as_str()),
+                ("limit", "50"),
+                ("offset", &input.offset.to_string()),
+            ]);
+        }
+        // 官方 `SyncBookmarkRequest`: add_bookmark_data, del_bookmark_ids
+        Resource::BookmarkSync => {
+            body = Some(build_bookmark_sync_body(&input));
+        }
+        // 官方 `ReportBookShelfToppingRequest`: datas
+        Resource::ToppingReport => {
+            body = Some(json!({ "datas": input.topping_datas }));
         }
     }
     let body = match body.map(|value| serde_json::to_vec(&value)).transpose() {
@@ -655,6 +701,13 @@ fn build_history_update_body(input: &CaptureRequest) -> Option<Value> {
     Some(json!({ "update_datas": update_datas }))
 }
 
+fn build_bookmark_sync_body(input: &CaptureRequest) -> Value {
+    json!({
+        "add_bookmark_data": input.add_bookmark_data,
+        "del_bookmark_ids": input.del_bookmark_ids,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -770,6 +823,20 @@ mod tests {
                     "is_delete": false,
                 }],
             }))
+        );
+
+        let bm: CaptureRequest = serde_json::from_value(json!({
+            "resource": "bookmark_sync", "cookie": "sessionid=test",
+            "add_bookmark_data": [{"book_id": "71234567890", "item_id": "71234567891"}],
+            "del_bookmark_ids": ["bm-1"],
+        }))
+        .unwrap();
+        assert_eq!(
+            build_bookmark_sync_body(&bm),
+            json!({
+                "add_bookmark_data": [{"book_id": "71234567890", "item_id": "71234567891"}],
+                "del_bookmark_ids": ["bm-1"],
+            })
         );
     }
 }
