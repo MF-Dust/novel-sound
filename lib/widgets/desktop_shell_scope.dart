@@ -9,7 +9,6 @@ class DesktopReaderChrome {
     required this.owner,
     required this.title,
     required this.isDark,
-    required this.isEink,
     required this.barBackground,
     required this.surface,
     required this.hoverBackground,
@@ -26,7 +25,6 @@ class DesktopReaderChrome {
   final Object owner;
   final String title;
   final bool isDark;
-  final bool isEink;
   final Color barBackground;
   final Color surface;
   final Color hoverBackground;
@@ -46,7 +44,6 @@ class DesktopReaderChrome {
           identical(owner, other.owner) &&
           title == other.title &&
           isDark == other.isDark &&
-          isEink == other.isEink &&
           barBackground == other.barBackground &&
           surface == other.surface &&
           hoverBackground == other.hoverBackground &&
@@ -64,7 +61,6 @@ class DesktopReaderChrome {
     identityHashCode(owner),
     title,
     isDark,
-    isEink,
     barBackground,
     surface,
     hoverBackground,

@@ -33,7 +33,6 @@ class AudioToneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
-    final eink = false;
     return HomePressable(
       key: ValueKey('audio_tone_${tone.id}'),
       semanticLabel: '选择音色 ${tone.title}',
@@ -47,7 +46,7 @@ class AudioToneChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(radius),
           child: Stack(
             children: [
-              Positioned.fill(child: _label(theme, eink)),
+              Positioned.fill(child: _label(theme)),
               if (tone.isMultiTone)
                 Positioned(
                   top: 0,
@@ -61,20 +60,13 @@ class AudioToneChip extends StatelessWidget {
     );
   }
 
-  Widget _label(AudioPageTheme theme, bool eink) {
-    // 选中：向白抬 45%；未选：向墨色压 14%。墨水屏保持纯白 + 黑边。
-    final fill = eink
-        ? Colors.white
-        : selected
+  Widget _label(AudioPageTheme theme) {
+    // 选中：向白抬 45%；未选：向墨色压 14%。
+    final fill = selected
         ? Color.lerp(theme.canvas, Colors.white, 0.45)!
         : Color.lerp(theme.canvas, theme.ink, 0.14)!;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: fill,
-        border: eink
-            ? Border.all(color: Colors.black, width: selected ? 1.5 : 1)
-            : null,
-      ),
+      decoration: BoxDecoration(color: fill),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         child: Column(
@@ -127,13 +119,11 @@ class AudioMultiRoleRibbon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
-    final eink = false;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 3, 9, 3),
       decoration: BoxDecoration(
         // 比画布略压一点，正好落在选中片与卡片之间的一档。
-        color: eink ? Colors.white : Color.lerp(theme.canvas, theme.ink, 0.06),
-        border: eink ? Border.all(color: Colors.black, width: 1) : null,
+        color: Color.lerp(theme.canvas, theme.ink, 0.06),
         borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(10)),
       ),
       child: Text(

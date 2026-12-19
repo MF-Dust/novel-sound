@@ -29,8 +29,8 @@ class SearchSuggestionList extends StatelessWidget {
       padding: EdgeInsets.only(top: topInset),
       itemCount: suggestions.length,
       separatorBuilder: (context, _) => Divider(
-        height: false ? 1 : 0.5,
-        thickness: false ? 1 : 0.5,
+        height: 0.5,
+        thickness: 0.5,
         indent: _searchGutter + 27,
         endIndent: _searchGutter,
         color: palette.separator,
@@ -154,9 +154,7 @@ class HotSearchBoard extends StatelessWidget {
           key: const Key('search_hot_words'),
           radius: AppleBooksShape.cardRadius,
           dividerIndent: 44,
-          backgroundColor: false
-              ? Colors.white
-              : palette.secondarySurface,
+          backgroundColor: palette.secondarySurface,
           children: [
             for (var index = 0; index < entries.length; index++)
               _HotRow(
@@ -222,14 +220,10 @@ class _HotRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: false
-                        ? Colors.white
-                        : palette.accent.withValues(alpha: 0.14),
+                    color: palette.accent.withValues(alpha: 0.14),
                     shape: AppleBooksShape.superellipse(
                       6,
-                      side: false
-                          ? const BorderSide(color: Colors.black, width: 1)
-                          : BorderSide.none,
+                      side: BorderSide.none,
                     ),
                   ),
                   child: Padding(
@@ -240,7 +234,7 @@ class _HotRow extends StatelessWidget {
                     child: Text(
                       entry.badge,
                       style: TextStyle(
-                        color: false ? Colors.black : palette.accentText,
+                        color: palette.accentText,
                         fontSize: 11,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
@@ -409,9 +403,7 @@ class _RecentSearches extends StatelessWidget {
                       onTap: () => onRecall(query),
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: false
-                              ? Colors.white
-                              : palette.secondarySurface,
+                          color: palette.secondarySurface,
                           shape: AppleBooksShape.superellipse(
                             20,
                             side: BorderSide(

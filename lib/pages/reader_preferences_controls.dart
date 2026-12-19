@@ -139,9 +139,7 @@ extension _ReaderPreferencesControls on _ReaderPreferencesPageState {
     final fontWeight = FontWeight.values[_value.fontWeight ~/ 100 - 1];
     final backgroundName =
         _value.customBackgroundColor != null &&
-            !_backgroundLocked &&
-            !false &&
-            !false
+            !_backgroundLocked
         ? '自定义背景'
         : '${preset.label}背景';
     final semantics = [

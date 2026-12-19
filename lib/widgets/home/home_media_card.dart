@@ -70,24 +70,7 @@ class StoryCover extends StatelessWidget {
         errorWidget: (_, _, _) => fallback,
       );
     }
-    if (!false) return art;
-    // 墨水屏：封面转灰阶，再压一圈 1dp 黑线（官方墨水屏模式的口径）。
-    return ColorFiltered(
-      colorFilter: einkCoverFilter,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          art,
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.black, width: 1),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return art;
   }
 }
 

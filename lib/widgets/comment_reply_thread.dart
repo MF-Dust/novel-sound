@@ -22,7 +22,6 @@ class CommentReplyThread extends StatelessWidget {
   final Color? surfaceColor;
   final Color? softColor;
   final Color? lineColor;
-  final bool eink;
 
   const CommentReplyThread({
     super.key,
@@ -33,7 +32,6 @@ class CommentReplyThread extends StatelessWidget {
     this.surfaceColor,
     this.softColor,
     this.lineColor,
-    this.eink = false,
   });
 
   bool get _detail => variant == CommentReplyVariant.detail;
@@ -70,9 +68,6 @@ class CommentReplyThread extends StatelessWidget {
       decoration: BoxDecoration(
         color: _detail ? softColor : mutedColor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(_detail ? 10 : 8),
-        border: _detail && eink && lineColor != null
-            ? Border.all(color: lineColor!)
-            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

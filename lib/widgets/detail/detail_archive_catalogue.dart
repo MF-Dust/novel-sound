@@ -182,7 +182,7 @@ class DetailArchiveVolumeRow extends StatelessWidget {
             border: Border(
               bottom: BorderSide(
                 color: palette.separator,
-                width: false ? 1 : 0.5,
+                width: 0.5,
               ),
             ),
           ),
@@ -270,7 +270,7 @@ class DetailArchiveChapterRow extends StatelessWidget {
           border: Border(
             bottom: BorderSide(
               color: palette.separator,
-              width: false ? 1 : 0.5,
+              width: 0.5,
             ),
           ),
         ),

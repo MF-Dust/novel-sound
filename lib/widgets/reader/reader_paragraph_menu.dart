@@ -184,33 +184,7 @@ class ReaderParagraphMenu extends StatelessWidget {
                             child: SizedBox.square(
                               dimension: 44,
                               child: Center(
-                                child: false
-                                    ? Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: activeStyle == style
-                                            ? BoxDecoration(
-                                                border: Border.all(
-                                                  color: CupertinoColors.black,
-                                                  width: 1.5,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              )
-                                            : null,
-                                        child: Text(
-                                          style.label.substring(0, 1),
-                                          style: TextStyle(
-                                            color: CupertinoColors.black,
-                                            fontWeight: activeStyle == style
-                                                ? FontWeight.w700
-                                                : FontWeight.w400,
-                                          ),
-                                        ),
-                                      )
-                                    : Container(
+                                child: Container(
                                         padding: const EdgeInsets.all(2),
                                         decoration: activeStyle == style
                                             ? BoxDecoration(

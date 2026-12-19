@@ -246,9 +246,7 @@ class HomeFeedError extends StatelessWidget {
                     color: palette.secondarySurface,
                     shape: AppleBooksShape.superellipse(
                       AppleBooksShape.cardRadius,
-                      side: false
-                          ? const BorderSide(color: Colors.black, width: 1)
-                          : BorderSide(color: palette.separator, width: 0.5),
+                      side: BorderSide(color: palette.separator, width: 0.5),
                     ),
                   ),
                   child: Text(
@@ -293,17 +291,14 @@ class HomeFeedLoading extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (false)
-              Icon(LucideIcons.book_open, size: 16, color: palette.ink)
-            else
-              SizedBox(
-                width: 15,
-                height: 15,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: palette.secondaryInk,
-                ),
+            SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: palette.secondaryInk,
               ),
+            ),
             const SizedBox(width: 10),
             Text(
               message,
@@ -344,9 +339,7 @@ class _StateIconBadge extends StatelessWidget {
         color: palette.secondarySurface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.cardRadius,
-          side: false
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide.none,
+          side: BorderSide.none,
         ),
       ),
       alignment: Alignment.center,

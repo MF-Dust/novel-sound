@@ -64,9 +64,7 @@ class HomeSheetFrame extends StatelessWidget {
     final borderSide = palette.sheetShape(top: radius).side;
     final card = AnimatedContainer(
       // 墨水屏：插值动画会留残影，面板直接跳变。
-      duration: false
-          ? Duration.zero
-          : const Duration(milliseconds: 160),
+      duration: const Duration(milliseconds: 160),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
       ),
@@ -75,9 +73,7 @@ class HomeSheetFrame extends StatelessWidget {
         shape: macosStyle
             ? AppleBooksShape.superellipse(
                 AppleBooksShape.macosSheetRadius,
-                side: false
-                    ? const BorderSide(color: Colors.black, width: 1)
-                    : BorderSide(
+                side: BorderSide(
                         color: palette.separator.withValues(alpha: 0.8),
                         width: 0.5,
                       ),
@@ -86,7 +82,7 @@ class HomeSheetFrame extends StatelessWidget {
                 radius,
                 side: borderSide,
               ),
-        shadows: macosStyle && !false
+        shadows: macosStyle
             ? const [
                 BoxShadow(
                   color: Color(0x33000000),

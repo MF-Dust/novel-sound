@@ -302,9 +302,7 @@ extension _ReaderPageNavigation on _ReaderPageState {
   Widget _readerOverlay(ReaderThemePreset preset, Widget child) => Theme(
     data: preset.theme(Theme.of(context)),
     child: PerformanceScope(
-      preferences: false
-          ? const PerformancePreferences(enabled: true)
-          : PerformanceScope.of(context),
+      preferences: PerformanceScope.of(context),
       explicitReduceMotion: _reduceReaderMotion,
       child: child,
     ),

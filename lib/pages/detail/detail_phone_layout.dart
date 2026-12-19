@@ -336,7 +336,7 @@ extension _DetailPhoneLayout on _DetailPageState {
         color: palette.surface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.cardRadius,
-          side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
+          side: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: Column(

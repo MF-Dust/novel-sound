@@ -18,7 +18,7 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final category = widget.categories[_selected];
-    final dividerWidth = false ? 1.0 : 0.5;
+    final dividerWidth = 0.5;
     return LayoutBuilder(
       builder: (context, constraints) {
         final railWidth = constraints.maxWidth >= 960 ? 264.0 : 232.0;
@@ -95,19 +95,14 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
     final category = widget.categories[index];
     final selected = _selected == index;
     final value = category.value;
-    final einkSelected = false && selected;
     final pillColor = !selected
         ? Colors.transparent
-        : false
-        ? Colors.black
         : palette.dark
         ? palette.secondarySurface
         : Colors.black.withValues(alpha: 0.06);
-    final titleColor = einkSelected ? Colors.white : palette.ink;
-    final subtitleColor = einkSelected ? Colors.white : palette.secondaryInk;
-    final iconColor = einkSelected
-        ? Colors.white
-        : (selected ? palette.accentText : palette.secondaryInk);
+    final titleColor = palette.ink;
+    final subtitleColor = palette.secondaryInk;
+    final iconColor = selected ? palette.accentText : palette.secondaryInk;
 
     return Material(
       color: pillColor,
@@ -116,9 +111,7 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
       child: InkWell(
         onTap: () => setState(() => _selected = index),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: false
-            ? Colors.transparent
-            : palette.ink.withValues(alpha: 0.04),
+        highlightColor: palette.ink.withValues(alpha: 0.04),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
@@ -178,7 +171,7 @@ class _DesktopSettingsBodyState extends State<DesktopSettingsBody> {
                       Icon(
                         LucideIcons.check,
                         size: 15,
-                        color: einkSelected ? Colors.white : palette.accentText,
+                        color: palette.accentText,
                       ),
                   ],
                 ),

@@ -353,7 +353,7 @@ extension _ReaderPageListening on _ReaderPageState {
     );
     final distance = (pixels - position.pixels).abs();
     if (distance < 1) return;
-    if (false || distance > viewport) {
+    if (distance > viewport) {
       _jumpScroll(target);
     } else {
       unawaited(

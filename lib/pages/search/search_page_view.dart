@@ -41,9 +41,7 @@ extension _SearchPageView on _SearchPageState {
               color: palette.secondarySurface,
               shape: AppleBooksShape.superellipse(
                 AppleBooksShape.pillRadius,
-                side: false
-                    ? const BorderSide(color: Colors.black, width: 1)
-                    : BorderSide.none,
+                side: BorderSide.none,
               ),
             ),
             child: SizedBox(
@@ -428,12 +426,10 @@ extension _SearchPageView on _SearchPageState {
   }) {
     final palette = AppleBooksPalette.of(context);
     final fill = active
-        ? (false
-              ? Colors.black
-              : palette.brandKey.withValues(alpha: palette.dark ? 0.16 : 0.09))
-        : (false ? Colors.white : palette.secondarySurface);
+        ? (palette.brandKey.withValues(alpha: palette.dark ? 0.16 : 0.09))
+        : (palette.secondarySurface);
     final fg = active
-        ? (false ? Colors.white : palette.brandKey)
+        ? (palette.brandKey)
         : palette.secondaryInk;
     return InkWell(
       customBorder: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
@@ -443,9 +439,7 @@ extension _SearchPageView on _SearchPageState {
           color: fill,
           shape: AppleBooksShape.superellipse(
             AppleBooksShape.pillRadius,
-            side: false && !active
-                ? const BorderSide(color: Colors.black, width: 1)
-                : BorderSide.none,
+            side: BorderSide.none,
           ),
         ),
         child: Padding(
@@ -495,9 +489,7 @@ extension _SearchPageView on _SearchPageState {
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
             child: AppleBooksGroupedCard(
-              backgroundColor: false
-                  ? Colors.white
-                  : sheetPalette.secondarySurface,
+              backgroundColor: sheetPalette.secondarySurface,
               children: [
                 for (final entry in values.entries)
                   InkWell(

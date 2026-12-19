@@ -378,7 +378,7 @@ class DetailArchiveIdentity extends StatelessWidget {
 
     if (segments.isEmpty) return null;
 
-    final hairlineThickness = false ? 1.0 : 0.5;
+    final hairlineThickness = 0.5;
     final hairline = Divider(
       height: hairlineThickness,
       thickness: hairlineThickness,
@@ -471,12 +471,10 @@ class DetailArchiveTags extends StatelessWidget {
         for (final tag in tags)
           DecoratedBox(
             decoration: ShapeDecoration(
-              color: false ? Colors.white : palette.secondarySurface,
+              color: palette.secondarySurface,
               shape: AppleBooksShape.superellipse(
                 AppleBooksShape.pillRadius,
-                side: false
-                    ? const BorderSide(color: Colors.black, width: 1)
-                    : BorderSide.none,
+                side: BorderSide.none,
               ),
             ),
             child: Padding(
@@ -487,7 +485,7 @@ class DetailArchiveTags extends StatelessWidget {
                   fontSize: 12.5,
                   height: 1.25,
                   fontWeight: FontWeight.w500,
-                  color: false ? Colors.black : palette.secondaryInk,
+                  color: palette.secondaryInk,
                 ),
               ),
             ),
@@ -542,12 +540,8 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
     final palette = AppleBooksPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     const style = TextStyle(fontSize: 15, height: 1.75);
-    final cardColor = false
-        ? Colors.white
-        : (palette.dark ? palette.surface : palette.secondarySurface);
-    final borderSide = false
-        ? const BorderSide(color: Colors.black, width: 1)
-        : (palette.dark
+    final cardColor = (palette.dark ? palette.surface : palette.secondarySurface);
+    final borderSide = (palette.dark
               ? BorderSide(color: palette.separator, width: 0.5)
               : BorderSide.none);
     return LayoutBuilder(
@@ -706,14 +700,12 @@ class DetailArchiveProgress extends StatelessWidget {
         const SizedBox(height: 6),
         Container(
           key: const Key('detail_progress_bar'),
-          height: false ? 5 : 4,
+          height: 4,
           decoration: ShapeDecoration(
             color: track,
             shape: AppleBooksShape.superellipse(
               AppleBooksShape.pillRadius,
-              side: false
-                  ? const BorderSide(color: Colors.black)
-                  : BorderSide.none,
+              side: BorderSide.none,
             ),
           ),
           child: ClipRSuperellipse(
@@ -776,7 +768,7 @@ class DetailArchiveDock extends StatelessWidget {
       key: const Key('detail_read_button'),
       style: detailPrimaryButtonStyle(palette),
       onPressed: primaryLoading ? null : onPrimary,
-      icon: primaryLoading && !false
+      icon: primaryLoading
           ? const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
@@ -835,7 +827,6 @@ class DetailArchiveDockUnderlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plain =
-        false ||
         MediaQuery.highContrastOf(context) ||
         !PerformanceScope.of(context).edgeBlur;
     final plateau = DockLayout.bottomPaddingOf(context, viewPadding: true);
@@ -895,9 +886,7 @@ class _RankLabel extends StatelessWidget {
           color: detailRankFill(palette),
           shape: AppleBooksShape.superellipse(
             AppleBooksShape.pillRadius,
-            side: false
-                ? BorderSide(color: palette.ink, width: 1)
-                : BorderSide.none,
+            side: BorderSide.none,
           ),
         ),
         child: Text(

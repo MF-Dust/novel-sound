@@ -83,7 +83,6 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
-    final eink = false || false;
     final maximum = widget.duration.inMilliseconds.toDouble();
     final value = (_fineValue ?? widget.preview ?? widget.position.inMilliseconds.toDouble())
         .clamp(0.0, maximum > 0 ? maximum : 1.0);
@@ -102,7 +101,6 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
             context,
             theme,
             palette,
-            eink,
             value,
             maximum,
             active,
@@ -124,7 +122,6 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
     BuildContext context,
     AudioPageTheme theme,
     AppleBooksPalette palette,
-    bool eink,
     double value,
     double maximum,
     bool active,
@@ -178,9 +175,9 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: widget.real ? 2 : 2.5,
-                  activeTrackColor: eink ? Colors.black : theme.accent,
-                  inactiveTrackColor: eink ? Colors.black : theme.line,
-                  thumbColor: eink ? Colors.black : theme.accent,
+                  activeTrackColor: theme.accent,
+                  inactiveTrackColor: theme.line,
+                  thumbColor: theme.accent,
                   // 官方把播放头画成药丸，滑块本身不可见。
                   thumbShape: const RoundSliderThumbShape(
                     enabledThumbRadius: 0,
@@ -216,12 +213,11 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
               ),
               // 药丸压在滑轨上、跟着进度走。IgnorePointer 保证拖拽仍然落在 Slider。
               if (widget.real)
-                _realPill(context, palette, eink, ratio, width, value)
+                _realPill(context, palette, ratio, width, value)
               else
                 IgnorePointer(
                   child: _legacyPill(
                     palette,
-                    eink,
                     ratio,
                     width,
                     value,
@@ -239,7 +235,6 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
   Widget _realPill(
     BuildContext context,
     AppleBooksPalette palette,
-    bool eink,
     double ratio,
     double width,
     double value,
@@ -258,7 +253,7 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
       left: left,
       top: (AudioTimeSeekRow.realHeight - AudioTimeSeekRow.realPillHeight) / 2,
       child: IgnorePointer(
-        child: _TimePill(text: text, palette: palette, eink: eink, real: true),
+        child: _TimePill(text: text, palette: palette, real: true),
       ),
     );
   }
@@ -266,7 +261,6 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
   /// 智能朗读沿用旧行为：药丸宽度按轨道 40% 取档、两端按比例对齐。
   Widget _legacyPill(
     AppleBooksPalette palette,
-    bool eink,
     double ratio,
     double width,
     double value,
@@ -287,7 +281,6 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
           child: _TimePill(
             text: text,
             palette: palette,
-            eink: eink,
           ),
         ),
       ),
@@ -364,13 +357,11 @@ class _TimePill extends StatelessWidget {
 
   final String text;
   final AppleBooksPalette palette;
-  final bool eink;
   final bool real;
 
   const _TimePill({
     required this.text,
     required this.palette,
-    required this.eink,
     this.real = false,
   });
 
@@ -387,18 +378,16 @@ class _TimePill extends StatelessWidget {
             )
           : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: ShapeDecoration(
-        color: eink ? Colors.black : palette.ctaFill,
+        color: palette.ctaFill,
         shape: AppleBooksShape.superellipse(radius),
       ),
       child: Text(
         text,
         maxLines: 1,
         style: real
-            ? realTextStyle.copyWith(
-                color: eink ? Colors.white : palette.ctaOnFill,
-              )
+            ? realTextStyle.copyWith(color: palette.ctaOnFill)
             : TextStyle(
-                color: eink ? Colors.white : palette.ctaOnFill,
+                color: palette.ctaOnFill,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.2,

@@ -136,19 +136,15 @@ class _VoiceCard extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 64),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: false
-              ? Colors.white
-              : selected
+          color: selected
               ? accent.withValues(alpha: 0.12)
               : palette.secondarySurface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: false
-                ? Colors.black
-                : selected
+            color: selected
                 ? accent.withValues(alpha: 0.55)
                 : Colors.transparent,
-            width: false && selected ? 1.5 : 1,
+            width: 1,
           ),
         ),
         child: Stack(
@@ -224,12 +220,8 @@ class _VoiceCard extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: false
-                        ? Colors.white
-                        : accent.withValues(alpha: 0.14),
-                    border: false
-                        ? Border.all(color: Colors.black, width: 1)
-                        : null,
+                    color: accent.withValues(alpha: 0.14),
+                    border: null,
                     borderRadius: const BorderRadius.only(
                       topRight: Radius.circular(8),
                       bottomLeft: Radius.circular(6),

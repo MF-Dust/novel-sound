@@ -23,8 +23,6 @@ Future<ReaderMoreSettingsResult?> showReaderMoreSettings({
   required BuildContext context,
   required ReaderPreferences initialValue,
   required ValueChanged<ReaderPreferences> onChanged,
-  required bool einkOverride,
-  required bool oledOverride,
   required bool backgroundLocked,
   bool showListeningSource = false,
 }) {
@@ -39,8 +37,6 @@ Future<ReaderMoreSettingsResult?> showReaderMoreSettings({
     builder: (context) => ReaderMoreSettingsSheet(
       initialValue: initialValue,
       onChanged: onChanged,
-      einkOverride: einkOverride,
-      oledOverride: oledOverride,
       backgroundLocked: backgroundLocked,
       showListeningSource: showListeningSource,
     ),
@@ -52,8 +48,6 @@ class ReaderMoreSettingsSheet extends StatefulWidget {
     super.key,
     required this.initialValue,
     required this.onChanged,
-    this.einkOverride = false,
-    this.oledOverride = false,
     this.backgroundLocked = false,
     this.showListeningSource = false,
     this.category = ReaderBehaviorCategory.all,
@@ -63,10 +57,6 @@ class ReaderMoreSettingsSheet extends StatefulWidget {
 
   final ReaderPreferences initialValue;
   final ValueChanged<ReaderPreferences> onChanged;
-
-  /// 全局墨水屏 / OLED 接管背景时，恢复默认不能悄悄改掉保存的预设。
-  final bool einkOverride;
-  final bool oledOverride;
   final bool backgroundLocked;
   final bool showListeningSource;
   final ReaderBehaviorCategory category;

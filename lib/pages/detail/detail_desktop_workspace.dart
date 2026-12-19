@@ -11,7 +11,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     clipBehavior: Clip.antiAlias,
     shape: AppleBooksShape.superellipse(
       AppleBooksShape.cardRadius,
-      side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
+      side: BorderSide(color: palette.separator, width: 0.5),
     ),
     child: child,
   );
@@ -222,8 +222,8 @@ extension _DetailDesktopWorkspace on _DetailPageState {
             padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
           ),
           Divider(
-            height: false ? 1 : 0.5,
-            thickness: false ? 1 : 0.5,
+            height: 0.5,
+            thickness: 0.5,
             color: palette.separator,
           ),
           Padding(
@@ -248,8 +248,8 @@ extension _DetailDesktopWorkspace on _DetailPageState {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Divider(
-              height: false ? 1 : 0.5,
-              thickness: false ? 1 : 0.5,
+              height: 0.5,
+              thickness: 0.5,
               color: palette.separator,
             ),
           ),
@@ -362,7 +362,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
             constraints: const BoxConstraints(maxWidth: 1240),
             child: RefreshIndicator(
               onRefresh: _load,
-              color: false ? palette.ink : AppleBooksPalette.accentLight,
+              color: AppleBooksPalette.accentLight,
               backgroundColor: palette.surface,
               child: SingleChildScrollView(
                 key: Key(
@@ -395,7 +395,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
       clipBehavior: Clip.antiAlias,
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.cardRadius,
-        side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
+        side: BorderSide(color: palette.separator, width: 0.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -502,7 +502,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
       clipBehavior: Clip.antiAlias,
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.cardRadius,
-        side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
+        side: BorderSide(color: palette.separator, width: 0.5),
       ),
       child: child,
     );
@@ -532,7 +532,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         : _content(palette, panelMinHeight: panelMinHeight);
     Widget mainScroll() => RefreshIndicator(
       onRefresh: _load,
-      color: false ? palette.ink : AppleBooksPalette.accentLight,
+      color: AppleBooksPalette.accentLight,
       backgroundColor: palette.surface,
       child: SingleChildScrollView(
         controller: _scroll,
@@ -547,7 +547,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
           _ambientWash(palette, height: 320),
           RefreshIndicator(
             onRefresh: _load,
-            color: false ? palette.ink : AppleBooksPalette.accentLight,
+            color: AppleBooksPalette.accentLight,
             backgroundColor: palette.surface,
             child: SingleChildScrollView(
               key: const Key('desktop-detail-compact'),
@@ -768,7 +768,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
         color: palette.canvas,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.cardRadius,
-          side: BorderSide(color: palette.separator, width: false ? 1 : 0.5),
+          side: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: AppleBooksClip(

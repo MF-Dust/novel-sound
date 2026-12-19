@@ -29,7 +29,6 @@ class ReaderListenButton extends StatelessWidget {
             _ => 'listen_light',
           };
     final reducedMotion =
-        false ||
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
     return Semantics(
@@ -41,9 +40,9 @@ class ReaderListenButton extends StatelessWidget {
           ? '听书，暂无可用资源'
           : '听当前书',
       child: Material(
-        color: false ? Colors.white : Colors.transparent,
+        color: Colors.transparent,
         shape: CircleBorder(
-          side: false ? const BorderSide() : BorderSide.none,
+          side: BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -54,20 +53,12 @@ class ReaderListenButton extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  if (false)
-                    const Text(
-                      '听',
-                      // 42 圆里字框四角离圆心 = 字号×√2/2，要 ≤ 半径 21，
-                      // 字号上限约 29。28 贴住上限留一点余量；32 会出圆被裁。
-                      style: TextStyle(color: Colors.black, fontSize: 28),
-                    )
-                  else
-                    Ink.image(
-                      image: AssetImage('assets/images/reader/$asset.webp'),
-                      width: kReaderActionSize,
-                      height: kReaderActionSize,
-                      fit: BoxFit.contain,
-                    ),
+                  Ink.image(
+                    image: AssetImage('assets/images/reader/$asset.webp'),
+                    width: kReaderActionSize,
+                    height: kReaderActionSize,
+                    fit: BoxFit.contain,
+                  ),
                   if (loading)
                     SizedBox.square(
                       dimension: 18,

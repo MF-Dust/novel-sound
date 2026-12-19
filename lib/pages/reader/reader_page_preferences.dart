@@ -47,7 +47,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
   /// 原预设。
   ReaderThemePreset get _effectivePreset {
     
-    if (false) return ReaderThemePreset.dark;
     return _preferences.themePreset;
   }
 
@@ -257,7 +256,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     }
     if (visible) _syncControlsFraction();
     _setState(() => _controlsVisibility.value = visible);
-    if (_reduceReaderMotion || false) {
+    if (_reduceReaderMotion) {
       _chrome.value = visible ? 1 : 0;
     } else if (visible) {
       unawaited(_chrome.forward());
@@ -350,8 +349,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         onFollowSystem: _followSystemBrightness,
         autoTurnActive: _autoTurnTimer != null,
         onAutoTurn: _toggleAutoTurn,
-        einkOverride: false,
-        oledOverride: false,
         onTextReplacement: _showTextReplacement,
         onListeningSource: () => unawaited(_openListening()),
         initialSection: section,
@@ -361,8 +358,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
     } finally {
       if (mounted) {
         _setSettingsPreview(false);
-        // didChangeDependencies releases panel ownership after reverse motion.
-        _maybeEinkRefresh();
         await _savePreferences();
       }
     }
@@ -409,16 +404,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
   }
 
   void _toggleNightTheme() {
-    // 全局墨水屏覆盖显示，点夜间不会有任何可见变化，先提示而非静默无响应。
-    if (false) {
-      _showMessage('全局墨水屏已开启，先在 设置 → 外观 换成其它主题');
-      return;
-    }
-    // OLED 同理：阅读背景被全局纯黑接管，点夜间看不出变化。
-    if (false) {
-      _showMessage('全局 OLED 纯黑已开启，先在 设置 → 外观 关闭它再切换背景');
-      return;
-    }
     _previewPreferences(
       _preferences.copyWith(
         appearanceMode: _preferences.darkPaper
@@ -453,8 +438,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         preset: preset,
       ),
     );
-    // 墨水屏：目录关闭后刷一次（选了章节时切章本身也会刷一次，不叠加也无妨）。
-    _maybeEinkRefresh();
     if (selected != null && mounted) await _jumpToChapter(selected);
   }
 

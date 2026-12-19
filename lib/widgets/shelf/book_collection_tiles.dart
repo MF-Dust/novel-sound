@@ -123,7 +123,6 @@ class ShelfNovelRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = AppleBooksPalette.of(context);
-    final eink = false;
     final small = MediaQuery.sizeOf(context).width < 380;
     final width = small ? 52.0 : 65.0;
     final metaText = joinMetaSegments([
@@ -142,10 +141,7 @@ class ShelfNovelRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(
-                  color: palette.separator,
-                  width: eink ? 1 : 0.5,
-                ),
+                bottom: BorderSide(color: palette.separator, width: 0.5),
               ),
             ),
             child: Row(
@@ -158,7 +154,7 @@ class ShelfNovelRow extends StatelessWidget {
                       child: AppleBooksCoverFrame(
                         isAudiobook: item.kind == 'audio',
                         radius: 7,
-                        elevated: !eink,
+                        elevated: true,
                         child: ShelfCoverImage(
                           item: item,
                           width: width,
@@ -218,9 +214,7 @@ class ShelfNovelRow extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             height: 1.4,
-                            color: eink
-                                ? Colors.black
-                                : scheme.onSurfaceVariant,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -233,7 +227,7 @@ class ShelfNovelRow extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             height: 1.4,
-                            color: eink ? Colors.black : palette.accentText,
+                            color: palette.accentText,
                           ),
                         ),
                       ],
@@ -291,7 +285,6 @@ class ShelfBookGridTile extends StatelessWidget {
   }
 
   Widget _cover(BuildContext context, double width, double height) {
-    final eink = false;
     final badgeLabel = !editing && !finished ? _progressBadgeLabel() : null;
     if (item.kind == 'audio') height = width;
     return SizedBox(
@@ -309,7 +302,7 @@ class ShelfBookGridTile extends StatelessWidget {
                 child: AppleBooksCoverFrame(
                   isAudiobook: item.kind == 'audio',
                   radius: AppleBooksShape.coverRadius,
-                  elevated: !eink,
+                  elevated: true,
                   child: ShelfCoverImage(
                     item: item,
                     width: width,
@@ -348,60 +341,6 @@ class ShelfBookGridTile extends StatelessWidget {
     );
   }
 
-  Future<void> _openEinkActions(BuildContext context) async {
-    await showAppleBooksSheet<void>(
-      context: context,
-      title: item.title,
-      showGrabber: false,
-      builder: (sheetContext) {
-        final palette = AppleBooksPalette.of(sheetContext);
-        Widget row({
-          required IconData icon,
-          required String label,
-          required VoidCallback action,
-        }) => InkWell(
-          onTap: () {
-            Navigator.of(sheetContext).pop();
-            action();
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: palette.ink),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: palette.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: AppleBooksGroupedCard(
-            children: [
-              row(icon: CupertinoIcons.book, label: '打开详情', action: onTap),
-              if (onLongPress != null)
-                row(
-                  icon: CupertinoIcons.checkmark_circle,
-                  label: '多选整理',
-                  action: onLongPress!,
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _tileMoreButton(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final icon = SizedBox(
@@ -415,17 +354,6 @@ class ShelfBookGridTile extends StatelessWidget {
         ),
       ),
     );
-    if (false) {
-      return Semantics(
-        label: '更多操作',
-        button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _openEinkActions(context),
-          child: icon,
-        ),
-      );
-    }
     return PullDownButton(
       itemBuilder: (context) => [
         PullDownMenuItem(

@@ -22,7 +22,6 @@ class _LogEntryCardState extends State<LogEntryCard> {
   /// 级别色：墨水屏一律纯黑，保证警告 / 错误在灰度屏上可读；其余外观
   /// 沿用原来的四档语义色。
   Color _levelColor(AppleBooksPalette palette, LogLevel level) {
-    if (false) return Colors.black;
     return switch (level) {
       LogLevel.debug => palette.secondaryInk,
       LogLevel.info => palette.accentText,
@@ -151,11 +150,9 @@ class _LogEntryCardState extends State<LogEntryCard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: false ? Colors.transparent : color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
-        border: false
-            ? Border.all(color: Colors.black, width: 0.6)
-            : null,
+        border: null,
       ),
       child: Text(
         widget.entry.level.label,

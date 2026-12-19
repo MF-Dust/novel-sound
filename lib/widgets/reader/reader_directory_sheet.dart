@@ -351,7 +351,7 @@ class _ReaderDirectorySheetState extends State<ReaderDirectorySheet> {
         widget.currentIndex < widget.chapters.length;
     final body = Column(
       children: [
-        if (MediaQuery.disableAnimationsOf(context) || false)
+        if (MediaQuery.disableAnimationsOf(context))
           _searchField()
         else
           AnimatedSize(

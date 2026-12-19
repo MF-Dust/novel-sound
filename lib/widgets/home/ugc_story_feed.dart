@@ -16,7 +16,6 @@ import '../../services/backend_transport.dart';
 import '../../services/poster_cache.dart';
 import '../../services/user_facing_error.dart';
 import '../responsive_layout.dart';
-import 'home_archive.dart';
 import '../apple_books/apple_books_design.dart';
 import 'home_feed_states.dart';
 import 'home_shelf.dart';
@@ -367,7 +366,7 @@ class _UgcStoryFeedState extends ConsumerState<UgcStoryFeed> {
     return ColoredBox(
       color: palette.canvas,
       child: RefreshIndicator(
-        color: false ? palette.ink : AppleBooksPalette.accentLight,
+        color: AppleBooksPalette.accentLight,
         backgroundColor: palette.surface,
         onRefresh: _refresh,
         child: LayoutBuilder(
@@ -591,8 +590,7 @@ class _UgcStoryCard extends StatelessWidget {
     final summary = item.summary.replaceAll(RegExp(r'\s+'), ' ').trim();
     final author = item.author.trim();
     final imageWidth = (availableWidth * 0.24).clamp(72.0, 108.0);
-    final staticLoading =
-        false || MediaQuery.disableAnimationsOf(context);
+    final staticLoading = MediaQuery.disableAnimationsOf(context);
     return HomePressable(
       onTap: onOpen,
       borderRadius: radius,
@@ -753,9 +751,7 @@ class _UgcStoryCover extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: false
-              ? const [Colors.white, Colors.white]
-              : const [Color(0xFF75695A), Color(0xFF203A35)],
+          colors: const [Color(0xFF75695A), Color(0xFF203A35)],
         ),
       ),
       child: Padding(
@@ -770,7 +766,7 @@ class _UgcStoryCover extends StatelessWidget {
               fontSize: 15,
               height: 1.35,
               fontWeight: FontWeight.w700,
-              color: false ? Colors.black : Colors.white,
+              color: Colors.white,
             ),
           ),
         ),
@@ -786,20 +782,13 @@ class _UgcStoryCover extends StatelessWidget {
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         memCacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
-        fadeInDuration: false || MediaQuery.disableAnimationsOf(context)
+        fadeInDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 120),
         placeholder: (_, _) => fallback,
         errorWidget: (_, _, _) => fallback,
       );
     }
-    if (!false) return cover;
-    return ColorFiltered(
-      colorFilter: einkCoverFilter,
-      child: DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: Colors.black)),
-        child: cover,
-      ),
-    );
+    return cover;
   }
 }

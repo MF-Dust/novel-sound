@@ -91,12 +91,10 @@ class _HeaderAction extends StatelessWidget {
       excludeFromSemantics: true,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: false ? Colors.white : palette.secondarySurface,
+          color: palette.secondarySurface,
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(radius),
-            side: false
-                ? const BorderSide(color: Colors.black, width: 1)
-                : BorderSide.none,
+            side: BorderSide.none,
           ),
         ),
         child: HomePressable(

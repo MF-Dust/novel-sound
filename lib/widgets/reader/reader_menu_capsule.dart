@@ -1,7 +1,6 @@
 // Modern reader chrome: a compact icon-only glass capsule (contents, Aa,
 // search, bookmarks, more) that floats at the bottom-end below the scrubber.
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import '../wenku/wenku_ui.dart';
@@ -86,16 +85,16 @@ class ReaderMenuCapsule extends StatelessWidget {
         ],
       ),
     );
-    if (!false && !highContrast) return capsule;
-    // E-ink and high contrast get an explicit hairline so the capsule edge
+    if (!highContrast) return capsule;
+    // High contrast gets an explicit hairline so the capsule edge
     // survives without blur or translucency.
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: ShapeDecoration(
         shape: StadiumBorder(
           side: BorderSide(
-            color: false ? Colors.black : preset.textColor,
-            width: false ? 1 : 1.5,
+            color: preset.textColor,
+            width: 1.5,
           ),
         ),
       ),

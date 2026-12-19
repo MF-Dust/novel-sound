@@ -287,7 +287,6 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
               surfaceColor: palette.surface,
               softColor: palette.secondarySurface,
               lineColor: palette.separator,
-              eink: false,
             ),
         ],
       ),

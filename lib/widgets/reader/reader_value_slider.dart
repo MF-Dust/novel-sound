@@ -137,28 +137,23 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
 
   Widget _scrubber(BuildContext context) {
     final preset = widget.preset;
-    final eink = false;
     final dark = preset?.hasDarkBackground ?? false;
     final accent = preset?.accentColor ?? Theme.of(context).colorScheme.primary;
     final contrast = MediaQuery.highContrastOf(context);
-    final border = eink
-        ? Colors.black
-        : dark
+    final border = dark
         ? const Color(0x66000000)
         : Color(contrast ? 0x4D000000 : 0x1A000000);
     final theme = SliderTheme.of(context).copyWith(
       trackHeight: 2,
-      activeTrackColor: eink ? Colors.black : accent,
+      activeTrackColor: accent,
       inactiveTrackColor: preset?.borderColor ?? Colors.black26,
-      thumbColor: eink
-          ? Colors.white
-          : (dark ? const Color(0xFFE5E5EA) : Colors.white),
+      thumbColor: dark ? const Color(0xFFE5E5EA) : Colors.white,
       overlayColor: Colors.transparent,
       overlayShape: SliderComponentShape.noOverlay,
       tickMarkShape: SliderTickMarkShape.noTickMark,
       showValueIndicator: ShowValueIndicator.never,
       trackShape: const RoundedRectSliderTrackShape(),
-      thumbShape: _ScrubberThumbShape(border: border, eink: eink),
+      thumbShape: _ScrubberThumbShape(border: border),
     );
     return SliderTheme(
       data: theme,
@@ -339,12 +334,11 @@ class _ReaderValueSliderState extends State<ReaderValueSlider> {
   }
 }
 
-/// 26x16 pill thumb with a hairline border (1dp black on e-ink), no shadow.
+/// 26x16 pill thumb with a hairline border, no shadow.
 class _ScrubberThumbShape extends SliderComponentShape {
-  const _ScrubberThumbShape({required this.border, required this.eink});
+  const _ScrubberThumbShape({required this.border});
 
   final Color border;
-  final bool eink;
 
   static const _size = Size(26, 16);
 
@@ -373,10 +367,10 @@ class _ScrubberThumbShape extends SliderComponentShape {
     final canvas = context.canvas;
     canvas.drawRRect(rrect, Paint()..color = sliderTheme.thumbColor!);
     canvas.drawRRect(
-      rrect.deflate(eink ? 0.5 : 0.25),
+      rrect.deflate(0.25),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = eink ? 1 : 0.5
+        ..strokeWidth = 0.5
         ..color = border,
     );
   }

@@ -65,17 +65,6 @@ TextStyle homeSerifStyle({
 );
 
 /// 墨水屏封面的灰度矩阵：按 Rec.709 亮度加权，再按 mockup 的
-/// `grayscale(1) contrast(1.15)` 把对比度抬一档（截距 =(1-1.15)×0.5×255）。
-///
-/// 只给墨水屏用。普通彩色屏仍保留原始封面；墨水屏本来就是灰阶面板，先转灰
-/// 能避免系统再做一次不可控的抖动。
-const ColorFilter einkCoverFilter = ColorFilter.matrix(<double>[
-  0.24449, 0.82248, 0.08303, 0, -19.125, //
-  0.24449, 0.82248, 0.08303, 0, -19.125, //
-  0.24449, 0.82248, 0.08303, 0, -19.125, //
-  0, 0, 0, 1, 0, //
-]);
-
 /// 一行等宽编号（`SHIJINPU / STORY ARCHIVE`、`NO.001`、`NOV-12048`）。
 class HomeCode extends StatelessWidget {
   const HomeCode(this.text, {super.key, this.size = 9, this.color, this.align});
@@ -134,8 +123,8 @@ class HomeSectionLabel extends StatelessWidget {
         children: [
           if (showDivider) ...[
             Divider(
-              height: false ? 1 : 0.5,
-              thickness: false ? 1 : 0.5,
+              height: 0.5,
+              thickness: 0.5,
               color: palette.separator,
             ),
             const SizedBox(height: 12),

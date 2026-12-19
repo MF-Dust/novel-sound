@@ -105,7 +105,7 @@ class _AuthorPageState extends State<AuthorPage> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = false ? 1.0 : 0.5;
+    final hairline = 0.5;
     return Scaffold(
       backgroundColor: palette.canvas,
       appBar: AppBar(
@@ -324,9 +324,7 @@ class _AuthorPageState extends State<AuthorPage> {
     );
   }
 
-  Color _cardColor(AppleBooksPalette palette) => false
-      ? Colors.white
-      : (palette.dark ? palette.surface : palette.secondarySurface);
+  Color _cardColor(AppleBooksPalette palette) => (palette.dark ? palette.surface : palette.secondarySurface);
 
   Widget _profileHeader(
     BuildContext context,
@@ -334,7 +332,7 @@ class _AuthorPageState extends State<AuthorPage> {
     Color cardColor,
   ) {
     final profile = _profile;
-    final hairline = false ? 1.0 : 0.5;
+    final hairline = 0.5;
     final facts = [
       if (profile.followerLabel.isNotEmpty) profile.followerLabel,
       if (profile.workCountLabel.isNotEmpty) profile.workCountLabel,
@@ -368,9 +366,7 @@ class _AuthorPageState extends State<AuthorPage> {
                         dimension: 58,
                         child: profile.avatar.isEmpty
                             ? ColoredBox(
-                                color: false
-                                    ? Colors.white
-                                    : palette.surface,
+                                color: palette.surface,
                                 child: Icon(
                                   CupertinoIcons.person,
                                   size: 26,
@@ -383,9 +379,7 @@ class _AuthorPageState extends State<AuthorPage> {
                                 fit: BoxFit.cover,
                                 memCacheWidth: 128,
                                 errorWidget: (context, _, _) => ColoredBox(
-                                  color: false
-                                      ? Colors.white
-                                      : palette.surface,
+                                  color: palette.surface,
                                   child: Icon(
                                     CupertinoIcons.person,
                                     size: 26,
@@ -476,9 +470,7 @@ class _AuthorPageState extends State<AuthorPage> {
       child: InkWell(
         onTap: () => _openWork(work),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: false
-            ? Colors.transparent
-            : palette.ink.withValues(alpha: 0.04),
+        highlightColor: palette.ink.withValues(alpha: 0.04),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
@@ -568,17 +560,13 @@ class _LevelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final color = false ? palette.ink : palette.accentText;
+    final color = palette.accentText;
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: false
-            ? Colors.white
-            : palette.accent.withValues(alpha: 0.12),
+        color: palette.accent.withValues(alpha: 0.12),
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: false
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide.none,
+          side: BorderSide.none,
         ),
       ),
       child: Padding(

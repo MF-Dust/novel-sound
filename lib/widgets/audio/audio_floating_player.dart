@@ -193,9 +193,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             .clamp(0.0, 1.0);
 
     final Color background;
-    if (false) {
-      background = Colors.white;
-    } else if (palette.dark) {
+    if (palette.dark) {
       background = palette.secondarySurface;
     } else if (_coverHue case final hue?) {
       background = Color.lerp(
@@ -212,11 +210,9 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
     final cornerRadius = widget.inReaderMenu ? 24.0 : 12.0;
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(cornerRadius),
-      side: false
-          ? const BorderSide(color: Colors.black, width: 1)
-          : BorderSide(color: palette.separator, width: 0.5),
+      side: BorderSide(color: palette.separator, width: 0.5),
     );
-    final shadows = false || fade < 0.05
+    final shadows = fade < 0.05
         ? null
         : palette.dark
         ? [
@@ -277,7 +273,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
             fadeInDuration: Duration.zero,
             placeholder: (_, _) => placeholder,
             errorWidget: (_, _, _) => placeholder,
-            color: palette.dark && !false ? const Color(0x1A000000) : null,
+            color: palette.dark ? const Color(0x1A000000) : null,
             colorBlendMode: BlendMode.darken,
           );
     final cover = DecoratedBox(
@@ -285,9 +281,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
       decoration: ShapeDecoration(
         shape: AppleBooksShape.superellipse(
           coverRadius,
-          side: false
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide(color: palette.separator, width: 0.5),
+          side: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: ClipRSuperellipse(
@@ -295,17 +289,7 @@ class _AudioFloatingPlayerState extends State<AudioFloatingPlayer> {
         child: SizedBox(
           width: coverWidth,
           height: coverHeight,
-          child: false
-              ? ColorFiltered(
-                  colorFilter: const ColorFilter.matrix(<double>[
-                    0.2126, 0.7152, 0.0722, 0, 0, //
-                    0.2126, 0.7152, 0.0722, 0, 0, //
-                    0.2126, 0.7152, 0.0722, 0, 0, //
-                    0, 0, 0, 1, 0, //
-                  ]),
-                  child: coverArt,
-                )
-              : coverArt,
+          child: coverArt,
         ),
       ),
     );

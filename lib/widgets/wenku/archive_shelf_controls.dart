@@ -145,12 +145,10 @@ class _CoverFlowScrubberState extends State<_CoverFlowScrubber> {
 
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: false ? Colors.white : palette.secondarySurface,
+        color: palette.secondarySurface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: false
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide(color: palette.separator, width: 0.5),
+          side: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: Padding(
@@ -215,9 +213,7 @@ class _CoverFlowScrubberState extends State<_CoverFlowScrubber> {
                           height: 4,
                           width: trackWidth,
                           decoration: ShapeDecoration(
-                            color: false
-                                ? Colors.black26
-                                : palette.separator,
+                            color: palette.separator,
                             shape: AppleBooksShape.superellipse(
                               AppleBooksShape.pillRadius,
                             ),
@@ -229,9 +225,7 @@ class _CoverFlowScrubberState extends State<_CoverFlowScrubber> {
                             width: thumbWidth,
                             height: 6,
                             decoration: ShapeDecoration(
-                              color: false
-                                  ? Colors.black
-                                  : palette.accentGraphic,
+                              color: palette.accentGraphic,
                               shape: AppleBooksShape.superellipse(
                                 AppleBooksShape.pillRadius,
                               ),
@@ -328,11 +322,11 @@ class _ArchiveSelectionMark extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: selected
-                  ? (false ? Colors.black : palette.accentGraphic)
+                  ? (palette.accentGraphic)
                   : Colors.black.withValues(alpha: 0.28),
               border: Border.all(
                 color: selected
-                    ? (false ? Colors.black : palette.accentGraphic)
+                    ? (palette.accentGraphic)
                     : Colors.white.withValues(alpha: 0.92),
                 width: 1.5,
               ),
@@ -361,14 +355,10 @@ class _AccentProgressPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
-      color: false
-          ? Colors.white
-          : palette.accent.withValues(alpha: 0.12),
+      color: palette.accent.withValues(alpha: 0.12),
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.pillRadius,
-        side: false
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide.none,
+        side: BorderSide.none,
       ),
     ),
     child: Padding(
@@ -381,7 +371,7 @@ class _AccentProgressPill extends StatelessWidget {
           fontSize: 11.5,
           height: 1.3,
           fontWeight: FontWeight.w600,
-          color: false ? Colors.black : palette.accentText,
+          color: palette.accentText,
         ),
       ),
     ),

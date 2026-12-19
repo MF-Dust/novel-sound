@@ -42,7 +42,7 @@ class HomeTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final duration = false || MediaQuery.disableAnimationsOf(context)
+    final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 180);
     return ColoredBox(
@@ -84,12 +84,10 @@ class HomeTabBar extends StatelessWidget {
           decoration: ShapeDecoration(
             color: selected
                 ? palette.ctaFill
-                : (false ? Colors.white : palette.secondarySurface),
+                : (palette.secondarySurface),
             shape: RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(999),
-              side: false && !selected
-                  ? const BorderSide(color: Colors.black, width: 1)
-                  : BorderSide.none,
+              side: BorderSide.none,
             ),
           ),
           child: AnimatedDefaultTextStyle(

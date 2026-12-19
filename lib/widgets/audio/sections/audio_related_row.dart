@@ -10,7 +10,6 @@ class AudioRelatedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
-    final eink = false;
     if (works.isEmpty) return const SizedBox.shrink();
     final textScaler = MediaQuery.textScalerOf(context);
     // A horizontal list forces a tight height on its cards, so derive the row
@@ -44,8 +43,8 @@ class AudioRelatedRow extends StatelessWidget {
                 color: theme.card,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: eink ? Colors.black : theme.line.withValues(alpha: 0.8),
-                  width: eink ? 1 : 0.8,
+                  color: theme.line.withValues(alpha: 0.8),
+                  width: 0.8,
                 ),
               ),
               child: Row(

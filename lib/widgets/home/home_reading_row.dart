@@ -109,9 +109,7 @@ class HomeContinueRow extends StatelessWidget {
     final percent = (now.progress * 100).round();
     final cardShape = AppleBooksShape.superellipse(
       homePanelRadius,
-      side: false
-          ? const BorderSide(color: Colors.black, width: 1)
-          : BorderSide(color: palette.separator, width: 0.5),
+      side: BorderSide(color: palette.separator, width: 0.5),
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
@@ -119,9 +117,7 @@ class HomeContinueRow extends StatelessWidget {
         decoration: ShapeDecoration(
           color: palette.surface,
           shape: cardShape,
-          shadows: false
-              ? null
-              : [
+          shadows: [
                   BoxShadow(
                     color: Color(palette.dark ? 0x33000000 : 0x12000000),
                     offset: const Offset(0, 4),
@@ -241,12 +237,10 @@ class HomeContinueRow extends StatelessWidget {
                 child: Center(
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: false ? Colors.white : palette.secondarySurface,
+                      color: palette.secondarySurface,
                       shape: AppleBooksShape.superellipse(
                         AppleBooksShape.pillRadius,
-                        side: false
-                            ? const BorderSide(color: Colors.black, width: 1)
-                            : BorderSide.none,
+                        side: BorderSide.none,
                       ),
                     ),
                     child: SizedBox(
@@ -279,35 +273,6 @@ class _ProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = progress.clamp(0.0, 1.0);
-    if (false) {
-      return SizedBox(
-        height: 4,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: Colors.white,
-            shape: AppleBooksShape.superellipse(
-              AppleBooksShape.pillRadius,
-              side: const BorderSide(color: Colors.black, width: 1),
-            ),
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: value,
-              heightFactor: 1,
-              child: const DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: Colors.black,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(999)),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(999),
       child: LinearProgressIndicator(

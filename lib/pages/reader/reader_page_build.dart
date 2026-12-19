@@ -4,7 +4,6 @@ part of '../reader_page.dart';
 extension _ReaderPageBuild on _ReaderPageState {
   ({
     bool isDark,
-    bool isEink,
     Color barBackground,
     Color surface,
     Color hoverBackground,
@@ -16,32 +15,6 @@ extension _ReaderPageBuild on _ReaderPageState {
   _desktopChromePalette() {
     final preset = _effectivePreset;
     final bg = _effectiveBackgroundColor;
-    if (false) {
-      return (
-        isDark: false,
-        isEink: true,
-        barBackground: Colors.white,
-        surface: Colors.white,
-        hoverBackground: Colors.black.withValues(alpha: 0.08),
-        border: Colors.black,
-        ink: Colors.black,
-        muted: Colors.black,
-        accent: Colors.black,
-      );
-    }
-    if (false) {
-      return (
-        isDark: true,
-        isEink: false,
-        barBackground: preset.panelColor,
-        surface: preset.fieldColor,
-        hoverBackground: const Color(0xFF1F1F23),
-        border: preset.borderColor,
-        ink: preset.textColor,
-        muted: preset.mutedTextColor,
-        accent: preset.accentColor,
-      );
-    }
     final customBg = _displayPreferences.customBackgroundColor != null;
     final isDarkSurface =
         preset.hasDarkBackground || bg.computeLuminance() <= 0.179;
@@ -51,7 +24,6 @@ extension _ReaderPageBuild on _ReaderPageState {
           : preset.textColor;
       return (
         isDark: true,
-        isEink: false,
         barBackground: Color.alphaBlend(ink.withValues(alpha: 0.04), bg),
         surface: Color.alphaBlend(ink.withValues(alpha: 0.08), bg),
         hoverBackground: ink.withValues(alpha: 0.09),
@@ -66,7 +38,6 @@ extension _ReaderPageBuild on _ReaderPageState {
     final ink = customBg ? const Color(0xFF292724) : preset.textColor;
     return (
       isDark: false,
-      isEink: false,
       barBackground: Color.alphaBlend(ink.withValues(alpha: 0.03), bg),
       surface: Color.alphaBlend(const Color(0x80FFFFFF), bg),
       hoverBackground: ink.withValues(alpha: 0.06),
@@ -95,7 +66,6 @@ extension _ReaderPageBuild on _ReaderPageState {
         owner: _desktopShellOwner,
         title: widget.title,
         isDark: colors.isDark,
-        isEink: false,
         barBackground: colors.barBackground,
         surface: colors.surface,
         hoverBackground: colors.hoverBackground,
@@ -217,7 +187,6 @@ extension _ReaderPageBuild on _ReaderPageState {
                       accentColor: chromeColors.accent,
                       inputFillColor: chromeColors.surface,
                       hoverColor: chromeColors.hoverBackground,
-                      eink: false,
                       collapseTooltip: '收起目录 (Ctrl+B)',
                       onCollapse: () => _setDesktopSidebarOpen(false),
                       onSelected: (index) => unawaited(_jumpToChapter(index)),
@@ -538,7 +507,7 @@ extension _ReaderPageBuild on _ReaderPageState {
   /// actions move to a real overflow menu instead of squeezing the book title.
   Widget _buildToolbar(ReaderThemePreset preset) => Material(
     key: const ValueKey('reader-toolbar'),
-    color: false || MediaQuery.highContrastOf(context)
+    color: MediaQuery.highContrastOf(context)
         ? preset.panelColor
         : Colors.transparent,
     child: SafeArea(

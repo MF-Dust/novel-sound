@@ -8,11 +8,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     required List<(String, String, bool, VoidCallback?)> options,
   }) {
     final preset = _displayPreset;
-    final eink = false;
-    final border = BorderSide(
-      color: eink ? Colors.black : preset.borderColor,
-      width: eink ? 1 : 0.6,
-    );
+    final border = BorderSide(color: preset.borderColor, width: 0.6);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
@@ -26,7 +22,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
             ),
           ),
           Material(
-            color: eink ? Colors.white : preset.fieldColor,
+            color: preset.fieldColor,
             shape: AppleBooksShape.superellipse(12, side: border),
             clipBehavior: Clip.antiAlias,
             child: SizedBox(
@@ -47,11 +43,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: selected
-                                  ? (eink
-                                        ? Colors.black
-                                        : preset.textColor.withValues(
-                                            alpha: .12,
-                                          ))
+                                  ? preset.textColor.withValues(alpha: .12)
                                   : null,
                             ),
                             child: Center(
@@ -69,11 +61,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                                       fontWeight: selected
                                           ? FontWeight.w600
                                           : FontWeight.w400,
-                                      color: eink
-                                          ? (selected
-                                                ? Colors.white
-                                                : Colors.black)
-                                          : onTap == null
+                                      color: onTap == null
                                           ? preset.mutedTextColor.withValues(
                                               alpha: .5,
                                             )
@@ -163,15 +151,6 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     ),
     if (widget.deviceAvailable) _brightnessSlider(),
     _adjustment(_appearanceModeSegment()),
-    if (_backgroundLocked)
-      _adjustment(
-        Text(
-          widget.einkOverride
-              ? '全局墨水屏模式已开启，背景跟随全局设置'
-              : '全局 OLED 纯黑已开启，背景跟随全局设置',
-          style: TextStyle(color: _displayPreset.mutedTextColor, fontSize: 12),
-        ),
-      ),
     _adjustment(_backgroundChoices()),
     _adjustment(_pageTurnSegment()),
     const SizedBox(height: 4),
@@ -236,9 +215,8 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     final idx = value.fontStep;
     final canDecrease = idx > 0;
     final canIncrease = idx < ReaderPreferences.fontSizes.length - 1;
-    final eink = false;
-    final dividerColor = eink ? Colors.black : preset.borderColor;
-    final borderSide = BorderSide(color: dividerColor, width: eink ? 1 : 0.6);
+    final dividerColor = preset.borderColor;
+    final borderSide = BorderSide(color: dividerColor, width: 0.6);
 
     void step(int delta) {
       final nextIndex = (idx + delta).clamp(
@@ -251,7 +229,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Material(
-        color: eink ? Colors.white : preset.fieldColor,
+        color: preset.fieldColor,
         shape: AppleBooksShape.superellipse(12, side: borderSide),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
@@ -282,8 +260,8 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                 ),
               ),
               VerticalDivider(
-                width: eink ? 1 : 0.6,
-                thickness: eink ? 1 : 0.6,
+                width: 0.6,
+                thickness: 0.6,
                 color: dividerColor,
               ),
               Padding(
@@ -299,8 +277,8 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                 ),
               ),
               VerticalDivider(
-                width: eink ? 1 : 0.6,
-                thickness: eink ? 1 : 0.6,
+                width: 0.6,
+                thickness: 0.6,
                 color: dividerColor,
               ),
               Expanded(
@@ -335,8 +313,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
 
   Widget _backgroundChoices() {
     final preset = _displayPreset;
-    final eink = false;
-    final darkCards = value.darkPaper || widget.oledOverride;
+    final darkCards = value.darkPaper;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: LayoutBuilder(
@@ -355,7 +332,6 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                 _buildThemeCard(
                   choice: choice,
                   preset: preset,
-                  eink: eink,
                   width: cardWidth,
                 ),
             ],
@@ -368,51 +344,47 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
   Widget _buildThemeCard({
     required ReaderThemePreset choice,
     required ReaderThemePreset preset,
-    required bool eink,
     required double width,
   }) {
     final selected = _backgroundLocked
         ? choice.style == ReaderThemeStyle.original
         : value.customBackgroundColor == null &&
               choice.style == value.themeStyle;
-    final ringColor = eink ? Colors.black : preset.accentColor;
+    final ringColor = preset.accentColor;
     final borderSide = selected
         ? BorderSide(color: ringColor, width: 2.2)
-        : BorderSide(
-            color: eink ? Colors.black : choice.borderColor,
-            width: eink ? 1.0 : 0.8,
-          );
+        : BorderSide(color: choice.borderColor, width: 0.8);
     final previewStyle = switch (choice.style) {
       ReaderThemeStyle.paper => TextStyle(
         fontFamily: 'Home Serif',
         fontSize: 20,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
-        color: eink ? Colors.black : choice.textColor,
+        color: choice.textColor,
       ),
       ReaderThemeStyle.bold => TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.4,
-        color: eink ? Colors.black : choice.textColor,
+        color: choice.textColor,
       ),
       ReaderThemeStyle.focus => TextStyle(
         fontSize: 22,
         fontWeight: FontWeight.w500,
         letterSpacing: -0.4,
-        color: eink ? Colors.black : choice.textColor,
+        color: choice.textColor,
       ),
       ReaderThemeStyle.calm => TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.4,
-        color: eink ? Colors.black : choice.textColor,
+        color: choice.textColor,
       ),
       _ => TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.4,
-        color: eink ? Colors.black : choice.textColor,
+        color: choice.textColor,
       ),
     };
     final card = SizedBox(
@@ -437,12 +409,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                   height: 56,
                   width: double.infinity,
                   decoration: ShapeDecoration(
-                    color: eink
-                        ? Colors.white
-                        : widget.oledOverride &&
-                              choice.style == ReaderThemeStyle.original
-                        ? Colors.black
-                        : choice.backgroundColor,
+                    color: choice.backgroundColor,
                     shape: AppleBooksShape.superellipse(14, side: borderSide),
                   ),
                   child: Stack(
@@ -466,9 +433,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                                     ? CupertinoIcons.lock_fill
                                     : CupertinoIcons.checkmark,
                                 size: 10,
-                                color: eink
-                                    ? Colors.white
-                                    : preset.hasDarkBackground
+                                color: preset.hasDarkBackground
                                     ? Colors.black
                                     : Colors.white,
                               ),
@@ -487,7 +452,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                     fontSize: 12,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     color: selected
-                        ? (eink ? Colors.black : preset.accentTextColor)
+                        ? preset.accentTextColor
                         : preset.mutedTextColor,
                   ),
                 ),
@@ -497,7 +462,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
         ),
       ),
     );
-    if (_backgroundLocked && !selected && !eink) {
+    if (_backgroundLocked && !selected) {
       return Opacity(opacity: 0.48, child: card);
     }
     return card;
@@ -505,7 +470,6 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
 
   Widget _customBackgroundSection() {
     final preset = _displayPreset;
-    final eink = false;
     final current = value.customBackgroundColor;
     const swatches = <int>[
       0xFFFDFBF7,
@@ -536,8 +500,8 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                     14,
                     side: BorderSide(
                       color: current == hex
-                          ? (eink ? Colors.black : preset.accentColor)
-                          : (eink ? Colors.black : preset.borderColor),
+                          ? preset.accentColor
+                          : preset.borderColor,
                       width: current == hex ? 2.2 : 0.8,
                     ),
                   ),

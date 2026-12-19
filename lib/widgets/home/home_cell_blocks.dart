@@ -159,10 +159,9 @@ class _HomeRankCellState extends State<HomeRankCell> {
     final cell = widget.cell;
     final books = _books;
     if (books.isEmpty) return const SizedBox.shrink();
-    final palette = AppleBooksPalette.of(context);
     final names = homeRankNames(cell);
     final title = cell.name.isEmpty ? '排行榜' : cell.name;
-    final stepped = false || MediaQuery.disableAnimationsOf(context);
+    final stepped = MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final gutter = homeGutterFor(constraints.maxWidth);
@@ -198,7 +197,7 @@ class _HomeRankCellState extends State<HomeRankCell> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: false ? palette.ink : AppleBooksPalette.accentLight,
+                      color: AppleBooksPalette.accentLight,
                     ),
                   ),
                 ),
@@ -256,7 +255,7 @@ class _BoardNames extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: index == selectedIndex
-                          ? (false ? palette.ink : palette.secondarySurface)
+                          ? (palette.secondarySurface)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: palette.separator),
@@ -271,7 +270,7 @@ class _BoardNames extends StatelessWidget {
                             ? FontWeight.w600
                             : FontWeight.w400,
                         color: index == selectedIndex
-                            ? (false ? palette.canvas : palette.ink)
+                            ? (palette.ink)
                             : palette.secondaryInk,
                       ),
                     ),

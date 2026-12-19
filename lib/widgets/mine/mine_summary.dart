@@ -155,9 +155,7 @@ class MineSummary extends StatelessWidget {
                       width: 3,
                       height: 44,
                       decoration: ShapeDecoration(
-                        color: false
-                            ? Colors.black
-                            : palette.accentGraphic,
+                        color: palette.accentGraphic,
                         shape: AppleBooksShape.superellipse(
                           AppleBooksShape.pillRadius,
                         ),
@@ -235,8 +233,7 @@ Widget _statisticsArrival(
   required double end,
 }) {
   final scope = ArchiveMotionScope.maybeOf(context);
-  if (false ||
-      scope == null ||
+  if (scope == null ||
       !scope.enabled ||
       MediaQuery.disableAnimationsOf(context)) {
     return child;
@@ -266,7 +263,6 @@ class _ChangingValue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced =
-        false ||
         MediaQuery.disableAnimationsOf(context) ||
         ArchiveMotionScope.maybeOf(context)?.enabled == false;
     if (reduced) return child;

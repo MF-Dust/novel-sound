@@ -108,9 +108,7 @@ class _RecentReadingRow extends StatelessWidget {
         onTap();
       },
       splashFactory: NoSplash.splashFactory,
-      highlightColor: false
-          ? Colors.transparent
-          : palette.ink.withValues(alpha: 0.04),
+      highlightColor: palette.ink.withValues(alpha: 0.04),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -160,7 +158,7 @@ class _RecentReadingRow extends StatelessWidget {
             ArchiveIcon(
               CupertinoIcons.chevron_right,
               size: 14,
-              color: false ? Colors.black : palette.tertiaryInk,
+              color: palette.tertiaryInk,
             ),
           ],
         ),

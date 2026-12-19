@@ -367,7 +367,7 @@ class _HeroMetricBar extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
 
     final dividerColor = palette.separator;
-    final dividerWidth = false ? 1.0 : 0.5;
+    final dividerWidth = 0.5;
 
     return Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -455,9 +455,7 @@ class _RankPill extends StatelessWidget {
           color: detailRankFill(palette),
           shape: AppleBooksShape.superellipse(
             AppleBooksShape.pillRadius,
-            side: false
-                ? BorderSide(color: palette.ink, width: 1)
-                : BorderSide.none,
+            side: BorderSide.none,
           ),
         ),
         child: Text(
@@ -501,7 +499,7 @@ class _HeroTags extends StatelessWidget {
         color: palette.secondarySurface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: false ? BorderSide(color: palette.ink) : BorderSide.none,
+          side: BorderSide.none,
         ),
       ),
       child: Text(

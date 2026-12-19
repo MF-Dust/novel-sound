@@ -161,24 +161,20 @@ class _ToolbarCategoryPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = AppleBooksShape.superellipse(
       AppleBooksShape.pillRadius,
-      side: false
-          ? const BorderSide(color: Colors.black, width: 1)
-          : BorderSide.none,
+      side: BorderSide.none,
     );
     return Semantics(
       button: true,
       enabled: onPressed != null,
       child: Material(
-        color: false ? Colors.white : palette.secondarySurface,
+        color: palette.secondarySurface,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
           customBorder: shape,
           splashFactory: NoSplash.splashFactory,
-          highlightColor: false
-              ? Colors.transparent
-              : palette.ink.withValues(alpha: 0.06),
+          highlightColor: palette.ink.withValues(alpha: 0.06),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 34, minWidth: 48),
             child: Padding(
@@ -237,16 +233,10 @@ class _ToolbarIconPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = AppleBooksShape.superellipse(
       AppleBooksShape.pillRadius,
-      side: false
-          ? const BorderSide(color: Colors.black, width: 1)
-          : BorderSide.none,
+      side: BorderSide.none,
     );
-    final fill = false
-        ? (active ? Colors.black : Colors.white)
-        : palette.secondarySurface;
-    final iconColor = false
-        ? (active ? Colors.white : Colors.black)
-        : (active ? palette.accentGraphic : palette.ink);
+    final fill = palette.secondarySurface;
+    final iconColor = (active ? palette.accentGraphic : palette.ink);
     return Semantics(
       label: label,
       button: true,
@@ -261,9 +251,7 @@ class _ToolbarIconPill extends StatelessWidget {
             onTap: onPressed,
             customBorder: shape,
             splashFactory: NoSplash.splashFactory,
-            highlightColor: false
-                ? Colors.transparent
-                : palette.ink.withValues(alpha: 0.06),
+            highlightColor: palette.ink.withValues(alpha: 0.06),
             child: SizedBox(
               width: 38,
               height: 34,
@@ -290,12 +278,10 @@ class ShelfTodayReadingPill extends StatelessWidget {
     final palette = _resolveToolbarPalette(context);
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: false ? Colors.white : palette.secondarySurface,
+        color: palette.secondarySurface,
         shape: AppleBooksShape.superellipse(
           AppleBooksShape.pillRadius,
-          side: false
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide.none,
+          side: BorderSide.none,
         ),
       ),
       child: Padding(

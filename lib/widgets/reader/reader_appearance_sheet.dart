@@ -39,8 +39,6 @@ Future<void> showReaderSettingsSheet({
   required VoidCallback onFollowSystem,
   required bool autoTurnActive,
   required VoidCallback? onAutoTurn,
-  bool einkOverride = false,
-  bool oledOverride = false,
   VoidCallback? onTextReplacement,
   VoidCallback? onListeningSource,
   ReaderSettingsSection initialSection = ReaderSettingsSection.all,
@@ -48,7 +46,6 @@ Future<void> showReaderSettingsSheet({
   VoidCallback? onMarks,
 }) {
   final noMotion =
-      einkOverride ||
       MediaQuery.disableAnimationsOf(context) ||
       PerformanceScope.reduceMotionOf(context) ||
       !PerformanceScope.of(context).motion;
@@ -72,8 +69,6 @@ Future<void> showReaderSettingsSheet({
       onFollowSystem: onFollowSystem,
       autoTurnActive: autoTurnActive,
       onAutoTurn: onAutoTurn,
-      einkOverride: einkOverride,
-      oledOverride: oledOverride,
       onTextReplacement: onTextReplacement,
       onListeningSource: onListeningSource,
       initialSection: initialSection,
@@ -96,8 +91,6 @@ class ReaderAppearanceSheet extends StatefulWidget {
     required this.onFollowSystem,
     required this.autoTurnActive,
     required this.onAutoTurn,
-    this.einkOverride = false,
-    this.oledOverride = false,
     this.onTextReplacement,
     this.onListeningSource,
     this.initialSection = ReaderSettingsSection.all,
@@ -115,8 +108,6 @@ class ReaderAppearanceSheet extends StatefulWidget {
   final VoidCallback onFollowSystem;
   final bool autoTurnActive;
   final VoidCallback? onAutoTurn;
-  final bool einkOverride;
-  final bool oledOverride;
   final VoidCallback? onTextReplacement;
   final VoidCallback? onListeningSource;
   final ReaderSettingsSection initialSection;
@@ -488,8 +479,6 @@ class _ReaderAppearanceSheetState
       key: _behaviorKey,
       initialValue: value,
       onChanged: _apply,
-      einkOverride: widget.einkOverride,
-      oledOverride: widget.oledOverride,
       backgroundLocked: _backgroundLocked,
       showListeningSource: widget.onListeningSource != null,
       category: category,
@@ -649,18 +638,6 @@ class _ReaderAppearanceSheetState
     ],
     'theme' => [
       _adjustment(_backgroundChoices()),
-      if (_backgroundLocked)
-        _adjustment(
-          Text(
-            widget.einkOverride
-                ? '全局墨水屏模式已开启，背景跟随全局设置'
-                : '全局 OLED 纯黑已开启，背景跟随全局设置',
-            style: TextStyle(
-              color: _displayPreset.mutedTextColor,
-              fontSize: 12,
-            ),
-          ),
-        ),
       _behavior(ReaderBehaviorCategory.theme),
     ],
     'turn' => [
@@ -688,7 +665,7 @@ class _ReaderAppearanceSheetState
         child: MediaQuery(
           data: media.copyWith(
             disableAnimations: noMotion,
-            highContrast: media.highContrast || false,
+            highContrast: media.highContrast,
           ),
           child: Builder(
             builder: (context) {
@@ -722,9 +699,7 @@ class _ReaderAppearanceSheetState
                             width: 36,
                             height: 4,
                             decoration: ShapeDecoration(
-                              color: false
-                                  ? Colors.black
-                                  : preset.mutedTextColor.withValues(
+                              color: preset.mutedTextColor.withValues(
                                       alpha: 0.35,
                                     ),
                               shape: AppleBooksShape.superellipse(
@@ -904,9 +879,7 @@ class _ReaderAppearanceSheetState
     // Keep scope ancestry stable when the user changes paper or runtime
     // motion settings; an active slider must never be remounted mid-pointer.
     panel = PerformanceScope(
-      preferences: false
-          ? const PerformancePreferences(enabled: true)
-          : PerformanceScope.of(context),
+      preferences: PerformanceScope.of(context),
       explicitReduceMotion: noMotion,
       child: panel,
     );

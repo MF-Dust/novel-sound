@@ -79,7 +79,7 @@ class _CopyableTextState extends State<CopyableText>
   void _setPressed(bool pressed) {
     if (!widget.pressFeedback || _pressed == pressed) return;
     _pressed = pressed;
-    if (false || MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       _scale.stop();
       _scale.value = 1;
       return;

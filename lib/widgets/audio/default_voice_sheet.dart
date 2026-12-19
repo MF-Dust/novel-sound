@@ -195,19 +195,15 @@ class _AutomaticVoiceCard extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: BoxDecoration(
-              color: false
-                  ? Colors.white
-                  : selected
+              color: selected
                   ? accent.withValues(alpha: 0.12)
                   : palette.secondarySurface,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: false
-                    ? Colors.black
-                    : selected
+                color: selected
                     ? accent.withValues(alpha: 0.55)
                     : Colors.transparent,
-                width: false && selected ? 1.5 : 1,
+                width: 1,
               ),
             ),
             child: Row(

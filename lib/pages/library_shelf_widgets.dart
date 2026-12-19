@@ -45,14 +45,12 @@ class _KindPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = selected
-        ? (false ? Colors.black : palette.ink)
-        : (false ? Colors.white : palette.secondarySurface);
+        ? (palette.ink)
+        : (palette.secondarySurface);
     final foreground = selected
-        ? (false ? Colors.white : palette.canvas)
+        ? (palette.canvas)
         : palette.ink;
-    final side = false && !selected
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide.none;
+    final side = BorderSide.none;
     final shape = AppleBooksShape.superellipse(
       AppleBooksShape.pillRadius,
       side: side,
@@ -69,9 +67,7 @@ class _KindPill extends StatelessWidget {
           onTap: onTap,
           customBorder: shape,
           splashFactory: NoSplash.splashFactory,
-          highlightColor: false
-              ? Colors.transparent
-              : palette.ink.withValues(alpha: 0.06),
+          highlightColor: palette.ink.withValues(alpha: 0.06),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 56, minHeight: 30),
             child: Padding(

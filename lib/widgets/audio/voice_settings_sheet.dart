@@ -127,19 +127,15 @@ class _NarratorRow extends StatelessWidget {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: false
-              ? Colors.white
-              : selected
+          color: selected
               ? palette.accentGraphic.withValues(alpha: 0.12)
               : palette.secondarySurface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: false
-                ? Colors.black
-                : selected
+            color: selected
                 ? palette.accentGraphic.withValues(alpha: 0.55)
                 : Colors.transparent,
-            width: false && selected ? 1.5 : 1,
+            width: 1,
           ),
         ),
         alignment: Alignment.centerLeft,

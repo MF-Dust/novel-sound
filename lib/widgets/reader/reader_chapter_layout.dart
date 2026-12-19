@@ -603,7 +603,7 @@ class ReaderChapterLayout {
     final style = title ? spec.titleStyle : spec.bodyStyle;
     final effectiveStyle = underlined == null || title
         ? style
-        : underlined == ReaderHighlightStyle.underline || false
+        : underlined == ReaderHighlightStyle.underline
         ? style.copyWith(
             decoration: TextDecoration.underline,
             decorationColor: spec.preset.selectionUnderlineColor,

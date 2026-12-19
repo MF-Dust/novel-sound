@@ -8,7 +8,6 @@ extension _ReaderPageMenuPlayers on _ReaderPageState {
     bookId: widget.bookId,
     builder: (context, currentBook) {
       final reducedMotion =
-          false ||
           MediaQuery.disableAnimationsOf(context) ||
           MediaQuery.accessibleNavigationOf(context);
       return Stack(

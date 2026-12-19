@@ -358,8 +358,7 @@ extension _ReaderPageProgress on _ReaderPageState {
       unawaited(_persistProgress());
     }
 
-    if (false ||
-        _preferences.pageTurnStyle == ReaderPageTurnStyle.none) {
+    if (_preferences.pageTurnStyle == ReaderPageTurnStyle.none) {
       save();
     } else {
       _saveTimer = Timer(const Duration(milliseconds: 250), save);
@@ -368,7 +367,6 @@ extension _ReaderPageProgress on _ReaderPageState {
     _recordEinkPageTurn();
   }
 
-  void _maybeEinkRefresh() {}
 
   void _recordEinkPageTurn() {}
 

@@ -160,8 +160,8 @@ class _ReaderIllustrationState extends State<ReaderIllustration> {
     final image = widget.image;
     final factory = widget.providerFactory;
     // 墨水屏：查看器也用白底黑字，黑底在墨水屏上是大块反色残影。
-    final chrome = false ? Colors.white : Colors.black;
-    final onChrome = false ? Colors.black : Colors.white;
+    final chrome = Colors.black;
+    final onChrome = Colors.white;
     navigator.push<void>(
       MaterialPageRoute(
         builder: (_) => Scaffold(

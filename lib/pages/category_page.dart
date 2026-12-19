@@ -164,8 +164,7 @@ class _CategoryPageState extends State<CategoryPage> {
     final target = _sectionOffset(
       index,
     ).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
-    final reduceMotion =
-        false || MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) {
       _programmaticScroll = true;
       _scroll.jumpTo(target);
@@ -297,7 +296,7 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = false ? 1.0 : 0.5;
+    final hairline = 0.5;
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     return Container(
@@ -345,9 +344,7 @@ class _TopBar extends StatelessWidget {
                                       : FontWeight.w500,
                                   color: isSelected
                                       ? palette.ink
-                                      : (false
-                                            ? palette.ink
-                                            : palette.secondaryInk),
+                                      : (palette.secondaryInk),
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -583,12 +580,10 @@ class _CategoryChip extends StatelessWidget {
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: ShapeDecoration(
-            color: false ? Colors.white : palette.secondarySurface,
+            color: palette.secondarySurface,
             shape: AppleBooksShape.superellipse(
               10,
-              side: false
-                  ? const BorderSide(color: Colors.black, width: 1)
-                  : BorderSide.none,
+              side: BorderSide.none,
             ),
           ),
           child: Row(
@@ -598,7 +593,7 @@ class _CategoryChip extends StatelessWidget {
                 Icon(
                   LucideIcons.flame,
                   size: 14,
-                  color: false ? palette.ink : palette.accentText,
+                  color: palette.accentText,
                 ),
                 const SizedBox(width: 3),
               ],

@@ -34,13 +34,7 @@ Future<List<ReaderTapZoneAction>?> showReaderTapZoneEditor({
       );
       // 墨水屏：弹窗在独立路由里，必须自己声明轻量作用域，否则面板里的
       // 玻璃按钮仍会走实时折射并留残影。
-      return false
-          ? PerformanceScope(
-              preferences: const PerformancePreferences(enabled: true),
-              explicitReduceMotion: true,
-              child: editor,
-            )
-          : editor;
+      return editor;
     },
   );
 }

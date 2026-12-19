@@ -163,15 +163,7 @@ class _MineEntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final badge = false
-        ? SizedBox(
-            width: 28,
-            height: 28,
-            child: Center(
-              child: ArchiveIcon(icon, size: 19, color: Colors.black),
-            ),
-          )
-        : DecoratedBox(
+    final badge = DecoratedBox(
             decoration: ShapeDecoration(
               color: badgeColor,
               shape: AppleBooksShape.superellipse(7),
@@ -191,9 +183,7 @@ class _MineEntryRow extends StatelessWidget {
         onTap();
       },
       splashFactory: NoSplash.splashFactory,
-      highlightColor: false
-          ? Colors.transparent
-          : palette.ink.withValues(alpha: 0.04),
+      highlightColor: palette.ink.withValues(alpha: 0.04),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -248,7 +238,7 @@ class _MineEntryRow extends StatelessWidget {
             ArchiveIcon(
               CupertinoIcons.chevron_right,
               size: 14,
-              color: false ? Colors.black : palette.tertiaryInk,
+              color: palette.tertiaryInk,
             ),
           ],
         ),

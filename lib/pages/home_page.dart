@@ -447,7 +447,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         border: Border(
           bottom: BorderSide(
             color: palette.separator,
-            width: false ? 1 : 0.5,
+            width: 0.5,
           ),
         ),
       ),
@@ -480,12 +480,12 @@ class _HomePageState extends ConsumerState<HomePage> {
               padding: const EdgeInsets.only(bottom: 4),
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: false ? Colors.white : palette.secondarySurface,
+                  color: palette.secondarySurface,
                   shape: AppleBooksShape.superellipse(
                     AppleBooksShape.pillRadius,
                     side: BorderSide(
-                      color: false ? Colors.black : palette.separator,
-                      width: false ? 1 : 0.5,
+                      color: palette.separator,
+                      width: 0.5,
                     ),
                   ),
                 ),

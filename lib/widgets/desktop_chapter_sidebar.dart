@@ -20,7 +20,6 @@ class DesktopChapterSidebar extends StatefulWidget {
     this.accentColor,
     this.inputFillColor,
     this.hoverColor,
-    this.eink,
     this.collapseTooltip = '收起目录',
     this.onCollapse,
     this.showBorder = true,
@@ -38,7 +37,6 @@ class DesktopChapterSidebar extends StatefulWidget {
   final Color? accentColor;
   final Color? inputFillColor;
   final Color? hoverColor;
-  final bool? eink;
   final String collapseTooltip;
   final VoidCallback? onCollapse;
   final bool showBorder;
@@ -121,26 +119,22 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final effectiveEink = false;
     final bg = widget.backgroundColor ?? palette.surface;
     final border = widget.borderColor ?? palette.separator;
     final ink = widget.textColor ?? palette.ink;
     final muted = widget.mutedColor ?? palette.secondaryInk;
-    final accent =
-        widget.accentColor ?? (effectiveEink ? ink : AppleBooksPalette.accentLight);
-    final isDarkBg = !effectiveEink && bg.computeLuminance() <= 0.179;
+    final accent = widget.accentColor ?? AppleBooksPalette.accentLight;
+    final isDarkBg = bg.computeLuminance() <= 0.179;
     final effectiveHover =
         widget.hoverColor ?? ink.withValues(alpha: isDarkBg ? 0.08 : 0.05);
     final effectiveInputFill =
         widget.inputFillColor ??
-        (effectiveEink
-            ? Colors.white
-            : (widget.backgroundColor != null
-                  ? Color.alphaBlend(
-                      ink.withValues(alpha: isDarkBg ? 0.07 : 0.045),
-                      bg,
-                    )
-                  : palette.canvas.withValues(alpha: 0.55)));
+        (widget.backgroundColor != null
+            ? Color.alphaBlend(
+                ink.withValues(alpha: isDarkBg ? 0.07 : 0.045),
+                bg,
+              )
+            : palette.canvas.withValues(alpha: 0.55));
     final filtered = _resolveFilteredIndices();
     final itemCount = filtered?.length ?? widget.chapters.length;
     return SizedBox(
@@ -279,7 +273,6 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
                           return _ChapterRowTile(
                             title: widget.chapters[i].title,
                             selected: selected,
-                            eink: effectiveEink,
                             ink: ink,
                             accent: accent,
                             hoverColor: effectiveHover,
@@ -300,7 +293,6 @@ class _ChapterRowTile extends StatelessWidget {
   const _ChapterRowTile({
     required this.title,
     required this.selected,
-    required this.eink,
     required this.ink,
     required this.accent,
     required this.hoverColor,
@@ -309,7 +301,6 @@ class _ChapterRowTile extends StatelessWidget {
 
   final String title;
   final bool selected;
-  final bool eink;
   final Color ink;
   final Color accent;
   final Color hoverColor;
@@ -318,7 +309,7 @@ class _ChapterRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fill = selected
-        ? (eink ? ink.withValues(alpha: 0.10) : accent.withValues(alpha: 0.12))
+        ? accent.withValues(alpha: 0.12)
         : Colors.transparent;
     return Material(
       color: fill,

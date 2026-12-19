@@ -217,7 +217,7 @@ class _RankPageState extends State<RankPage> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final hairline = false ? 1.0 : 0.5;
+    final hairline = 0.5;
     final inDesktopFrame =
         isWindowsDesktop && DesktopShellScope.hasFrameOf(context);
     final hasFilters =
@@ -320,7 +320,7 @@ class _RankPageState extends State<RankPage> {
       );
     }
     final hasFooter = _loadingMore || _loadMoreError != null || !_page.hasMore;
-    final hairline = false ? 1.0 : 0.5;
+    final hairline = 0.5;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
@@ -362,7 +362,7 @@ class _RankPageState extends State<RankPage> {
                       final entry = _page.entries[index];
                       return DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: false ? Colors.white : palette.surface,
+                          color: palette.surface,
                           shape: AppleBooksShape.superellipse(
                             AppleBooksShape.cardRadius,
                             side: BorderSide(

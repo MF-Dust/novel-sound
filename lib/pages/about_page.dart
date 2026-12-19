@@ -344,9 +344,7 @@ class _AboutLogo extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           // 墨水屏没有彩色投影可投；留一圈阴影只会糊成一团黑。
-          boxShadow: false
-              ? null
-              : [
+          boxShadow: [
                   BoxShadow(
                     color: palette.accentText.withValues(alpha: 0.20),
                     blurRadius: 18,
@@ -438,10 +436,10 @@ class _SupportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final brand = false ? palette.ink : _brandColor;
-    final onBrand = false ? palette.canvas : Colors.white;
+    final brand = _brandColor;
+    final onBrand = Colors.white;
     final tint = brand.withValues(
-      alpha: false ? 0.06 : (palette.dark ? 0.20 : 0.10),
+      alpha: (palette.dark ? 0.20 : 0.10),
     );
 
     return Material(

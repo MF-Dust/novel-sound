@@ -269,10 +269,9 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
   Widget build(BuildContext context) {
     if (widget.entries.isEmpty) return const SizedBox.shrink();
 
-    final eink = false;
     final reduced =
         widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
-    final enable3d = !eink && !reduced && PerformanceScope.of(context).shelf3d;
+    final enable3d = !reduced && PerformanceScope.of(context).shelf3d;
     final flat = !enable3d;
     final palette = AppleBooksPalette.of(context);
 
@@ -328,7 +327,7 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                   entry: entry,
                   coverWidth: coverWidth,
                   coverHeight: coverHeight,
-                  elevated: !eink && !reduced,
+                  elevated: !reduced,
                   selecting: widget.selecting,
                   selected: widget.selected.contains(entry.identity),
                   onTap: () => _handleCoverTap(pageIndex, entry, flat),
@@ -400,12 +399,10 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 constraints: const BoxConstraints(maxWidth: 1040),
                 child: Material(
                   key: const ValueKey('archive-shelf-arrival'),
-                  color: false ? Colors.white : palette.secondarySurface,
+                  color: palette.secondarySurface,
                   shape: AppleBooksShape.superellipse(
                     20,
-                    side: false
-                        ? const BorderSide(color: Colors.black, width: 1)
-                        : BorderSide(color: palette.separator, width: 0.5),
+                    side: BorderSide(color: palette.separator, width: 0.5),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Padding(
@@ -535,12 +532,8 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 3,
-                        color: false
-                            ? Colors.black
-                            : palette.accentGraphic,
-                        backgroundColor: false
-                            ? Colors.black12
-                            : palette.separator,
+                        color: palette.accentGraphic,
+                        backgroundColor: palette.separator,
                       ),
                     ),
                   ),
@@ -659,10 +652,8 @@ class ArchiveFileCarouselState extends State<ArchiveFileCarousel> {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 3,
-                  color: false ? Colors.black : palette.accentGraphic,
-                  backgroundColor: false
-                      ? Colors.black12
-                      : palette.separator,
+                  color: palette.accentGraphic,
+                  backgroundColor: palette.separator,
                 ),
               ),
             ],

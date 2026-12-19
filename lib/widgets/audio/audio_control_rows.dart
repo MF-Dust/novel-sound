@@ -29,14 +29,9 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = false || false;
-    final reduceMotion = eink || MediaQuery.disableAnimationsOf(context);
-    final trackBorder = eink
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
-    final pillBorder = eink
-        ? BorderSide.none
-        : BorderSide(color: palette.separator, width: 0.5);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final trackBorder = BorderSide(color: palette.separator, width: 0.5);
+    final pillBorder = BorderSide(color: palette.separator, width: 0.5);
 
     return Center(
       child: SizedBox(
@@ -44,7 +39,7 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
         height: 34,
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: eink ? Colors.white : palette.secondarySurface,
+            color: palette.secondarySurface,
             shape: AppleBooksShape.superellipse(
               AppleBooksShape.pillRadius,
               side: trackBorder,
@@ -68,12 +63,12 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
                       heightFactor: 1.0,
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: eink ? Colors.black : palette.surface,
+                          color: palette.surface,
                           shape: AppleBooksShape.superellipse(
                             AppleBooksShape.pillRadius,
                             side: pillBorder,
                           ),
-                          shadows: eink || palette.dark
+                          shadows: palette.dark
                               ? null
                               : const [
                                   BoxShadow(
@@ -94,7 +89,6 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
                         key: const Key('audio_mode_tts'),
                         label: '智能朗读',
                         selected: !realSelected,
-                        eink: eink,
                         palette: palette,
                         onTap: onSelectTts,
                       ),
@@ -104,7 +98,6 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
                         key: const Key('audio_mode_narrator'),
                         label: '真人讲书',
                         selected: realSelected,
-                        eink: eink,
                         palette: palette,
                         onTap: onSelectNarrator,
                       ),
@@ -123,14 +116,11 @@ class AudioSegmentedModeSwitch extends StatelessWidget {
     required Key key,
     required String label,
     required bool selected,
-    required bool eink,
     required AppleBooksPalette palette,
     required VoidCallback? onTap,
   }) {
     final Color labelColor;
-    if (eink) {
-      labelColor = selected ? Colors.white : Colors.black;
-    } else if (selected) {
+    if (selected) {
       labelColor = palette.ink;
     } else if (onTap == null) {
       labelColor = palette.tertiaryInk.withValues(alpha: 0.5);
@@ -189,10 +179,7 @@ class AudioVoiceCardRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = false || false;
-    final borderSide = eink
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
 
     return Semantics(
       label: '选择音色',
@@ -207,7 +194,7 @@ class AudioVoiceCardRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: eink ? Colors.white : palette.secondarySurface,
+            color: palette.secondarySurface,
             shape: AppleBooksShape.superellipse(14, side: borderSide),
           ),
           child: ConstrainedBox(
@@ -219,13 +206,13 @@ class AudioVoiceCardRow extends StatelessWidget {
                   Icon(
                     CupertinoIcons.waveform,
                     size: 16,
-                    color: eink ? Colors.black : palette.accentText,
+                    color: palette.accentText,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     modeLabel,
                     style: TextStyle(
-                      color: eink ? Colors.black : palette.accentText,
+                      color: palette.accentText,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -280,7 +267,6 @@ class AudioIconRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = false || false;
 
     return Row(
       children: [
@@ -290,7 +276,6 @@ class AudioIconRow extends StatelessWidget {
             child: _actionTile(
               action: actions[i],
               palette: palette,
-              eink: eink,
             ),
           ),
         ],
@@ -301,7 +286,6 @@ class AudioIconRow extends StatelessWidget {
   Widget _actionTile({
     required AudioIconAction action,
     required AppleBooksPalette palette,
-    required bool eink,
   }) {
     final active = action.active;
     final Color fill;
@@ -309,12 +293,7 @@ class AudioIconRow extends StatelessWidget {
     final Color iconColor;
     final Color textColor;
 
-    if (eink) {
-      fill = active ? Colors.black : Colors.white;
-      side = const BorderSide(color: Colors.black, width: 1);
-      iconColor = active ? Colors.white : Colors.black;
-      textColor = active ? Colors.white : Colors.black;
-    } else if (active) {
+    if (active) {
       fill = palette.accent.withValues(alpha: 0.14);
       side = BorderSide(
         color: palette.accent.withValues(alpha: 0.35),
@@ -369,7 +348,7 @@ class AudioIconRow extends StatelessWidget {
                     Icon(
                       badge,
                       size: 11,
-                      color: eink ? iconColor : palette.accentText,
+                      color: palette.accentText,
                     ),
                   ],
                 ],
@@ -447,7 +426,6 @@ class AudioTransportRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
-    final eink = false || false;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -463,7 +441,6 @@ class AudioTransportRow extends StatelessWidget {
               onTap: onCatalog,
               theme: theme,
               palette: palette,
-              eink: eink,
               width: sideWidth,
               gap: labelGap,
               labelColor: labelColor,
@@ -479,7 +456,7 @@ class AudioTransportRow extends StatelessWidget {
               tight: real,
             ),
             SizedBox(width: gap),
-            _playButton(palette, eink),
+            _playButton(palette),
             SizedBox(width: gap),
             _BareIcon(
               icon: CupertinoIcons.forward_end_fill,
@@ -497,7 +474,6 @@ class AudioTransportRow extends StatelessWidget {
               onTap: onSleepTimer,
               theme: theme,
               palette: palette,
-              eink: eink,
               active: sleepLabel != null,
               width: sideWidth,
               gap: labelGap,
@@ -519,13 +495,9 @@ class AudioTransportRow extends StatelessWidget {
     return ((width - 252) / 3).clamp(8.0, 40.0);
   }
 
-  Widget _playButton(AppleBooksPalette palette, bool eink) {
-    final fill = eink
-        ? (ready ? Colors.black : Colors.white)
-        : (ready ? palette.ctaFill : palette.secondarySurface);
-    final fg = eink
-        ? (ready ? Colors.white : Colors.black)
-        : (ready ? palette.ctaOnFill : palette.tertiaryInk);
+  Widget _playButton(AppleBooksPalette palette) {
+    final fill = ready ? palette.ctaFill : palette.secondarySurface;
+    final fg = ready ? palette.ctaOnFill : palette.tertiaryInk;
 
     return Semantics(
       button: true,
@@ -537,13 +509,11 @@ class AudioTransportRow extends StatelessWidget {
           decoration: ShapeDecoration(
             color: fill,
             shape: CircleBorder(
-              side: eink
-                  ? const BorderSide(color: Colors.black, width: 1)
-                  : ready
+              side: ready
                   ? BorderSide.none
                   : BorderSide(color: palette.separator, width: 0.5),
             ),
-            shadows: eink || !ready || palette.dark
+            shadows: !ready || palette.dark
                 ? null
                 : const [
                     BoxShadow(
@@ -647,7 +617,6 @@ class _LabeledIcon extends StatelessWidget {
   final VoidCallback? onTap;
   final AudioPageTheme theme;
   final AppleBooksPalette palette;
-  final bool eink;
   final bool active;
   final double width;
   final double gap;
@@ -661,7 +630,6 @@ class _LabeledIcon extends StatelessWidget {
     required this.onTap,
     required this.theme,
     required this.palette,
-    required this.eink,
     this.active = false,
     this.width = 56,
     this.gap = 2,
@@ -671,7 +639,7 @@ class _LabeledIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = eink ? Colors.black : palette.accentText;
+    final activeColor = palette.accentText;
     return Tooltip(
       message: label,
       child: HomePressable(

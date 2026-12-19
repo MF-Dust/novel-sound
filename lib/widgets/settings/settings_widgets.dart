@@ -124,9 +124,7 @@ class SurfacePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final borderSide = false
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(radius),
       side: borderSide,
@@ -178,8 +176,8 @@ class SettingsGroupCard extends StatelessWidget {
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0 && showDividers)
               Divider(
-                height: false ? 1 : 0.5,
-                thickness: false ? 1 : 0.5,
+                height: 0.5,
+                thickness: 0.5,
                 indent: dividerIndent,
                 color: palette.separator,
               ),
@@ -288,13 +286,6 @@ class SettingsRow extends StatelessWidget {
   Widget _icon(AppleBooksPalette palette) {
     final icon = this.icon!;
     if (!iconTile) return Icon(icon, size: 19, color: palette.secondaryInk);
-    if (false) {
-      return SizedBox(
-        width: 28,
-        height: 28,
-        child: Center(child: Icon(icon, size: 19, color: Colors.black)),
-      );
-    }
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: palette.secondarySurface,
@@ -313,7 +304,7 @@ class SettingsRow extends StatelessWidget {
         ? Icon(
             CupertinoIcons.chevron_right,
             size: 14,
-            color: false ? Colors.black : palette.secondaryInk,
+            color: palette.secondaryInk,
           )
         : null;
     if (value == null && chevron == null) return null;
@@ -368,36 +359,15 @@ class SettingsSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final eink = false;
-    if (!eink) {
-      return Semantics(
-        label: semanticLabel,
-        child: CupertinoSwitch(
-          value: value,
-          onChanged: onChanged,
-          activeTrackColor: palette.dark
-              ? AppleBooksPalette.accentDark
-              : AppleBooksPalette.accentLight,
-          inactiveTrackColor: palette.separator,
-        ),
-      );
-    }
     return Semantics(
       label: semanticLabel,
-      child: Switch(
+      child: CupertinoSwitch(
         value: value,
         onChanged: onChanged,
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? Colors.white
-              : Colors.black,
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? Colors.black
-              : Colors.white,
-        ),
-        trackOutlineColor: WidgetStateProperty.all(Colors.black),
+        activeTrackColor: palette.dark
+            ? AppleBooksPalette.accentDark
+            : AppleBooksPalette.accentLight,
+        inactiveTrackColor: palette.separator,
       ),
     );
   }
@@ -420,7 +390,6 @@ Future<bool> showSettingsConfirmDialog({
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
-      final palette = AppleBooksPalette.of(dialogContext);
       return AlertDialog(
         title: Text(title),
         content: message == null ? null : Text(message),
@@ -433,12 +402,8 @@ Future<bool> showSettingsConfirmDialog({
             onPressed: () => Navigator.pop(dialogContext, true),
             style: destructive
                 ? FilledButton.styleFrom(
-                    foregroundColor: false
-                        ? palette.ink
-                        : AppTheme.deleteRed,
-                    side: false
-                        ? const BorderSide(color: Colors.black)
-                        : null,
+                    foregroundColor: AppTheme.deleteRed,
+                    side: null,
                   )
                 : null,
             child: Text(confirmLabel),

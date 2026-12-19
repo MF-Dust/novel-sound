@@ -52,7 +52,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         border: Border(
           bottom: BorderSide(
             color: palette.separator,
-            width: false ? 1 : 0.5,
+            width: 0.5,
           ),
         ),
       ),
@@ -91,9 +91,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
   }) {
     final shape = AppleBooksShape.superellipse(
       18,
-      side: false
-          ? const BorderSide(color: Colors.black, width: 1)
-          : BorderSide.none,
+      side: BorderSide.none,
     );
     return Tooltip(
       message: label,
@@ -103,16 +101,14 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         label: label,
         child: Material(
           key: key,
-          color: false ? Colors.white : palette.secondarySurface,
+          color: palette.secondarySurface,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
             customBorder: shape,
             splashFactory: NoSplash.splashFactory,
-            highlightColor: false
-                ? Colors.transparent
-                : palette.ink.withValues(alpha: 0.08),
+            highlightColor: palette.ink.withValues(alpha: 0.08),
             child: SizedBox.square(
               dimension: 36,
               child: Icon(icon, size: 17, color: palette.ink),
@@ -127,9 +123,6 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     BuildContext context, {
     required Widget Function(VoidCallback onPressed) builder,
   }) {
-    if (false) {
-      return builder(() => _openEinkMoreSheet(context));
-    }
     return PullDownButton(
       itemBuilder: (context) => [
         PullDownMenuItem(
@@ -165,7 +158,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
         border: Border(
           bottom: BorderSide(
             color: palette.separator,
-            width: false ? 1 : 0.5,
+            width: 0.5,
           ),
         ),
       ),
@@ -233,10 +226,8 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: palette.ink,
-        backgroundColor: false ? Colors.white : palette.secondarySurface,
-        side: false
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide(color: palette.separator, width: 0.5),
+        backgroundColor: palette.secondarySurface,
+        side: BorderSide(color: palette.separator, width: 0.5),
         padding: EdgeInsets.symmetric(horizontal: showLabel ? 14 : 10),
         minimumSize: const Size(44, 44),
         tapTargetSize: MaterialTapTargetSize.padded,
@@ -278,9 +269,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
             fontSize: 13,
             height: 1.25,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: false
-                ? (selected ? Colors.white : Colors.black)
-                : (selected ? palette.ink : palette.secondaryInk),
+            color: (selected ? palette.ink : palette.secondaryInk),
           ),
         ),
       );
@@ -289,8 +278,8 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     final control = CupertinoSlidingSegmentedControl<int>(
       key: const Key('library-tabs'),
       groupValue: _tab,
-      backgroundColor: false ? Colors.white : palette.secondarySurface,
-      thumbColor: false ? Colors.black : palette.surface,
+      backgroundColor: palette.secondarySurface,
+      thumbColor: palette.surface,
       padding: const EdgeInsets.all(3),
       children: {0: segmentLabel('书架', 0), 1: segmentLabel('浏览历史', 1)},
       onValueChanged: (value) {
@@ -298,16 +287,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       },
     );
 
-    if (!false) return control;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: AppleBooksShape.superellipse(
-          9,
-          side: const BorderSide(color: Colors.black, width: 1),
-        ),
-      ),
-      child: control,
-    );
+    return control;
   }
 
   /// L2 工具条：分类 / 计数 / 筛选 / 视图。书架 tab 额外带今日已读胶囊；
@@ -439,16 +419,14 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     style: TextButton.styleFrom(
       backgroundColor: filled
           ? palette.ctaFill
-          : (false ? Colors.white : palette.secondarySurface),
+          : (palette.secondarySurface),
       foregroundColor: filled ? palette.ctaOnFill : palette.ink,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       minimumSize: const Size(56, 32),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: AppleBooksShape.superellipse(
         AppleBooksShape.pillRadius,
-        side: false && !filled
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide.none,
+        side: BorderSide.none,
       ),
       textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
     ),
@@ -468,7 +446,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
           border: Border(
             top: BorderSide(
               color: palette.separator,
-              width: false ? 1 : 0.5,
+              width: 0.5,
             ),
           ),
         ),
@@ -522,19 +500,15 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     required bool destructive,
     required VoidCallback? onPressed,
   }) {
-    final fg = false
-        ? Colors.black
-        : (destructive ? CupertinoColors.destructiveRed : palette.ink);
+    final fg = (destructive ? CupertinoColors.destructiveRed : palette.ink);
     return OutlinedButton.icon(
       key: key,
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: fg,
         disabledForegroundColor: fg.withValues(alpha: 0.35),
-        backgroundColor: false ? Colors.white : palette.secondarySurface,
-        side: false
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide.none,
+        backgroundColor: palette.secondarySurface,
+        side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         minimumSize: const Size(0, 42),
         shape: AppleBooksShape.superellipse(12),

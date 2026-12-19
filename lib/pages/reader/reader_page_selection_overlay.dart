@@ -24,9 +24,7 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
         c == null ? effectiveText : Color(c).withValues(alpha: 1),
       (false, final int? c) =>
         c == null
-            ? (false
-                  ? preset.narrationHighlightColor
-                  : Color.alphaBlend(
+            ? (Color.alphaBlend(
                       effectiveText.withValues(alpha: 0.10),
                       _effectiveBackgroundColor,
                     ))
@@ -54,10 +52,8 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
     }
     final scope = ReaderSelectionScope(
       geometry: ReaderSelectionGeometry(),
-      washColor: false
-          ? Colors.transparent
-          : effectiveAccent.withValues(alpha: 0.16),
-      handleColor: false ? Colors.black : effectiveAccent,
+      washColor: effectiveAccent.withValues(alpha: 0.16),
+      handleColor: effectiveAccent,
       underlineColor: preset.selectionUnderlineColor,
       preset: preset,
       customBackground: _preferences.customBackgroundColor == null

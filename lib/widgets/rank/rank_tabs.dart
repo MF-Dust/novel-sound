@@ -31,9 +31,7 @@ class RankPillSegment extends StatelessWidget {
     final palette = AppleBooksPalette.of(context);
     final background = selected ? palette.ctaFill : palette.secondarySurface;
     final foreground = selected ? palette.ctaOnFill : palette.ink;
-    final side = false && !selected
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide.none;
+    final side = BorderSide.none;
 
     return Semantics(
       selected: selected,

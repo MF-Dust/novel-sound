@@ -284,7 +284,6 @@ class _AudioPageState extends State<AudioPage> {
     final session = _session;
     if (session == null || _themeSource.isNotEmpty) return;
     // 墨水屏固定纯黑白，封面取色没有意义，也省掉一次解码。
-    if (false) return;
     final cover = session.request.cover.isNotEmpty
         ? session.request.cover
         : session._cover;
@@ -823,9 +822,7 @@ class _AudioPageState extends State<AudioPage> {
                         TabBar(
                           labelColor: palette.ink,
                           unselectedLabelColor: palette.secondaryInk,
-                          indicatorColor: false
-                              ? palette.ink
-                              : AppleBooksPalette.accentLight,
+                          indicatorColor: AppleBooksPalette.accentLight,
                           dividerColor: palette.separator,
                           tabs: const [
                             Tab(text: '章节目录'),

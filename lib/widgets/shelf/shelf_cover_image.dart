@@ -7,7 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../models/media_item.dart';
 import '../../services/poster_cache.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_archive.dart' show einkCoverFilter, homeSerifStyle;
+import '../home/home_archive.dart' show homeSerifStyle;
 
 /// The cover pipeline shared by the archive carousel and the shelf tiles.
 /// It keeps fqapp's single poster cache, file/svg local covers and the e-ink
@@ -130,14 +130,11 @@ class ShelfCoverFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = item.title.trim();
     final author = item.author.trim();
-    final eink = false;
     final paletteColor =
         _appleBooksCoverPalettes[(item.title.hashCode & 0x7fffffff) %
             _appleBooksCoverPalettes.length];
-    final fg = eink ? Colors.black : Colors.white;
-    final authorColor = eink
-        ? Colors.black
-        : Colors.white.withValues(alpha: .78);
+    const fg = Colors.white;
+    final authorColor = Colors.white.withValues(alpha: .78);
 
     return SizedBox(
       key: coverKey,
@@ -145,31 +142,23 @@ class ShelfCoverFallback extends StatelessWidget {
       height: height,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: eink
-            ? ShapeDecoration(
-                shape: AppleBooksShape.superellipse(
-                  AppleBooksShape.coverRadius,
-                  side: const BorderSide(color: Colors.black, width: 1),
-                ),
-              )
-            : const BoxDecoration(),
+        decoration: const BoxDecoration(),
         child: AppleBooksClip(
           radius: AppleBooksShape.coverRadius,
           child: ColoredBox(
-            color: eink ? Colors.white : paletteColor,
+            color: paletteColor,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (!eink)
-                  Positioned(
-                    left: (width * 0.085).clamp(4.0, 9.0),
-                    top: 0,
-                    bottom: 0,
-                    width: 1,
-                    child: ColoredBox(
-                      color: Colors.white.withValues(alpha: 0.16),
-                    ),
+                Positioned(
+                  left: (width * 0.085).clamp(4.0, 9.0),
+                  top: 0,
+                  bottom: 0,
+                  width: 1,
+                  child: ColoredBox(
+                    color: Colors.white.withValues(alpha: 0.16),
                   ),
+                ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     width * .14,
@@ -282,25 +271,9 @@ class ShelfCoverImage extends StatelessWidget {
         );
       }
     }
-    final eink = false;
     Widget result = SizedBox(width: width, height: height, child: art);
-    if (eink) {
-      result = ColorFiltered(colorFilter: einkCoverFilter, child: result);
-    }
     if (radius > 0) {
       result = AppleBooksClip(radius: radius, child: result);
-      if (eink) {
-        result = DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: ShapeDecoration(
-            shape: AppleBooksShape.superellipse(
-              radius,
-              side: const BorderSide(color: Colors.black, width: 1),
-            ),
-          ),
-          child: result,
-        );
-      }
     }
     return result;
   }

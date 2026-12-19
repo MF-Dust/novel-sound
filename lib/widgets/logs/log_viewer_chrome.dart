@@ -68,9 +68,7 @@ class LogToolbar extends StatelessWidget {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       // 墨水屏下 surface 与画布同为白：没有描边搜索框会整个消失。
-      borderSide: false
-          ? BorderSide(color: palette.separator)
-          : BorderSide.none,
+      borderSide: BorderSide.none,
     );
     return TextField(
       controller: controller,

@@ -37,7 +37,7 @@ class MineTopBooks extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: false ? Colors.black : palette.accentText,
+                      color: palette.accentText,
                     ),
                   ),
                 )
@@ -139,9 +139,7 @@ class MineRankRow extends StatelessWidget {
                 '$rank',
                 style: AppleBooksTypography.chartNumberFor(context).copyWith(
                   fontSize: 18,
-                  color: false
-                      ? Colors.black
-                      : (rank <= 3 ? palette.accentText : palette.tertiaryInk),
+                  color: (rank <= 3 ? palette.accentText : palette.tertiaryInk),
                 ),
               ),
             ),

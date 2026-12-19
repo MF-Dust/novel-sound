@@ -553,7 +553,7 @@ class _DefaultVoiceTrailing extends StatelessWidget {
         ArchiveIcon(
           CupertinoIcons.chevron_forward,
           size: 14,
-          color: false ? Colors.black : palette.tertiaryInk,
+          color: palette.tertiaryInk,
         ),
       ],
     );
@@ -583,15 +583,7 @@ class _SettingsCategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final badge = false
-        ? SizedBox(
-            width: 28,
-            height: 28,
-            child: Center(
-              child: ArchiveIcon(category.icon, size: 19, color: Colors.black),
-            ),
-          )
-        : DecoratedBox(
+    final badge = DecoratedBox(
             decoration: ShapeDecoration(
               color: _badgeColor(category.title),
               shape: AppleBooksShape.superellipse(7),
@@ -615,9 +607,7 @@ class _SettingsCategoryRow extends StatelessWidget {
         onTap();
       },
       splashFactory: NoSplash.splashFactory,
-      highlightColor: false
-          ? Colors.transparent
-          : palette.ink.withValues(alpha: 0.04),
+      highlightColor: palette.ink.withValues(alpha: 0.04),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -671,7 +661,7 @@ class _SettingsCategoryRow extends StatelessWidget {
             ArchiveIcon(
               CupertinoIcons.chevron_right,
               size: 14,
-              color: false ? Colors.black : palette.tertiaryInk,
+              color: palette.tertiaryInk,
             ),
           ],
         ),

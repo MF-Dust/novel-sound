@@ -12,7 +12,7 @@ Color detailOnAccent(AppleBooksPalette palette) => palette.ctaOnFill;
 
 /// Mockup star gold (`--m-star`), which e-ink replaces with ink.
 Color detailStarColor(AppleBooksPalette palette) =>
-    false ? palette.ink : const Color(0xFFF2A93B);
+    const Color(0xFFF2A93B);
 
 /// Tabular figures for the score, ID and progress (`font-variant-numeric`).
 /// No font family is set: the detail page keeps the app's own font.
@@ -20,7 +20,6 @@ const List<FontFeature> detailNumericFeatures = [FontFeature.tabularFigures()];
 
 /// Rank pill fill (`--m-cur`): neutral soft surface, black/white on e-ink.
 Color detailRankFill(AppleBooksPalette palette) {
-  if (false) return palette.surface;
   return palette.secondarySurface;
 }
 
@@ -50,11 +49,11 @@ ButtonStyle detailOutlineButtonStyle(
   AppleBooksPalette palette, {
   Size minimumSize = const Size(110, 50),
 }) => OutlinedButton.styleFrom(
-  backgroundColor: false ? palette.surface : palette.secondarySurface,
+  backgroundColor: palette.secondarySurface,
   foregroundColor: palette.ink,
   disabledForegroundColor: palette.secondaryInk,
   elevation: 0,
-  side: BorderSide(color: palette.ctaFill, width: false ? 1 : 2),
+  side: BorderSide(color: palette.ctaFill, width: 2),
   minimumSize: minimumSize,
   visualDensity: VisualDensity.standard,
   shape: const StadiumBorder(),

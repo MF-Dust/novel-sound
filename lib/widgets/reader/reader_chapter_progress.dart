@@ -4,7 +4,6 @@
 // remain owned by ReaderPage. The source's hint, semantics and drag lifecycle
 // are retained through ReaderValueSlider.
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../services/reader_preferences.dart';
 import '../apple_books/apple_books_design.dart';
@@ -82,22 +81,17 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
   /// glass stacks on the capsule), continuous 16 corners, title over percent.
   Widget _hintBody(BuildContext context, double value) {
     final preset = widget.preset;
-    final eink = false;
     final dark = preset.hasDarkBackground;
     final contrast = MediaQuery.highContrastOf(context);
-    final Color fill = eink
-        ? Colors.white
-        : dark
+    final Color fill = dark
         ? const Color(0xFF2C2C2E)
         : (contrast ? const Color(0xFFF9F9F9) : const Color(0xF0F9F9F9));
-    final outer = eink
-        ? Colors.black
-        : dark
+    final outer = dark
         ? const Color(0x66000000)
         : Color(contrast ? 0x4D000000 : 0x1A000000);
-    final outerWidth = eink ? 1.0 : (contrast ? 1.0 : 0.5);
-    final muted = eink ? Colors.black : preset.mutedTextColor;
-    final text = eink ? Colors.black : preset.textColor;
+    final outerWidth = contrast ? 1.0 : 0.5;
+    final muted = preset.mutedTextColor;
+    final text = preset.textColor;
     return Container(
       key: const ValueKey('reader-progress-drag-hint'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -107,17 +101,15 @@ class _ReaderChapterProgressState extends State<ReaderChapterProgress> {
           16,
           side: BorderSide(color: outer, width: outerWidth),
         ),
-        shadows: eink
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x40000000),
-                  offset: Offset(0, 4),
-                  blurRadius: 16,
-                ),
-              ],
+        shadows: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            offset: Offset(0, 4),
+            blurRadius: 16,
+          ),
+        ],
       ),
-      foregroundDecoration: dark && !eink
+      foregroundDecoration: dark
           ? ShapeDecoration(
               shape: AppleBooksShape.superellipse(
                 16,

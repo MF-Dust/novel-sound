@@ -458,9 +458,7 @@ class _LocalIdentityPanel extends StatelessWidget {
     final palette = AppleBooksPalette.of(context);
     final todayMinutes = stats.minutesOn(today);
     final streak = stats.streakDays(today);
-    final borderSide = false
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
 
     return ListenableBuilder(
       listenable: FanqieAccountService.instance,
@@ -518,19 +516,12 @@ class _LocalIdentityPanel extends StatelessWidget {
                                 ),
                                 child: DecoratedBox(
                                   decoration: ShapeDecoration(
-                                    color: false
-                                        ? Colors.transparent
-                                        : palette.accent.withValues(
+                                    color: palette.accent.withValues(
                                             alpha: 0.12,
                                           ),
                                     shape: AppleBooksShape.superellipse(
                                       6,
-                                      side: false
-                                          ? const BorderSide(
-                                              color: Colors.black,
-                                              width: 0.8,
-                                            )
-                                          : BorderSide.none,
+                                      side: BorderSide.none,
                                     ),
                                   ),
                                   child: Padding(
@@ -543,9 +534,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
-                                        color: false
-                                            ? Colors.black
-                                            : palette.accentText,
+                                        color: palette.accentText,
                                       ),
                                     ),
                                   ),
@@ -615,8 +604,8 @@ class _LocalIdentityPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Divider(
-                  height: false ? 1 : 0.5,
-                  thickness: false ? 1 : 0.5,
+                  height: 0.5,
+                  thickness: 0.5,
                   color: palette.separator,
                 ),
                 const SizedBox(height: 12),
@@ -795,15 +784,12 @@ class _DailyGoalRing extends StatelessWidget {
         : reached
         ? '已达成今日目标（$goalMinutes 分钟）'
         : '今日目标 ${todayMinutes.round()} / $goalMinutes 分钟';
-    final reduceMotion =
-        false || MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final trackColor = false
-        ? Colors.white
-        : palette.ink.withValues(alpha: 0.10);
-    final ringColor = false ? Colors.black : palette.accentGraphic;
+    final trackColor = palette.ink.withValues(alpha: 0.10);
+    final ringColor = palette.accentGraphic;
     // 达成文案是 11sp 文字，不能用图形档的强调色（只有 3:1 档）。
-    final ringTextColor = false ? Colors.black : palette.accentText;
+    final ringTextColor = palette.accentText;
 
     return Semantics(
       button: true,
@@ -814,9 +800,7 @@ class _DailyGoalRing extends StatelessWidget {
         onTap: onTap,
         customBorder: AppleBooksShape.superellipse(12),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: false
-            ? Colors.transparent
-            : palette.ink.withValues(alpha: 0.04),
+        highlightColor: palette.ink.withValues(alpha: 0.04),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Column(

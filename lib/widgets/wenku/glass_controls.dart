@@ -119,7 +119,6 @@ abstract final class GlassControls {
   /// ink control is both cheaper and ghost-free. Only reader surfaces opt in.
   static bool _isPlain(BuildContext context) =>
       MediaQuery.highContrastOf(context) ||
-      false ||
       !PerformanceScope.of(context).glass;
 
   /// Upstream `AppControls.toggle`.
@@ -151,22 +150,9 @@ abstract final class GlassControls {
               },
       );
     }
-    final scheme = Theme.of(context).colorScheme;
-    final eink = false;
-    final Color active;
-    final Color inactive;
-    final Color thumb;
-    if (eink) {
-      // Pure black/white: white track + black thumb when off, black track +
-      // white thumb when on.
-      active = scheme.onSurface;
-      inactive = scheme.surface;
-      thumb = value ? scheme.surface : scheme.onSurface;
-    } else {
-      active = accentColor ?? _accent(context);
-      inactive = trackColor ?? _track(context);
-      thumb = thumbColor ?? _thumb(context);
-    }
+    final active = accentColor ?? _accent(context);
+    final inactive = trackColor ?? _track(context);
+    final thumb = thumbColor ?? _thumb(context);
     // The disabled dimming stays inside AppGlassSwitch, exactly as upstream
     // `AppControls.toggle` -> `AppGlassSwitch`: pre-dimming here would apply
     // the alpha twice.
@@ -204,17 +190,11 @@ abstract final class GlassControls {
     ValueChanged<double>? onChangeEnd,
     String Function(double value)? semanticFormatter,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    // Reader surfaces pass their own palette; archive surfaces use the
-    // inverted e-ink endpoints.
     final customPalette =
         accentColor != null || trackColor != null || thumbColor != null;
-    final eink = !customPalette && false;
-    final active = eink ? scheme.onSurface : (accentColor ?? _accent(context));
-    final inactive = eink
-        ? scheme.outlineVariant
-        : (trackColor ?? _track(context));
-    final thumb = eink ? scheme.surface : (thumbColor ?? _thumb(context));
+    final active = accentColor ?? _accent(context);
+    final inactive = trackColor ?? _track(context);
+    final thumb = thumbColor ?? _thumb(context);
     // Disabled dimming belongs to AppGlassSlider, as in upstream
     // `AppControls.slider`; dimming the inputs here would double it.
     return AppGlassSlider(
@@ -236,10 +216,7 @@ abstract final class GlassControls {
       style: material(
         context,
         tint: tint,
-        plain:
-            customPalette &&
-            (false ||
-                MediaQuery.highContrastOf(context)),
+        plain: customPalette && MediaQuery.highContrastOf(context),
       ),
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       semanticFormatter: semanticFormatter,

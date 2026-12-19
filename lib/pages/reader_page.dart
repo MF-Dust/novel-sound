@@ -456,7 +456,6 @@ class _ReaderPageState extends State<ReaderPage>
     super.didChangeDependencies();
     AudioFloatingRouteScope.configure(context, hidden: true);
     _reduceReaderMotion =
-        false ||
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context) ||
         !PerformanceScope.of(context).motion;

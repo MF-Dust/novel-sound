@@ -54,12 +54,9 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
     final palette = AppleBooksPalette.of(context);
     final reader = widget.readerChrome;
     final barBg = reader?.barBackground ?? palette.sidebar;
-    final hoverColor =
-        reader?.hoverBackground ??
-        (false ? Colors.white : palette.secondarySurface);
+    final hoverColor = reader?.hoverBackground ?? palette.secondarySurface;
     final inkColor = reader?.ink ?? palette.ink;
     final mutedColor = reader?.muted ?? palette.secondaryInk;
-    final eink = reader?.isEink ?? false;
     final accent = palette.accentGraphic;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -84,7 +81,6 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                         ? inkColor
                         : mutedColor.withValues(alpha: 0.45),
                     hoverColor: hoverColor,
-                    eink: eink,
                     onTap: () =>
                         DesktopPlatform.navigatorKey.currentState?.maybePop(),
                   ),
@@ -103,7 +99,6 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                           : LucideIcons.panel_left_open,
                       color: inkColor,
                       hoverColor: hoverColor,
-                      eink: eink,
                       onTap: reader.onToggleSidebar!,
                     ),
                   ],
@@ -149,7 +144,6 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                       icon: LucideIcons.maximize_2,
                       color: mutedColor,
                       hoverColor: hoverColor,
-                      eink: eink,
                       onTap: () => unawaited(
                         DesktopPlatform.instance.setFullscreen(true),
                       ),
@@ -165,7 +159,6 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                       icon: LucideIcons.panel_left,
                       color: palette.ink,
                       hoverColor: hoverColor,
-                      eink: eink,
                       onTap: DesktopShellState.toggleSidebar,
                     ),
                   ],
@@ -223,25 +216,17 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                                         icon: LucideIcons.search,
                                         color: palette.ink,
                                         hoverColor: hoverColor,
-                                        eink: eink,
                                         onTap: () => _submitSearch(context, ''),
                                       ),
                                     );
                                   }
-                                  final searchFill = eink
-                                      ? Colors.white
-                                      : (palette.dark
-                                            ? palette.secondarySurface
-                                            : palette.surface);
-                                  final searchBorder = eink
-                                      ? const BorderSide(
-                                          color: Colors.black,
-                                          width: 1,
-                                        )
-                                      : BorderSide(
-                                          color: palette.separator,
-                                          width: 0.5,
-                                        );
+                                  final searchFill = palette.dark
+                                      ? palette.secondarySurface
+                                      : palette.surface;
+                                  final searchBorder = BorderSide(
+                                    color: palette.separator,
+                                    width: 0.5,
+                                  );
                                   return Align(
                                     alignment: Alignment.center,
                                     child: ConstrainedBox(
@@ -297,10 +282,8 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                                               borderRadius:
                                                   BorderRadius.circular(999),
                                               borderSide: BorderSide(
-                                                color: eink
-                                                    ? Colors.black
-                                                    : accent,
-                                                width: eink ? 1.2 : 1.0,
+                                                color: accent,
+                                                width: 1.0,
                                               ),
                                             ),
                                             border: OutlineInputBorder(
@@ -324,7 +307,6 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                 _WindowCaptionButtons(
                   ink: inkColor,
                   hoverColor: hoverColor,
-                  eink: eink,
                 ),
               ],
             ),
@@ -342,7 +324,6 @@ class _TitleBarIconButton extends StatefulWidget {
     required this.icon,
     required this.color,
     required this.hoverColor,
-    required this.eink,
     required this.onTap,
   });
 
@@ -350,7 +331,6 @@ class _TitleBarIconButton extends StatefulWidget {
   final IconData icon;
   final Color color;
   final Color hoverColor;
-  final bool eink;
   final VoidCallback onTap;
 
   @override
@@ -375,18 +355,13 @@ class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
             child: AnimatedContainer(
-              duration: false
-                  ? Duration.zero
-                  : const Duration(milliseconds: 100),
+              duration: const Duration(milliseconds: 100),
               width: 34,
               height: 30,
               decoration: ShapeDecoration(
                 color: _hovered ? widget.hoverColor : Colors.transparent,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(7),
-                  side: (false && _hovered)
-                      ? const BorderSide(color: Colors.black, width: 1)
-                      : BorderSide.none,
                 ),
               ),
               alignment: Alignment.center,
@@ -403,12 +378,10 @@ class _WindowCaptionButtons extends StatelessWidget {
   const _WindowCaptionButtons({
     required this.ink,
     required this.hoverColor,
-    required this.eink,
   });
 
   final Color ink;
   final Color hoverColor;
-  final bool eink;
 
   @override
   Widget build(BuildContext context) {
@@ -420,7 +393,6 @@ class _WindowCaptionButtons extends StatelessWidget {
           tooltip: '最小化',
           ink: ink,
           hoverColor: hoverColor,
-          eink: eink,
           kind: _CaptionKind.minimize,
           onTap: () => unawaited(DesktopPlatform.instance.minimizeWindow()),
         ),
@@ -431,7 +403,6 @@ class _WindowCaptionButtons extends StatelessWidget {
             tooltip: maximized ? '还原' : '最大化',
             ink: ink,
             hoverColor: hoverColor,
-            eink: eink,
             kind: maximized ? _CaptionKind.restore : _CaptionKind.maximize,
             onTap: () =>
                 unawaited(DesktopPlatform.instance.toggleMaximizeWindow()),
@@ -442,7 +413,6 @@ class _WindowCaptionButtons extends StatelessWidget {
           tooltip: '关闭',
           ink: ink,
           hoverColor: hoverColor,
-          eink: eink,
           kind: _CaptionKind.close,
           onTap: () => unawaited(DesktopPlatform.instance.closeWindow()),
         ),
@@ -459,7 +429,6 @@ class _CaptionButton extends StatefulWidget {
     required this.tooltip,
     required this.ink,
     required this.hoverColor,
-    required this.eink,
     required this.kind,
     required this.onTap,
   });
@@ -467,7 +436,6 @@ class _CaptionButton extends StatefulWidget {
   final String tooltip;
   final Color ink;
   final Color hoverColor;
-  final bool eink;
   final _CaptionKind kind;
   final VoidCallback onTap;
 
@@ -482,7 +450,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
   Widget build(BuildContext context) {
     final isClose = widget.kind == _CaptionKind.close;
     final hoverBg = isClose
-        ? (false ? Colors.black : const Color(0xFFC42B1C))
+        ? const Color(0xFFC42B1C)
         : widget.hoverColor;
     final fg = (isClose && _hovered) ? Colors.white : widget.ink;
     return Tooltip(

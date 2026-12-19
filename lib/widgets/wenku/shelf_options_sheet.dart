@@ -398,12 +398,10 @@ class _ShelfCountSettingState extends State<ShelfCountSetting> {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     return Material(
-      color: false ? Colors.white : palette.secondarySurface,
+      color: palette.secondarySurface,
       shape: AppleBooksShape.superellipse(
         12,
-        side: false
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide(color: palette.separator, width: 0.5),
+        side: BorderSide(color: palette.separator, width: 0.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -488,12 +486,10 @@ class ShelfToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     return Material(
-      color: false ? Colors.white : palette.secondarySurface,
+      color: palette.secondarySurface,
       shape: AppleBooksShape.superellipse(
         12,
-        side: false
-            ? const BorderSide(color: Colors.black, width: 1)
-            : BorderSide(color: palette.separator, width: 0.5),
+        side: BorderSide(color: palette.separator, width: 0.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(

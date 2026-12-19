@@ -305,14 +305,9 @@ class _GlassOverlaySurfaceState extends State<GlassOverlaySurface> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final eink = false;
     final highContrast = MediaQuery.highContrastOf(context);
     final dark = theme.brightness == Brightness.dark;
-    final surfaceTint = eink
-        ? Colors.white
-        : dark
-        ? const Color(0xFF1C1C1E)
-        : Colors.white;
+    final surfaceTint = dark ? const Color(0xFF1C1C1E) : Colors.white;
     final content = KeyedSubtree(key: _contentKey, child: widget.child);
     final glass = LiquidGlass(
       transparent: widget.transparent,
@@ -330,7 +325,7 @@ class _GlassOverlaySurfaceState extends State<GlassOverlaySurface> {
       child: content,
     );
     if (widget.transparent) return glass;
-    final borderSide = eink || highContrast
+    final borderSide = highContrast
         ? BorderSide.none
         : BorderSide(color: theme.dividerColor, width: 0.5);
     return DecoratedBox(

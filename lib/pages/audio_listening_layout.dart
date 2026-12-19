@@ -34,9 +34,7 @@ extension _AudioListeningLayout on _AudioPageState {
             ),
             Expanded(
               child: AnimatedSwitcher(
-                duration:
-                    MediaQuery.disableAnimationsOf(context) ||
-                        false
+                duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
                     : AudioRealExpandedTranscript.transitionDuration,
                 switchInCurve: AudioRealExpandedTranscript.transitionCurve,
@@ -139,12 +137,10 @@ extension _AudioListeningLayout on _AudioPageState {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: false ? Colors.white : palette.surface,
+                      color: palette.surface,
                       shape: RoundedSuperellipseBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: false
-                            ? const BorderSide(color: Colors.black, width: 1)
-                            : BorderSide(color: palette.separator, width: 0.5),
+                        side: BorderSide(color: palette.separator, width: 0.5),
                       ),
                     ),
                     child: Padding(
@@ -244,12 +240,10 @@ extension _AudioListeningLayout on _AudioPageState {
           borderRadius: BorderRadius.circular(10),
           child: DecoratedBox(
             decoration: ShapeDecoration(
-              color: false ? Colors.white : palette.secondarySurface,
+              color: palette.secondarySurface,
               shape: RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.circular(10),
-                side: false
-                    ? const BorderSide(color: Colors.black, width: 1)
-                    : BorderSide(color: palette.separator, width: 0.5),
+                side: BorderSide(color: palette.separator, width: 0.5),
               ),
             ),
             child: SizedBox(

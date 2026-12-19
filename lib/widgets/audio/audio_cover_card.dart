@@ -29,23 +29,18 @@ class AudioCoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
-    final eink = false || false;
 
     final placeholder = ColoredBox(
-      color: eink ? Colors.white : theme.card,
+      color: theme.card,
       child: Center(
-        child: Icon(
-          LucideIcons.book_open,
-          color: eink ? Colors.black : theme.muted,
-          size: 30,
-        ),
+        child: Icon(LucideIcons.book_open, color: theme.muted, size: 30),
       ),
     );
 
     final Widget artwork = url.isEmpty
         ? placeholder
         : ColoredBox(
-            color: eink ? Colors.white : theme.card,
+            color: theme.card,
             child: CachedNetworkImage(
               cacheManager: PosterCache.instance,
               imageUrl: url,
@@ -53,8 +48,7 @@ class AudioCoverImage extends StatelessWidget {
               memCacheWidth: 640,
               fadeInDuration: Duration.zero,
               fadeOutDuration: Duration.zero,
-              placeholder: (context, _) =>
-                  ColoredBox(color: eink ? Colors.white : theme.card),
+              placeholder: (context, _) => ColoredBox(color: theme.card),
               errorWidget: (context, _, _) => placeholder,
             ),
           );
@@ -63,7 +57,7 @@ class AudioCoverImage extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         artwork,
-        if (!eink && showSpineCrease)
+        if (showSpineCrease)
           const Positioned(
             left: 0,
             top: 0,
@@ -90,9 +84,7 @@ class AudioCoverImage extends StatelessWidget {
       ],
     );
 
-    final borderSide = eink
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
 
     final framed = DecoratedBox(
       position: DecorationPosition.foreground,
@@ -105,7 +97,7 @@ class AudioCoverImage extends StatelessWidget {
       ),
     );
 
-    if (eink || !elevated) return framed;
+    if (!elevated) return framed;
 
     final shadows = palette.dark
         ? const [

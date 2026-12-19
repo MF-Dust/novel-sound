@@ -187,7 +187,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   }
 
   Color _deleteColor(AppleBooksPalette palette) =>
-      false ? Colors.black : AppTheme.deleteRed;
+      AppTheme.deleteRed;
 
   EdgeInsets _listPadding(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -322,9 +322,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
       child: InkWell(
         onTap: () => _open(item.book),
         splashFactory: NoSplash.splashFactory,
-        highlightColor: false
-            ? Colors.transparent
-            : palette.ink.withValues(alpha: 0.04),
+        highlightColor: palette.ink.withValues(alpha: 0.04),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 13, 8, 13),
           child: Column(
@@ -525,7 +523,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final writing = _export?.value.writing == true;
-    final hairline = false ? 1.0 : 0.5;
+    final hairline = 0.5;
     return PopScope(
       canPop: !writing,
       onPopInvokedWithResult: (didPop, _) {

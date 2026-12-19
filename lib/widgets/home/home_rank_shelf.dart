@@ -91,7 +91,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     final palette = AppleBooksPalette.of(context);
     final books = widget.books;
     if (books.isEmpty) return const SizedBox.shrink();
-    final flat = widget.stepped || false;
+    final flat = widget.stepped;
 
     return Center(
       heightFactor: 1,
@@ -227,9 +227,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
     required List<MediaItem> books,
     required bool flat,
   }) {
-    final borderSide = false
-        ? const BorderSide(color: Colors.black, width: 1)
-        : BorderSide(color: palette.separator, width: 0.5);
+    final borderSide = BorderSide(color: palette.separator, width: 0.5);
     final coverFlow = _buildCoverFlow(
       context,
       books: books,
@@ -495,7 +493,7 @@ class _HomeRankShelfState extends State<HomeRankShelf> {
       _targetIndex = null;
       return;
     }
-    final stepped = widget.stepped || false;
+    final stepped = widget.stepped;
     if (stepped) {
       _pageController.jumpToPage(next);
       if (_focus.value != next) _focus.value = next;
@@ -586,12 +584,8 @@ class _RankPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top3 = index < 3;
-    final fill = false
-        ? Colors.white
-        : (top3 ? palette.accentGraphic : palette.ctaFill);
-    final textColor = false
-        ? Colors.black
-        : (top3
+    final fill = (top3 ? palette.accentGraphic : palette.ctaFill);
+    final textColor = (top3
               ? (palette.dark ? const Color(0xFF1C1C1E) : Colors.white)
               : palette.ctaOnFill);
     return DecoratedBox(
@@ -599,9 +593,7 @@ class _RankPill extends StatelessWidget {
         color: fill,
         shape: AppleBooksShape.superellipse(
           8,
-          side: false
-              ? const BorderSide(color: Colors.black, width: 1)
-              : BorderSide.none,
+          side: BorderSide.none,
         ),
       ),
       child: Padding(
@@ -752,10 +744,8 @@ class _CompactDots extends StatelessWidget {
       height: 5,
       decoration: ShapeDecoration(
         color: active
-            ? (false ? Colors.black : palette.ink)
-            : (false
-                  ? Colors.black.withValues(alpha: 0.25)
-                  : palette.tertiaryInk.withValues(alpha: 0.4)),
+            ? (palette.ink)
+            : (palette.tertiaryInk.withValues(alpha: 0.4)),
         shape: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
       ),
     );

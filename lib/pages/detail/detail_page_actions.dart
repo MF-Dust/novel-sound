@@ -39,7 +39,6 @@ extension _DetailPageActions on _DetailPageState {
   }
 
   Widget _ambientWash(AppleBooksPalette palette, {required double height}) {
-    if (false || false) return const SizedBox.shrink();
     final hue = _ambientHue;
     final washColor = hue == null
         ? palette.ink
@@ -113,12 +112,8 @@ extension _DetailPageActions on _DetailPageState {
 
   Widget _phoneCard(BuildContext context, {required Widget child}) {
     final palette = AppleBooksPalette.of(context);
-    final cardColor = false
-        ? Colors.white
-        : (palette.dark ? palette.surface : palette.secondarySurface);
-    final borderSide = false
-        ? const BorderSide(color: Colors.black, width: 1)
-        : (palette.dark
+    final cardColor = (palette.dark ? palette.surface : palette.secondarySurface);
+    final borderSide = (palette.dark
               ? BorderSide(color: palette.separator, width: 0.5)
               : BorderSide.none);
     return Material(

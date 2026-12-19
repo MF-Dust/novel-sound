@@ -16,8 +16,8 @@ class DetailStarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final filled = false ? palette.ink : AppleBooksPalette.accentLight;
-    final empty = false ? palette.surface : palette.separator;
+    final filled = AppleBooksPalette.accentLight;
+    final empty = palette.separator;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

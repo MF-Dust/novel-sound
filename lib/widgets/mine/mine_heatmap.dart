@@ -43,7 +43,6 @@ class _MineHeatmapState extends State<MineHeatmap> {
 
   static const _weekdays = ['一', '二', '三', '四', '五', '六', '日'];
   static const _amberAlphas = [0.22, 0.44, 0.68, 0.94];
-  static const _einkAlphas = [0.20, 0.45, 0.72, 1.0];
 
   @override
   Widget build(BuildContext context) {
@@ -132,8 +131,8 @@ class _MineHeatmapState extends State<MineHeatmap> {
                   ),
                   const SizedBox(height: 12),
                   Divider(
-                    height: false ? 1 : 0.5,
-                    thickness: false ? 1 : 0.5,
+                    height: 0.5,
+                    thickness: 0.5,
                     color: palette.separator,
                   ),
                   const SizedBox(height: 10),
@@ -168,15 +167,7 @@ class _MineHeatmapState extends State<MineHeatmap> {
 
     final Color fillColor;
     final BorderSide side;
-    if (false) {
-      if (!recorded || level == 0) {
-        fillColor = Colors.white;
-        side = const BorderSide(color: Colors.black, width: 0.8);
-      } else {
-        fillColor = Colors.black.withValues(alpha: _einkAlphas[level - 1]);
-        side = const BorderSide(color: Colors.black, width: 0.8);
-      }
-    } else if (!recorded) {
+    if (!recorded) {
       fillColor = Colors.transparent;
       side = BorderSide(color: palette.separator, width: 0.75);
     } else if (level == 0) {

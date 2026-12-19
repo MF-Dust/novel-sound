@@ -57,8 +57,8 @@ class _ReviewComposerDialogState extends State<_ReviewComposerDialog> {
   @override
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
-    final filled = false ? palette.ink : AppleBooksPalette.accentLight;
-    final empty = false ? palette.surface : palette.separator;
+    final filled = AppleBooksPalette.accentLight;
+    final empty = palette.separator;
     return AlertDialog(
       key: const Key('detail_review_composer'),
       title: const Text('写书评'),

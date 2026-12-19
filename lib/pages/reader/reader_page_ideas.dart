@@ -114,9 +114,7 @@ extension _ReaderPageIdeas on _ReaderPageState {
         // E-ink (#57): a dimmed scrim forces a full-screen gray wash and
         // ghosts on e-ink. Transparent keeps the page readable behind the
         // sheet; tapping outside still dismisses it.
-        barrierColor: false
-            ? Colors.transparent
-            : Colors.black.withValues(alpha: 0.4),
+        barrierColor: Colors.black.withValues(alpha: 0.4),
         constraints: AppleBooksLayout.isMacOS(context)
             ? const BoxConstraints(
                 maxWidth: AppleBooksLayout.compactSheetMaxWidth,
@@ -218,8 +216,6 @@ extension _ReaderPageIdeas on _ReaderPageState {
         _ideasSheetOpen = false;
         _syncSystemBars();
       }
-      // 墨水屏：段评面板关闭后刷一次，清掉面板残影。
-      _maybeEinkRefresh();
     }
   }
 
