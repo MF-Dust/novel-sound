@@ -1,4 +1,5 @@
-// 书架分组仓库：具名分组 + 每条作品的分类归属，持久化为加密 Hive 单文档。
+// 书架分组仓库：具名分组 + 每条作品的分类归属，持久化为 Rust `fqapi-storage`
+// （`shelf_groups` 表）单文档，原生存储不可用时回退加密 Hive。
 //
 // Adapted from Wenku8_Flutter (revision ebcd7f1)
 // `local_library_preferences.dart` (organization document, group ids,
@@ -9,9 +10,10 @@
 //   `ShelfIdentity.contentKeyOf(item)` strings (`book:123`),
 //   so two sources with the same numeric id cannot share a group assignment;
 // - upstream lives inside one SharedPreferences JSON record next to view
-//   preferences; here the organization is its own encrypted Hive box
-//   (`shelf_groups_v1`) with a single JSON document, preserving insertion
-//   order and making one write atomic;
+//   preferences; here the organization is stored in the Rust `shelf_groups`
+//   table (migration marker `shelf_groups_v1`, with encrypted Hive fallback)
+//   as a single UTF-8 JSON document, preserving insertion order and making one
+//   write atomic;
 // - lifecycle hardened for `EncryptedHive` (D-M1): `isReady` is the open box,
 //   `reload` only closes its own box, writes are generation-checked, and a
 //   corrupt document is quarantined instead of silently overwritten;
@@ -29,8 +31,10 @@ import 'package:hive_ce/hive.dart';
 import '../models/media_item.dart';
 import '../models/shelf_categories.dart';
 import '../models/shelf_identity.dart';
+import '../src/rust/storage_audio_dto.dart';
 import 'app_log.dart';
 import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 
 /// Counts returned by [ShelfGroupStore.mergeBackup].
 typedef ShelfGroupMerge = ({int groups, int assignments});
@@ -42,6 +46,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   static final ShelfGroupStore instance = ShelfGroupStore._();
 
   static const String boxName = 'shelf_groups_v1';
+  static const String tableName = 'shelf_groups';
   static const String documentKey = 'organization_v1';
   static const String all = ShelfCategory.all;
   static const String unfiled = ShelfCategory.unfiled;
@@ -54,6 +59,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   static const int maxGroupRecords = hardMaxGroupRecords;
   static const int maxAssignments = hardMaxAssignments;
 
+  bool _nativeReady = false;
   Box<dynamic>? _box;
   final ValueNotifier<int> _revision = ValueNotifier<int>(0);
   final Map<String, Map<String, dynamic>> _groups =
@@ -66,18 +72,59 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
 
   ValueListenable<int> get listenable => _revision;
 
-  /// Only an open box counts as ready; `Hive.close()` must turn every read
-  /// into the safe empty state immediately.
-  bool get isReady => _box?.isOpen == true;
+  /// Only an initialized native store or an open box counts as ready;
+  /// `Hive.close()` must turn fallback reads into the safe empty state
+  /// immediately.
+  bool get isReady => _nativeReady || _box?.isOpen == true;
 
-  Future<void> init() async {
-    if (isReady) return;
+  @visibleForTesting
+  void resetForTest() {
+    _nativeReady = false;
     _box = null;
     _groups.clear();
     _assignments.clear();
     _clock = 0;
     _generation++;
     _writes = Future<void>.value();
+  }
+
+  Future<void> init() async {
+    if (isReady) return;
+    _nativeReady = false;
+    _box = null;
+    _groups.clear();
+    _assignments.clear();
+    _clock = 0;
+    _generation++;
+    _writes = Future<void>.value();
+
+    final nativeOk = await RustStorageBridge.ensureInitialized();
+    if (nativeOk && RustStorageBridge.isReady) {
+      await RustStorageBridge.ensureStoreMigrated(
+        boxName,
+        _collectLegacyEntries,
+        table: tableName,
+      );
+      final rawBytes = await RustStorageBridge.getKv(
+        table: tableName,
+        key: documentKey,
+      );
+      if (rawBytes != null) {
+        Map<String, dynamic>? valid;
+        try {
+          valid = validateOrganization(jsonDecode(utf8.decode(rawBytes)));
+        } on FormatException {
+          await _quarantineNative(rawBytes);
+        } catch (error, stack) {
+          AppLog.w('shelf_group', '读取书架分类失败，按空处理', error: error, stack: stack);
+          await _quarantineNative(rawBytes);
+        }
+        if (valid != null) _adopt(valid);
+      }
+      _nativeReady = true;
+      _revision.value++;
+      return;
+    }
 
     final box = await EncryptedHive.openBox<dynamic>(Hive, boxName);
     _box = box;
@@ -95,6 +142,78 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
       if (valid != null) _adopt(valid);
     }
     _revision.value++;
+  }
+
+  Future<List<StoreKvEntryDto>> _collectLegacyEntries() async {
+    final wasOpen = EncryptedHive.isBoxOpen(Hive, boxName);
+    final encName = EncryptedHive.encryptedBoxName(boxName);
+    if (!wasOpen &&
+        !await Hive.boxExists(encName) &&
+        !await Hive.boxExists(boxName)) {
+      return const <StoreKvEntryDto>[];
+    }
+    // An unopenable legacy box throws out of EncryptedHive.openBox and aborts
+    // the migration so the store stays unmigrated and retryable.
+    final box = wasOpen
+        ? EncryptedHive.box<dynamic>(Hive, boxName)
+        : await EncryptedHive.openBox<dynamic>(Hive, boxName);
+    try {
+      final entries = <StoreKvEntryDto>[];
+      for (final rawKey in box.keys) {
+        if (rawKey is! String) continue;
+        final isDocument = rawKey == documentKey;
+        final isCorrupt = rawKey.startsWith('$documentKey.corrupt-');
+        if (!isDocument && !isCorrupt) continue;
+        final rawValue = box.get(rawKey);
+        if (rawValue == null) continue;
+        final bytes = _encodeLegacyValue(rawValue, isDocument: isDocument);
+        if (bytes == null) continue;
+        entries.add(StoreKvEntryDto(key: rawKey, value: bytes));
+      }
+      return entries;
+    } finally {
+      if (!wasOpen && box.isOpen) {
+        await box.close();
+      }
+    }
+  }
+
+  static Uint8List? _encodeLegacyValue(
+    Object raw, {
+    required bool isDocument,
+  }) {
+    if (raw is String) {
+      return Uint8List.fromList(utf8.encode(raw));
+    }
+    if (raw is Map) {
+      try {
+        return Uint8List.fromList(utf8.encode(jsonEncode(raw)));
+      } catch (_) {
+        return isDocument
+            ? Uint8List.fromList(utf8.encode(raw.toString()))
+            : null;
+      }
+    }
+    if (!isDocument) return null;
+    try {
+      return Uint8List.fromList(utf8.encode(jsonEncode(raw)));
+    } catch (_) {
+      return Uint8List.fromList(utf8.encode(raw.toString()));
+    }
+  }
+
+  Future<void> _quarantineNative(Uint8List raw) async {
+    try {
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      await RustStorageBridge.putKv(
+        table: tableName,
+        key: '$documentKey.corrupt-$stamp',
+        value: raw,
+      );
+      AppLog.w('shelf_group', '分类文档损坏，原文已保留为 $documentKey.corrupt-$stamp');
+    } catch (error, stack) {
+      AppLog.w('shelf_group', '分类文档损坏，且副本未能保留', error: error, stack: stack);
+    }
   }
 
   Future<void> _quarantine(Box<dynamic> box, Object? raw) async {
@@ -169,7 +288,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   Future<String> addGroup(String name) {
     final trimmed = name.trim();
     return _organize(() async {
-      final box = _requireBox();
+      final box = _requireReady();
       if (trimmed.isEmpty || trimmed.length > 30) {
         throw const FormatException('分类名称需要 1～30 个字');
       }
@@ -196,7 +315,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   Future<void> renameGroup(String id, String name) {
     final trimmed = name.trim();
     return _organize(() async {
-      final box = _requireBox();
+      final box = _requireReady();
       if (!_hasVisibleGroup(id) || trimmed.isEmpty || trimmed.length > 30) {
         throw const FormatException('分类名称需要 1～30 个字');
       }
@@ -217,7 +336,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
 
   Future<void> removeGroup(String id) {
     return _organize(() async {
-      final box = _requireBox();
+      final box = _requireReady();
       if (!_hasVisibleGroup(id)) return;
       final next = _copyOrganization(exportOrganization());
       final current =
@@ -237,7 +356,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   Future<void> assignKeys(Iterable<String> contentKeys, String group) {
     final keys = contentKeys.toSet();
     return _organize(() async {
-      final box = _requireBox();
+      final box = _requireReady();
       if (group != unfiled && !_hasVisibleGroup(group)) {
         throw const FormatException('请选择有效分类');
       }
@@ -272,7 +391,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   Future<void> removeAssignments(Iterable<String> contentKeys) {
     final keys = contentKeys.toSet();
     return _organize(() async {
-      final box = _requireBox();
+      final box = _requireReady();
       if (keys.isEmpty) return;
       final next = _copyOrganization(exportOrganization());
       final assignments = next['assignments'] as Map<String, dynamic>;
@@ -309,7 +428,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
   Future<ShelfGroupMerge> mergeBackup(Object? organization) {
     final incoming = validateOrganization(organization);
     return _organize(() async {
-      final box = _requireBox();
+      final box = _requireReady();
       final incomingGroups = incoming['groups'] as Map<String, dynamic>;
       final incomingAssignments =
           incoming['assignments'] as Map<String, dynamic>;
@@ -376,7 +495,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
       }
 
       if (addedGroups == 0 && addedAssignments == 0) {
-        await box.flush();
+        if (box != null) await box.flush();
         return (groups: 0, assignments: 0);
       }
       await _commit(box, next);
@@ -478,7 +597,8 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     };
   }
 
-  Box<dynamic> _requireBox() {
+  Box<dynamic>? _requireReady() {
+    if (_nativeReady) return null;
     final box = _box;
     if (box == null || !box.isOpen) throw StateError('分类尚未初始化');
     return box;
@@ -490,23 +610,33 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     return work;
   }
 
-  Future<void> _commit(Box<dynamic> box, Map<String, dynamic> next) async {
+  Future<void> _commit(Box<dynamic>? box, Map<String, dynamic> next) async {
     final previous = exportOrganization();
     final generation = _generation;
+    final encoded = jsonEncode(next);
     try {
-      await _writeDocument(box, jsonEncode(next));
+      await _persist(box, encoded);
     } catch (_) {
       // The visible state never changed before the write; restore the snapshot
-      // defensively so a partial Hive update cannot leak through.
+      // defensively so a partial write cannot leak through.
       _adopt(previous);
       rethrow;
     }
-    if (generation != _generation || !box.isOpen) return;
+    if (generation != _generation) return;
+    if (box == null ? !_nativeReady : !box.isOpen) return;
     _adopt(next);
     _revision.value++;
   }
 
-  static Future<void> _writeDocument(Box<dynamic> box, String encoded) async {
+  static Future<void> _persist(Box<dynamic>? box, String encoded) async {
+    if (box == null) {
+      await RustStorageBridge.putKv(
+        table: tableName,
+        key: documentKey,
+        value: Uint8List.fromList(utf8.encode(encoded)),
+      );
+      return;
+    }
     await box.put(documentKey, encoded);
     await box.flush();
   }

@@ -245,6 +245,19 @@ Future<List<StoreKvEntryDto>> storeKvListPrefixNative({
   prefix: prefix,
 );
 
+Future<void> storeKvApplyBatchNative({
+  required String table,
+  required List<StoreKvEntryDto> puts,
+  required List<String> deletes,
+}) => RustLib.instance.api.crateApiStoreKvApplyBatchNative(
+  table: table,
+  puts: puts,
+  deletes: deletes,
+);
+
+Future<void> storeKvClearNative({required String table}) =>
+    RustLib.instance.api.crateApiStoreKvClearNative(table: table);
+
 Future<List<UnderlineRecordDto>> underlineLoadChapterNative({
   required String bookId,
   required String chapterId,

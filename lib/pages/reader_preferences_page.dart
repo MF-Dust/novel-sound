@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../services/linux_platform.dart' show isLinuxDesktop;
@@ -214,49 +213,10 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
   }
 
   Future<void> _editCustomBackground() async {
-    var hex = _paperHex;
-    final formKey = GlobalKey<FormState>();
-    final result = await showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('自定义纸色'),
-        scrollable: true,
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: hex,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
-              LengthLimitingTextInputFormatter(7),
-            ],
-            onChanged: (value) => hex = value,
-            validator: (value) =>
-                RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(value ?? '')
-                ? null
-                : '请输入 6 位颜色值，例如 #F3E4C2',
-            decoration: const InputDecoration(
-              labelText: 'HEX',
-              hintText: '#F3E4C2',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() != true) return;
-              final raw = hex.replaceFirst('#', '');
-              Navigator.pop(context, int.parse('FF$raw', radix: 16));
-            },
-            child: const Text('使用'),
-          ),
-        ],
-      ),
+    final result = await showCustomHexColorDialog(
+      context,
+      title: '自定义纸色',
+      initialHex: _paperHex,
     );
     if (result != null && mounted) {
       _apply(

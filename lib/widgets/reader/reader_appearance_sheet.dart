@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
@@ -280,49 +279,10 @@ class _ReaderAppearanceSheetState
     final initial = value.customBackgroundColor == null
         ? ''
         : '#${(value.customBackgroundColor! & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
-    var hex = initial.isEmpty ? '#F3E4C2' : initial;
-    final formKey = GlobalKey<FormState>();
-    final result = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('自定义背景色'),
-        scrollable: true,
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: hex,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
-              LengthLimitingTextInputFormatter(7),
-            ],
-            onChanged: (v) => hex = v,
-            validator: (v) =>
-                RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(v ?? '')
-                ? null
-                : '请输入 6 位颜色值，例如 #F3E4C2',
-            decoration: const InputDecoration(
-              labelText: 'HEX',
-              hintText: '#F3E4C2',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() != true) return;
-              final raw = hex.replaceFirst('#', '');
-              Navigator.pop(dialogContext, int.parse('FF$raw', radix: 16));
-            },
-            child: const Text('使用'),
-          ),
-        ],
-      ),
+    final result = await showCustomHexColorDialog(
+      context,
+      title: '自定义背景色',
+      initialHex: initial.isEmpty ? '#F3E4C2' : initial,
     );
     if (result != null && _alive) {
       _apply(value.copyWith(customBackgroundColor: result));

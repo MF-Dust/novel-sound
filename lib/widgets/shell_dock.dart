@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/frame_stats.dart';
 import 'apple_books/apple_books_design.dart';
+import 'app_nav_destinations.dart';
 import 'wenku/src/app_haptics.dart';
 
 /// iOS 26 / Apple Books floating frosted pill dock for the main shell.
@@ -26,25 +26,7 @@ class ShellDock extends StatelessWidget {
   static const double _dockHeight = 58.0;
   static const double _dockMaxWidth = 330.0;
 
-  static const _items = <
-    ({IconData icon, IconData activeIcon, String label})
-  >[
-    (
-      icon: CupertinoIcons.book,
-      activeIcon: CupertinoIcons.book_fill,
-      label: '主页',
-    ),
-    (
-      icon: CupertinoIcons.rectangle_stack,
-      activeIcon: CupertinoIcons.rectangle_stack_fill,
-      label: '书库',
-    ),
-    (
-      icon: CupertinoIcons.person_crop_circle,
-      activeIcon: CupertinoIcons.person_crop_circle_fill,
-      label: '我的',
-    ),
-  ];
+  static const _items = kAppNavDestinations;
 
   @override
   Widget build(BuildContext context) {

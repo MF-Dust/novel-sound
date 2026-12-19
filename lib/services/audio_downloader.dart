@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -72,7 +71,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     DownloadResumeStore? resumeStore,
     Future<AudioSource> Function(String bookId, String itemId, String toneId)?
     resolve,
-    HttpClient Function()? clientFactory,
+    AudioTransferFn? transfer,
     this.concurrency = 2,
     this.connectTimeout = audioDownloadConnectTimeout,
     this.readTimeout = audioDownloadReadTimeout,
@@ -84,7 +83,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
                ? DownloadResumeStore.instance
                : DownloadResumeStore.memory()),
        _resolve = resolve ?? _defaultResolve,
-       _clientFactory = clientFactory ?? HttpClient.new,
+       _transfer = transfer ?? transferDownload,
        super(const []) {
     _store.changes.addListener(_onStoreChanged);
   }
@@ -100,7 +99,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     String toneId,
   )
   _resolve;
-  final HttpClient Function() _clientFactory;
+  final AudioTransferFn _transfer;
   final int concurrency;
   final Duration connectTimeout;
   final Duration readTimeout;
@@ -453,7 +452,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
 
   Future<void> _deleteIdle(String key, _AudioRun run) async {
     try {
-      await run.closeIO();
+      run.closeClient();
       await _cleanup(run);
     } catch (error) {
       run.cleanupError = error;
@@ -467,7 +466,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     if (pending != null) return pending;
     final operation = () async {
       try {
-        await run.closeIO();
+        run.closeClient();
         if (run.discardRequested ||
             run.entry?.stage == DownloadResumeStage.discarding) {
           await _cleanup(run);

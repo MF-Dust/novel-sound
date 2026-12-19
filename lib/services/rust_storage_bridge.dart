@@ -19,6 +19,29 @@ typedef StorageCommitMigration =
       required List<StoreKvEntryDto> entries,
     });
 
+typedef StorageKvGet =
+    Future<Uint8List?> Function({required String table, required String key});
+typedef StorageKvPut =
+    Future<void> Function({
+      required String table,
+      required String key,
+      required List<int> value,
+    });
+typedef StorageKvDelete =
+    Future<bool> Function({required String table, required String key});
+typedef StorageKvListPrefix =
+    Future<List<StoreKvEntryDto>> Function({
+      required String table,
+      required String prefix,
+    });
+typedef StorageKvApplyBatch =
+    Future<void> Function({
+      required String table,
+      required List<StoreKvEntryDto> puts,
+      required List<String> deletes,
+    });
+typedef StorageKvClear = Future<void> Function({required String table});
+
 /// Lifecycle & migration coordinator for the Rust `fqapi-storage` (`redb` +
 /// AES-256-GCM) store.
 ///
@@ -52,6 +75,55 @@ class RustStorageBridge {
   @visibleForTesting
   static StorageCommitMigration commitMigrationNative =
       rust.storeCommitMigrationNative;
+
+  /// Test seams for generic `redb` KV operations.
+  @visibleForTesting
+  static StorageKvGet getKvNative = rust.storeKvGetNative;
+
+  @visibleForTesting
+  static StorageKvPut putKvNative = rust.storeKvPutNative;
+
+  @visibleForTesting
+  static StorageKvDelete deleteKvNative = rust.storeKvDeleteNative;
+
+  @visibleForTesting
+  static StorageKvListPrefix listPrefixNative = rust.storeKvListPrefixNative;
+
+  @visibleForTesting
+  static StorageKvApplyBatch applyBatchNative = rust.storeKvApplyBatchNative;
+
+  @visibleForTesting
+  static StorageKvClear clearTableNative = rust.storeKvClearNative;
+
+  static Future<Uint8List?> getKv({
+    required String table,
+    required String key,
+  }) => getKvNative(table: table, key: key);
+
+  static Future<void> putKv({
+    required String table,
+    required String key,
+    required List<int> value,
+  }) => putKvNative(table: table, key: key, value: value);
+
+  static Future<bool> deleteKv({
+    required String table,
+    required String key,
+  }) => deleteKvNative(table: table, key: key);
+
+  static Future<List<StoreKvEntryDto>> listPrefix({
+    required String table,
+    required String prefix,
+  }) => listPrefixNative(table: table, prefix: prefix);
+
+  static Future<void> applyBatch({
+    required String table,
+    required List<StoreKvEntryDto> puts,
+    required List<String> deletes,
+  }) => applyBatchNative(table: table, puts: puts, deletes: deletes);
+
+  static Future<void> clearTable({required String table}) =>
+      clearTableNative(table: table);
 
   /// Whether the FRB runtime is loaded. Unlike [isReady] the encrypted store
   /// itself may not be open yet.
@@ -176,5 +248,11 @@ class RustStorageBridge {
     debugReadyOverride = null;
     isMigratedNative = rust.storeIsMigratedNative;
     commitMigrationNative = rust.storeCommitMigrationNative;
+    getKvNative = rust.storeKvGetNative;
+    putKvNative = rust.storeKvPutNative;
+    deleteKvNative = rust.storeKvDeleteNative;
+    listPrefixNative = rust.storeKvListPrefixNative;
+    applyBatchNative = rust.storeKvApplyBatchNative;
+    clearTableNative = rust.storeKvClearNative;
   }
 }

@@ -1,6 +1,8 @@
 use std::fs;
 use std::io::{Cursor, Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
+#[cfg(test)]
+use std::path::PathBuf;
 
 use zip::ZipArchive;
 
@@ -15,6 +17,7 @@ pub const MAX_ZIP_COMPRESSION_RATIO: f64 = 1000.0;
 /// Allowed font extensions (lowercase, without leading dot), matching `OnlineFontStore`.
 pub const ALLOWED_FONT_EXTENSIONS: &[&str] = &["ttf", "otf", "ttc"];
 
+#[cfg(test)]
 const COPY_BUF_SIZE: usize = 64 * 1024;
 
 /// One input entry for creating a ZIP archive.
@@ -365,6 +368,7 @@ pub fn extract_font_to_file(
     Ok(dest_path.to_string())
 }
 
+#[cfg(test)]
 fn ensure_safe_dir_chain(
     root: &Path,
     canonical_root: &Path,
@@ -396,6 +400,7 @@ fn ensure_safe_dir_chain(
 /// symlink, entry count, compression ratio, and uncompressed total size guards.
 ///
 /// Returns the relative paths (using `/`) of all extracted files.
+#[cfg(test)]
 pub fn extract_zip_to_dir(
     bytes: &[u8],
     dest_dir: &str,

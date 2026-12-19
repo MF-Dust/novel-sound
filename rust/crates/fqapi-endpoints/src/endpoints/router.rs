@@ -81,6 +81,7 @@ fn match_chapters(parts: &[&str], q: &Params) -> Option<RouteMatch> {
                 params: p,
             })
         }
+        "infos" => return None,
         _ => {}
     }
 
@@ -158,6 +159,9 @@ fn match_books(parts: &[&str], q: &Params) -> Option<RouteMatch> {
         return None;
     }
     let id = parts[0];
+    if id == "batch" {
+        return None;
+    }
     let mut p = q.clone();
     p.set("book_id", id);
 

@@ -14,6 +14,7 @@
 // - The e-ink / high-contrast sheet disables the lens through PerformanceScope.
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
@@ -689,6 +690,58 @@ class ReaderSettingsDivider extends StatelessWidget {
     child: Divider(
       height: 1,
       color: ReaderSettingsTheme.of(context).borderColor,
+    ),
+  );
+}
+
+/// Shows a 6-digit HEX color picker dialog for custom reader backgrounds.
+Future<int?> showCustomHexColorDialog(
+  BuildContext context, {
+  required String title,
+  required String initialHex,
+}) {
+  var hex = initialHex;
+  final formKey = GlobalKey<FormState>();
+  return showDialog<int>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      scrollable: true,
+      content: Form(
+        key: formKey,
+        child: TextFormField(
+          initialValue: hex,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
+            LengthLimitingTextInputFormatter(7),
+          ],
+          onChanged: (value) => hex = value,
+          validator: (value) =>
+              RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(value ?? '')
+              ? null
+              : '请输入 6 位颜色值，例如 #F3E4C2',
+          decoration: const InputDecoration(
+            labelText: 'HEX',
+            hintText: '#F3E4C2',
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (formKey.currentState?.validate() != true) return;
+            final raw = hex.replaceFirst('#', '');
+            Navigator.pop(dialogContext, int.parse('FF$raw', radix: 16));
+          },
+          child: const Text('使用'),
+        ),
+      ],
     ),
   );
 }

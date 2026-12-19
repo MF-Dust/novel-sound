@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:hive_ce_flutter/hive_flutter.dart';
 
-import 'encrypted_hive.dart';
-
 import '../models/home_cell.dart';
 import '../models/media_item.dart';
+import '../src/rust/storage_audio_dto.dart';
+import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 
 /// The last rendered page set of one home tab, as previously stored.
 class HomeFeedSnapshot {
@@ -40,6 +43,8 @@ class HomeFeedCache {
 
   static final HomeFeedCache instance = HomeFeedCache();
   static const _boxName = 'home_feed_cache_v1';
+  static const _table = 'ui_caches';
+  static const _keyPrefix = 'home_feed:';
 
   /// Bumped when a stored card classification is no longer trustworthy.
   ///
@@ -69,6 +74,8 @@ class HomeFeedCache {
   static bool hiveReady = false;
 
   final HiveInterface _hive;
+  final Map<int, Map<String, dynamic>> _memCache = <int, Map<String, dynamic>>{};
+  bool _nativeReady = false;
   Box<dynamic>? _box;
   Future<Box<dynamic>>? _opening;
 
@@ -83,13 +90,27 @@ class HomeFeedCache {
     }
   }
 
-  /// Opens the box ahead of the first [load]. Called (and awaited) from app
-  /// bootstrap; a failure leaves [load] returning null and the feed simply
-  /// starts cold. Memoized state is reset first, so a caller that closed the
-  /// underlying Hive directory (tests do) reopens cleanly.
+  /// Migrates legacy Hive data and hydrates the in-memory cache (or opens the
+  /// Hive fallback box when the native store is unavailable) ahead of the first
+  /// [load]. Called (and awaited) from app bootstrap; a failure leaves [load]
+  /// returning null and the feed simply starts cold. Memoized state is reset
+  /// first, so a caller that closed storage (tests do) reopens cleanly.
   Future<void> warmUp() async {
     _box = null;
     _opening = null;
+    _nativeReady = false;
+    _memCache.clear();
+    await RustStorageBridge.ensureInitialized();
+    if (RustStorageBridge.isReady) {
+      await RustStorageBridge.ensureStoreMigrated(
+        _boxName,
+        _collectLegacyEntries,
+        table: _table,
+      );
+      await _hydrateFromNative();
+      _nativeReady = true;
+      return;
+    }
     if (!hiveReady) return;
     try {
       await _ensureBox();
@@ -98,7 +119,127 @@ class HomeFeedCache {
     }
   }
 
+  Future<List<StoreKvEntryDto>> _collectLegacyEntries() async {
+    if (!hiveReady) return const <StoreKvEntryDto>[];
+    final encName = EncryptedHive.encryptedBoxName(_boxName);
+    if (!await _hive.boxExists(encName) && !await _hive.boxExists(_boxName)) {
+      return const <StoreKvEntryDto>[];
+    }
+    // An unopenable legacy box throws out of [_ensureBox] and aborts the
+    // migration: committing an empty batch would record the store as migrated
+    // and drop cached feeds for good. Leaving the marker unset keeps the next
+    // warmUp retryable.
+    final box = await _ensureBox();
+    if (!box.isOpen) {
+      _box = null;
+      _opening = null;
+      throw StateError('首页缓存旧存储已关闭');
+    }
+    try {
+      final entries = <StoreKvEntryDto>[];
+      for (final rawKey in box.keys) {
+        if (rawKey is! String) continue;
+        final tabIndex = int.tryParse(rawKey);
+        if (tabIndex == null || '$tabIndex' != rawKey) continue;
+        final raw = box.get(rawKey);
+        if (raw is! Map) continue;
+        try {
+          final jsonSafe = _toJsonSafeMap(raw);
+          final encoded = Uint8List.fromList(utf8.encode(jsonEncode(jsonSafe)));
+          entries.add(
+            StoreKvEntryDto(key: '$_keyPrefix$rawKey', value: encoded),
+          );
+        } catch (_) {
+          // Skip a single entry that cannot be serialized to JSON.
+        }
+      }
+      return entries;
+    } finally {
+      _box = null;
+      _opening = null;
+      try {
+        await box.close();
+      } catch (_) {}
+    }
+  }
+
+  static Map<String, dynamic> _toJsonSafeMap(
+    Map<dynamic, dynamic> raw, [
+    Set<Object>? seen,
+  ]) {
+    final active = seen ?? Set<Object>.identity();
+    if (!active.add(raw)) {
+      throw const FormatException('cyclic map');
+    }
+    try {
+      final out = <String, dynamic>{};
+      for (final entry in raw.entries) {
+        final key = entry.key;
+        if (key is! String) {
+          throw const FormatException('non-string map key');
+        }
+        out[key] = _toJsonSafeValue(entry.value, active);
+      }
+      return out;
+    } finally {
+      active.remove(raw);
+    }
+  }
+
+  static Object? _toJsonSafeValue(Object? value, Set<Object> seen) {
+    if (value == null || value is bool || value is String) return value;
+    if (value is num) {
+      if (!value.isFinite) {
+        throw const FormatException('non-finite number');
+      }
+      return value;
+    }
+    if (value is Map) return _toJsonSafeMap(value, seen);
+    if (value is List) {
+      if (!seen.add(value)) {
+        throw const FormatException('cyclic list');
+      }
+      try {
+        return [for (final item in value) _toJsonSafeValue(item, seen)];
+      } finally {
+        seen.remove(value);
+      }
+    }
+    throw FormatException('unsupported JSON value: ${value.runtimeType}');
+  }
+
+  Future<void> _hydrateFromNative() async {
+    final rows = await RustStorageBridge.listPrefix(
+      table: _table,
+      prefix: _keyPrefix,
+    );
+    final hydrated = <int, Map<String, dynamic>>{};
+    for (final row in rows) {
+      if (!row.key.startsWith(_keyPrefix)) continue;
+      final suffix = row.key.substring(_keyPrefix.length);
+      final tabIndex = int.tryParse(suffix);
+      if (tabIndex == null || '$tabIndex' != suffix) continue;
+      try {
+        final decoded = jsonDecode(utf8.decode(row.value));
+        if (decoded is Map) {
+          hydrated[tabIndex] = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        // Ignore a single unreadable or invalid JSON entry.
+      }
+    }
+    _memCache
+      ..clear()
+      ..addAll(hydrated);
+  }
+
   HomeFeedSnapshot? load(int tabIndex) {
+    if (RustStorageBridge.isReady) {
+      if (!_nativeReady) return null;
+      final raw = _memCache[tabIndex];
+      if (raw == null) return null;
+      return _decodeSnapshot(raw);
+    }
     final box = _box;
     if (box == null || !box.isOpen) return null;
     final Object? raw;
@@ -108,6 +249,10 @@ class HomeFeedCache {
       return null;
     }
     if (raw is! Map) return null;
+    return _decodeSnapshot(raw);
+  }
+
+  HomeFeedSnapshot? _decodeSnapshot(Map<dynamic, dynamic> raw) {
     if (raw['v'] != _recordVersion) return null;
     final savedAt = raw['savedAt'];
     if (savedAt is! int) return null;
@@ -155,6 +300,25 @@ class HomeFeedCache {
     );
   }
 
+  Map<String, dynamic> _buildRecord(
+    List<MediaItem> items, {
+    required bool hasMore,
+    required List<HomeCell> cells,
+  }) => {
+    'v': _recordVersion,
+    'savedAt': DateTime.now().millisecondsSinceEpoch,
+    'hasMore': hasMore,
+    'items': items.take(maxItems).map((item) => item.toJson()).toList(),
+    // The block structure rides along so a cold start renders the block
+    // layout on the first frame instead of the legacy flat grid. Written
+    // only when present: a record without blocks stays readable by the
+    // previous format.
+    if (cells.isNotEmpty) ...{
+      'cells': _boundedCellMaps(cells),
+      'streamLayout': _streamLayoutVersion,
+    },
+  };
+
   /// Best-effort write. A failed cache write must never surface to the feed.
   Future<void> save(
     int tabIndex,
@@ -162,23 +326,30 @@ class HomeFeedCache {
     required bool hasMore,
     List<HomeCell> cells = const [],
   }) async {
-    if (!hiveReady || items.isEmpty) return;
+    if (items.isEmpty) return;
+    if (RustStorageBridge.isReady) {
+      final record = _buildRecord(items, hasMore: hasMore, cells: cells);
+      try {
+        final encoded = Uint8List.fromList(utf8.encode(jsonEncode(record)));
+        await RustStorageBridge.putKv(
+          table: _table,
+          key: '$_keyPrefix$tabIndex',
+          value: encoded,
+        );
+        _memCache[tabIndex] = record;
+        _nativeReady = true;
+      } catch (_) {
+        // The next successful load overwrites this entry anyway.
+      }
+      return;
+    }
+    if (!hiveReady) return;
     try {
       final box = await _ensureBox();
-      await box.put('$tabIndex', {
-        'v': _recordVersion,
-        'savedAt': DateTime.now().millisecondsSinceEpoch,
-        'hasMore': hasMore,
-        'items': items.take(maxItems).map((item) => item.toJson()).toList(),
-        // The block structure rides along so a cold start renders the block
-        // layout on the first frame instead of the legacy flat grid. Written
-        // only when present: a record without blocks stays readable by the
-        // previous format.
-        if (cells.isNotEmpty) ...{
-          'cells': _boundedCellMaps(cells),
-          'streamLayout': _streamLayoutVersion,
-        },
-      });
+      await box.put(
+        '$tabIndex',
+        _buildRecord(items, hasMore: hasMore, cells: cells),
+      );
     } catch (_) {
       // The next successful load overwrites this entry anyway.
     }
@@ -226,8 +397,11 @@ class HomeFeedCache {
     return [for (final cell in trim(cells)) cell.toMap()];
   }
 
-  /// Test seam: closes the memoized box so a later save reloads fresh storage.
+  /// Test seam: clears the native memory cache and closes the memoized Hive box
+  /// so a later warmUp or save reloads fresh storage.
   Future<void> close() async {
+    _nativeReady = false;
+    _memCache.clear();
     final box = _box;
     _box = null;
     _opening = null;

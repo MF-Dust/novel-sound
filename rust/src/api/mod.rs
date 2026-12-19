@@ -499,6 +499,29 @@ pub async fn store_kv_list_prefix_native(
     .map_err(|e| format!("store_kv_list_prefix task failed: {e}"))?
 }
 
+pub async fn store_kv_apply_batch_native(
+    table: String,
+    puts: Vec<StoreKvEntryDto>,
+    deletes: Vec<String>,
+) -> Result<(), String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || {
+        let pairs: Vec<(String, Vec<u8>)> = puts.into_iter().map(|e| (e.key, e.value)).collect();
+        store.apply_batch(table_id, &pairs, &deletes)
+    })
+    .await
+    .map_err(|e| format!("store_kv_apply_batch task failed: {e}"))?
+}
+
+pub async fn store_kv_clear_native(table: String) -> Result<(), String> {
+    let store = get_storage().await?;
+    let table_id = parse_table_id(&table)?;
+    tokio::task::spawn_blocking(move || store.clear_table(table_id))
+        .await
+        .map_err(|e| format!("store_kv_clear task failed: {e}"))?
+}
+
 pub async fn underline_load_chapter_native(
     book_id: String,
     chapter_id: String,

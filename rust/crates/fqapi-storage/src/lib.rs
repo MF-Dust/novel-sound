@@ -249,6 +249,21 @@ mod tests {
                 .expect("delete prefix"),
             1
         );
+        store
+            .apply_batch(
+                TableId::ShelfRecords,
+                &[("book:4".to_string(), br#"{"id":"4"}"#.to_vec())],
+                &["book:1".to_string()],
+            )
+            .expect("apply batch");
+        assert!(store.get(TableId::ShelfRecords, "book:1").expect("get").is_none());
+        assert_eq!(
+            store
+                .get(TableId::ShelfRecords, "book:4")
+                .expect("get")
+                .unwrap(),
+            br#"{"id":"4"}"#.to_vec()
+        );
         assert_eq!(store.table_len(TableId::ShelfRecords).expect("len"), 2);
         store
             .clear_table(TableId::ShelfRecords)

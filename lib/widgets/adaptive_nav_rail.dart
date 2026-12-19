@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'apple_books/apple_books_design.dart';
+import 'app_nav_destinations.dart';
 
 /// 零重排侧边栏动画壳层：动画期间保持内容区约束不变，仅在展开彻底结束后
 /// 才一次性更新内容区宽度，消除侧边栏展开/收起时的逐帧重排卡顿。
@@ -171,25 +172,7 @@ class AdaptiveNavRail extends StatelessWidget {
   final VoidCallback onToggleExpanded;
   final VoidCallback onOpenSettings;
 
-  static const _destinations = <
-    ({IconData icon, IconData activeIcon, String label})
-  >[
-    (
-      icon: CupertinoIcons.book,
-      activeIcon: CupertinoIcons.book_fill,
-      label: '主页',
-    ),
-    (
-      icon: CupertinoIcons.rectangle_stack,
-      activeIcon: CupertinoIcons.rectangle_stack_fill,
-      label: '书库',
-    ),
-    (
-      icon: CupertinoIcons.person_crop_circle,
-      activeIcon: CupertinoIcons.person_crop_circle_fill,
-      label: '我的',
-    ),
-  ];
+  static const _destinations = kAppNavDestinations;
 
   @override
   Widget build(BuildContext context) {

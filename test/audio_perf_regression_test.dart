@@ -8,8 +8,10 @@ import 'package:fqapp/models/audio_time_track.dart';
 import 'package:fqapp/models/chapter_media.dart';
 import 'package:fqapp/models/media_item.dart';
 import 'package:fqapp/services/audio_download_store.dart';
+import 'package:fqapp/services/audio_download_transfer.dart';
 import 'package:fqapp/services/audio_downloader.dart';
 import 'package:fqapp/services/audio_subtitle_synth.dart';
+import 'package:fqapp/services/download_resume_store.dart';
 import 'package:fqapp/services/secure_key_provider.dart';
 import 'package:fqapp/widgets/audio/audio_offline_section.dart';
 import 'package:hive_ce/hive.dart';
@@ -37,12 +39,25 @@ void main() {
           store: store,
           concurrency: 4,
           progressThrottle: Duration.zero,
-          clientFactory: () => _FakeHttpClient(
-            (_) async => _FakeResponseSpec(
-              contentLength: payload.length,
-              stream: Stream<List<int>>.value(payload),
-            ),
-          ),
+          transfer: ({
+            required run,
+            required journal,
+            required source,
+            required record,
+            required connectTimeout,
+            required readTimeout,
+            required progress,
+          }) async {
+            await _recordFakeTransfer(
+              run: run,
+              journal: journal,
+              source: source,
+              record: record,
+              bytes: payload,
+              progress: progress,
+            );
+            return payload.length;
+          },
           resolve: (bookId, itemId, toneId) async => AudioSource(
             itemId: itemId,
             toneId: toneId,
@@ -137,12 +152,25 @@ void main() {
         final downloader = AudioDownloader(
           store: store,
           progressThrottle: Duration.zero,
-          clientFactory: () => _FakeHttpClient(
-            (_) async => _FakeResponseSpec(
-              contentLength: payload.length,
-              stream: Stream<List<int>>.value(payload),
-            ),
-          ),
+          transfer: ({
+            required run,
+            required journal,
+            required source,
+            required record,
+            required connectTimeout,
+            required readTimeout,
+            required progress,
+          }) async {
+            await _recordFakeTransfer(
+              run: run,
+              journal: journal,
+              source: source,
+              record: record,
+              bytes: payload,
+              progress: progress,
+            );
+            return payload.length;
+          },
           resolve: (bookId, itemId, toneId) async => AudioSource(
             itemId: itemId,
             toneId: toneId,
@@ -342,13 +370,36 @@ void main() {
         final downloader = AudioDownloader(
           store: store,
           progressThrottle: const Duration(milliseconds: 60),
-          clientFactory: () => _FakeHttpClient((_) async {
-            controller.add(chunk);
-            return _FakeResponseSpec(
-              contentLength: totalBytes,
-              stream: controller.stream,
+          transfer: ({
+            required run,
+            required journal,
+            required source,
+            required record,
+            required connectTimeout,
+            required readTimeout,
+            required progress,
+          }) async {
+            final entry = DownloadResumeEntry(
+              run.key,
+              DownloadResumeStage.receiving,
+              identity: source.identity(totalBytes, source.uri, null),
+              record: record,
             );
-          }),
+            await journal.write(entry);
+            run.entry = entry;
+            final sink = run.files!.part.openWrite();
+            var received = 0;
+            controller.add(chunk);
+            await for (final part in controller.stream) {
+              run.check();
+              sink.add(part);
+              received += part.length;
+              progress(received, totalBytes);
+            }
+            await sink.flush();
+            await sink.close();
+            return received;
+          },
           resolve: (bookId, itemId, toneId) async => AudioSource(
             itemId: itemId,
             toneId: toneId,
@@ -429,16 +480,31 @@ void main() {
           store: store,
           concurrency: 1,
           progressThrottle: Duration.zero,
-          clientFactory: () => _FakeHttpClient((uri) async {
-            final id = uri.pathSegments.last;
+          transfer: ({
+            required run,
+            required journal,
+            required source,
+            required record,
+            required connectTimeout,
+            required readTimeout,
+            required progress,
+          }) async {
+            final id = source.uri.pathSegments.last;
             started.add(id);
             final gate = gates.putIfAbsent(id, Completer<void>.new);
             await gate.future;
-            return _FakeResponseSpec(
-              contentLength: 8,
-              stream: Stream<List<int>>.value(const [1, 2, 3, 4, 5, 6, 7, 8]),
+            run.check();
+            const bytes = [1, 2, 3, 4, 5, 6, 7, 8];
+            await _recordFakeTransfer(
+              run: run,
+              journal: journal,
+              source: source,
+              record: record,
+              bytes: bytes,
+              progress: progress,
             );
-          }),
+            return bytes.length;
+          },
           resolve: (bookId, itemId, toneId) async => AudioSource(
             itemId: itemId,
             toneId: toneId,
@@ -969,81 +1035,22 @@ class _FakeSecureKeyProvider extends SecureKeyProvider {
   }) async => _key;
 }
 
-class _FakeResponseSpec {
-  const _FakeResponseSpec({required this.contentLength, required this.stream});
-
-  final int contentLength;
-  final Stream<List<int>> stream;
-}
-
-class _FakeHttpHeaders implements HttpHeaders {
-  @override
-  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
-
-  @override
-  String? value(String name) => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeHttpClientRequest implements HttpClientRequest {
-  _FakeHttpClientRequest(this._uri, this._handler);
-
-  final Uri _uri;
-  final Future<_FakeResponseSpec> Function(Uri uri) _handler;
-
-  @override
-  final HttpHeaders headers = _FakeHttpHeaders();
-
-  @override
-  Future<HttpClientResponse> close() async {
-    final spec = await _handler(_uri);
-    return _FakeHttpClientResponse(spec.stream, spec.contentLength);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeHttpClientResponse extends StreamView<List<int>>
-    implements HttpClientResponse {
-  _FakeHttpClientResponse(super.stream, this.contentLength);
-
-  @override
-  final int contentLength;
-
-  @override
-  final int statusCode = HttpStatus.ok;
-
-  @override
-  final List<RedirectInfo> redirects = const [];
-
-  @override
-  final HttpHeaders headers = _FakeHttpHeaders();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeHttpClient implements HttpClient {
-  _FakeHttpClient(this._handler);
-
-  final Future<_FakeResponseSpec> Function(Uri uri) _handler;
-
-  @override
-  Duration? connectionTimeout;
-
-  @override
-  bool autoUncompress = true;
-
-  @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
-      _FakeHttpClientRequest(url, _handler);
-
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+Future<void> _recordFakeTransfer({
+  required DownloadRun run,
+  required DownloadResumeStore journal,
+  required DownloadSource source,
+  required DownloadRecord record,
+  required List<int> bytes,
+  required void Function(int received, int? total) progress,
+}) async {
+  final entry = DownloadResumeEntry(
+    run.key,
+    DownloadResumeStage.receiving,
+    identity: source.identity(bytes.length, source.uri, null),
+    record: record,
+  );
+  await journal.write(entry);
+  run.entry = entry;
+  await run.files!.part.writeAsBytes(bytes, flush: true);
+  progress(bytes.length, bytes.length);
 }

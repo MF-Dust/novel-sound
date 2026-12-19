@@ -280,3 +280,59 @@ class CommentAvatar extends StatelessWidget {
     );
   }
 }
+
+/// Shows a reply composer dialog for a book review or paragraph comment and
+/// properly disposes its [TextEditingController] when the dialog closes.
+Future<String?> showCommentReplyDialog(
+  BuildContext context, {
+  required String title,
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _CommentReplyDialog(title: title),
+  );
+}
+
+class _CommentReplyDialog extends StatefulWidget {
+  const _CommentReplyDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_CommentReplyDialog> createState() => _CommentReplyDialogState();
+}
+
+class _CommentReplyDialogState extends State<_CommentReplyDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 2000,
+        maxLines: 4,
+        decoration: const InputDecoration(hintText: '写下你的回复'),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('发表'),
+        ),
+      ],
+    );
+  }
+}

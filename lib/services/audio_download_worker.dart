@@ -55,7 +55,7 @@ extension _AudioDownloadTransfer on AudioDownloader {
                 uri.host.isEmpty) {
               throw const DownloadTransferFailure('该章没有可下载的音频地址');
             }
-            await transferDownload(
+            await _transfer(
               run: run,
               journal: _journal,
               source: DownloadSource(
@@ -64,7 +64,6 @@ extension _AudioDownloadTransfer on AudioDownloader {
                 keyHex: source.keyHex,
               ),
               record: _record(run, durationMs: source.duration?.inMilliseconds),
-              clientFactory: _clientFactory,
               connectTimeout: connectTimeout,
               readTimeout: readTimeout,
               progress: (received, total) {
@@ -126,7 +125,7 @@ extension _AudioDownloadTransfer on AudioDownloader {
       debugPrint('[audio-download] ${task.snapshot.title}: $error');
     } finally {
       try {
-        await run.closeIO();
+        run.closeClient();
         if (!recoveryCleanupFailed) run.cleanupError = null;
         if (run.discardRequested) {
           await _cleanup(run);

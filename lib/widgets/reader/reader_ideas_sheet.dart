@@ -513,33 +513,7 @@ class _CommentRowState extends State<_CommentRow> {
   Future<void> _askReply() async {
     final handler = widget.replyHandler;
     if (handler == null) return;
-    final text = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('回复这条段评'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 2000,
-            maxLines: 4,
-            decoration: const InputDecoration(hintText: '写下你的回复'),
-            onSubmitted: (value) => Navigator.pop(context, value),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('发表'),
-            ),
-          ],
-        );
-      },
-    );
+    final text = await showCommentReplyDialog(context, title: '回复这条段评');
     if (text == null || text.trim().isEmpty || !mounted) return;
     final ok = await handler(text.trim(), comment.id);
     if (!mounted) return;

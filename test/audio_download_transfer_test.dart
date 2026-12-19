@@ -63,7 +63,6 @@ Future<int> _runTransfer({
     journal: DownloadResumeStore.memory(),
     source: DownloadSource(uri: uri, containerId: 'c_audio', keyHex: 'k_audio'),
     record: record,
-    clientFactory: HttpClient.new,
     connectTimeout: const Duration(seconds: 10),
     readTimeout: const Duration(seconds: 20),
     progress: (_, _) {},

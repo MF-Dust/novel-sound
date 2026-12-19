@@ -11,6 +11,7 @@ import '../pages/settings_page.dart';
 import '../services/desktop_platform.dart';
 import 'adaptive_nav_rail.dart';
 import 'apple_books/apple_books_design.dart';
+import 'app_nav_destinations.dart';
 import 'desktop_shell_scope.dart';
 import 'desktop_window_bar.dart';
 
@@ -20,25 +21,7 @@ class DesktopAppFrame extends StatelessWidget {
   const DesktopAppFrame({super.key, required this.child});
   final Widget child;
 
-  static const _destinations = <
-    ({IconData icon, IconData activeIcon, String label})
-  >[
-    (
-      icon: CupertinoIcons.book,
-      activeIcon: CupertinoIcons.book_fill,
-      label: '主页',
-    ),
-    (
-      icon: CupertinoIcons.rectangle_stack,
-      activeIcon: CupertinoIcons.rectangle_stack_fill,
-      label: '书库',
-    ),
-    (
-      icon: CupertinoIcons.person_crop_circle,
-      activeIcon: CupertinoIcons.person_crop_circle_fill,
-      label: '我的',
-    ),
-  ];
+  static const _destinations = kAppNavDestinations;
 
   void _select(int index) {
     DesktopPlatform.navigatorKey.currentState?.popUntil(

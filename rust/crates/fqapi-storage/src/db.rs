@@ -378,6 +378,42 @@ impl EncryptedStore {
         Ok(existed)
     }
 
+    /// Atomically applies puts and deletes inside a single `redb` write transaction.
+    pub fn apply_batch(
+        &self,
+        table: TableId,
+        puts: &[(String, Vec<u8>)],
+        deletes: &[String],
+    ) -> Result<(), String> {
+        if puts.is_empty() && deletes.is_empty() {
+            return Ok(());
+        }
+        let mut encrypted = Vec::with_capacity(puts.len());
+        for (key, value) in puts {
+            let blob = self.cipher.encrypt(table.name(), key, value)?;
+            encrypted.push((key.as_str(), blob));
+        }
+        let tx = self.begin_write()?;
+        {
+            let mut handle = tx
+                .open_table(table.definition())
+                .map_err(|e| format!("打开 {} 表失败：{e}", table.name()))?;
+            for key in deletes {
+                handle
+                    .remove(key.as_str())
+                    .map_err(|e| format!("删除 {} 表记录失败：{e}", table.name()))?;
+            }
+            for (key, blob) in &encrypted {
+                handle
+                    .insert(*key, blob.as_slice())
+                    .map_err(|e| format!("写入 {} 表失败：{e}", table.name()))?;
+            }
+        }
+        self.commit(tx)?;
+        self.invalidate_index_for(table);
+        Ok(())
+    }
+
     /// Range scan of all keys starting with `prefix`, values decrypted.
     pub fn list_prefix(
         &self,
