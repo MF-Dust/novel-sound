@@ -57,6 +57,7 @@ class FanqieSmsLoginForm extends StatefulWidget {
 class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
   static const _codeLength = 4;
   static const _cooldown = 60;
+  static const _rateLimitCooldown = 15;
 
   final TextEditingController _mobile = TextEditingController();
   final TextEditingController _code = TextEditingController();
@@ -69,6 +70,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
   Uint8List? _captchaImage;
   bool _needsCaptcha = false;
   bool _needsSecondaryVerify = false;
+  bool _rateLimited = false;
   String? _error;
   String? _notice;
 
@@ -92,6 +94,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
   void _onChanged() => setState(() {
     _error = null;
     _needsSecondaryVerify = false;
+    _rateLimited = false;
   });
 
   bool get _mobileReady => _mobile.text.trim().length >= 6;
@@ -111,9 +114,12 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
     }
   }
 
-  void _startCooldown() {
+  static bool _isRateLimited(FanqieLoginResult result) =>
+      result.error?.contains('频繁') ?? false;
+
+  void _startCooldown([int seconds = _cooldown]) {
     _timer?.cancel();
-    setState(() => _remaining = _cooldown);
+    setState(() => _remaining = seconds);
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -132,6 +138,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
       _sending = true;
       _error = null;
       _notice = null;
+      _rateLimited = false;
     });
     final mobile = _mobile.text.trim();
     final captcha = _captcha.text.trim();
@@ -139,23 +146,30 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
         ? await widget.onSendCodeWithCaptcha!(mobile, captcha)
         : await widget.onSendCode(mobile);
     if (!mounted) return;
+    final rateLimited = !result.ok && _isRateLimited(result);
     setState(() {
       _sending = false;
       if (result.ok) {
         _needsCaptcha = false;
         _needsSecondaryVerify = false;
+        _rateLimited = false;
         _captchaImage = null;
         _captcha.clear();
         _notice = '验证码已发送，请查看手机短信（$_codeLength 位数字）';
       } else {
         _handleCaptchaChallenge(result);
         _needsSecondaryVerify = result.needsSecondaryVerify;
+        _rateLimited = rateLimited;
         _error = result.needsSecondaryVerify
             ? '触发安全二次验证，请改用官方网页登录完成验证。'
             : result.error;
       }
     });
-    if (result.ok) _startCooldown();
+    if (result.ok) {
+      _startCooldown();
+    } else if (rateLimited) {
+      _startCooldown(_rateLimitCooldown);
+    }
   }
 
   Future<void> _login() async {
@@ -164,6 +178,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
       _logging = true;
       _error = null;
       _notice = null;
+      _rateLimited = false;
     });
     final mobile = _mobile.text.trim();
     final code = _code.text.trim();
@@ -182,6 +197,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
       setState(() {
         _handleCaptchaChallenge(result);
         _needsSecondaryVerify = result.needsSecondaryVerify;
+        _rateLimited = _isRateLimited(result);
         _error = result.accountCancelling
             ? '该账号处于注销冷静期，请在官方 App/网页恢复后再登录。'
             : result.needsSecondaryVerify
@@ -323,14 +339,17 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
         if (_error case final error?) ...[
           const SizedBox(height: 10),
           AppText(error, style: TextStyle(fontSize: 12, height: 1.6, color: scheme.error)),
-          if (_needsSecondaryVerify && widget.onOpenWebLogin != null) ...[
+          if ((_needsSecondaryVerify || _rateLimited) &&
+              widget.onOpenWebLogin != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: GlassTextButton(
                 key: const ValueKey('fanqie-sms-open-web-login'),
                 onPressed: _busy ? null : widget.onOpenWebLogin,
-                child: const AppText('打开官方网页完成验证'),
+                child: AppText(
+                  _needsSecondaryVerify ? '打开官方网页完成验证' : '改用官方网页登录',
+                ),
               ),
             ),
           ],

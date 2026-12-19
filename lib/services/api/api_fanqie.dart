@@ -196,6 +196,24 @@ extension ApiFanqie on ApiClient {
         ),
       ),
     );
+    // Upstream passport rejections come back as HTTP 401 with structured JSON
+    // (`error_code`, `captcha`, `verify_conf`, `cancel_token`, `device_id`,
+    // `x_tt_token`). Return that envelope so callers can pin the device and
+    // trigger captcha / secondary-verify recovery instead of throwing them away.
+    if (response.statusCode == 401 && response.bodyBytes.isNotEmpty) {
+      final decoded = await decodeResponseBody<Map<String, dynamic>?>(
+        response.bodyBytes.length,
+        () {
+          try {
+            final raw = jsonDecode(utf8.decode(response.bodyBytes));
+            return raw is Map ? Map<String, dynamic>.from(raw) : null;
+          } on FormatException {
+            return null;
+          }
+        },
+      );
+      if (decoded != null) return decoded;
+    }
     return _decodeAsync(response);
   }
 

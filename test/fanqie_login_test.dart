@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/services/api_client.dart';
 import 'package:fqapp/services/fanqie_account_service.dart';
 import 'package:fqapp/services/fanqie_login_session.dart';
 import 'package:fqapp/services/secure_key_storage.dart';
 import 'package:fqapp/widgets/mine/fanqie_sms_login_form.dart';
 import 'package:fqapp/widgets/wenku/wenku_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -295,6 +300,110 @@ Finder glassButton(String label) => find.ancestor(
       expect(cta, findsOneWidget);
       await tester.tap(cta);
       expect(openedWeb, 1);
+    });
+
+    testWidgets('starts cooldown and offers web login when rate-limited', (
+      tester,
+    ) async {
+      var openedWeb = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FanqieSmsLoginForm(
+                onSendCode: (_) async =>
+                    const FanqieLoginResult.failure('访问太频繁，请稍后再试'),
+                onLogin: (_, _) async => const FanqieLoginResult.success(),
+                onOpenWebLogin: () => openedWeb++,
+                onLoggedIn: () async {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('fanqie-sms-mobile')),
+        '13800138000',
+      );
+      await tester.pump();
+      await tester.tap(glassButton('获取验证码'));
+      await tester.pump();
+
+      expect(find.text('访问太频繁，请稍后再试'), findsOneWidget);
+      expect(find.textContaining('15 秒后重发'), findsOneWidget);
+      final cta = find.byKey(const ValueKey('fanqie-sms-open-web-login'));
+      expect(cta, findsOneWidget);
+      expect(find.text('改用官方网页登录'), findsOneWidget);
+      await tester.tap(cta);
+      expect(openedWeb, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  group('ApiFanqie.fanqieLogin', () {
+    test('returns structured 401 passport JSON instead of throwing', () async {
+      final transport = MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'success': false,
+              'error': '需要图形验证码',
+              'error_code': 1101,
+              'captcha': 'YWJj',
+              'device_id': '99887766',
+              'x_tt_token': 'tok-1',
+            }),
+          ),
+          401,
+        ),
+      );
+      addTearDown(transport.close);
+      final api = ApiClient(client: transport, baseUrl: 'http://localhost:9000');
+
+      final payload = await api.fanqieLogin(
+        action: 'send_code',
+        mobile: '13800138000',
+      );
+
+      expect(payload['success'], isFalse);
+      expect(payload['error'], '需要图形验证码');
+      expect(payload['error_code'], 1101);
+      expect(payload['captcha'], 'YWJj');
+      expect(payload['device_id'], '99887766');
+      expect(payload['x_tt_token'], 'tok-1');
+    });
+
+    test('still throws ApiException on non-JSON 401 or 502', () async {
+      final bad401 = MockClient(
+        (_) async => http.Response('unauthorized', 401),
+      );
+      addTearDown(bad401.close);
+      final api401 = ApiClient(
+        client: bad401,
+        baseUrl: 'http://localhost:9000',
+      );
+      await expectLater(
+        () => api401.fanqieLogin(action: 'send_code', mobile: '13800138000'),
+        throwsA(isA<ApiException>()),
+      );
+
+      final err502 = MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(jsonEncode({'success': false, 'error': '接口不可用'})),
+          502,
+        ),
+      );
+      addTearDown(err502.close);
+      final api502 = ApiClient(
+        client: err502,
+        baseUrl: 'http://localhost:9000',
+      );
+      await expectLater(
+        () => api502.fanqieLogin(action: 'send_code', mobile: '13800138000'),
+        throwsA(isA<ApiException>()),
+      );
     });
   });
 }
