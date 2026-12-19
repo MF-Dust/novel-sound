@@ -9,6 +9,20 @@ import 'package:path_provider/path_provider.dart';
 import 'backend_transport.dart';
 import 'network_proxy_preferences.dart';
 
+/// Whether the persisted core proxy policy applies on this platform.
+///
+/// Windows, Linux and macOS all route the Rust core through an explicit
+/// proxy; mobile keeps the core default. The overrides keep the platform
+/// decision testable on any host.
+bool loadsNetworkProxyPreferences({
+  bool? isWindows,
+  bool? isLinux,
+  bool? isMacOS,
+}) =>
+    (isWindows ?? Platform.isWindows) ||
+    (isLinux ?? Platform.isLinux) ||
+    (isMacOS ?? Platform.isMacOS);
+
 /// Manages the local backend core.
 ///
 /// The backend is the Rust native core (`rust/`, packaged as
@@ -145,7 +159,7 @@ class BackendService {
       'assets/config/config.json',
       cache: false,
     );
-    final proxyFuture = Platform.isWindows || Platform.isLinux
+    final proxyFuture = loadsNetworkProxyPreferences()
         ? NetworkProxyPreferences.instance.load()
         : Future.value(const NetworkProxyConfig());
     final manifestFuture = AssetManifest.loadFromAssetBundle(_assets);

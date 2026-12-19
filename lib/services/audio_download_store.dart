@@ -95,16 +95,24 @@ class CachedAudioChapter {
     );
   }
 
-  /// 离线回放的取流结果：url 是 `file://` 标记，原生播放器据此走本地文件桥
+  /// 离线回放的取流结果：url 是本地文件 URI，原生播放器据此走本地文件桥
   /// 并用同一把 key 解密。
   AudioSource toSource() => AudioSource(
     itemId: itemId,
-    url: 'file://$filePath',
+    url: cachedAudioFileUrl(filePath),
     toneId: toneId,
     duration: durationMs == null ? null : Duration(milliseconds: durationMs!),
     keyHex: keyHex,
   );
 }
+
+/// Cached chapter playback URL. Windows drive paths cannot use
+/// `file://$path` (that parses `C:` as a URI authority); encode them with
+/// [Uri.file] so the native file bridge receives `file:///C:/...`.
+String cachedAudioFileUrl(String filePath, {bool? onWindows}) =>
+    (onWindows ?? Platform.isWindows)
+    ? Uri.file(filePath, windows: true).toString()
+    : 'file://$filePath';
 
 /// 一本书在某个音色下的下载目录（书名/封面/章节表），入队时落库，管理界面
 /// 靠它自举，不依赖打开过的页面传元数据。
