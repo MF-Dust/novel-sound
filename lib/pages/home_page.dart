@@ -445,10 +445,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       decoration: BoxDecoration(
         color: palette.canvas,
         border: Border(
-          bottom: BorderSide(
-            color: palette.separator,
-            width: 0.5,
-          ),
+          bottom: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: Padding(
@@ -483,10 +480,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   color: palette.secondarySurface,
                   shape: AppleBooksShape.superellipse(
                     AppleBooksShape.pillRadius,
-                    side: BorderSide(
-                      color: palette.separator,
-                      width: 0.5,
-                    ),
+                    side: BorderSide(color: palette.separator, width: 0.5),
                   ),
                 ),
                 child: HomePressable(

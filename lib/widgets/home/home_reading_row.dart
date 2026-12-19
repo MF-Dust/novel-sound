@@ -118,13 +118,13 @@ class HomeContinueRow extends StatelessWidget {
           color: palette.surface,
           shape: cardShape,
           shadows: [
-                  BoxShadow(
-                    color: Color(palette.dark ? 0x33000000 : 0x12000000),
-                    offset: const Offset(0, 4),
-                    blurRadius: 14,
-                    spreadRadius: -2,
-                  ),
-                ],
+            BoxShadow(
+              color: Color(palette.dark ? 0x33000000 : 0x12000000),
+              offset: const Offset(0, 4),
+              blurRadius: 14,
+              spreadRadius: -2,
+            ),
+          ],
         ),
         child: Row(
           children: [

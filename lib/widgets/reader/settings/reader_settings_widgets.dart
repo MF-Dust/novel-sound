@@ -90,11 +90,11 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final macosStyle = AppleBooksLayout.isMacOS(context);
     final borderSide = BorderSide(
-            color: preset.hasDarkBackground
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.06),
-            width: macosStyle ? 0.5 : 0.8,
-          );
+      color: preset.hasDarkBackground
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.black.withValues(alpha: 0.06),
+      width: macosStyle ? 0.5 : 0.8,
+    );
     final sheet = AnimatedContainer(
       // 墨水屏：任何插值动画都会留残影，面板直接跳变。
       duration: const Duration(milliseconds: 160),

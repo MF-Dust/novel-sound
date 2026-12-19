@@ -78,10 +78,7 @@ class FanqieHistoryPreview {
       }
     }
     return FanqieHistoryPreview._(
-      LibraryBackup.capture(
-        shelf: [],
-        history: unique.values.toList(),
-      ),
+      LibraryBackup.capture(shelf: [], history: unique.values.toList()),
       sourceCount,
       records.length - unique.length,
       skipped: skipped,

@@ -145,9 +145,9 @@ class _PaintedIconActionState extends State<_PaintedIconAction> {
                   fixedSize: widget.size,
                   shape: const CircleBorder(),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    animationDuration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : AppleBooksMotion.contact,
+                  animationDuration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppleBooksMotion.contact,
                   splashFactory: NoSplash.splashFactory,
                 ).copyWith(
                   foregroundBuilder: (context, states, child) =>

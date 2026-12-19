@@ -98,12 +98,7 @@ pub fn next_sentence_range(text: &str, cursor: i32, max_length: i32) -> Option<T
 }
 
 /// Returns the sentence UTF-16 range containing `offset`, clamped to `[lower, upper)`.
-pub fn sentence_range_at(
-    text: &str,
-    offset: i32,
-    lower: i32,
-    upper: i32,
-) -> Option<TextRangeU16> {
+pub fn sentence_range_at(text: &str, offset: i32, lower: i32, upper: i32) -> Option<TextRangeU16> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let len = units.len();
     let from = (lower.max(0) as usize).min(len);

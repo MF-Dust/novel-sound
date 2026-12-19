@@ -185,40 +185,35 @@ class ReaderParagraphMenu extends StatelessWidget {
                               dimension: 44,
                               child: Center(
                                 child: Container(
-                                        padding: const EdgeInsets.all(2),
-                                        decoration: activeStyle == style
-                                            ? BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                  color: preset.textColor,
-                                                  width: 1.5,
-                                                ),
-                                              )
-                                            : null,
-                                        child: Container(
-                                          width: 22,
-                                          height:
-                                              style ==
-                                                  ReaderHighlightStyle.underline
-                                              ? 3
-                                              : 22,
-                                          decoration: BoxDecoration(
-                                            color:
-                                                AppleBooksHighlightColors.resolve(
-                                                  style,
-                                                  preset,
-                                                  customBackground:
-                                                      customBackground,
-                                                ),
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            border: Border.all(
-                                              color: preset.borderColor,
-                                            ),
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: activeStyle == style
+                                      ? BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: preset.textColor,
+                                            width: 1.5,
                                           ),
-                                        ),
+                                        )
+                                      : null,
+                                  child: Container(
+                                    width: 22,
+                                    height:
+                                        style == ReaderHighlightStyle.underline
+                                        ? 3
+                                        : 22,
+                                    decoration: BoxDecoration(
+                                      color: AppleBooksHighlightColors.resolve(
+                                        style,
+                                        preset,
+                                        customBackground: customBackground,
                                       ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: preset.borderColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),

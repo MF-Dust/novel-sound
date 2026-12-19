@@ -656,8 +656,8 @@ class _ReaderAppearanceSheetState
                             height: 4,
                             decoration: ShapeDecoration(
                               color: preset.mutedTextColor.withValues(
-                                      alpha: 0.35,
-                                    ),
+                                alpha: 0.35,
+                              ),
                               shape: AppleBooksShape.superellipse(
                                 AppleBooksShape.pillRadius,
                               ),
@@ -686,7 +686,9 @@ class _ReaderAppearanceSheetState
                                   _title,
                                   // 同一张 sheet 只用一个标题字体：分类页原先换成无衬线 w600，
                                   // 同一位置两种字形会读成两个控件，现在根级与分类页都用衬线。
-                                  style: AppleBooksTypography.navBarTitleFor(context),
+                                  style: AppleBooksTypography.navBarTitleFor(
+                                    context,
+                                  ),
                                 ),
                               ),
                               GlassIconButton(

@@ -25,9 +25,9 @@ extension _ReaderPageSelectionOverlay on _ReaderPageState {
       (false, final int? c) =>
         c == null
             ? (Color.alphaBlend(
-                      effectiveText.withValues(alpha: 0.10),
-                      _effectiveBackgroundColor,
-                    ))
+                effectiveText.withValues(alpha: 0.10),
+                _effectiveBackgroundColor,
+              ))
             : Color(c),
     };
     final dialogueUnderline = _preferences.dialogueUnderlineFor(preset);

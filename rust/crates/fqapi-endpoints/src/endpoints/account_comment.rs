@@ -276,12 +276,13 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         Ok(body) => body,
         Err(_) => return failure(500, "无法构造评论互动请求"),
     };
-    let upstream =
-        match signed_request_with_token(&url, cookie, req_token, "POST", Some(body)).await {
-            Ok(response) => response,
-            Err(RequestFailure::Transport) => return failure(503, "无法初始化评论连接"),
-            Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄评论接口，请稍后重试"),
-        };
+    let upstream = match signed_request_with_token(&url, cookie, req_token, "POST", Some(body))
+        .await
+    {
+        Ok(response) => response,
+        Err(RequestFailure::Transport) => return failure(503, "无法初始化评论连接"),
+        Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄评论接口，请稍后重试"),
+    };
     if upstream.status != 200 {
         return failure(502, "番茄未接受评论互动请求，登录态可能不兼容 App 接口");
     }

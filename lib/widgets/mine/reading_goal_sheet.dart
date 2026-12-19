@@ -18,9 +18,8 @@ Future<void> showReadingGoalSheet(
     title: '每日阅读目标',
     useRootNavigator: false,
     contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-    builder: (_) => SingleChildScrollView(
-      child: _ReadingGoalSheetBody(preferences: prefs),
-    ),
+    builder: (_) =>
+        SingleChildScrollView(child: _ReadingGoalSheetBody(preferences: prefs)),
   );
 }
 
@@ -80,7 +79,11 @@ class _ReadingGoalSheetBodyState extends State<_ReadingGoalSheetBody> {
       children: [
         Text(
           '统计今日小说与听书累计时长，用于个人页目标进度提示。',
-          style: TextStyle(fontSize: 13, height: 1.5, color: palette.secondaryInk),
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.5,
+            color: palette.secondaryInk,
+          ),
         ),
         const SizedBox(height: 16),
         Wrap(

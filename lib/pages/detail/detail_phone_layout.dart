@@ -296,7 +296,10 @@ extension _DetailPhoneLayout on _DetailPageState {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text('还没有读者评论', style: TextStyle(color: palette.secondaryInk, fontSize: 13)),
+        Text(
+          '还没有读者评论',
+          style: TextStyle(color: palette.secondaryInk, fontSize: 13),
+        ),
         if (_canWriteReview) ...[
           const SizedBox(height: 8),
           TextButton(
@@ -356,7 +359,11 @@ extension _DetailPhoneLayout on _DetailPageState {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.6),
+            style: TextStyle(
+              color: palette.secondaryInk,
+              fontSize: 13,
+              height: 1.6,
+            ),
           ),
         ],
       ),

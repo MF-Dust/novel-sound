@@ -118,10 +118,7 @@ class _ReaderMoreSettingsSheetState
     final children = <Widget>[
       if (widget.category == ReaderBehaviorCategory.all) ...[
         const ReaderSettingsSectionHeader(title: '排版'),
-        ReaderTypographySettings(
-          value: value,
-          onChanged: commitPreferences,
-        ),
+        ReaderTypographySettings(value: value, onChanged: commitPreferences),
         const ReaderSettingsDivider(),
       ],
       if (_shows(ReaderBehaviorCategory.operations)) ...[
@@ -151,8 +148,7 @@ class _ReaderMoreSettingsSheetState
           key: const ValueKey('reader-use-classic-bottom-bar'),
           label: '使用经典底部工具栏',
           value: value.useClassicBottomBar,
-          onChanged: (on) =>
-              _apply((p) => p.copyWith(useClassicBottomBar: on)),
+          onChanged: (on) => _apply((p) => p.copyWith(useClassicBottomBar: on)),
         ),
       ],
       if (_shows(ReaderBehaviorCategory.page)) ...[
@@ -189,9 +185,7 @@ class _ReaderMoreSettingsSheetState
           onChanged: (on) => _apply((p) => p.copyWith(keepScreenOn: on)),
         ),
       ],
-      if (_shows(ReaderBehaviorCategory.listening)) ...[
-        _listeningSection(),
-      ],
+      if (_shows(ReaderBehaviorCategory.listening)) ...[_listeningSection()],
       if (_shows(ReaderBehaviorCategory.operations)) ...[
         const ReaderSettingsDivider(),
         ReaderSettingsNavRow(

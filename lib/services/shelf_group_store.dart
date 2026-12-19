@@ -178,10 +178,7 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     }
   }
 
-  static Uint8List? _encodeLegacyValue(
-    Object raw, {
-    required bool isDocument,
-  }) {
+  static Uint8List? _encodeLegacyValue(Object raw, {required bool isDocument}) {
     if (raw is String) {
       return Uint8List.fromList(utf8.encode(raw));
     }

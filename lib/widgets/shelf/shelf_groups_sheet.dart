@@ -348,9 +348,7 @@ class _GroupNameSheetState extends State<_GroupNameSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ArchiveSection(
-          title: widget.id == null ? '新建分类' : '重命名分类',
-        ),
+        ArchiveSection(title: widget.id == null ? '新建分类' : '重命名分类'),
         const SizedBox(height: 20),
         CupertinoTextField(
           controller: _text,

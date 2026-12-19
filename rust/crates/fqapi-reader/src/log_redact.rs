@@ -64,10 +64,7 @@ fn might_contain_secret(input: &str) -> bool {
         if c == b'/' && i + 10 <= len && bytes[i + 1..i + 10] == *b"_session/" {
             return true;
         }
-        if (c == b'b' || c == b'B')
-            && i + 7 <= len
-            && matches_ascii_lower(bytes, i + 1, b"earer")
-        {
+        if (c == b'b' || c == b'B') && i + 7 <= len && matches_ascii_lower(bytes, i + 1, b"earer") {
             let next = bytes[i + 6];
             if next <= 0x20 || next >= 0x80 {
                 return true;
@@ -149,17 +146,23 @@ pub fn sanitize_log_text(input: &str) -> String {
     }
     if BEARER_HINT.is_match(&out) {
         out = BARE_BEARER_RE
-            .replace_all(&out, |caps: &Captures<'_>| format!("{}<redacted>", &caps[1]))
+            .replace_all(&out, |caps: &Captures<'_>| {
+                format!("{}<redacted>", &caps[1])
+            })
             .into_owned();
     }
     if COOKIE_HINT.is_match(&out) {
         out = COOKIE_RE
-            .replace_all(&out, |caps: &Captures<'_>| format!("{}<redacted>", &caps[1]))
+            .replace_all(&out, |caps: &Captures<'_>| {
+                format!("{}<redacted>", &caps[1])
+            })
             .into_owned();
     }
     if out.contains('=') {
         out = SENSITIVE_QUERY_RE
-            .replace_all(&out, |caps: &Captures<'_>| format!("{}<redacted>", &caps[1]))
+            .replace_all(&out, |caps: &Captures<'_>| {
+                format!("{}<redacted>", &caps[1])
+            })
             .into_owned();
     }
     if out.contains('=') || out.contains(':') {

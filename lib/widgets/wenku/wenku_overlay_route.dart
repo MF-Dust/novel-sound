@@ -324,7 +324,11 @@ class _GlassSheetState extends State<_GlassSheet>
     if (widget.reduceMotion || MediaQuery.disableAnimationsOf(context)) {
       _drag.value = 0;
     } else {
-      _drag.animateTo(0, duration: AppleBooksMotion.enter, curve: AppleBooksMotion.ease);
+      _drag.animateTo(
+        0,
+        duration: AppleBooksMotion.enter,
+        curve: AppleBooksMotion.ease,
+      );
     }
   }
 

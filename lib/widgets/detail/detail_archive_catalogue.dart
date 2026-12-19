@@ -180,10 +180,7 @@ class DetailArchiveVolumeRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(
-                color: palette.separator,
-                width: 0.5,
-              ),
+              bottom: BorderSide(color: palette.separator, width: 0.5),
             ),
           ),
           child: Row(
@@ -268,10 +265,7 @@ class DetailArchiveChapterRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 15),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(
-              color: palette.separator,
-              width: 0.5,
-            ),
+            bottom: BorderSide(color: palette.separator, width: 0.5),
           ),
         ),
         child: Row(

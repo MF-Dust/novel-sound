@@ -41,9 +41,7 @@ class ReaderListenButton extends StatelessWidget {
           : '听当前书',
       child: Material(
         color: Colors.transparent,
-        shape: CircleBorder(
-          side: BorderSide.none,
-        ),
+        shape: CircleBorder(side: BorderSide.none),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: loading ? null : onTap,
@@ -63,7 +61,10 @@ class ReaderListenButton extends StatelessWidget {
                     SizedBox.square(
                       dimension: 18,
                       child: reducedMotion
-                          ? Icon(CupertinoIcons.hourglass, color: preset.textColor)
+                          ? Icon(
+                              CupertinoIcons.hourglass,
+                              color: preset.textColor,
+                            )
                           : const CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,

@@ -76,16 +76,27 @@ class LogToolbar extends StatelessWidget {
       style: TextStyle(color: palette.ink, fontSize: 14),
       decoration: InputDecoration(
         hintText: '搜索标签或内容',
-        hintStyle: TextStyle(color: palette.searchFieldPlaceholder, fontSize: 14),
+        hintStyle: TextStyle(
+          color: palette.searchFieldPlaceholder,
+          fontSize: 14,
+        ),
         filled: true,
         fillColor: palette.searchField,
         isDense: true,
-        prefixIcon: Icon(LucideIcons.search, size: 20, color: palette.secondaryInk),
+        prefixIcon: Icon(
+          LucideIcons.search,
+          size: 20,
+          color: palette.secondaryInk,
+        ),
         suffixIcon: query.isEmpty
             ? null
             : IconButton(
                 tooltip: '清除搜索',
-                icon: Icon(LucideIcons.x, size: 18, color: palette.secondaryInk),
+                icon: Icon(
+                  LucideIcons.x,
+                  size: 18,
+                  color: palette.secondaryInk,
+                ),
                 onPressed: () {
                   controller.clear();
                   onQueryChanged('');
@@ -107,9 +118,7 @@ class LogToolbar extends StatelessWidget {
         foregroundColor: palette.ink,
         minimumSize: const Size(44, 44),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       icon: Badge(
         isLabelVisible: _filterCount > 0,

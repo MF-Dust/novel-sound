@@ -188,7 +188,10 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
                     index: index,
                     child: const Padding(
                       padding: EdgeInsets.all(10),
-                      child: Icon(CupertinoIcons.line_horizontal_3, semanticLabel: '拖动排序'),
+                      child: Icon(
+                        CupertinoIcons.line_horizontal_3,
+                        semanticLabel: '拖动排序',
+                      ),
                     ),
                   ),
                 ),

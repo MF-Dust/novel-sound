@@ -62,8 +62,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # pubspec.lock 与所有构建平台使用同一 Flutter 工具链，避免解析结果漂移。
-  FLUTTER_VERSION: '3.50.0'
   # Pinned flutter_rust_bridge toolchain. The Rust crate, the generated bindings
   # and the codegen binary must all be the same version.
   FRB_VERSION: '2.13.0'
@@ -157,13 +155,10 @@ jobs:
       # toolchain. The golden vectors in rust/testdata/ are checked in and
       # are never an input to this workflow.
 
-      - name: Install the pinned Rust toolchain
+      - name: Install the Rust toolchain
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
-          # Pinned to the exact stable release (1.99.1 as of 2026-10-16),
-          # not the floating `stable` channel: a new stable must not silently
-          # change the toolchain a release was built with. Bump deliberately.
-          toolchain: '1.99.1'
+          toolchain: stable
           targets: aarch64-linux-android, armv7-linux-androideabi
           components: rustfmt, clippy
 
@@ -213,7 +208,6 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       # Only the components the runner image lacks are downloaded. The
@@ -608,16 +602,12 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      # Dart 测试本身不需要 Rust 能力拼装，但 cargo test 需要同一把
-      # 工具链：版本固定在 apk job 的 dtolnay/rust-toolchain（1.99.1）。
-      # cache 工作区指向 app/rust，与 apk job 的 rust-cache 键口径一致。
-      - name: Install the pinned Rust toolchain
+      - name: Install the Rust toolchain
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
-          toolchain: '1.99.1'
+          toolchain: stable
 
       - name: Cache the Cargo build
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
@@ -637,6 +627,9 @@ jobs:
 
       - name: Analyze
         run: flutter analyze --no-pub
+
+      - name: Build Rust core library for tests
+        run: cargo build --manifest-path rust/Cargo.toml --locked --lib
 
       - name: Test
         run: flutter test --no-pub

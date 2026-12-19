@@ -216,7 +216,8 @@ pub fn build_cue_index(
         let mut start: i32 = -1;
         let mut end: i32 = -1;
 
-        let exact_pos = find_u16_subslice(&combined_u16, &needle_u16, at_or_after(&origin, last_end));
+        let exact_pos =
+            find_u16_subslice(&combined_u16, &needle_u16, at_or_after(&origin, last_end));
         if let Some(at) = exact_pos {
             seg_start = Some(at);
             seg_end = Some(at + needle_u16.len());
@@ -259,10 +260,7 @@ pub fn build_cue_index(
             if let Some(seg_tail) = seg_end {
                 let block_end = block_end_for_offset(blocks, end - 1);
                 let mut probe = seg_tail;
-                while probe < combined.len()
-                    && origin[probe] < block_end
-                    && probe - seg_tail <= 8
-                {
+                while probe < combined.len() && origin[probe] < block_end && probe - seg_tail <= 8 {
                     if combined[probe].ch.is_some_and(is_comma_split) {
                         let mut e = probe + 1;
                         while e < combined.length_checked()
@@ -355,8 +353,12 @@ pub fn build_cue_index(
                     let mut elapsed = 0i64;
                     for (p, &(from, to)) in merged.iter().enumerate() {
                         let pi = p as i64;
-                        let piece_start_ms =
-                            cue_start_ms + if flexible > 0 { elapsed } else { duration * pi / n };
+                        let piece_start_ms = cue_start_ms
+                            + if flexible > 0 {
+                                elapsed
+                            } else {
+                                duration * pi / n
+                            };
                         if flexible > 0 {
                             elapsed += PIECE_BASE_MS + flexible * weights[p] / total;
                         }

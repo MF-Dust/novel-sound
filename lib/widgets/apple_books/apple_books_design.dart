@@ -75,12 +75,10 @@ class AppleBooksPalette {
 
   /// Accent as a perceivable **graphic** (ring, track, dot): fitted to 3:1
   /// against the worst surface of the active appearance.
-  Color get accentGraphic =>
-      _fitAccent(dark ? accentDarkText : accentLight, 3);
+  Color get accentGraphic => _fitAccent(dark ? accentDarkText : accentLight, 3);
 
   /// Accent as **text** (4.5:1) fitted against stacked surfaces.
-  Color get accentText =>
-      _fitAccent(dark ? accentDarkText : accentStrong, 4.5);
+  Color get accentText => _fitAccent(dark ? accentDarkText : accentStrong, 4.5);
 
   Color _fitAccent(Color preferred, double minRatio) => contrastSafe(
     contrastSafe(preferred, dark ? surface : groupedCanvas, minRatio: minRatio),
@@ -180,12 +178,14 @@ abstract final class AppleBooksTypography {
     fontSize: 17,
     fontWeight: FontWeight.w600,
   );
+
   /// `BooksUI.FontConstants.SectionHeader.preheader` / `Hero.eyebrow`.
   static const eyebrow = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.2,
   );
+
   /// `BooksUI.FontConstants.GridItem.title` / `subtitle`.
   static const gridItemTitle = TextStyle(
     fontSize: 15,
@@ -244,11 +244,7 @@ abstract final class AppleBooksTypography {
 
 /// `BooksUI.SizeConstants.Gutter` (macOS 27.3 Books.app v9.0).
 abstract final class AppleBooksGutter {
-  static const compact = 16.0,
-      regular = 24.0,
-      s = 10.0,
-      m = 25.0,
-      l = 28.0;
+  static const compact = 16.0, regular = 24.0, s = 10.0, m = 25.0, l = 28.0;
 }
 
 abstract final class AppleBooksMotion {
@@ -270,6 +266,7 @@ abstract final class AppleBooksMotion {
   static const coverPressedScale = 0.95, buttonPressedScale = 0.98;
   static const flipCurve = Cubic(0.395, 0.005, 0.399, 1);
   static const pushCurve = Cubic(0.497, 0, 0.498, 0.996);
+
   /// `_BEChromeScaleDuration = 0.25s`, `_BKScrubberFadeInDuration = 0.25s`,
   /// `_BKScrubberFadeOutDuration = 0.5s`, `playLabelAnimationDuration = 0.3s`.
   static const chromeScaleDuration = Duration(milliseconds: 250);
@@ -350,11 +347,14 @@ class _FinishedBadgeState extends State<AppleBooksFinishedBadge>
 abstract final class AppleBooksShape {
   static const double coverRadius = 8.0;
   static const double largeCoverRadius = 10.0;
+
   /// `BooksUI.SizeConstants.CornerRadius.smallButton = 8.0`.
   static const double smallButtonRadius = 8.0;
   static const double cardRadius = 16.0;
+
   /// `BooksUI.SizeConstants.CornerRadius.sheet = 32.0` (iOS / Liquid Glass sheet).
   static const double sheetRadius = 32.0;
+
   /// Floating popover / sheet corner radius in macOS window style.
   static const double macosSheetRadius = 20.0;
   static const double pillRadius = 999.0;
@@ -616,11 +616,7 @@ class AppleBooksSectionHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showTopDivider) ...[
-            Divider(
-              height: 0.5,
-              thickness: 0.5,
-              color: palette.separator,
-            ),
+            Divider(height: 0.5, thickness: 0.5, color: palette.separator),
             const SizedBox(height: 12),
           ],
           Row(
@@ -878,12 +874,7 @@ Future<T?> showAppleBooksSheet<T>({
                 ),
               if (title != null || showCloseButton)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    macosStyle ? 12 : 6,
-                    8,
-                    8,
-                  ),
+                  padding: EdgeInsets.fromLTRB(20, macosStyle ? 12 : 6, 8, 8),
                   child: Row(
                     children: [
                       Expanded(
@@ -938,7 +929,11 @@ Future<T?> showAppleBooksSheet<T>({
               ),
               clipBehavior: Clip.antiAlias,
             ),
-            child: SafeArea(top: false, bottom: true, child: constrainedContent),
+            child: SafeArea(
+              top: false,
+              bottom: true,
+              child: constrainedContent,
+            ),
           );
         }
 
@@ -1488,11 +1483,7 @@ class HomeEntrance extends StatelessWidget {
 }
 
 class ArchiveSection extends StatelessWidget {
-  const ArchiveSection({
-    super.key,
-    required this.title,
-    this.subtitle = '',
-  });
+  const ArchiveSection({super.key, required this.title, this.subtitle = ''});
   final String title;
   final String subtitle;
 

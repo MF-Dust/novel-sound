@@ -781,7 +781,9 @@ class _CommentRowState extends State<_CommentRow> {
                             Icon(
                               LucideIcons.heart,
                               size: 20,
-                              color: _liked ? AppleBooksPalette.accentLight : mutedColor,
+                              color: _liked
+                                  ? AppleBooksPalette.accentLight
+                                  : mutedColor,
                             ),
                             const SizedBox(width: 5),
                             Text(

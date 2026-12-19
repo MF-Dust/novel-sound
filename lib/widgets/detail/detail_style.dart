@@ -11,8 +11,7 @@ Color detailAccentFill(AppleBooksPalette palette) => palette.ctaFill;
 Color detailOnAccent(AppleBooksPalette palette) => palette.ctaOnFill;
 
 /// Mockup star gold (`--m-star`), which e-ink replaces with ink.
-Color detailStarColor(AppleBooksPalette palette) =>
-    const Color(0xFFF2A93B);
+Color detailStarColor(AppleBooksPalette palette) => const Color(0xFFF2A93B);
 
 /// Tabular figures for the score, ID and progress (`font-variant-numeric`).
 /// No font family is set: the detail page keeps the app's own font.
@@ -24,7 +23,8 @@ Color detailRankFill(AppleBooksPalette palette) {
 }
 
 /// Progress track fill (`--m-soft`).
-Color detailProgressTrack(AppleBooksPalette palette) => palette.secondarySurface;
+Color detailProgressTrack(AppleBooksPalette palette) =>
+    palette.secondarySurface;
 
 /// Progress bar fill: contrast-fitted Apple Books cyan, solid black on e-ink.
 Color detailProgressFill(AppleBooksPalette palette) => palette.accentGraphic;

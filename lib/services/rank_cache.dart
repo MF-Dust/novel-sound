@@ -90,10 +90,8 @@ class RankCache {
       final inflight = _nativeWarming;
       if (inflight != null) return inflight;
       late final Future<void> future;
-      future =
-          _warmUpNative(
-            isCurrent: () => identical(_nativeWarming, future),
-          ).whenComplete(() {
+      future = _warmUpNative(isCurrent: () => identical(_nativeWarming, future))
+          .whenComplete(() {
             if (identical(_nativeWarming, future)) {
               _nativeWarming = null;
             }

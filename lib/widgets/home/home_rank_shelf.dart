@@ -586,15 +586,12 @@ class _RankPill extends StatelessWidget {
     final top3 = index < 3;
     final fill = (top3 ? palette.accentGraphic : palette.ctaFill);
     final textColor = (top3
-              ? (palette.dark ? const Color(0xFF1C1C1E) : Colors.white)
-              : palette.ctaOnFill);
+        ? (palette.dark ? const Color(0xFF1C1C1E) : Colors.white)
+        : palette.ctaOnFill);
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: fill,
-        shape: AppleBooksShape.superellipse(
-          8,
-          side: BorderSide.none,
-        ),
+        shape: AppleBooksShape.superellipse(8, side: BorderSide.none),
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -612,10 +609,9 @@ class _RankPill extends StatelessWidget {
                   color: textColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 )
-              : AppleBooksTypography.chartNumberFor(context).copyWith(
-                  height: 1.15,
-                  color: textColor,
-                ),
+              : AppleBooksTypography.chartNumberFor(
+                  context,
+                ).copyWith(height: 1.15, color: textColor),
         ),
       ),
     );

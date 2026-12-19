@@ -266,7 +266,10 @@ class SettingsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (value != null)
-          Text(value!, style: TextStyle(fontSize: 13, color: palette.secondaryInk)),
+          Text(
+            value!,
+            style: TextStyle(fontSize: 13, color: palette.secondaryInk),
+          ),
         if (value != null && chevron != null) const SizedBox(width: 4),
         ?chevron,
       ],

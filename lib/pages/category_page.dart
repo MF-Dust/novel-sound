@@ -581,20 +581,13 @@ class _CategoryChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: ShapeDecoration(
             color: palette.secondarySurface,
-            shape: AppleBooksShape.superellipse(
-              10,
-              side: BorderSide.none,
-            ),
+            shape: AppleBooksShape.superellipse(10, side: BorderSide.none),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (tile.hot) ...[
-                Icon(
-                  LucideIcons.flame,
-                  size: 14,
-                  color: palette.accentText,
-                ),
+                Icon(LucideIcons.flame, size: 14, color: palette.accentText),
                 const SizedBox(width: 3),
               ],
               Flexible(

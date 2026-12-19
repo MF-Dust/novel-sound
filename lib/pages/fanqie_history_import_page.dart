@@ -130,13 +130,9 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
     final request = BackendRequest();
     _request = request;
     final scheme = Theme.of(context).colorScheme;
-    final capture = await _collector.collect(
-      request,
-      (message) {
-        if (mounted) setState(() => _captureProgress = message);
-      },
-      dark: scheme.brightness == Brightness.dark,
-    );
+    final capture = await _collector.collect(request, (message) {
+      if (mounted) setState(() => _captureProgress = message);
+    }, dark: scheme.brightness == Brightness.dark);
     if (mounted) {
       setState(() {
         if (capture != null) _capture = capture;

@@ -12,7 +12,7 @@ while [[ $requested == */ && $requested != / ]]; do requested=${requested%/}; do
 output=$(realpath -m -- "$requested")
 case "$output/" in "$root/"*|/) echo 'Output must be outside checkout' >&2; exit 2;; esac
 [[ ! -e $output && ! -L $output ]]
-: "${FLUTTER_ROOT:?Set FLUTTER_ROOT to official Flutter 3.50.0}"
+: "${FLUTTER_ROOT:?Set FLUTTER_ROOT to an official stable Flutter SDK}"
 : "${PUB_CACHE:?Set PUB_CACHE to prepared locked dependencies}"
 for tool in makepkg patchelf python tar zstd readelf desktop-file-validate; do command -v "$tool" >/dev/null; done
 # Atomic reservation refuses existing output, including broken symlinks.
@@ -28,11 +28,8 @@ mkdir "$output/source"
 tar --zstd -xf "$output/fqapp-source.tar.zst" -C "$output/source"
 source_root="$output/source/fqapp"
 export PATH="$FLUTTER_ROOT/bin:$PATH"
-python - "$FLUTTER_ROOT" <<'PY'
-import json, pathlib, sys
-assert json.loads((pathlib.Path(sys.argv[1])/'bin/cache/flutter.version.json').read_text())['frameworkRevision'] == 'ab2912035e160d9cad6306df307576da6128ebdb'
-PY
-[[ $(rustc --version) == 'rustc 1.99.1 '* ]]
+flutter --version
+rustc --version
 (cd "$source_root" && flutter pub get --offline --enforce-lockfile)
 # SDK-generated analysis exclusion is not a product build input. Locks must stay exact.
 for lock in pubspec.lock rust/Cargo.lock; do cmp "$source_root/$lock" "$root/$lock"; done

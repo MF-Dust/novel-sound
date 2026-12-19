@@ -511,7 +511,9 @@ class _MyNotesPageState extends State<MyNotesPage> {
             : null,
         title: AppText(
           '书签与划线',
-          style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
+          style: AppleBooksTypography.navBarTitleFor(
+            context,
+          ).copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(hairline),
@@ -609,9 +611,14 @@ class _NoteRow extends StatelessWidget {
             style,
             palette.dark ? ReaderThemePreset.dark : ReaderThemePreset.light,
           );
-    final badgeFill = (highlightColor ?? palette.accent).withValues(alpha: 0.16);
+    final badgeFill = (highlightColor ?? palette.accent).withValues(
+      alpha: 0.16,
+    );
     final badgeTextColor = highlightColor != null
-        ? contrastSafe(highlightColor, Color.alphaBlend(badgeFill, palette.surface))
+        ? contrastSafe(
+            highlightColor,
+            Color.alphaBlend(badgeFill, palette.surface),
+          )
         : palette.accentText;
     final barColor = (highlightColor ?? palette.accentGraphic);
     return Material(

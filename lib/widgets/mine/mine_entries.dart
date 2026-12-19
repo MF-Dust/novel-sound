@@ -164,18 +164,16 @@ class _MineEntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final badge = DecoratedBox(
-            decoration: ShapeDecoration(
-              color: badgeColor,
-              shape: AppleBooksShape.superellipse(7),
-            ),
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: Center(
-                child: ArchiveIcon(icon, size: 16, color: Colors.white),
-              ),
-            ),
-          );
+      decoration: ShapeDecoration(
+        color: badgeColor,
+        shape: AppleBooksShape.superellipse(7),
+      ),
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Center(child: ArchiveIcon(icon, size: 16, color: Colors.white)),
+      ),
+    );
 
     return InkWell(
       onTap: () {

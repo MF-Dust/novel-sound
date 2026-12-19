@@ -328,68 +328,68 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
                         final record = records[index];
                         return JellyTapSurface(
                           key: ValueKey('reader-bookmark-${record.key}'),
-                            onTap: busy
-                                ? null
-                                : () => Navigator.pop(context, record),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    key: ValueKey(
-                                      'reader-bookmark-heading-${record.key}',
-                                    ),
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            AppText(
-                                              record.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            AppText(
-                                              '本地书签',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: Theme.of(
-                                                  context,
-                                                ).colorScheme.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      GlassIconButton(
-                                        key: ValueKey(
-                                          'reader-bookmark-delete-${record.key}',
-                                        ),
-                                        icon: CupertinoIcons.trash,
-                                        label: '删除书签 ${record.title}',
-                                        liveGlass: false,
-                                        transparent: true,
-                                        onPressed: busy
-                                            ? null
-                                            : () => _delete(context, record),
-                                      ),
-                                    ],
-                                  ),
-                                  if (record.text.isNotEmpty)
-                                    _excerpt(context, record),
-                                ],
-                              ),
+                          onTap: busy
+                              ? null
+                              : () => Navigator.pop(context, record),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
                             ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  key: ValueKey(
+                                    'reader-bookmark-heading-${record.key}',
+                                  ),
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          AppText(
+                                            record.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          AppText(
+                                            '本地书签',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    GlassIconButton(
+                                      key: ValueKey(
+                                        'reader-bookmark-delete-${record.key}',
+                                      ),
+                                      icon: CupertinoIcons.trash,
+                                      label: '删除书签 ${record.title}',
+                                      liveGlass: false,
+                                      transparent: true,
+                                      onPressed: busy
+                                          ? null
+                                          : () => _delete(context, record),
+                                    ),
+                                  ],
+                                ),
+                                if (record.text.isNotEmpty)
+                                  _excerpt(context, record),
+                              ],
+                            ),
+                          ),
                         );
                       },
                     ),

@@ -63,6 +63,7 @@ class _ReaderFontPickerSheetState extends State<_ReaderFontPickerSheet> {
   /// 官方字体包（`/api/v1/fonts`）。null 表示还没加载完。
   List<OnlineFont>? _onlineFonts;
   bool _onlineFailed = false;
+
   /// 正在下载的字体 id，用于按钮态与防止重复点击。
   int? _downloadingId;
 
@@ -203,8 +204,7 @@ class _ReaderFontPickerSheetState extends State<_ReaderFontPickerSheet> {
                   ReaderSettingsChip(
                     key: ValueKey('reader-font-online-${font.id}'),
                     label: font.title,
-                    selected:
-                        hasCustom && widget.currentName == font.title,
+                    selected: hasCustom && widget.currentName == font.title,
                     onTap: _downloadingId == null
                         ? () => _pickOnline(font)
                         : null,

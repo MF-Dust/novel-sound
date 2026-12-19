@@ -126,16 +126,17 @@ extension ReaderThemeColors on ReaderThemePreset {
   }
 
   ThemeData _buildTheme(ThemeData base) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: accentColor,
-      brightness: hasDarkBackground ? Brightness.dark : Brightness.light,
-    ).copyWith(
-      primary: accentColor,
-      onPrimary: hasDarkBackground ? backgroundColor : Colors.white,
-      surface: panelColor,
-      onSurface: textColor,
-      onSurfaceVariant: mutedTextColor,
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: accentColor,
+          brightness: hasDarkBackground ? Brightness.dark : Brightness.light,
+        ).copyWith(
+          primary: accentColor,
+          onPrimary: hasDarkBackground ? backgroundColor : Colors.white,
+          surface: panelColor,
+          onSurface: textColor,
+          onSurfaceVariant: mutedTextColor,
+        );
     return base.copyWith(
       colorScheme: scheme,
       scaffoldBackgroundColor: backgroundColor,
@@ -341,8 +342,9 @@ abstract final class AppleBooksHighlightColors {
 extension ReaderPreferencesThemeColors on ReaderPreferences {
   bool get _hasCustomBackground => customBackgroundColor != null;
 
-  Color get effectiveBackgroundColor =>
-      _hasCustomBackground ? Color(customBackgroundColor!) : themePreset.backgroundColor;
+  Color get effectiveBackgroundColor => _hasCustomBackground
+      ? Color(customBackgroundColor!)
+      : themePreset.backgroundColor;
 
   bool get effectiveIsDark => _hasCustomBackground
       ? effectiveBackgroundColor.computeLuminance() <= 0.179

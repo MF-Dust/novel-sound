@@ -200,7 +200,9 @@ class _AudioSubtitleListState extends State<AudioSubtitleList> {
                 border: Border(
                   left: BorderSide(
                     width: 3,
-                    color: active ? AppleBooksPalette.accentLight : Colors.transparent,
+                    color: active
+                        ? AppleBooksPalette.accentLight
+                        : Colors.transparent,
                   ),
                 ),
               ),

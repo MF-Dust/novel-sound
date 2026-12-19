@@ -533,10 +533,12 @@ class _DetailArchiveSynopsisState extends State<DetailArchiveSynopsis> {
     final palette = AppleBooksPalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     const style = TextStyle(fontSize: 15, height: 1.75);
-    final cardColor = (palette.dark ? palette.surface : palette.secondarySurface);
+    final cardColor = (palette.dark
+        ? palette.surface
+        : palette.secondarySurface);
     final borderSide = (palette.dark
-              ? BorderSide(color: palette.separator, width: 0.5)
-              : BorderSide.none);
+        ? BorderSide(color: palette.separator, width: 0.5)
+        : BorderSide.none);
     return LayoutBuilder(
       builder: (context, constraints) {
         final contentWidth = (constraints.maxWidth - 32).clamp(

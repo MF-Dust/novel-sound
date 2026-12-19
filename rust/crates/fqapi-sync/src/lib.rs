@@ -11,8 +11,8 @@ pub mod ops;
 pub mod redact;
 
 pub use backup::{
-    decode_and_validate_backup, normalize_backup_value, validate_and_encode_backup,
-    BACKUP_FORMAT, MAX_BACKUP_BYTES,
+    decode_and_validate_backup, normalize_backup_value, validate_and_encode_backup, BACKUP_FORMAT,
+    MAX_BACKUP_BYTES,
 };
 
 pub use import::{
@@ -27,8 +27,8 @@ pub use ops::{
     build_shelf_delete_batches, build_shelf_group_update_payload, build_shelf_update_batches,
     chunk_book_ids, create_folder, create_folder_with_session, extract_device_id,
     is_valid_numeric_id, list_folders, list_folders_with_session, push_shelf,
-    push_shelf_with_session, put_books_in_folder, put_books_in_folder_with_session,
-    upstream_code, upstream_message, validate_shelf_group_write_response, write_shelf_group,
+    push_shelf_with_session, put_books_in_folder, put_books_in_folder_with_session, upstream_code,
+    upstream_message, validate_shelf_group_write_response, write_shelf_group,
     write_shelf_group_with_session, EndpointLibraryExecutor, FanqieAccountIdentity, FanqieFolder,
     FanqieFolderResult, FanqiePushDetailedResult, FanqiePushResult, FanqieSyncSummary,
     FolderItemOperate, FolderOperate, LibraryBatchRequest, LibraryExecutor, LibraryResource,

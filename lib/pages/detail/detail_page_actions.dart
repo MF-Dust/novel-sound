@@ -112,10 +112,12 @@ extension _DetailPageActions on _DetailPageState {
 
   Widget _phoneCard(BuildContext context, {required Widget child}) {
     final palette = AppleBooksPalette.of(context);
-    final cardColor = (palette.dark ? palette.surface : palette.secondarySurface);
+    final cardColor = (palette.dark
+        ? palette.surface
+        : palette.secondarySurface);
     final borderSide = (palette.dark
-              ? BorderSide(color: palette.separator, width: 0.5)
-              : BorderSide.none);
+        ? BorderSide(color: palette.separator, width: 0.5)
+        : BorderSide.none);
     return Material(
       color: cardColor,
       shape: AppleBooksShape.superellipse(

@@ -165,7 +165,8 @@ class FanqieAccountService extends ChangeNotifier {
       _lastSync = DateTime.tryParse(preferences.getString(_lastSyncKey) ?? '');
       _serverTime = preferences.getInt(_shelfServerTimeKey) ?? 0;
       _knownRemoteShelfIds = {
-        for (final id in (preferences.getStringList(_remoteShelfIdsKey) ?? const []))
+        for (final id
+            in (preferences.getStringList(_remoteShelfIdsKey) ?? const []))
           if (id.isNotEmpty) id,
       };
       final summary = preferences.getString(_lastSummaryKey);
@@ -375,7 +376,12 @@ class FanqieAccountService extends ChangeNotifier {
           logoutFrom: 'user_logout',
         );
       } catch (error, stack) {
-        AppLog.w('fanqie_account', '远端退出番茄登录失败，继续清理本机会话', error: error, stack: stack);
+        AppLog.w(
+          'fanqie_account',
+          '远端退出番茄登录失败，继续清理本机会话',
+          error: error,
+          stack: stack,
+        );
       }
     }
     try {
@@ -504,7 +510,8 @@ class FanqieAccountService extends ChangeNotifier {
         xTtToken: _xTtToken,
         deviceId: _deviceId,
         onDeviceSelected: (id) {
-          if (_isCurrentSession(cookie) && (_deviceId == null || _deviceId!.isEmpty)) {
+          if (_isCurrentSession(cookie) &&
+              (_deviceId == null || _deviceId!.isEmpty)) {
             _deviceId = id;
             unawaited(FanqieLoginSession.instance.writeDeviceId(id));
           }
@@ -523,10 +530,12 @@ class FanqieAccountService extends ChangeNotifier {
       if (capture == null) throw const FanqieNotLoggedInException();
       if (run.isCancelled) throw BackendRequestAborted('请求已取消');
       for (final source in capture.sources) {
-        if (source['resource'] == 'shelf_list' && source['status'] == 'received') {
+        if (source['resource'] == 'shelf_list' &&
+            source['status'] == 'received') {
           final payload = source['payload'];
           if (payload is Map && payload['data'] is Map) {
-            final st = int.tryParse('${payload['data']['server_time'] ?? 0}') ?? 0;
+            final st =
+                int.tryParse('${payload['data']['server_time'] ?? 0}') ?? 0;
             if (st > _serverTime) _serverTime = st;
           }
         }
@@ -540,7 +549,9 @@ class FanqieAccountService extends ChangeNotifier {
           currentRemoteIds: preview.shelfIds,
           pendingLocalAddIds: _pendingPushAdd,
         );
-        if (_syncRemoteDeletions && stale.isNotEmpty && ShelfStore.instance.isReady) {
+        if (_syncRemoteDeletions &&
+            stale.isNotEmpty &&
+            ShelfStore.instance.isReady) {
           removed = await ShelfStore.instance.removeKeysSilently([
             for (final key in stale) _shelfStorageKey(key),
           ]);
@@ -778,9 +789,7 @@ class FanqieAccountService extends ChangeNotifier {
     final cleanItemId = itemId.trim();
     return {
       'book_id': bookId,
-      'item_id': isAsciiDigits(cleanItemId)
-          ? cleanItemId
-          : bookId,
+      'item_id': isAsciiDigits(cleanItemId) ? cleanItemId : bookId,
       'book_type': bookType,
       'read_timestamp_ms':
           readTimestampMs ?? DateTime.now().millisecondsSinceEpoch,
@@ -1299,10 +1308,14 @@ class FanqieAccountService extends ChangeNotifier {
           ReaderBookmark(
             bookId: cleanBookId,
             chapterId: itemId,
-            title: text.isEmpty ? '云端书签' : (text.length > 24 ? '${text.substring(0, 24)}…' : text),
+            title: text.isEmpty
+                ? '云端书签'
+                : (text.length > 24 ? '${text.substring(0, 24)}…' : text),
             text: text,
             sourceOffset: offset,
-            createdAt: createdAt > 0 ? createdAt : DateTime.now().millisecondsSinceEpoch,
+            createdAt: createdAt > 0
+                ? createdAt
+                : DateTime.now().millisecondsSinceEpoch,
           ),
         );
         addedLocal++;

@@ -666,8 +666,14 @@ mod tests {
             .unwrap();
         assert_eq!(imgs.len(), 1);
         assert_eq!(imgs[0]["web_url"], "https://example.test/a_big.jpg");
-        assert_eq!(comment["common"]["user_info"]["base_info"]["user_name"], "间谟");
-        assert_eq!(comment["common"]["user_info"]["user_tag"]["is_author"], true);
+        assert_eq!(
+            comment["common"]["user_info"]["base_info"]["user_name"],
+            "间谟"
+        );
+        assert_eq!(
+            comment["common"]["user_info"]["user_tag"]["is_author"],
+            true
+        );
         assert_eq!(comment["stat"]["digg_count"], 249);
         assert_eq!(comment["stat"]["reply_count"], 1);
         assert_eq!(comment["stat"]["read_duration"], 6249);

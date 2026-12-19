@@ -584,22 +584,18 @@ class _SettingsCategoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppleBooksPalette.of(context);
     final badge = DecoratedBox(
-            decoration: ShapeDecoration(
-              color: _badgeColor(category.title),
-              shape: AppleBooksShape.superellipse(7),
-            ),
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: Center(
-                child: ArchiveIcon(
-                  category.icon,
-                  size: 16,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          );
+      decoration: ShapeDecoration(
+        color: _badgeColor(category.title),
+        shape: AppleBooksShape.superellipse(7),
+      ),
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Center(
+          child: ArchiveIcon(category.icon, size: 16, color: Colors.white),
+        ),
+      ),
+    );
 
     return InkWell(
       onTap: () {

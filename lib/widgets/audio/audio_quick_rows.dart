@@ -99,7 +99,11 @@ class AudioQuickRows extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 2),
-          Icon(LucideIcons.chevron_right, size: 14, color: palette.secondaryInk),
+          Icon(
+            LucideIcons.chevron_right,
+            size: 14,
+            color: palette.secondaryInk,
+          ),
         ],
       ),
       onTap: onTap,

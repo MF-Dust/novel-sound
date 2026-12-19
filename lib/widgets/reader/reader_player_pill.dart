@@ -65,7 +65,9 @@ class ReaderPlayerPill extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                      playing
+                          ? CupertinoIcons.pause_fill
+                          : CupertinoIcons.play_fill,
                       size: MediaQuery.textScalerOf(context).scale(14),
                       color: foreground,
                     ),
@@ -282,8 +284,7 @@ class _ReaderPlayerPillHostState extends State<ReaderPlayerPillHost> {
         _active &&
         normalPage &&
         (sync ? floating : highlightOnScreen && (floating ? !_weak : _weak));
-    final motion =
-        widget.animate && !MediaQuery.disableAnimationsOf(context);
+    final motion = widget.animate && !MediaQuery.disableAnimationsOf(context);
     return IgnorePointer(
       ignoring: !show,
       child: ExcludeSemantics(

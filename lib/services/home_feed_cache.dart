@@ -74,7 +74,8 @@ class HomeFeedCache {
   static bool hiveReady = false;
 
   final HiveInterface _hive;
-  final Map<int, Map<String, dynamic>> _memCache = <int, Map<String, dynamic>>{};
+  final Map<int, Map<String, dynamic>> _memCache =
+      <int, Map<String, dynamic>>{};
   bool _nativeReady = false;
   Box<dynamic>? _box;
   Future<Box<dynamic>>? _opening;

@@ -529,8 +529,8 @@ class _LocalIdentityPanel extends StatelessWidget {
                                 child: DecoratedBox(
                                   decoration: ShapeDecoration(
                                     color: palette.accent.withValues(
-                                            alpha: 0.12,
-                                          ),
+                                      alpha: 0.12,
+                                    ),
                                     shape: AppleBooksShape.superellipse(
                                       6,
                                       side: BorderSide.none,
@@ -615,11 +615,7 @@ class _LocalIdentityPanel extends StatelessWidget {
                   goal: goalMinutes,
                 ),
                 const SizedBox(height: 14),
-                Divider(
-                  height: 0.5,
-                  thickness: 0.5,
-                  color: palette.separator,
-                ),
+                Divider(height: 0.5, thickness: 0.5, color: palette.separator),
                 const SizedBox(height: 12),
                 LayoutBuilder(
                   builder: (context, constraints) {

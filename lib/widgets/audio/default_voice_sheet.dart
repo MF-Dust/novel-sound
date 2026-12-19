@@ -156,7 +156,11 @@ class DefaultVoicePickerBody extends StatelessWidget {
         Text(
           '实际播放以当前书籍可用音色为准；所选音色不可用时将自动回退。',
           key: const Key('default_voice_fallback_hint'),
-          style: TextStyle(color: palette.secondaryInk, fontSize: 12, height: 1.45),
+          style: TextStyle(
+            color: palette.secondaryInk,
+            fontSize: 12,
+            height: 1.45,
+          ),
         ),
       ],
     );
@@ -231,7 +235,10 @@ class _AutomaticVoiceCard extends StatelessWidget {
                         '跟随当前书籍自动选择可用音色',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: palette.secondaryInk, fontSize: 12),
+                        style: TextStyle(
+                          color: palette.secondaryInk,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),

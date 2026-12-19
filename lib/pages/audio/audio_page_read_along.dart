@@ -72,7 +72,10 @@ extension _AudioPageReadAlong on _AudioPageState {
                     Text(
                       '字幕为本地估算，可能与声音有偏差',
                       key: const ValueKey('audio-subtitle-estimated'),
-                      style: TextStyle(color: palette.secondaryInk, fontSize: 11.5),
+                      style: TextStyle(
+                        color: palette.secondaryInk,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 16),

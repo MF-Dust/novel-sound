@@ -219,17 +219,14 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
                     _service.sendLoginCode(mobile, captcha: captcha),
                 onLogin: (mobile, code) =>
                     _service.loginWithSmsCode(mobile: mobile, code: code),
-                onLoginWithOptions: (
-                  mobile,
-                  code, {
-                  String captcha = '',
-                  bool? register,
-                }) => _service.loginWithSmsCode(
-                  mobile: mobile,
-                  code: code,
-                  captcha: captcha,
-                  register: register,
-                ),
+                onLoginWithOptions:
+                    (mobile, code, {String captcha = '', bool? register}) =>
+                        _service.loginWithSmsCode(
+                          mobile: mobile,
+                          code: code,
+                          captcha: captcha,
+                          register: register,
+                        ),
                 onOpenWebLogin: () => unawaited(_login()),
                 onLoggedIn: _loggedInBySms,
               ),

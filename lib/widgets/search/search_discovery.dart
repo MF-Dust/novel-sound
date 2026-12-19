@@ -355,9 +355,9 @@ class _RecentSearches extends StatelessWidget {
               Expanded(
                 child: Text(
                   '最近搜索',
-                  style: AppleBooksTypography.smallSectionHeaderFor(context).copyWith(
-                    color: palette.ink,
-                  ),
+                  style: AppleBooksTypography.smallSectionHeaderFor(
+                    context,
+                  ).copyWith(color: palette.ink),
                 ),
               ),
               CupertinoButton(

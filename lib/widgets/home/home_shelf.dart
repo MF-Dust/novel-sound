@@ -153,9 +153,9 @@ class HomeSectionHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppleBooksTypography.sectionHeaderFor(context).copyWith(
-                color: palette.ink,
-              ),
+              style: AppleBooksTypography.sectionHeaderFor(
+                context,
+              ).copyWith(color: palette.ink),
             ),
           ),
           if (action != null) ...[const SizedBox(width: 12), action!],

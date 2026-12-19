@@ -401,7 +401,9 @@ abstract final class ReaderAudioBridge {
                                     ? Icon(
                                         CupertinoIcons.hourglass,
                                         size: 20,
-                                        color: AppleBooksPalette.of(sheetContext).ink,
+                                        color: AppleBooksPalette.of(
+                                          sheetContext,
+                                        ).ink,
                                       )
                                     : const CircularProgressIndicator(
                                         strokeWidth: 2,

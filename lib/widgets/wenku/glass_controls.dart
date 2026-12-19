@@ -115,8 +115,7 @@ abstract final class GlassControls {
   /// E-ink / high-contrast / performance-lite hosts do not get a lens; a plain
   /// ink control is both cheaper and ghost-free. Only reader surfaces opt in.
   static bool _isPlain(BuildContext context) =>
-      MediaQuery.highContrastOf(context) ||
-      !PerformanceScope.of(context).glass;
+      MediaQuery.highContrastOf(context) || !PerformanceScope.of(context).glass;
 
   /// Upstream `AppControls.toggle`.
   static Widget toggle(

@@ -551,7 +551,11 @@ class _UgcFeedHeading extends StatelessWidget {
         const SizedBox(width: 10),
         Text(
           '$count 篇',
-          style: TextStyle(fontSize: 12, height: 1.2, color: palette.secondaryInk),
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.2,
+            color: palette.secondaryInk,
+          ),
         ),
       ],
     );

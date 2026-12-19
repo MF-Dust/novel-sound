@@ -44,9 +44,7 @@ class FanqieLibraryCaptureService {
   /// Present the official login page and return the in-memory cookie copy.
   /// Null means the user cancelled or no valid session cookie was found.
   Future<String?> login({bool? dark}) async {
-    final cookie = await _account.invokeMethod<String>('login', {
-      'dark': dark,
-    });
+    final cookie = await _account.invokeMethod<String>('login', {'dark': dark});
     return cookie == null || cookie.isEmpty ? null : cookie;
   }
 
@@ -315,8 +313,9 @@ class _Collection {
       } else {
         throw StateError('Rust 核心尚未初始化，无法编码采集分卷');
       }
-      final name = await const AppMethodChannel('fqapp/library_backup')
-          .invokeMethod<String>('storeFanqieCapturePart', {'bytes': bytes});
+      final name = await const AppMethodChannel(
+        'fqapp/library_backup',
+      ).invokeMethod<String>('storeFanqieCapturePart', {'bytes': bytes});
       if (name == null || !await rust.fanqieIsValidPartNameNative(name: name)) {
         throw _CaptureStorage();
       }

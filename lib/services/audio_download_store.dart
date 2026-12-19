@@ -336,25 +336,26 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
     if (inflight != null) return inflight;
     final generation = _generation;
     late final Future<void> future;
-    future = () async {
-      await RustStorageBridge.runCustomMigration(
-        _boxName,
-        _migrateLegacyToNative,
-        table: _booksTable,
-      );
-      if (generation != _generation) return;
-      final entries = await RustStorageBridge.listPrefix(
-        table: _chaptersTable,
-        prefix: _chapterPrefix,
-      );
-      if (generation != _generation) return;
-      _hydrateIndexFromNative(entries);
-      _nativeReady = true;
-    }().whenComplete(() {
-      if (identical(_nativeInitializing, future)) {
-        _nativeInitializing = null;
-      }
-    });
+    future =
+        () async {
+          await RustStorageBridge.runCustomMigration(
+            _boxName,
+            _migrateLegacyToNative,
+            table: _booksTable,
+          );
+          if (generation != _generation) return;
+          final entries = await RustStorageBridge.listPrefix(
+            table: _chaptersTable,
+            prefix: _chapterPrefix,
+          );
+          if (generation != _generation) return;
+          _hydrateIndexFromNative(entries);
+          _nativeReady = true;
+        }().whenComplete(() {
+          if (identical(_nativeInitializing, future)) {
+            _nativeInitializing = null;
+          }
+        });
     _nativeInitializing = future;
     return future;
   }
@@ -810,10 +811,7 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   }
 
   @override
-  Future<CachedAudioChapter?> chapter(
-    String itemId, {
-    required String toneId,
-  }) {
+  Future<CachedAudioChapter?> chapter(String itemId, {required String toneId}) {
     if (_canUseNative && RustStorageBridge.isReady) {
       return _serializeNative(() async {
         if (itemId.isEmpty || toneId.isEmpty) return null;

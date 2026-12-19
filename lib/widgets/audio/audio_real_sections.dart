@@ -68,11 +68,12 @@ class AudioRealBookRow extends StatelessWidget {
                     key: const Key('audio_chapter_title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppleBooksTypography.navBarTitleFor(context).copyWith(
-                      color: theme.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppleBooksTypography.navBarTitleFor(context)
+                        .copyWith(
+                          color: theme.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                   ),
                   if (bookTitle.isNotEmpty) ...[
                     const SizedBox(height: 2),
@@ -81,11 +82,12 @@ class AudioRealBookRow extends StatelessWidget {
                       key: const Key('audio_real_book_title'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppleBooksTypography.navBarTitleFor(context).copyWith(
-                        color: theme.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                      ),
+                      style: AppleBooksTypography.navBarTitleFor(context)
+                          .copyWith(
+                            color: theme.muted,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                          ),
                     ),
                   ],
                 ],

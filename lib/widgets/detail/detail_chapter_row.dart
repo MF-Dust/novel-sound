@@ -63,7 +63,9 @@ class DetailChapterRow extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                      color: current ? palette.accentText : palette.secondaryInk,
+                      color: current
+                          ? palette.accentText
+                          : palette.secondaryInk,
                       fontSize: 13,
                       fontWeight: current ? FontWeight.w500 : FontWeight.w400,
                       height: 1.5,

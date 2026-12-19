@@ -293,7 +293,8 @@ pub async fn discover_local_proxies(
 
     let mut random_bytes = [0u8; 24];
     rand::thread_rng().fill_bytes(&mut random_bytes);
-    let token = Arc::new(format!("fqapp-proxy-{}\n", URL_SAFE_NO_PAD.encode(random_bytes)).into_bytes());
+    let token =
+        Arc::new(format!("fqapp-proxy-{}\n", URL_SAFE_NO_PAD.encode(random_bytes)).into_bytes());
 
     let families: BTreeSet<bool> = listeners.iter().map(|a| a.is_ipv6()).collect();
     let origin_v4 = if families.contains(&false) {
@@ -378,7 +379,8 @@ mod tests {
                         _ => return,
                     };
                     let req = String::from_utf8_lossy(&buf[..n]);
-                    let Some(target) = req.lines().next().and_then(|l| l.split_whitespace().nth(1)) else {
+                    let Some(target) = req.lines().next().and_then(|l| l.split_whitespace().nth(1))
+                    else {
                         return;
                     };
                     let Ok(mut upstream) = TcpStream::connect(target).await else {

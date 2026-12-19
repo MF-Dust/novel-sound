@@ -44,9 +44,7 @@ class ReadingGoalWeek extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                   height: 10,
                   decoration: ShapeDecoration(
-                    shape: StadiumBorder(
-                      side: BorderSide.none,
-                    ),
+                    shape: StadiumBorder(side: BorderSide.none),
                     color: p.readingStreakControl,
                   ),
                   child: ClipRRect(
@@ -554,7 +552,10 @@ class ReadingActivityRing extends StatelessWidget {
           child: Center(
             child: AppText(
               ratio == null ? '—' : '${(ratio! * 100).round()}%',
-              style: TextStyle(fontSize: size * .21, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: size * .21,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         );

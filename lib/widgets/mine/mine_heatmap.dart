@@ -93,23 +93,23 @@ class _MineHeatmapState extends State<MineHeatmap> {
                           children: [
                             for (final segment in layout.segments)
                               for (var weekday = 0; weekday < 7; weekday++)
-                                  Positioned(
-                                    left:
-                                        segment.bounds.left +
-                                        layout.segmentInset +
-                                        (weekday + .5) * layout.columnPitch -
-                                        10,
-                                    top: segment.bounds.top,
-                                    width: 20,
-                                    child: Text(
-                                      _weekdays[weekday],
-                                      textAlign: TextAlign.center,
-                                      textScaler: MediaQuery.textScalerOf(
-                                        context,
-                                      ).clamp(maxScaleFactor: 1.35),
-                                      style: weekdayStyle,
-                                    ),
+                                Positioned(
+                                  left:
+                                      segment.bounds.left +
+                                      layout.segmentInset +
+                                      (weekday + .5) * layout.columnPitch -
+                                      10,
+                                  top: segment.bounds.top,
+                                  width: 20,
+                                  child: Text(
+                                    _weekdays[weekday],
+                                    textAlign: TextAlign.center,
+                                    textScaler: MediaQuery.textScalerOf(
+                                      context,
+                                    ).clamp(maxScaleFactor: 1.35),
+                                    style: weekdayStyle,
                                   ),
+                                ),
                             for (var index = 0; index < dates.length; index++)
                               Positioned(
                                 left: layout.rectAt(index).left,

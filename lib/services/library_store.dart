@@ -174,8 +174,9 @@ class LibraryStore implements ReaderStore {
       _nativeReady ? _historyCache.length : _histBox!.length;
   Object? _rawHistoryGet(Object? key) =>
       _nativeReady ? _historyCache[key] : _histBox!.get(key);
-  bool _rawHistoryContainsKey(Object? key) =>
-      _nativeReady ? _historyCache.containsKey(key) : _histBox!.containsKey(key);
+  bool _rawHistoryContainsKey(Object? key) => _nativeReady
+      ? _historyCache.containsKey(key)
+      : _histBox!.containsKey(key);
 
   Iterable<dynamic> get _rawReadTimeKeys =>
       _nativeReady ? _readTimeCache.keys : _readTimeBox!.keys;
@@ -813,9 +814,7 @@ class LibraryStore implements ReaderStore {
   /// Imports validated content IDs, keeping every existing local record.
   /// Do not call addHistory here: its normal retention sweep would delete
   /// local entries midway through restoring a larger backup.
-  Future<int> mergeBackup({
-    required List<Map<String, dynamic>> history,
-  }) {
+  Future<int> mergeBackup({required List<Map<String, dynamic>> history}) {
     final guard = ReadingDataWriteGuard(this);
     final isNative = _nativeReady;
     final generation = _generation;
@@ -996,10 +995,7 @@ class LibraryStore implements ReaderStore {
     final id = record['id'] as String;
 
     final originalId = record['contentId']?.toString() ?? id;
-    final previous = _historyRecord(
-      _rawHistoryGet(originalId),
-      id: originalId,
-    );
+    final previous = _historyRecord(_rawHistoryGet(originalId), id: originalId);
     if (previous != null &&
         (record['contentId'] != null || previous['kind'] != record['kind'])) {
       await _preserveLegacyMediaInWrite(previous);
@@ -1280,11 +1276,7 @@ class LibraryStore implements ReaderStore {
       for (final key in _rawReadTimeKeys) {
         final allocation = _legacyTimeAllocation(_rawReadTimeGet(key));
         if (allocation == null) continue;
-        _addDays(
-          out,
-          key.toString(),
-          _visibleLegacyDays(_rawReadTimeGet(key)),
-        );
+        _addDays(out, key.toString(), _visibleLegacyDays(_rawReadTimeGet(key)));
       }
       for (final entry in _allocationBaselines().entries) {
         final sourceId = entry.key;
@@ -1387,9 +1379,10 @@ class LibraryStore implements ReaderStore {
     });
   }
 
-  static (String, String) _historyIdentity(Map<String, dynamic> record) =>
-      (record['kind']?.toString() ?? 'book',
-        (record['contentId'] ?? record['id']).toString());
+  static (String, String) _historyIdentity(Map<String, dynamic> record) => (
+    record['kind']?.toString() ?? 'book',
+    (record['contentId'] ?? record['id']).toString(),
+  );
 
   static num _historyTime(Map<String, dynamic> record) =>
       (record['time'] as num?) ?? 0;

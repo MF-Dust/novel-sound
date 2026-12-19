@@ -75,10 +75,9 @@ class _DesktopChapterSidebarState extends State<DesktopChapterSidebar> {
     _cachedChapters = chapters;
     _cachedLength = chapters.length;
     _cachedQuery = query;
-    return _cachedFiltered = ChapterDirectoryIndex.of(chapters).filter(
-      query: query,
-      caseInsensitive: false,
-    );
+    return _cachedFiltered = ChapterDirectoryIndex.of(
+      chapters,
+    ).filter(query: query, caseInsensitive: false);
   }
 
   @override
@@ -308,9 +307,7 @@ class _ChapterRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = selected
-        ? accent.withValues(alpha: 0.12)
-        : Colors.transparent;
+    final fill = selected ? accent.withValues(alpha: 0.12) : Colors.transparent;
     return Material(
       color: fill,
       borderRadius: BorderRadius.circular(7),

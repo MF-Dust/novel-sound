@@ -101,7 +101,11 @@ class AudioSkipPointsRows extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: palette.secondaryInk),
           ),
           const SizedBox(width: 2),
-          Icon(LucideIcons.chevron_right, size: 14, color: palette.secondaryInk),
+          Icon(
+            LucideIcons.chevron_right,
+            size: 14,
+            color: palette.secondaryInk,
+          ),
         ],
       ),
       onTap: () => _pick(context, title, seconds, onPicked),

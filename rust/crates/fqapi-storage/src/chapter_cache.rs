@@ -707,16 +707,17 @@ impl EncryptedStore {
         let catalogs = self.list_prefix(TableId::ChapterCacheBooks, "")?;
         let mut by_book: HashMap<String, ChapterCacheBookSummary> = HashMap::new();
         for (_, meta) in metas {
-            let entry = by_book
-                .entry(meta.book_id.clone())
-                .or_insert_with(|| ChapterCacheBookSummary {
-                    book_id: meta.book_id,
-                    chapter_count: 0,
-                    byte_count: 0,
-                    last_accessed_us: 0,
-                    has_pinned: false,
-                    catalog_json: None,
-                });
+            let entry =
+                by_book
+                    .entry(meta.book_id.clone())
+                    .or_insert_with(|| ChapterCacheBookSummary {
+                        book_id: meta.book_id,
+                        chapter_count: 0,
+                        byte_count: 0,
+                        last_accessed_us: 0,
+                        has_pinned: false,
+                        catalog_json: None,
+                    });
             entry.chapter_count += 1;
             entry.byte_count = entry.byte_count.saturating_add(meta.bytes);
             if meta.accessed_at_us > entry.last_accessed_us {

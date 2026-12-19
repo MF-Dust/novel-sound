@@ -44,12 +44,8 @@ class _KindPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = selected
-        ? (palette.ink)
-        : (palette.secondarySurface);
-    final foreground = selected
-        ? (palette.canvas)
-        : palette.ink;
+    final background = selected ? (palette.ink) : (palette.secondarySurface);
+    final foreground = selected ? (palette.canvas) : palette.ink;
     final side = BorderSide.none;
     final shape = AppleBooksShape.superellipse(
       AppleBooksShape.pillRadius,

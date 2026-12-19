@@ -85,7 +85,11 @@ class AboutPage extends StatelessWidget {
             child: Text(
               '仅限个人学习研究使用\n请遵守相关法律法规',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: palette.secondaryInk, height: 1.5),
+              style: TextStyle(
+                fontSize: 12,
+                color: palette.secondaryInk,
+                height: 1.5,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -345,12 +349,12 @@ class _AboutLogo extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           // 墨水屏没有彩色投影可投；留一圈阴影只会糊成一团黑。
           boxShadow: [
-                  BoxShadow(
-                    color: palette.accentText.withValues(alpha: 0.20),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+            BoxShadow(
+              color: palette.accentText.withValues(alpha: 0.20),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
@@ -438,9 +442,7 @@ class _SupportCard extends StatelessWidget {
     final palette = AppleBooksPalette.of(context);
     final brand = _brandColor;
     final onBrand = Colors.white;
-    final tint = brand.withValues(
-      alpha: (palette.dark ? 0.20 : 0.10),
-    );
+    final tint = brand.withValues(alpha: (palette.dark ? 0.20 : 0.10));
 
     return Material(
       color: tint,

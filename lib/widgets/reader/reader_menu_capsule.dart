@@ -92,10 +92,7 @@ class ReaderMenuCapsule extends StatelessWidget {
       position: DecorationPosition.foreground,
       decoration: ShapeDecoration(
         shape: StadiumBorder(
-          side: BorderSide(
-            color: preset.textColor,
-            width: 1.5,
-          ),
+          side: BorderSide(color: preset.textColor, width: 1.5),
         ),
       ),
       child: capsule,

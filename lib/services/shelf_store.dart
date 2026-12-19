@@ -385,8 +385,7 @@ class ShelfStore {
     // 先把要删的记录取出来：推送需要 id，删除后就取不到了。
     final removed = <MediaItem>[
       for (final key in known)
-        if (box.get(key) case final Map<dynamic, dynamic> raw)
-          ?_itemFrom(raw),
+        if (box.get(key) case final Map<dynamic, dynamic> raw) ?_itemFrom(raw),
     ];
     await box.deleteAll(known.where(box.containsKey));
     _revision.value++;
@@ -402,9 +401,7 @@ class ShelfStore {
     if (notify == null) return;
     List<String> ids(List<MediaItem> items) => [
       for (final item in items)
-        if (!item.id.startsWith('local_') &&
-            isAsciiDigits(item.id))
-          item.id,
+        if (!item.id.startsWith('local_') && isAsciiDigits(item.id)) item.id,
     ];
     final addIds = ids(added);
     final removeIds = ids(removed);

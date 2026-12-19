@@ -146,22 +146,18 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
             : null,
         title: Text(
           '统计',
-          style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
+          style: AppleBooksTypography.navBarTitleFor(
+            context,
+          ).copyWith(color: palette.ink),
         ),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(0.5),
-          child: Divider(
-            height: 0.5,
-            thickness: 0.5,
-            color: palette.separator,
-          ),
+          child: Divider(height: 0.5, thickness: 0.5, color: palette.separator),
         ),
       ),
       body: _loading
           ? Center(
-              child: CircularProgressIndicator(
-                color: palette.accentGraphic,
-              ),
+              child: CircularProgressIndicator(color: palette.accentGraphic),
             )
           : ListView(
               key: const ValueKey('reading-statistics-list'),

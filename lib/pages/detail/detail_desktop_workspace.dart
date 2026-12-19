@@ -16,49 +16,52 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     child: child,
   );
 
-  Widget _desktopWorkspaceHeader(AppleBooksPalette palette) => _desktopWorkspacePanel(
-    palette,
-    Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DetailHero(
-            item: widget.item,
-            detail: _bookDetail,
-            onOpenAuthor: _openAuthorAction,
-            lastChapterTitle: _latestChapterTitle,
-            chapterCount: _allChapters.isNotEmpty ? _allChapters.length : null,
-            desktop: true,
-            compactDesktop: MediaQuery.sizeOf(context).width < 1100,
-            horizontalDesktop: true,
-          ),
-          const SizedBox(height: 16),
-          Divider(height: 1, color: palette.separator),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 8,
+  Widget _desktopWorkspaceHeader(AppleBooksPalette palette) =>
+      _desktopWorkspacePanel(
+        palette,
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ValueListenableBuilder<int>(
-                valueListenable: ShelfStore.instance.listenable,
-                builder: (context, _, _) => DetailShelfPill(
-                  inShelf: _inShelf,
-                  enabled: !_loading && _supported,
-                  onTap: _toggleShelf,
-                  keyName: 'detail_shelf_button_desktop',
-                ),
+              DetailHero(
+                item: widget.item,
+                detail: _bookDetail,
+                onOpenAuthor: _openAuthorAction,
+                lastChapterTitle: _latestChapterTitle,
+                chapterCount: _allChapters.isNotEmpty
+                    ? _allChapters.length
+                    : null,
+                desktop: true,
+                compactDesktop: MediaQuery.sizeOf(context).width < 1100,
+                horizontalDesktop: true,
               ),
-              DetailIdRow(id: _contentId, compact: true),
+              const SizedBox(height: 16),
+              Divider(height: 1, color: palette.separator),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 8,
+                children: [
+                  ValueListenableBuilder<int>(
+                    valueListenable: ShelfStore.instance.listenable,
+                    builder: (context, _, _) => DetailShelfPill(
+                      inShelf: _inShelf,
+                      enabled: !_loading && _supported,
+                      onTap: _toggleShelf,
+                      keyName: 'detail_shelf_button_desktop',
+                    ),
+                  ),
+                  DetailIdRow(id: _contentId, compact: true),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
-    ),
-    key: const Key('desktop_detail_masthead'),
-  );
+        ),
+        key: const Key('desktop_detail_masthead'),
+      );
 
   Widget _desktopWorkspaceResume(AppleBooksPalette palette) {
     final index = _resumeIndex;
@@ -221,11 +224,7 @@ extension _DetailDesktopWorkspace on _DetailPageState {
             title: '作品简介',
             padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
           ),
-          Divider(
-            height: 0.5,
-            thickness: 0.5,
-            color: palette.separator,
-          ),
+          Divider(height: 0.5, thickness: 0.5, color: palette.separator),
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: _detailError == null
@@ -307,30 +306,32 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     onOpenAll: _openDirectory,
   );
 
-  Widget _desktopWorkspaceCards(AppleBooksPalette palette, {required bool compact}) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
-          if (compact || constraints.maxWidth < 900) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _desktopWorkspaceSynopsis(palette),
-                const SizedBox(height: 16),
-                _desktopWorkspaceDirectory(),
-              ],
-            );
-          }
-          return Row(
-            key: const Key('desktop_detail_workspace_columns'),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 9, child: _desktopWorkspaceSynopsis(palette)),
-              const SizedBox(width: 16),
-              Expanded(flex: 11, child: _desktopWorkspaceDirectory()),
-            ],
-          );
-        },
+  Widget _desktopWorkspaceCards(
+    AppleBooksPalette palette, {
+    required bool compact,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (compact || constraints.maxWidth < 900) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _desktopWorkspaceSynopsis(palette),
+            const SizedBox(height: 16),
+            _desktopWorkspaceDirectory(),
+          ],
+        );
+      }
+      return Row(
+        key: const Key('desktop_detail_workspace_columns'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 9, child: _desktopWorkspaceSynopsis(palette)),
+          const SizedBox(width: 16),
+          Expanded(flex: 11, child: _desktopWorkspaceDirectory()),
+        ],
       );
+    },
+  );
 
   Widget _desktopReadingWorkspace(AppleBooksPalette palette) {
     final size = MediaQuery.sizeOf(context);
@@ -713,7 +714,10 @@ extension _DetailDesktopWorkspace on _DetailPageState {
                     Text(
                       summary,
                       key: const Key('detail_section_summary'),
-                      style: TextStyle(color: palette.secondaryInk, fontSize: 12),
+                      style: TextStyle(
+                        color: palette.secondaryInk,
+                        fontSize: 12,
+                      ),
                     ),
                 ],
               ),

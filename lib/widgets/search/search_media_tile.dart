@@ -35,10 +35,7 @@ class SearchNovelRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(
-                color: palette.separator,
-                width: 0.5,
-              ),
+              bottom: BorderSide(color: palette.separator, width: 0.5),
             ),
           ),
           child: Row(

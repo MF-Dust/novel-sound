@@ -1,8 +1,8 @@
 use std::fs;
 use std::io::{Cursor, Read, Write};
-use std::path::{Component, Path};
 #[cfg(test)]
 use std::path::PathBuf;
+use std::path::{Component, Path};
 
 use zip::ZipArchive;
 

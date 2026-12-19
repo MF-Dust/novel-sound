@@ -168,7 +168,10 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                     const SizedBox(height: 3),
                     Text(
                       '共 ${widget.chapters.length} ${widget.chapterUnit}',
-                      style: TextStyle(color: palette.secondaryInk, fontSize: 12),
+                      style: TextStyle(
+                        color: palette.secondaryInk,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 20),
                     TextField(
@@ -263,7 +266,11 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                   ),
                   child: Column(
                     children: [
-                      Icon(LucideIcons.search, color: palette.secondaryInk, size: 30),
+                      Icon(
+                        LucideIcons.search,
+                        color: palette.secondaryInk,
+                        size: 30,
+                      ),
                       const SizedBox(height: 14),
                       Text(
                         '没有找到匹配章节',
@@ -274,7 +281,10 @@ class _DetailDirectorySheetState extends State<DetailDirectorySheet> {
                       Text(
                         '换个名称，或输入章节序号',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: palette.secondaryInk, fontSize: 12),
+                        style: TextStyle(
+                          color: palette.secondaryInk,
+                          fontSize: 12,
+                        ),
                       ),
                       TextButton(
                         onPressed: _clearSearch,

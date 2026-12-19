@@ -305,10 +305,7 @@ class _DesktopWindowBarState extends State<DesktopWindowBar> {
                   ),
                   const SizedBox(width: 8),
                 ],
-                _WindowCaptionButtons(
-                  ink: inkColor,
-                  hoverColor: hoverColor,
-                ),
+                _WindowCaptionButtons(ink: inkColor, hoverColor: hoverColor),
               ],
             ),
           );
@@ -402,10 +399,7 @@ class _TitleBarIconButtonState extends State<_TitleBarIconButton> {
 }
 
 class _WindowCaptionButtons extends StatelessWidget {
-  const _WindowCaptionButtons({
-    required this.ink,
-    required this.hoverColor,
-  });
+  const _WindowCaptionButtons({required this.ink, required this.hoverColor});
 
   final Color ink;
   final Color hoverColor;
@@ -476,9 +470,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
   @override
   Widget build(BuildContext context) {
     final isClose = widget.kind == _CaptionKind.close;
-    final hoverBg = isClose
-        ? const Color(0xFFC42B1C)
-        : widget.hoverColor;
+    final hoverBg = isClose ? const Color(0xFFC42B1C) : widget.hoverColor;
     final fg = (isClose && _hovered) ? Colors.white : widget.ink;
     return Tooltip(
       message: widget.tooltip,

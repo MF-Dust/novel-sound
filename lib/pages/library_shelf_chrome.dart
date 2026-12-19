@@ -50,10 +50,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       decoration: BoxDecoration(
         color: palette.canvas,
         border: Border(
-          bottom: BorderSide(
-            color: palette.separator,
-            width: 0.5,
-          ),
+          bottom: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: _editing
@@ -89,10 +86,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     required AppleBooksPalette palette,
     required VoidCallback onPressed,
   }) {
-    final shape = AppleBooksShape.superellipse(
-      18,
-      side: BorderSide.none,
-    );
+    final shape = AppleBooksShape.superellipse(18, side: BorderSide.none);
     return Tooltip(
       message: label,
       excludeFromSemantics: true,
@@ -156,10 +150,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       decoration: BoxDecoration(
         color: palette.canvas,
         border: Border(
-          bottom: BorderSide(
-            color: palette.separator,
-            width: 0.5,
-          ),
+          bottom: BorderSide(color: palette.separator, width: 0.5),
         ),
       ),
       child: _editing
@@ -417,9 +408,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
     key: key,
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      backgroundColor: filled
-          ? palette.ctaFill
-          : (palette.secondarySurface),
+      backgroundColor: filled ? palette.ctaFill : (palette.secondarySurface),
       foregroundColor: filled ? palette.ctaOnFill : palette.ink,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       minimumSize: const Size(56, 32),
@@ -443,12 +432,7 @@ mixin _LibraryShelfChrome on _LibraryPageActions {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: palette.surface,
-          border: Border(
-            top: BorderSide(
-              color: palette.separator,
-              width: 0.5,
-            ),
-          ),
+          border: Border(top: BorderSide(color: palette.separator, width: 0.5)),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),

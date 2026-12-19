@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
-          toolchain: '1.99.1'
+          toolchain: stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           workspaces: rust
@@ -84,7 +84,6 @@ jobs:
           }
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.50.0'
           channel: stable
           cache: true
       - name: Resolve dependencies on the official unmodified SDK
@@ -94,6 +93,8 @@ jobs:
       # 与 Android 的 dart-gate 对齐：真跑全量 Dart 与工作区 Rust 测试，
       # 不只剩 analyze。不带路径的 `flutter test --no-pub` 跑 test/ 下全部
       # 当前套件；Rust 必须 --workspace，否则漏 crates/ 子成员用例。
+      - name: Build Rust core library for tests
+        run: cargo build --manifest-path rust/Cargo.toml --locked --lib
       - name: Test application
         run: flutter test --no-pub
       - name: Rust tests
@@ -105,7 +106,7 @@ jobs:
           path: |
             build/windows/x64/runner/Release
             rust/target/release/fqapi_core.dll
-          key: windows-3.47.9-rust1.99.1-${{ runner.arch }}-v1-${{ hashFiles('lib/**', 'pubspec.*', 'rust/Cargo.*', 'rust/src/**', 'rust/assets/**', 'rust/build.rs', 'native/**', 'assets/**', 'windows/runner/**', 'windows/CMakeLists.txt', 'windows/flutter/CMakeLists.txt', 'third_party/**', 'scripts/prepare_windows_media.ps1', 'scripts/build_windows.ps1', '.github/workflows/windows.yml') }}
+          key: windows-stable-${{ runner.arch }}-v1-${{ hashFiles('lib/**', 'pubspec.*', 'rust/Cargo.*', 'rust/src/**', 'rust/assets/**', 'rust/build.rs', 'native/**', 'assets/**', 'windows/runner/**', 'windows/CMakeLists.txt', 'windows/flutter/CMakeLists.txt', 'third_party/**', 'scripts/prepare_windows_media.ps1', 'scripts/build_windows.ps1', '.github/workflows/windows.yml') }}
       - name: Download and verify Windows media archives
         if: steps.bundle-cache.outputs.cache-hit != 'true'
         shell: pwsh

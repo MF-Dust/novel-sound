@@ -82,9 +82,7 @@ class HomeTabBar extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
           decoration: ShapeDecoration(
-            color: selected
-                ? palette.ctaFill
-                : (palette.secondarySurface),
+            color: selected ? palette.ctaFill : (palette.secondarySurface),
             shape: RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(999),
               side: BorderSide.none,

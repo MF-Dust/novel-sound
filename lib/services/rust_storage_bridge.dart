@@ -112,10 +112,8 @@ class RustStorageBridge {
     required List<int> value,
   }) => putKvNative(table: table, key: key, value: value);
 
-  static Future<bool> deleteKv({
-    required String table,
-    required String key,
-  }) => deleteKvNative(table: table, key: key);
+  static Future<bool> deleteKv({required String table, required String key}) =>
+      deleteKvNative(table: table, key: key);
 
   static Future<List<StoreKvEntryDto>> listPrefix({
     required String table,

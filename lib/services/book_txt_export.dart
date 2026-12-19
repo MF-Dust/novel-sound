@@ -228,10 +228,7 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
       final name = RustLib.instance.initialized
           ? await rust.exportFileNameNative(title: title)
           : '${title.trim().isEmpty ? 'book' : title.trim()}.txt';
-      target = await sink.saveText(
-        fileName: name,
-        text: buffer.toString(),
-      );
+      target = await sink.saveText(fileName: name, text: buffer.toString());
     } catch (_) {
       if (_alive(job)) {
         value = const BookTxtExportState(message: '导出失败：文件写入失败，请重试');

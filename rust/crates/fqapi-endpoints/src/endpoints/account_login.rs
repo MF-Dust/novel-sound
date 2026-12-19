@@ -144,7 +144,12 @@ fn form_params(input: &LoginRequest) -> Vec<(String, String)> {
                 ),
                 (
                     "unbind_exist".into(),
-                    xor_hex(&input.unbind_exist.unwrap_or(DEFAULT_UNBIND_EXIST).to_string()),
+                    xor_hex(
+                        &input
+                            .unbind_exist
+                            .unwrap_or(DEFAULT_UNBIND_EXIST)
+                            .to_string(),
+                    ),
                 ),
             ];
             if !input.captcha.is_empty() {
@@ -193,10 +198,7 @@ fn valid(input: &LoginRequest) -> bool {
                     .code_type
                     .map(|t| (1..=1000).contains(&t))
                     .unwrap_or(true)
-                && input
-                    .unbind_exist
-                    .map(|u| u == 0 || u == 1)
-                    .unwrap_or(true)
+                && input.unbind_exist.map(|u| u == 0 || u == 1).unwrap_or(true)
                 && input
                     .check_register
                     .map(|flag| flag == 0 || flag == 1)
@@ -238,7 +240,10 @@ fn build_url(
         };
         url.query_pairs_mut().extend_pairs([
             ("scene", scene),
-            ("first_beat", if input.first_beat { "true" } else { "false" }),
+            (
+                "first_beat",
+                if input.first_beat { "true" } else { "false" },
+            ),
         ]);
     }
     Some(url)
@@ -356,9 +361,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             Action::SendCode | Action::SmsLogin => {
                 signed_form_request(&url, "", req_token, &params).await
             }
-            Action::Logout => {
-                signed_form_request(&url, req_cookie, req_token, &params).await
-            }
+            Action::Logout => signed_form_request(&url, req_cookie, req_token, &params).await,
             Action::TokenBeat | Action::AccountInfo => {
                 signed_request_with_token(&url, req_cookie, req_token, "GET", None).await
             }
@@ -436,9 +439,10 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         if let Some(captcha) = extract_str(payload.as_ref(), "/data/captcha") {
             body["captcha"] = json!(captcha);
         }
-        if let Some(conf) =
-            extract_str(payload.as_ref(), "/data/verify_center_secondary_decision_conf")
-        {
+        if let Some(conf) = extract_str(
+            payload.as_ref(),
+            "/data/verify_center_secondary_decision_conf",
+        ) {
             body["verify_conf"] = json!(conf);
         }
         if error_code == Some(1075) {
@@ -584,9 +588,7 @@ mod tests {
         assert!(!valid(&request(
             json!({"action": "send_code", "mobile": "13800138000", "check_register": 2})
         )));
-        assert!(!valid(&request(
-            json!({"action": "logout", "cookie": ""})
-        )));
+        assert!(!valid(&request(json!({"action": "logout", "cookie": ""}))));
         assert!(!valid(&request(
             json!({"action": "token_beat", "cookie": "sessionid=abc", "scene": "bogus"})
         )));
@@ -636,10 +638,20 @@ mod tests {
         });
         assert_eq!(upstream_error_code(Some(&payload)), Some(2046));
         assert_eq!(
-            extract_str(Some(&payload), "/data/verify_center_secondary_decision_conf").as_deref(),
+            extract_str(
+                Some(&payload),
+                "/data/verify_center_secondary_decision_conf"
+            )
+            .as_deref(),
             Some("{\"scene\":\"sms\"}")
         );
-        assert_eq!(extract_str(Some(&payload), "/data/captcha").as_deref(), Some("BASE64IMG"));
-        assert_eq!(extract_str(Some(&payload), "/data/token").as_deref(), Some("CANCEL_TOK"));
+        assert_eq!(
+            extract_str(Some(&payload), "/data/captcha").as_deref(),
+            Some("BASE64IMG")
+        );
+        assert_eq!(
+            extract_str(Some(&payload), "/data/token").as_deref(),
+            Some("CANCEL_TOK")
+        );
     }
 }

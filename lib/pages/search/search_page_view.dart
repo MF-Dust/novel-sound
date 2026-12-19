@@ -428,9 +428,7 @@ extension _SearchPageView on _SearchPageState {
     final fill = active
         ? (palette.brandKey.withValues(alpha: palette.dark ? 0.16 : 0.09))
         : (palette.secondarySurface);
-    final fg = active
-        ? (palette.brandKey)
-        : palette.secondaryInk;
+    final fg = active ? (palette.brandKey) : palette.secondaryInk;
     return InkWell(
       customBorder: AppleBooksShape.superellipse(AppleBooksShape.pillRadius),
       onTap: onTap,
@@ -562,12 +560,13 @@ extension _SearchPageView on _SearchPageState {
                       ? '已显示 $count 个结果'
                       : '找到 $count 个结果',
                   maxLines: 1,
-                  style: AppleBooksTypography.smallSectionHeaderFor(context).copyWith(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: palette.ink,
-                  ),
+                  style: AppleBooksTypography.smallSectionHeaderFor(context)
+                      .copyWith(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: palette.ink,
+                      ),
                 ),
               ),
               Row(

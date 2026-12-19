@@ -111,11 +111,9 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
         );
       }
     } else {
-      final matches = ChapterDirectoryIndex.of(chapters).filter(
-        query: query,
-        reversed: reversed,
-        caseInsensitive: false,
-      );
+      final matches = ChapterDirectoryIndex.of(
+        chapters,
+      ).filter(query: query, reversed: reversed, caseInsensitive: false);
       if (matches.length <= count) {
         result = matches;
       } else {
@@ -252,7 +250,11 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
         labelText: '搜索目录',
         hintText: '搜索目录',
         hintStyle: TextStyle(color: palette.secondaryInk, fontSize: 13),
-        prefixIcon: Icon(LucideIcons.search, size: 18, color: palette.secondaryInk),
+        prefixIcon: Icon(
+          LucideIcons.search,
+          size: 18,
+          color: palette.secondaryInk,
+        ),
         prefixIconConstraints: const BoxConstraints(
           minWidth: 38,
           minHeight: 36,
@@ -312,7 +314,11 @@ class _DesktopDetailDirectoryState extends State<DesktopDetailDirectory> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Text(
         text,
-        style: TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.5),
+        style: TextStyle(
+          color: palette.secondaryInk,
+          fontSize: 13,
+          height: 1.5,
+        ),
       ),
     );
   }

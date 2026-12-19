@@ -38,10 +38,10 @@ pub use crypto::{
 };
 pub use db::{
     migration_marker_key, EncryptedStore, TableBatchOp, TableId, AUDIO_DOWNLOAD_BOOKS,
-    AUDIO_DOWNLOAD_CHAPTERS,
-    AUDIO_DOWNLOAD_KEYS, CANARY_KEY, CANARY_PLAINTEXT, CHAPTER_CACHE_BODY, CHAPTER_CACHE_BOOKS,
-    CHAPTER_CACHE_META, DOWNLOAD_RESUME_JOURNAL, HISTORY, META, MIGRATION_MARKER, READER_BOOKMARKS,
-    READER_UNDERLINES, READ_TIME, SHELF_GROUPS, SHELF_RECORDS, UI_CACHES,
+    AUDIO_DOWNLOAD_CHAPTERS, AUDIO_DOWNLOAD_KEYS, CANARY_KEY, CANARY_PLAINTEXT, CHAPTER_CACHE_BODY,
+    CHAPTER_CACHE_BOOKS, CHAPTER_CACHE_META, DOWNLOAD_RESUME_JOURNAL, HISTORY, META,
+    MIGRATION_MARKER, READER_BOOKMARKS, READER_UNDERLINES, READ_TIME, SHELF_GROUPS, SHELF_RECORDS,
+    UI_CACHES,
 };
 pub use reader_marks::{
     bookmark_key, paragraph_underline_key, range_underline_key, BookmarkRecord, UnderlineKind,
@@ -257,7 +257,10 @@ mod tests {
                 &["book:1".to_string()],
             )
             .expect("apply batch");
-        assert!(store.get(TableId::ShelfRecords, "book:1").expect("get").is_none());
+        assert!(store
+            .get(TableId::ShelfRecords, "book:1")
+            .expect("get")
+            .is_none());
         assert_eq!(
             store
                 .get(TableId::ShelfRecords, "book:4")

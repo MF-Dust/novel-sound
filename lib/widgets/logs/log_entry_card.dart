@@ -124,7 +124,10 @@ class _LogEntryCardState extends State<LogEntryCard> {
                   children: [
                     SelectableText(
                       '${timestamp.replaceFirst('T', ' ')} · ${entry.tag}',
-                      style: TextStyle(fontSize: 11, color: palette.secondaryInk),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: palette.secondaryInk,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     SelectableText(entry.message, style: messageStyle),

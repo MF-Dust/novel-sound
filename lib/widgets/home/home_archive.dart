@@ -15,24 +15,27 @@ const double homeCardTitleSize = 14.5;
 const double homeCardMetaSize = 11;
 
 /// 等宽编号的文字样式。中文不走这条样式，只有 ASCII 编号和英文标题用它。
-TextStyle homeCodeStyle(AppleBooksPalette palette, {Color? color, double size = 9}) =>
-    TextStyle(
-      fontFamily: 'Home Mono',
-      fontFamilyFallback: const [
-        'Roboto Mono',
-        'Noto Sans Mono',
-        'SF Mono',
-        'Menlo',
-        'Consolas',
-        'Courier New',
-        'monospace',
-      ],
-      fontSize: size,
-      height: 1.35,
-      letterSpacing: 1.05,
-      fontWeight: FontWeight.w500,
-      color: color ?? palette.secondaryInk,
-    );
+TextStyle homeCodeStyle(
+  AppleBooksPalette palette, {
+  Color? color,
+  double size = 9,
+}) => TextStyle(
+  fontFamily: 'Home Mono',
+  fontFamilyFallback: const [
+    'Roboto Mono',
+    'Noto Sans Mono',
+    'SF Mono',
+    'Menlo',
+    'Consolas',
+    'Courier New',
+    'monospace',
+  ],
+  fontSize: size,
+  height: 1.35,
+  letterSpacing: 1.05,
+  fontWeight: FontWeight.w500,
+  color: color ?? palette.secondaryInk,
+);
 
 /// 衬线字：书脊与封面兜底图上的竖排书名用它。
 ///
@@ -98,11 +101,7 @@ class HomeSectionLabel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showDivider) ...[
-            Divider(
-              height: 0.5,
-              thickness: 0.5,
-              color: palette.separator,
-            ),
+            Divider(height: 0.5, thickness: 0.5, color: palette.separator),
             const SizedBox(height: 12),
           ],
           Row(
@@ -113,9 +112,9 @@ class HomeSectionLabel extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppleBooksTypography.sectionHeaderFor(context).copyWith(
-                    color: palette.ink,
-                  ),
+                  style: AppleBooksTypography.sectionHeaderFor(
+                    context,
+                  ).copyWith(color: palette.ink),
                 ),
               ),
               if (action != null) ...[const SizedBox(width: 12), action!],

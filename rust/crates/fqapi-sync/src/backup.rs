@@ -323,7 +323,11 @@ pub fn normalize_backup_value(raw: &Value) -> Result<Value, String> {
         }
         clean.insert(
             "addedAt".into(),
-            Value::from(validate_int(rec.get("addedAt"), "收藏时间", MAX_TIMESTAMP_MS)?),
+            Value::from(validate_int(
+                rec.get("addedAt"),
+                "收藏时间",
+                MAX_TIMESTAMP_MS,
+            )?),
         );
         shelf_out.push(Value::Object(clean));
     }

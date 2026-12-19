@@ -193,8 +193,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     );
   }
 
-  Color _deleteColor(AppleBooksPalette palette) =>
-      AppTheme.deleteRed;
+  Color _deleteColor(AppleBooksPalette palette) => AppTheme.deleteRed;
 
   EdgeInsets _listPadding(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -558,7 +557,9 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
           ),
           title: AppText(
             '小说离线缓存',
-            style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
+            style: AppleBooksTypography.navBarTitleFor(
+              context,
+            ).copyWith(color: palette.ink),
           ),
           actions: [
             IconButton(

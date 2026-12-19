@@ -273,10 +273,7 @@ class AudioIconRow extends StatelessWidget {
         for (var i = 0; i < actions.length; i++) ...[
           if (i > 0) const SizedBox(width: 6),
           Expanded(
-            child: _actionTile(
-              action: actions[i],
-              palette: palette,
-            ),
+            child: _actionTile(action: actions[i], palette: palette),
           ),
         ],
       ],
@@ -345,11 +342,7 @@ class AudioIconRow extends StatelessWidget {
                   ),
                   if (action.badgeIcon case final badge?) ...[
                     const SizedBox(width: 2),
-                    Icon(
-                      badge,
-                      size: 11,
-                      color: palette.accentText,
-                    ),
+                    Icon(badge, size: 11, color: palette.accentText),
                   ],
                 ],
               ),

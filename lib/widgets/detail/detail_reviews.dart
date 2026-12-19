@@ -10,7 +10,12 @@ import '../home/home_shelf.dart';
 import '../wenku/wenku_ui.dart';
 import '../apple_books/apple_books_design.dart';
 
-export 'detail_comment_tile.dart' show DetailCommentTile, ReviewReplyLoader, CommentLikeHandler, CommentReplyHandler;
+export 'detail_comment_tile.dart'
+    show
+        DetailCommentTile,
+        ReviewReplyLoader,
+        CommentLikeHandler,
+        CommentReplyHandler;
 
 /// Review block: the `书评` section heading with the single 「全部」 entry, then
 /// the newest three reviews, each clamped to four lines.
@@ -70,10 +75,7 @@ class DetailReviews extends StatelessWidget {
             key: const Key('detail_reviews_header'),
             children: [
               Expanded(
-                child: ArchiveSection(
-                  title: '书评',
-                  subtitle: countLabel,
-                ),
+                child: ArchiveSection(title: '书评', subtitle: countLabel),
               ),
               if (onWriteReview != null)
                 GlassTextButton(
@@ -116,10 +118,7 @@ class DetailReviews extends StatelessWidget {
               children: [
                 for (var i = 0; i < displayed.length; i++) ...[
                   if (i > 0)
-                    Divider(
-                      height: 1,
-                      color: Theme.of(context).dividerColor,
-                    ),
+                    Divider(height: 1, color: Theme.of(context).dividerColor),
                   _PreviewReview(
                     key: ValueKey('detail_review_${displayed[i].id}'),
                     comment: displayed[i],

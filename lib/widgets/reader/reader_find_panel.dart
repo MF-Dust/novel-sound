@@ -69,13 +69,10 @@ Future<ReaderFindResult> findInReader(
     limit: 500,
   );
   if (res.matches.isEmpty) return const ReaderFindResult.empty();
-  return ReaderFindResult(
-    [
-      for (final m in res.matches)
-        ReaderFindMatch(start: m.start, end: m.end, paragraph: m.paragraph),
-    ],
-    truncated: res.truncated,
-  );
+  return ReaderFindResult([
+    for (final m in res.matches)
+      ReaderFindMatch(start: m.start, end: m.end, paragraph: m.paragraph),
+  ], truncated: res.truncated);
 }
 
 /// Ported from Wenku8_Flutter ebcd7f1 lib/reader_find.dart: header, glass search
@@ -202,11 +199,7 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
           sliver: SliverToBoxAdapter(
             child: Row(
               children: [
-                const Expanded(
-                  child: ArchiveSection(
-                    title: '章内查找',
-                  ),
-                ),
+                const Expanded(child: ArchiveSection(title: '章内查找')),
                 GlassIconButton(
                   icon: CupertinoIcons.xmark,
                   label: '关闭章内查找',

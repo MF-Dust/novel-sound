@@ -302,7 +302,10 @@ class _LogViewerPageState extends State<LogViewerPage>
     final palette = AppleBooksPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Text(text, style: TextStyle(fontSize: 12.5, color: palette.secondaryInk)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12.5, color: palette.secondaryInk),
+      ),
     );
   }
 
@@ -350,9 +353,8 @@ class _LogViewerPageState extends State<LogViewerPage>
       title: '筛选日志',
       useRootNavigator: false,
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-      builder: (_) => SingleChildScrollView(
-        child: LogFilterSheet(initial: _logs.filters),
-      ),
+      builder: (_) =>
+          SingleChildScrollView(child: LogFilterSheet(initial: _logs.filters)),
     );
     if (!mounted || result == null) return;
     _logs.setFilters(result);

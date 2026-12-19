@@ -84,8 +84,11 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
     final theme = AudioPageThemeScope.of(context);
     final palette = AppleBooksPalette.of(context);
     final maximum = widget.duration.inMilliseconds.toDouble();
-    final value = (_fineValue ?? widget.preview ?? widget.position.inMilliseconds.toDouble())
-        .clamp(0.0, maximum > 0 ? maximum : 1.0);
+    final value =
+        (_fineValue ??
+                widget.preview ??
+                widget.position.inMilliseconds.toDouble())
+            .clamp(0.0, maximum > 0 ? maximum : 1.0);
     final active = widget.enabled && maximum > 0;
     final row = Row(
       children: [
@@ -97,14 +100,7 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
           real: widget.real,
         ),
         Expanded(
-          child: _buildTrack(
-            context,
-            theme,
-            palette,
-            value,
-            maximum,
-            active,
-          ),
+          child: _buildTrack(context, theme, palette, value, maximum, active),
         ),
         _SkipLabel(
           text: '+15 s',
@@ -115,7 +111,9 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
         ),
       ],
     );
-    return widget.real ? SizedBox(height: AudioTimeSeekRow.realHeight, child: row) : row;
+    return widget.real
+        ? SizedBox(height: AudioTimeSeekRow.realHeight, child: row)
+        : row;
   }
 
   Widget _buildTrack(
@@ -183,8 +181,9 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
                     enabledThumbRadius: 0,
                     disabledThumbRadius: 0,
                   ),
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 14),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 14,
+                  ),
                 ),
                 child: Slider(
                   key: const ValueKey('audio-seek'),
@@ -216,13 +215,7 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
                 _realPill(context, palette, ratio, width, value)
               else
                 IgnorePointer(
-                  child: _legacyPill(
-                    palette,
-                    ratio,
-                    width,
-                    value,
-                    maximum,
-                  ),
+                  child: _legacyPill(palette, ratio, width, value, maximum),
                 ),
             ],
           ),
@@ -278,10 +271,7 @@ class _AudioTimeSeekRowState extends State<AudioTimeSeekRow> {
         width: pillWidth,
         height: 24,
         child: Center(
-          child: _TimePill(
-            text: text,
-            palette: palette,
-          ),
+          child: _TimePill(text: text, palette: palette),
         ),
       ),
     );

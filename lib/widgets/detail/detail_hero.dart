@@ -242,7 +242,11 @@ class DetailHero extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: centered ? TextAlign.center : TextAlign.start,
-          style: TextStyle(color: palette.secondaryInk, fontSize: 12, height: 1.5),
+          style: TextStyle(
+            color: palette.secondaryInk,
+            fontSize: 12,
+            height: 1.5,
+          ),
         ),
       if (includeTags && tags.isNotEmpty)
         _HeroTags(tags: tags, centered: centered),
@@ -425,7 +429,11 @@ class _MetricItem extends StatelessWidget {
           caption,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: palette.secondaryInk, fontSize: 11, height: 1.3),
+          style: TextStyle(
+            color: palette.secondaryInk,
+            fontSize: 11,
+            height: 1.3,
+          ),
         ),
       ],
     );
@@ -506,7 +514,11 @@ class _HeroTags extends StatelessWidget {
         tag,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: palette.secondaryInk, fontSize: 11, height: 1.5),
+        style: TextStyle(
+          color: palette.secondaryInk,
+          fontSize: 11,
+          height: 1.5,
+        ),
       ),
     );
     if (wrap) {
@@ -570,7 +582,11 @@ class _MetaLine extends StatelessWidget {
         name.isNotEmpty &&
         author?.id.isNotEmpty == true &&
         onOpenAuthor != null;
-    final style = TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.45);
+    final style = TextStyle(
+      color: palette.secondaryInk,
+      fontSize: 13,
+      height: 1.45,
+    );
     final children = <Widget>[
       if (name.isNotEmpty)
         canOpen

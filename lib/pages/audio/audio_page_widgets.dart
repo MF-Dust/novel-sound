@@ -118,18 +118,19 @@ class _AudioCommentsSheetState extends State<_AudioCommentsSheet> {
     return _commentList(palette, hasMore);
   }
 
-  Widget _commentList(AppleBooksPalette palette, bool hasMore) => ListView.separated(
-    itemCount: _comments.length + (hasMore ? 1 : 0),
-    separatorBuilder: (context, index) =>
-        Divider(height: 1, color: palette.separator),
-    itemBuilder: (context, index) => index >= _comments.length
-        ? _moreRow(palette)
-        : DetailCommentTile(
-            key: ValueKey('audio_review_${_comments[index].id}'),
-            comment: _comments[index],
-            replyLoader: widget.replyLoader,
-          ),
-  );
+  Widget _commentList(AppleBooksPalette palette, bool hasMore) =>
+      ListView.separated(
+        itemCount: _comments.length + (hasMore ? 1 : 0),
+        separatorBuilder: (context, index) =>
+            Divider(height: 1, color: palette.separator),
+        itemBuilder: (context, index) => index >= _comments.length
+            ? _moreRow(palette)
+            : DetailCommentTile(
+                key: ValueKey('audio_review_${_comments[index].id}'),
+                comment: _comments[index],
+                replyLoader: widget.replyLoader,
+              ),
+      );
 
   Widget _moreRow(AppleBooksPalette palette) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),

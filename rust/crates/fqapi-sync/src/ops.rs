@@ -303,7 +303,10 @@ pub struct LibraryBatchRequest {
     pub add_book_source: u8,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub progress_items: Vec<Value>,
-    #[serde(default = "default_write_mode", skip_serializing_if = "is_default_write_mode")]
+    #[serde(
+        default = "default_write_mode",
+        skip_serializing_if = "is_default_write_mode"
+    )]
     pub write_mode: u8,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history_items: Vec<Value>,
@@ -1148,7 +1151,11 @@ fn apply_session(
         batch.device_id = device_id.clone();
     }
     if batch.x_tt_token.is_empty() {
-        if let Some(tok) = x_tt_token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(tok) = x_tt_token
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             batch.x_tt_token = tok.to_owned();
         }
     }

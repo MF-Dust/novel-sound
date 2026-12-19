@@ -189,11 +189,7 @@ extension _AudioListeningLayout on _AudioPageState {
           key: const Key('audio_real_book_cover'),
           width: 56,
           height: 87,
-          child: AudioCoverImage(
-            url: c._cover,
-            radius: 10,
-            elevated: !false,
-          ),
+          child: AudioCoverImage(url: c._cover, radius: 10, elevated: !false),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -523,7 +519,9 @@ extension _AudioListeningLayout on _AudioPageState {
       backgroundColor: theme.card,
       clipBehavior: Clip.antiAlias,
       constraints: macosStyle
-          ? const BoxConstraints(maxWidth: AppleBooksLayout.compactSheetMaxWidth)
+          ? const BoxConstraints(
+              maxWidth: AppleBooksLayout.compactSheetMaxWidth,
+            )
           : null,
       shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.vertical(

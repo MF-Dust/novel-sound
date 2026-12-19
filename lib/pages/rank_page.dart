@@ -242,7 +242,9 @@ class _RankPageState extends State<RankPage> {
         titleSpacing: inDesktopFrame ? homeGutter : null,
         title: Text(
           '排行榜',
-          style: AppleBooksTypography.navBarTitleFor(context).copyWith(color: palette.ink),
+          style: AppleBooksTypography.navBarTitleFor(
+            context,
+          ).copyWith(color: palette.ink),
         ),
         bottom: !hasFilters
             ? PreferredSize(
@@ -332,7 +334,8 @@ class _RankPageState extends State<RankPage> {
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (AppleBooksLayout.isMacOS(context) && constraints.maxWidth >= 880) {
+          if (AppleBooksLayout.isMacOS(context) &&
+              constraints.maxWidth >= 880) {
             final scaler = MediaQuery.textScalerOf(context);
             final rowExtent = math.max(
               112.0,

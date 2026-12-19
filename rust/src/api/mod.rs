@@ -32,9 +32,8 @@ use fqapi_upstream::upstream::UpstreamClient;
 
 pub use crate::fanqie_dto::{
     CaptureIdentitiesDto, FanqieCountResultDto, FanqieFolderCreateResultDto, FanqieFolderDto,
-    FanqieFoldersResultDto, FanqieHistoryPageDto, FanqieHistoryPreviewDto,
-    FanqieImportPreviewDto, FanqiePushResultDto, FanqieRedactResultDto, FanqieSessionUpdateDto,
-    LocalProxyCandidateDto,
+    FanqieFoldersResultDto, FanqieHistoryPageDto, FanqieHistoryPreviewDto, FanqieImportPreviewDto,
+    FanqiePushResultDto, FanqieRedactResultDto, FanqieSessionUpdateDto, LocalProxyCandidateDto,
 };
 pub use crate::reader::{
     BlockDialogueRangesDto, BlockReplacementDto, CueEntryInputDto, CueLayoutBlockInputDto,
@@ -45,9 +44,9 @@ pub use crate::reader::{
 };
 pub use crate::storage_audio_dto::{
     AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
-    ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto,
-    HistoryStatsInputDto, ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto,
-    StoreKvEntryDto, StoreTableBatchDto, UnderlineRecordDto, ZipEntryInputDto,
+    ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto, HistoryStatsInputDto,
+    ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto, StoreKvEntryDto,
+    StoreTableBatchDto, UnderlineRecordDto, ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -504,9 +503,7 @@ pub async fn store_kv_clear_native(table: String) -> Result<(), String> {
         .map_err(|e| format!("store_kv_clear task failed: {e}"))?
 }
 
-pub async fn store_kv_apply_multi_batch_native(
-    ops: Vec<StoreTableBatchDto>,
-) -> Result<(), String> {
+pub async fn store_kv_apply_multi_batch_native(ops: Vec<StoreTableBatchDto>) -> Result<(), String> {
     let store = get_storage().await?;
     let mut parsed = Vec::with_capacity(ops.len());
     for op in ops {
@@ -1034,8 +1031,8 @@ pub async fn fanqie_parse_history_page_native(
     envelope_json: String,
 ) -> Result<FanqieHistoryPageDto, String> {
     tokio::task::spawn_blocking(move || {
-        let val: serde_json::Value =
-            serde_json::from_str(&envelope_json).map_err(|_| "番茄历史响应格式不兼容".to_string())?;
+        let val: serde_json::Value = serde_json::from_str(&envelope_json)
+            .map_err(|_| "番茄历史响应格式不兼容".to_string())?;
         let page = fqapi_sync::FanqieHistoryPage::parse(&val).map_err(|e| e.to_string())?;
         let records_json =
             serde_json::to_string(&page.records).map_err(|e| format!("序列化历史记录失败：{e}"))?;
@@ -1312,11 +1309,12 @@ pub fn next_sentence_range_sync(
     cursor: i32,
     max_length: i32,
 ) -> Option<TextRangeU16Dto> {
-    fqapi_reader::narration::next_sentence_range(&text, cursor, max_length)
-        .map(|r| TextRangeU16Dto {
+    fqapi_reader::narration::next_sentence_range(&text, cursor, max_length).map(|r| {
+        TextRangeU16Dto {
             start: r.start,
             end: r.end,
-        })
+        }
+    })
 }
 
 /// Computes the sentence UTF-16 range around `offset` within `[lower, upper)`.
@@ -1327,11 +1325,12 @@ pub fn sentence_range_at_sync(
     lower: i32,
     upper: i32,
 ) -> Option<TextRangeU16Dto> {
-    fqapi_reader::narration::sentence_range_at(&text, offset, lower, upper)
-        .map(|r| TextRangeU16Dto {
+    fqapi_reader::narration::sentence_range_at(&text, offset, lower, upper).map(|r| {
+        TextRangeU16Dto {
             start: r.start,
             end: r.end,
-        })
+        }
+    })
 }
 
 /// Recursively collects book IDs (grouped by `book_type`) and folder IDs from a capture payload.

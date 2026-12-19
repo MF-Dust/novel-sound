@@ -33,12 +33,7 @@ class DetailSectionHeader extends StatelessWidget {
     return Padding(
       padding:
           padding ??
-          const EdgeInsets.fromLTRB(
-            homeGutter,
-            homeSectionGap,
-            homeGutter,
-            10,
-          ),
+          const EdgeInsets.fromLTRB(homeGutter, homeSectionGap, homeGutter, 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -139,7 +134,11 @@ class DetailInlineError extends StatelessWidget {
         children: [
           Text(
             message,
-            style: TextStyle(color: palette.secondaryInk, fontSize: 13, height: 1.5),
+            style: TextStyle(
+              color: palette.secondaryInk,
+              fontSize: 13,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(

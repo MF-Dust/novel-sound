@@ -257,11 +257,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                   ),
                 ),
               ),
-              VerticalDivider(
-                width: 0.6,
-                thickness: 0.6,
-                color: dividerColor,
-              ),
+              VerticalDivider(width: 0.6, thickness: 0.6, color: dividerColor),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
@@ -274,11 +270,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
                   ),
                 ),
               ),
-              VerticalDivider(
-                width: 0.6,
-                thickness: 0.6,
-                color: dividerColor,
-              ),
+              VerticalDivider(width: 0.6, thickness: 0.6, color: dividerColor),
               Expanded(
                 child: Semantics(
                   button: true,
@@ -345,8 +337,7 @@ extension _ReaderAppearanceControls on _ReaderAppearanceSheetState {
     required double width,
   }) {
     final selected =
-        value.customBackgroundColor == null &&
-        choice.style == value.themeStyle;
+        value.customBackgroundColor == null && choice.style == value.themeStyle;
     final ringColor = preset.accentColor;
     final borderSide = selected
         ? BorderSide(color: ringColor, width: 2.2)

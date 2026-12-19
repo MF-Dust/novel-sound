@@ -134,7 +134,8 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
     await _loadMore();
   }
 
-  Future<void> _loadMore() async {    if (_loading || !_hasMore) return;
+  Future<void> _loadMore() async {
+    if (_loading || !_hasMore) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -212,7 +213,10 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                           widget.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: palette.secondaryInk, fontSize: 12),
+                          style: TextStyle(
+                            color: palette.secondaryInk,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ],
@@ -230,11 +234,16 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
                 IconButton(
                   tooltip: '关闭',
                   onPressed: () => Navigator.pop(context),
-                  icon: Icon(LucideIcons.x, color: palette.secondaryInk, size: 20),
+                  icon: Icon(
+                    LucideIcons.x,
+                    color: palette.secondaryInk,
+                    size: 20,
+                  ),
                 ),
               ],
             ),
-          ),          Divider(height: 1, color: palette.separator),
+          ),
+          Divider(height: 1, color: palette.separator),
           // 虚拟化评论列表
           Expanded(
             child: _comments.isEmpty && !_loading
@@ -289,7 +298,11 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
           child: Center(
             child: Text(
               '加载更多',
-              style: TextStyle(fontSize: 12, height: 1.2, color: palette.secondaryInk),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.2,
+                color: palette.secondaryInk,
+              ),
             ),
           ),
         ),

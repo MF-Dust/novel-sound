@@ -177,7 +177,11 @@ class _DetailCommentTileState extends State<DetailCommentTile> {
             const SizedBox(height: 6),
             Text(
               readLabel,
-              style: TextStyle(color: palette.secondaryInk, fontSize: 11, height: 1.3),
+              style: TextStyle(
+                color: palette.secondaryInk,
+                fontSize: 11,
+                height: 1.3,
+              ),
             ),
           ],
           const SizedBox(height: 6),

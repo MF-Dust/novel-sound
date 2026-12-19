@@ -539,9 +539,7 @@ class _RailNavItemState extends State<RailNavItem> {
     final bg = widget.selected
         ? selectedBg
         : (_hovered ? hoverBg : Colors.transparent);
-    final iconColor = widget.selected
-        ? palette.brandKey
-        : palette.secondaryInk;
+    final iconColor = widget.selected ? palette.brandKey : palette.secondaryInk;
     final labelColor = widget.selected
         ? palette.brandKey
         : palette.secondaryInk;
