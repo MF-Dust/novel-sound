@@ -91,6 +91,9 @@ class ApiClient {
   /// upstream request must not leave a page spinning forever.
   final Duration _timeout;
 
+  /// Overall timeout budget applied to each backend request.
+  Duration get requestTimeout => _timeout;
+
   /// Base URL used to resolve backend-relative resources (`/src/...`). It is
   /// read from the transport so a backend restart cannot leave a stale port.
   String get _base => _transport.baseUrl;
@@ -362,14 +365,14 @@ Map<String, dynamic> _decodeEnvelope(int statusCode, List<int> bodyBytes) {
   // chapter-idea callers answer with an empty result. Throwing here made their
   // `isUnavailableCode`/`isUnavailableIdeaCode` guards unreachable dead code -
   // they only ever saw the exception path.
-  if (payload['code'] != null &&
-      payload['code'] != 200 &&
-      payload['code'] != 0 &&
-      !isUnavailableCode(payload['code']) &&
-      !isUnavailableIdeaCode(payload['code'])) {
-    final code = payload['code'];
+  final code = _envelopeCode(payload);
+  if (code != null &&
+      code != 200 &&
+      code != 0 &&
+      !isUnavailableCode(code) &&
+      !isUnavailableIdeaCode(code)) {
     throw ApiException(
-      '${payload['message'] ?? '请求失败'}',
+      _envelopeMessage(payload),
       upstreamCode: code is int ? code : int.tryParse('$code'),
     );
   }
@@ -377,6 +380,31 @@ Map<String, dynamic> _decodeEnvelope(int statusCode, List<int> bodyBytes) {
     throw ApiException('${payload['error'] ?? payload['message'] ?? '请求失败'}');
   }
   return payload;
+}
+
+dynamic _envelopeCode(Map<String, dynamic> payload) {
+  if (payload['code'] != null) return payload['code'];
+  if (payload['Code'] != null) return payload['Code'];
+  final baseResp = payload['BaseResp'] ?? payload['base_resp'];
+  if (baseResp is Map) {
+    return baseResp['StatusCode'] ?? baseResp['status_code'];
+  }
+  return null;
+}
+
+String _envelopeMessage(Map<String, dynamic> payload) {
+  for (final key in const ['message', 'Message', 'msg']) {
+    final value = payload[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  final baseResp = payload['BaseResp'] ?? payload['base_resp'];
+  if (baseResp is Map) {
+    for (final key in const ['StatusMessage', 'status_message']) {
+      final value = baseResp[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+  }
+  return '请求失败';
 }
 
 SubtitleTrack _parseSubtitleTrackPayload(Map<String, dynamic> payload) {

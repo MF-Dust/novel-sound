@@ -133,6 +133,7 @@ extension ApiDiscovery on ApiClient {
     int? paraIndex,
     String? itemVersion,
     String? cursor,
+    Duration? timeout,
   }) async {
     final response = await _get(
       _url('/api/v1/comments/${Uri.encodeComponent(commentId)}/replies', {
@@ -151,6 +152,7 @@ extension ApiDiscovery on ApiClient {
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
       }),
       method: 'POST',
+      timeout: timeout,
     );
     final status = response.statusCode;
     final bytes = response.bodyBytes;

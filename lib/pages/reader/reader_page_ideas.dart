@@ -4,6 +4,10 @@ part of '../reader_page.dart';
 /// 避免每次都发试探请求。
 final Map<String, int> _replyComboByBook = {};
 
+/// 同一阅读页内按段落缓存段评首屏，重新打开面板时直接复用，翻页仍走网络。
+final Expando<Map<String, BookCommentPage>> _readerParagraphPages =
+    Expando<Map<String, BookCommentPage>>('readerParagraphPages');
+
 /// Paragraph ideas (段评) loading and the ideas sheet.
 extension _ReaderPageIdeas on _ReaderPageState {
   /// Loads the chapter's paragraph ideas. Decoration only: a failure leaves the
@@ -88,6 +92,12 @@ extension _ReaderPageIdeas on _ReaderPageState {
     if (ideaSnapshot.isEmpty) return;
     _setControlsVisible(false);
     final chapter = sourceChapter ?? widget.chapters[_index];
+    final ideaVersion = chapter.version.isEmpty
+        ? ideaSnapshot.itemVersion
+        : chapter.version;
+    final paragraphPages = _readerParagraphPages[this] ??=
+        <String, BookCommentPage>{};
+    var bypassCacheOnce = false;
     // Keep immersive on while the sheet is open (#57): the sheet pushes a
     // route, which would otherwise release the system bars. The flag is
     // read by [_syncSystemBars] when the route change lands.
@@ -127,12 +137,31 @@ extension _ReaderPageIdeas on _ReaderPageState {
             preset: _effectivePreset,
             // Each bubble opens only that paragraph's comments.
             initialParaIndex: focusParaIndex,
-            loadComments: (paragraph, cursor) => _defaultComments(
-              chapter,
-              paragraph,
-              ideaSnapshot.itemVersion,
-              cursor,
-            ),
+            loadComments: (paragraph, cursor) async {
+              final firstPage = cursor == null || cursor.isEmpty;
+              final key =
+                  '${widget.bookId}\u0000${chapter.itemId}\u0000$ideaVersion'
+                  '\u0000${paragraph.paraIndex}';
+              if (firstPage && !bypassCacheOnce) {
+                final cached = paragraphPages[key];
+                if (cached != null) return cached;
+              }
+              if (firstPage) bypassCacheOnce = false;
+              final page = await _defaultComments(
+                chapter,
+                paragraph,
+                ideaSnapshot.itemVersion,
+                cursor,
+              );
+              // 空页不缓存：上游抖动不能伪装成「这段没有评论」。
+              if (firstPage && page.comments.isNotEmpty) {
+                paragraphPages[key] = page;
+                while (paragraphPages.length > 48) {
+                  paragraphPages.remove(paragraphPages.keys.first);
+                }
+              }
+              return page;
+            },
             // 回复按需展开（issue #95）。与段评正文同一套「注入即离线」
             // 约定：调用方自己提供数据时不接网络，也就不给可点的回复入口。
             replyLoader: _ideasReplyLoader(
@@ -160,15 +189,18 @@ extension _ReaderPageIdeas on _ReaderPageState {
                       ),
             publishHandler: widget.chapterCache != null
                 ? null
-                : (text) => FanqieAccountService.instance.addParagraphComment(
-                    bookId: widget.bookId,
-                    itemId: chapter.itemId,
-                    itemVersion: chapter.version.isNotEmpty
-                        ? chapter.version
-                        : ideaSnapshot.itemVersion,
-                    paraIndex: focusParaIndex ?? 0,
-                    text: text,
-                  ),
+                : (text) async {
+                    final ok = await FanqieAccountService.instance
+                        .addParagraphComment(
+                          bookId: widget.bookId,
+                          itemId: chapter.itemId,
+                          itemVersion: ideaVersion,
+                          paraIndex: focusParaIndex ?? 0,
+                          text: text,
+                        );
+                    if (ok) bypassCacheOnce = true;
+                    return ok;
+                  },
           ),
         ),
       );
@@ -236,9 +268,9 @@ extension _ReaderPageIdeas on _ReaderPageState {
       // 四元组切分评论数据空间：段评列表 (2, 1, 15, 38)、书评列表 (1, 2, 1, 7)，
       // 回复接口沿用同一套标识。段评回复是 (503, 1, 1, 38) + itemId 组；
       // 个别书籍落在书评命名空间 (501, 2, 1) + bookId 组，作为回退。
-      final attempts = <Future<CommentReplyPage> Function()>[
+      final attempts = <Future<CommentReplyPage> Function(Duration timeout)>[
         if (itemId.isNotEmpty)
-          () => ApiClient.instance.commentReplies(
+          (timeout) => ApiClient.instance.commentReplies(
             book,
             commentId,
             groupId: itemId,
@@ -249,14 +281,16 @@ extension _ReaderPageIdeas on _ReaderPageState {
             itemId: itemId,
             paraIndex: paraIndex,
             itemVersion: version,
+            timeout: timeout,
           ),
-        () => ApiClient.instance.commentReplies(
+        (timeout) => ApiClient.instance.commentReplies(
           book,
           commentId,
           groupId: book,
           commentSource: 501,
           commentType: 2,
           groupType: 1,
+          timeout: timeout,
         ),
       ];
       final preferred = _replyComboByBook[book];
@@ -269,9 +303,18 @@ extension _ReaderPageIdeas on _ReaderPageState {
       Object? lastError;
       StackTrace? lastStack;
       var anySucceeded = false;
+      // 串行探测共享一个总超时预算：避免多条路线各等一轮超时。
+      final totalTimeout = ApiClient.instance.requestTimeout;
+      final deadline = DateTime.now().add(totalTimeout);
       for (final i in order) {
+        final remaining = deadline.difference(DateTime.now());
+        if (remaining <= Duration.zero) {
+          lastError ??= TimeoutException('回复查询超时', totalTimeout);
+          lastStack ??= StackTrace.current;
+          break;
+        }
         try {
-          final page = await attempts[i]();
+          final page = await attempts[i](remaining);
           anySucceeded = true;
           if (page.replies.isNotEmpty) {
             _replyComboByBook[book] = i;

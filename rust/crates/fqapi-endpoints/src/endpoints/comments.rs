@@ -14,6 +14,7 @@ use fqapi_upstream::error::{ApiError, ApiResult};
 
 const BOOK_REVIEWS_PATH: &str = "/novel/commentapi/comment/list/";
 const IDEA_LIST_PATH: &str = "/novel/commentapi/idea/list/";
+const IDEA_COMMENTS_LEGACY_PATH: &str = "/reading/ugc/idea/comment_list/v";
 const COMMENT_REPLIES_PATH: &str = "/novel/commentapi/reply/list/";
 const CHAPTER_SUMMARY_PATH: &str = "/reading/reader/item_summary/mget/v";
 
@@ -128,6 +129,197 @@ fn idea_list_body(item_id: &str, item_version: &str, comment_source: i64) -> Api
     serde_json::to_vec(&body).map_err(|e| ApiError::Internal(e.to_string()))
 }
 
+/// Extracts the upstream business error code from either lowercase
+/// (`code`) or uppercase Thrift-style (`Code` / `BaseResp.StatusCode`) envelopes.
+fn upstream_error_code(v: &Value) -> Option<i64> {
+    if let Some(c) = value_as_i64(v.get("code")) {
+        return Some(c);
+    }
+    if let Some(c) = value_as_i64(v.get("Code")) {
+        return Some(c);
+    }
+    let base = v.get("BaseResp").or_else(|| v.get("base_resp"))?;
+    value_as_i64(base.get("StatusCode").or_else(|| base.get("status_code")))
+}
+
+fn value_as_i64(v: Option<&Value>) -> Option<i64> {
+    match v? {
+        Value::Number(n) => n.as_i64(),
+        Value::String(s) => s.trim().parse::<i64>().ok(),
+        _ => None,
+    }
+}
+
+fn legacy_offset(cursor: &str) -> String {
+    let trimmed = cursor.trim();
+    if trimmed.is_empty() {
+        return "0".to_string();
+    }
+    if let Ok(n) = trimmed.parse::<i64>() {
+        return n.max(0).to_string();
+    }
+    if let Ok(obj) = serde_json::from_str::<Value>(trimmed) {
+        if let Some(n) = value_as_i64(obj.get("offset")) {
+            return n.max(0).to_string();
+        }
+    }
+    "0".to_string()
+}
+
+fn should_fallback_legacy_idea_comments(p: &BookReviewParams, resp: &Value) -> bool {
+    p.group_type == 15
+        && p.comment_source == 2
+        && p.comment_type == 1
+        && !p.book_id.is_empty()
+        && !p.group_id.is_empty()
+        && !p.item_version.is_empty()
+        && upstream_error_code(resp) == Some(110001)
+}
+
+/// Normalizes `/reading/ugc/idea/comment_list/v` into the
+/// `/novel/commentapi/comment/list/` envelope expected by the Flutter shell.
+fn normalize_legacy_idea_comments(legacy: &Value) -> Value {
+    if upstream_error_code(legacy) != Some(0) {
+        return legacy.clone();
+    }
+    let Some(data) = legacy.get("data").and_then(Value::as_object) else {
+        return legacy.clone();
+    };
+    let Some(comments) = data.get("comments").and_then(Value::as_array) else {
+        return legacy.clone();
+    };
+
+    let mut data_list = Vec::with_capacity(comments.len());
+    for c in comments {
+        let Some(cm) = c.as_object() else {
+            continue;
+        };
+        let user = cm.get("user_info").and_then(Value::as_object);
+        let user_str = |key: &str| {
+            user.and_then(|u| u.get(key))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+        };
+        let is_author = user
+            .and_then(|u| u.get("is_author"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+
+        let mut images = Vec::new();
+        if let Some(img_data) = cm.get("image_data").and_then(Value::as_array) {
+            for img in img_data {
+                let url = img
+                    .get("web_url")
+                    .or_else(|| img.get("expand_web_url"))
+                    .or_else(|| img.get("web_uri"))
+                    .or_else(|| img.get("url"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                if !url.is_empty() {
+                    images.push(json!({ "web_url": url }));
+                }
+            }
+        }
+        if images.is_empty() {
+            if let Some(img_urls) = cm.get("image_url").and_then(Value::as_array) {
+                for url in img_urls {
+                    if let Some(s) = url.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                        images.push(json!({ "web_url": s }));
+                    }
+                }
+            }
+        }
+
+        let reply_count = value_as_i64(cm.get("reply_count"))
+            .or_else(|| value_as_i64(cm.get("reply_cnt")))
+            .unwrap_or(0);
+        let has_author_digg = cm
+            .get("has_author_digg")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let mut comment_obj = json!({
+            "comment_id": cm.get("comment_id").and_then(Value::as_str).unwrap_or(""),
+            "common": {
+                "content": {
+                    "text": cm.get("text").and_then(Value::as_str).unwrap_or(""),
+                    "image_data_list": {
+                        "image_data": images,
+                    },
+                },
+                "create_timestamp": value_as_i64(cm.get("create_timestamp")).unwrap_or(0),
+                "user_info": {
+                    "base_info": {
+                        "user_name": user_str("user_name"),
+                        "user_avatar": user_str("user_avatar"),
+                        "expand_user_avatar": user_str("expand_user_avatar"),
+                        "user_id_str": cm.get("creator_id").and_then(Value::as_str).unwrap_or(""),
+                    },
+                    "user_tag": {
+                        "is_author": is_author,
+                    },
+                },
+            },
+            "stat": {
+                "digg_count": value_as_i64(cm.get("digg_count")).unwrap_or(0),
+                "reply_count": reply_count,
+                "read_duration": value_as_i64(cm.get("read_duration")).unwrap_or(0),
+            },
+            "user_action": {
+                "author_digg_time": if has_author_digg { 1 } else { 0 },
+            },
+        });
+        if let Some(perm) = cm.get("permission_executed_by").and_then(Value::as_i64) {
+            comment_obj["permission_executed_by"] = json!(perm);
+        }
+        data_list.push(json!({ "comment": comment_obj }));
+    }
+
+    let total = value_as_i64(data.get("count")).unwrap_or(data_list.len() as i64);
+    let has_more = data
+        .get("has_more")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let cursor = value_as_i64(data.get("next_offset"))
+        .map(|n| n.to_string())
+        .unwrap_or_default();
+
+    json!({
+        "code": 0,
+        "message": "success",
+        "data": {
+            "common_list_info": {
+                "total": total,
+                "has_more": has_more,
+                "cursor": cursor,
+            },
+            "data_list": data_list,
+        },
+    })
+}
+
+async fn fetch_legacy_idea_comments(ctx: &Ctx, p: &BookReviewParams) -> ApiResult<Value> {
+    let mut query = reading724_params();
+    set_param(&mut query, "book_id", &p.book_id);
+    set_param(&mut query, "item_id", &p.group_id);
+    set_param(&mut query, "item_version", &p.item_version);
+    set_param(&mut query, "para_index", &p.para_index.to_string());
+    set_param(&mut query, "count", &p.count.to_string());
+    set_param(&mut query, "offset", &legacy_offset(&p.cursor));
+
+    let legacy = Upstream::new(ctx.up.clone())
+        .json(&UpstreamRequestSpec {
+            mode: UpstreamMode::DeviceSigned,
+            host: HOST_FQNOVEL.to_string(),
+            path: IDEA_COMMENTS_LEGACY_PATH.to_string(),
+            params: query,
+            headers: dragon_read_headers(),
+            ..Default::default()
+        })
+        .await?;
+    Ok(normalize_legacy_idea_comments(&legacy))
+}
+
 fn handle_book_reviews<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
@@ -140,7 +332,7 @@ fn handle_book_reviews<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Ap
             ));
         }
 
-        let body = book_review_body(&BookReviewParams {
+        let review_params = BookReviewParams {
             book_id,
             group_id: group_id.clone(),
             group_type: int_default(&params.get_str("group_type"), 1),
@@ -155,9 +347,10 @@ fn handle_book_reviews<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Ap
             sort: int_default(&params.get_str("sort"), 1),
             fold_type: int_default(&params.get_str("fold_type"), 1),
             cursor: params.get_str("cursor"),
-        })?;
+        };
+        let body = book_review_body(&review_params)?;
 
-        Upstream::new(ctx.up.clone())
+        let primary = Upstream::new(ctx.up.clone())
             .json(&UpstreamRequestSpec {
                 mode: UpstreamMode::DeviceSigned,
                 method: Some("POST".to_string()),
@@ -168,7 +361,25 @@ fn handle_book_reviews<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, Ap
                 headers: dragon_read_json_headers(),
                 ..Default::default()
             })
-            .await
+            .await?;
+
+        if should_fallback_legacy_idea_comments(&review_params, &primary) {
+            return match fetch_legacy_idea_comments(ctx, &review_params).await {
+                Ok(val) if upstream_error_code(&val) == Some(0) => Ok(val),
+                Ok(val) => {
+                    log::warn!(
+                        "legacy idea comments returned error code={:?}; keeping primary error",
+                        upstream_error_code(&val)
+                    );
+                    Ok(primary)
+                }
+                Err(err) => {
+                    log::warn!("legacy idea comments fallback failed: {err}");
+                    Ok(primary)
+                }
+            };
+        }
+        Ok(primary)
     })
 }
 
@@ -344,4 +555,131 @@ pub fn register(s: &mut Server) {
     s.add_route("book_comments_legacy", handle_book_comments_legacy);
     s.add_route("comment_replies", handle_comment_replies);
     s.add_route("chapter_summary", handle_chapter_summary);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paragraph_params() -> BookReviewParams {
+        BookReviewParams {
+            book_id: "7276384138653862966".to_string(),
+            group_id: "7276663560427471412".to_string(),
+            group_type: 15,
+            comment_source: 2,
+            comment_type: 1,
+            server_channel: 38,
+            para_index: 0,
+            item_version: "v1".to_string(),
+            insert_ids: Vec::new(),
+            item_count: 0,
+            count: 20,
+            sort: 1,
+            fold_type: 1,
+            cursor: String::new(),
+        }
+    }
+
+    #[test]
+    fn fallback_triggers_only_for_paragraph_110001() {
+        let p = paragraph_params();
+        let thrift_err = json!({
+            "BaseResp": { "StatusCode": 110001, "StatusMessage": "unknown error" },
+            "Code": 110001,
+            "Message": "未知异常",
+        });
+        assert!(should_fallback_legacy_idea_comments(&p, &thrift_err));
+        assert!(should_fallback_legacy_idea_comments(
+            &p,
+            &json!({ "code": 110001, "message": "未知异常" })
+        ));
+        assert!(!should_fallback_legacy_idea_comments(
+            &p,
+            &json!({ "code": 0, "data": {} })
+        ));
+        assert!(!should_fallback_legacy_idea_comments(
+            &p,
+            &json!({ "code": 103001, "message": "bad param" })
+        ));
+
+        let mut book_review = p;
+        book_review.group_type = 1;
+        book_review.comment_source = 1;
+        book_review.comment_type = 2;
+        assert!(!should_fallback_legacy_idea_comments(
+            &book_review,
+            &thrift_err
+        ));
+    }
+
+    #[test]
+    fn normalizes_legacy_idea_comments_payload() {
+        let legacy = json!({
+            "code": 0,
+            "data": {
+                "count": 80970,
+                "has_more": true,
+                "next_offset": 20,
+                "comments": [
+                    {
+                        "comment_id": "7570599807827051326",
+                        "creator_id": "104957777655",
+                        "create_timestamp": 1762671359,
+                        "text": "从现在开始每一句话都是伏笔[笑]",
+                        "digg_count": 249,
+                        "reply_count": 1,
+                        "read_duration": 6249,
+                        "has_author_digg": true,
+                        "image_data": [
+                            { "web_uri": "https://example.test/a.jpg", "expand_web_url": "https://example.test/a_big.jpg" }
+                        ],
+                        "image_url": [
+                            "https://example.test/a.jpg",
+                            "https://example.test/a_dup.jpg"
+                        ],
+                        "permission_executed_by": { "3": 0, "4": 0 },
+                        "user_info": {
+                            "user_name": "间谟",
+                            "user_avatar": "https://example.test/u.jpg",
+                            "expand_user_avatar": "https://example.test/u_big.jpg",
+                            "is_author": true
+                        }
+                    }
+                ]
+            }
+        });
+
+        let normalized = normalize_legacy_idea_comments(&legacy);
+        assert_eq!(normalized["code"], 0);
+        assert_eq!(normalized["data"]["common_list_info"]["total"], 80970);
+        assert_eq!(normalized["data"]["common_list_info"]["has_more"], true);
+        assert_eq!(normalized["data"]["common_list_info"]["cursor"], "20");
+
+        let comment = &normalized["data"]["data_list"][0]["comment"];
+        assert_eq!(comment["comment_id"], "7570599807827051326");
+        assert_eq!(
+            comment["common"]["content"]["text"],
+            "从现在开始每一句话都是伏笔[笑]"
+        );
+        let imgs = comment["common"]["content"]["image_data_list"]["image_data"]
+            .as_array()
+            .unwrap();
+        assert_eq!(imgs.len(), 1);
+        assert_eq!(imgs[0]["web_url"], "https://example.test/a_big.jpg");
+        assert_eq!(comment["common"]["user_info"]["base_info"]["user_name"], "间谟");
+        assert_eq!(comment["common"]["user_info"]["user_tag"]["is_author"], true);
+        assert_eq!(comment["stat"]["digg_count"], 249);
+        assert_eq!(comment["stat"]["reply_count"], 1);
+        assert_eq!(comment["stat"]["read_duration"], 6249);
+        assert_eq!(comment["user_action"]["author_digg_time"], 1);
+        assert!(comment.get("permission_executed_by").is_none());
+    }
+
+    #[test]
+    fn legacy_offset_parses_plain_and_json_cursors() {
+        assert_eq!(legacy_offset(""), "0");
+        assert_eq!(legacy_offset("20"), "20");
+        assert_eq!(legacy_offset(r#"{"offset":40}"#), "40");
+        assert_eq!(legacy_offset("-5"), "0");
+    }
 }
