@@ -9,8 +9,9 @@ use serde_json::{json, Value};
 
 use crate::dispatch::{Request, Response};
 use crate::endpoints::account::{
-    check_request, failure as account_failure, no_store_json, push_base_query, select_device,
-    signed_request, upstream_url, valid_cookie, RequestFailure, INVALID_SESSION,
+    check_request, extract_header, failure as account_failure, no_store_json, push_base_query,
+    select_device, signed_request_with_token, upstream_url, valid_cookie, valid_token,
+    RequestFailure, INVALID_SESSION,
 };
 use crate::endpoints::Ctx;
 
@@ -38,6 +39,10 @@ enum Resource {
     /// 把书放进/移出/在分组间移动
     /// （`UpdateBookShelfFolderItemRequest{operators[]}`）。
     FolderItemUpdate,
+    /// 上传阅读/听书进度（官方 `UploadProgressRateRequest{books, write_mode}`）。
+    ProgressUpload,
+    /// 更新阅读历史（官方 `UpdateReadHistoryRequest{update_datas}`）。
+    HistoryUpdate,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +76,28 @@ struct CaptureRequest {
     /// `folder_item_update` 的源分组（`move` 时用）。
     #[serde(default)]
     origin_folder_id: Option<String>,
+    /// `shelf_list` 增量拉取游标；0 表示全量。
+    #[serde(default)]
+    server_time: i64,
+    /// 可选 `X-Tt-Token`，随请求附带并在上游轮换时回传。
+    #[serde(default)]
+    x_tt_token: String,
+    /// `shelf_add` 来源：`0` = User（默认），`1` = Sync。
+    #[serde(default)]
+    add_book_source: u8,
+    /// `progress_upload` 的条目列表（官方 `ProgressRateInfo` JSON 对象数组）。
+    #[serde(default)]
+    progress_items: Vec<Value>,
+    /// `progress_upload` 的写入模式：`0` = PROGRESS_ONLY，`1` = PROGRESS_AND_READ_HISTORY。
+    #[serde(default = "default_write_mode")]
+    write_mode: u8,
+    /// `history_update` 的条目列表（官方 `ReadHistoryData` JSON 对象数组）。
+    #[serde(default)]
+    history_items: Vec<Value>,
+}
+
+fn default_write_mode() -> u8 {
+    1
 }
 
 fn capture_failure(
@@ -169,7 +196,13 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     }
     if input.offset > 100_000
         || !matches!(input.book_type, 0..=6 | 35)
+        || input.server_time < 0
+        || input.add_book_source > 1
+        || input.write_mode > 1
+        || (!input.x_tt_token.is_empty() && !valid_token(input.x_tt_token.trim()))
         || input.book_ids.len() > 50
+        || input.progress_items.len() > 50
+        || input.history_items.len() > 50
         || input.book_ids.iter().any(|id| numeric_id(id).is_none())
         || input
             .folder_id
@@ -180,6 +213,8 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             .as_deref()
             .is_some_and(|id| numeric_id(id).is_none())
         || (matches!(input.resource, Resource::ProgressBatch) && input.book_ids.is_empty())
+        || (matches!(input.resource, Resource::ProgressUpload) && input.progress_items.is_empty())
+        || (matches!(input.resource, Resource::HistoryUpdate) && input.history_items.is_empty())
         || (matches!(input.resource, Resource::FolderDetail) && input.folder_id.is_none())
         || (matches!(input.resource, Resource::FolderUpdate)
             && !matches!(
@@ -220,19 +255,29 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         Resource::FolderDetail => ("POST", "/reading/distribution/bookshelf_folder/detail/v1/"),
         Resource::Topping => ("GET", "/reading/bookapi/bookshelf/topping/get/v1/"),
         Resource::Tabs => ("GET", "/reading/bookapi/bookshelf/tab/v1/"),
-        Resource::ShelfAdd => ("POST", "/reading/bookapi/bookshelf/add/v:version/"),
-        Resource::ShelfDelete => ("POST", "/reading/bookapi/bookshelf/delete/v:version/"),
+        Resource::ShelfAdd => ("POST", "/reading/bookapi/bookshelf/add/v1/"),
+        Resource::ShelfDelete => ("POST", "/reading/bookapi/bookshelf/delete/v1/"),
         Resource::ShelfUpdate => ("POST", "/reading/bookapi/bookshelf/update/v1/"),
         Resource::FolderUpdate => ("POST", "/reading/distribution/bookshelf_folder/update/v1/"),
         Resource::FolderItemUpdate => (
             "POST",
             "/reading/distribution/bookshelf_folder/item/update/v1/",
         ),
+        Resource::ProgressUpload => ("POST", "/reading/bookapi/read_progress/upload/v1/"),
+        Resource::HistoryUpdate => ("POST", "/reading/bookapi/read_history/update/v1/"),
     };
     let Some(mut url) = upstream_url(path) else {
         return account_failure(500, "书架采集接口配置无效");
     };
     push_base_query(&mut url, &device);
+    let x_tt_token = {
+        let t = input.x_tt_token.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    };
     let mut body = None;
     match input.resource {
         Resource::History => {
@@ -247,7 +292,8 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             ]);
         }
         Resource::ShelfList => {
-            url.query_pairs_mut().append_pair("server_time", "0");
+            url.query_pairs_mut()
+                .append_pair("server_time", &input.server_time.to_string());
         }
         Resource::ProgressList => {
             // Single first page only. Do not claim completeness until each
@@ -287,39 +333,21 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             url.query_pairs_mut().append_pair("session_data", "");
         }
         Resource::ShelfInfo => {}
-        // 写入侧：把本地书架变动推给番茄。
-        //
-        // `AddBookShelfInfoRequest{bookId[], addBookSource, identifyData[], extra}`：
-        // `addBookSource` 是枚举原值，这里只给 0（中性值）；`identifyData` 为空，
-        // 因为它是给「导入书」用的身份映射，本地已有 bookId 时不需要。
+        // 写入侧：官方 7.4.3.32 Kotlinx Serialization 线缆字段均为 snake_case：
+        // `AddBookShelfInfoRequest`: book_id, identify_data, add_book_source, extra
+        // `AddBookShelfSource`: User=0, Sync=1
         Resource::ShelfAdd => {
-            let ids: Vec<&String> = input
-                .book_ids
-                .iter()
-                .filter(|id| numeric_id(id).is_some())
-                .collect();
-            if ids.is_empty() {
+            let Some(payload_body) = build_shelf_add_body(&input) else {
                 return account_failure(400, "加入书架需要有效的 book_ids");
-            }
-            body = Some(json!({
-                "book_id": ids,
-                "addBookSource": 0,
-                "identifyData": [],
-                "extra": "",
-            }));
+            };
+            body = Some(payload_body);
         }
-        // `DeleteBookShelfRequest` 的形状静态分析没拿到独立模型类，官方走的是
-        // 与 add 对称的 `book_id[]`；这里同样只发有效 id。
+        // `DeleteBookShelfInfoRequest`: book_id, identify_data
         Resource::ShelfDelete => {
-            let ids: Vec<&String> = input
-                .book_ids
-                .iter()
-                .filter(|id| numeric_id(id).is_some())
-                .collect();
-            if ids.is_empty() {
+            let Some(payload_body) = build_shelf_delete_body(&input) else {
                 return account_failure(400, "移出书架需要有效的 book_ids");
-            }
-            body = Some(json!({ "book_id": ids }));
+            };
+            body = Some(payload_body);
         }
         // The APK's update takes a shelf row, not a group-only patch. Read the
         // current row on the same device so we don't reset pin/star state or
@@ -330,7 +358,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             };
             push_base_query(&mut read_url, &device);
             read_url.query_pairs_mut().append_pair("server_time", "0");
-            let snapshot = signed_request(&read_url, cookie, "GET", None)
+            let snapshot = signed_request_with_token(&read_url, cookie, x_tt_token, "GET", None)
                 .await
                 .ok()
                 .filter(|response| (200..300).contains(&response.status))
@@ -397,11 +425,11 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
                 .iter()
                 .filter(|id| numeric_id(id).is_some())
                 .map(|id| {
-                    // 与 folder_update 同理：上游按 snake_case 读字段。
+                    // `BookShelfFolderItemOperateData` 经 `ReadingBookType` 映射：
+                    // Read = 0, Listen = 1, Watch = 2（默认 0 为小说）。
                     json!({
                         "item_id": id,
-                        // `ReadingBookType` 枚举：1 = Read（小说）。
-                        "book_type": 1,
+                        "book_type": input.book_type,
                         "folder_id": folder_id,
                         "origin_folder_id": origin_folder_id,
                         "modify_time": input.modify_time,
@@ -414,6 +442,21 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             }
             body = Some(json!({ "operators": operators }));
         }
+        // 官方 `UploadProgressRateRequest`: books[], write_mode
+        // (`UploadProgressWriteMode`: PROGRESS_ONLY=0, PROGRESS_AND_READ_HISTORY=1)
+        Resource::ProgressUpload => {
+            let Some(payload_body) = build_progress_upload_body(&input) else {
+                return account_failure(400, "进度上传参数无效");
+            };
+            body = Some(payload_body);
+        }
+        // 官方 `UpdateReadHistoryRequest`: update_datas[]
+        Resource::HistoryUpdate => {
+            let Some(payload_body) = build_history_update_body(&input) else {
+                return account_failure(400, "历史更新参数无效");
+            };
+            body = Some(payload_body);
+        }
     }
     let body = match body.map(|value| serde_json::to_vec(&value)).transpose() {
         Ok(body) => body,
@@ -421,7 +464,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     };
     // Shared no-redirect transport: a collection run issues many requests and
     // must not rebuild the TLS client for each one.
-    let upstream = match signed_request(&url, cookie, method, body).await {
+    let upstream = match signed_request_with_token(&url, cookie, x_tt_token, method, body).await {
         Ok(upstream) => upstream,
         Err(RequestFailure::Transport) => return account_failure(503, "无法初始化书架采集连接"),
         Err(RequestFailure::Upstream) => {
@@ -433,6 +476,8 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             );
         }
     };
+    let next_token = extract_header(&upstream.headers, "x-tt-token");
+    let log_id = extract_header(&upstream.headers, "x-tt-logid");
     // Preserve error JSON too: the archive must distinguish rejected,
     // unsupported, and empty resources without exposing response headers.
     let payload: Value = match serde_json::from_slice(&upstream.body) {
@@ -446,16 +491,168 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
             );
         }
     };
-    no_store_json(
-        200,
-        &json!({
-            "code": 0,
-            "resource": input.resource,
-            "device_id": device.device_id,
-            "upstream_status": upstream.status,
-            "payload": payload,
-        }),
-    )
+    let mut envelope = json!({
+        "code": 0,
+        "resource": input.resource,
+        "device_id": device.device_id,
+        "upstream_status": upstream.status,
+        "payload": payload,
+    });
+    if !next_token.is_empty() {
+        envelope["x_tt_token"] = json!(next_token);
+    }
+    if !log_id.is_empty() {
+        envelope["log_id"] = json!(log_id);
+    }
+    no_store_json(200, &envelope)
+}
+
+fn build_shelf_add_body(input: &CaptureRequest) -> Option<Value> {
+    let ids: Vec<&String> = input
+        .book_ids
+        .iter()
+        .filter(|id| numeric_id(id).is_some())
+        .collect();
+    if ids.is_empty() {
+        return None;
+    }
+    let identify_data: Vec<Value> = ids
+        .iter()
+        .map(|id| {
+            let mut item = json!({
+                "book_id": id,
+                "book_type": input.book_type,
+                "asterisked": false,
+            });
+            if input.modify_time > 0 {
+                item["modify_time"] = json!(input.modify_time);
+            }
+            item
+        })
+        .collect();
+    Some(json!({
+        "book_id": ids,
+        "identify_data": identify_data,
+        "add_book_source": input.add_book_source,
+        "extra": "",
+    }))
+}
+
+fn build_shelf_delete_body(input: &CaptureRequest) -> Option<Value> {
+    let ids: Vec<&String> = input
+        .book_ids
+        .iter()
+        .filter(|id| numeric_id(id).is_some())
+        .collect();
+    if ids.is_empty() {
+        return None;
+    }
+    let identify_data: Vec<Value> = ids
+        .iter()
+        .map(|id| {
+            json!({
+                "book_id": id,
+                "book_type": input.book_type,
+                "asterisked": false,
+            })
+        })
+        .collect();
+    Some(json!({
+        "book_id": ids,
+        "identify_data": identify_data,
+    }))
+}
+
+fn build_progress_upload_body(input: &CaptureRequest) -> Option<Value> {
+    if input.progress_items.is_empty() {
+        return None;
+    }
+    let mut books = Vec::with_capacity(input.progress_items.len());
+    for raw in &input.progress_items {
+        let obj = raw.as_object()?;
+        let book_id = obj
+            .get("book_id")
+            .and_then(Value::as_str)
+            .filter(|id| numeric_id(id).is_some())?;
+        let item_id = obj
+            .get("item_id")
+            .and_then(Value::as_str)
+            .filter(|id| numeric_id(id).is_some())
+            .unwrap_or(book_id);
+        let read_ts = obj
+            .get("read_timestamp_ms")
+            .and_then(Value::as_i64)
+            .filter(|ts| *ts > 0)?;
+        let mut entry = json!({
+            "book_id": book_id,
+            "item_id": item_id,
+            "book_type": obj.get("book_type").and_then(Value::as_i64).unwrap_or(0),
+            "read_timestamp_ms": read_ts,
+        });
+        for key in [
+            "progress_rate",
+            "item_progress_rate",
+            "page_progress_rate",
+            "page_index",
+            "paragraph_id",
+            "paragraph_offset",
+            "current_play_time",
+            "player_cumulative_total_duration",
+            "is_listen_mode",
+            "listen_and_read",
+            "chapter_id",
+            "tone_id",
+            "check_timestamp",
+        ] {
+            if let Some(value) = obj.get(key) {
+                entry[key] = value.clone();
+            }
+        }
+        books.push(entry);
+    }
+    Some(json!({
+        "books": books,
+        "write_mode": input.write_mode,
+    }))
+}
+
+fn build_history_update_body(input: &CaptureRequest) -> Option<Value> {
+    if input.history_items.is_empty() {
+        return None;
+    }
+    let mut update_datas = Vec::with_capacity(input.history_items.len());
+    for raw in &input.history_items {
+        let obj = raw.as_object()?;
+        let book_id = obj
+            .get("book_id")
+            .and_then(Value::as_str)
+            .filter(|id| numeric_id(id).is_some())?;
+        let book_type = obj.get("book_type").and_then(Value::as_i64).unwrap_or(0);
+        let read_ts = obj
+            .get("read_timestamp_ms")
+            .and_then(Value::as_i64)
+            .filter(|ts| *ts > 0)?;
+        let mut entry = json!({
+            "book_id": book_id,
+            "book_type": book_type,
+            "read_timestamp_ms": read_ts,
+            "is_delete": obj.get("is_delete").and_then(Value::as_bool).unwrap_or(false),
+        });
+        for key in [
+            "update_timestamp_ms",
+            "current_play_position",
+            "player_accumulate_total_time",
+            "is_listen_mode",
+            "chapter_index",
+            "use_soft_delete",
+        ] {
+            if let Some(value) = obj.get(key) {
+                entry[key] = value.clone();
+            }
+        }
+        update_datas.push(entry);
+    }
+    Some(json!({ "update_datas": update_datas }))
 }
 
 #[cfg(test)]
@@ -485,5 +682,94 @@ mod tests {
         assert!(shelf_group_update(&snapshot, &input).is_none());
         snapshot["data"].as_object_mut().unwrap().clear();
         assert!(shelf_group_update(&snapshot, &input).is_none());
+    }
+
+    #[test]
+    fn shelf_add_and_delete_use_official_snake_case_payloads() {
+        let add: CaptureRequest = serde_json::from_value(json!({
+            "resource": "shelf_add", "cookie": "sessionid=test",
+            "book_ids": ["123", "456"], "add_book_source": 1, "modify_time": 1000,
+        }))
+        .unwrap();
+        assert_eq!(
+            build_shelf_add_body(&add),
+            Some(json!({
+                "book_id": ["123", "456"],
+                "identify_data": [
+                    {"book_id": "123", "book_type": 0, "asterisked": false, "modify_time": 1000},
+                    {"book_id": "456", "book_type": 0, "asterisked": false, "modify_time": 1000},
+                ],
+                "add_book_source": 1,
+                "extra": "",
+            }))
+        );
+
+        let del: CaptureRequest = serde_json::from_value(json!({
+            "resource": "shelf_delete", "cookie": "sessionid=test",
+            "book_ids": ["123"], "book_type": 1,
+        }))
+        .unwrap();
+        assert_eq!(
+            build_shelf_delete_body(&del),
+            Some(json!({
+                "book_id": ["123"],
+                "identify_data": [
+                    {"book_id": "123", "book_type": 1, "asterisked": false},
+                ],
+            }))
+        );
+    }
+
+    #[test]
+    fn progress_upload_and_history_update_match_official_wire_names() {
+        let prog: CaptureRequest = serde_json::from_value(json!({
+            "resource": "progress_upload", "cookie": "sessionid=test",
+            "write_mode": 1,
+            "progress_items": [{
+                "book_id": "71234567890",
+                "item_id": "71234567891",
+                "book_type": 0,
+                "read_timestamp_ms": 1700000000000i64,
+                "item_progress_rate": 42,
+                "progress_rate": 15,
+            }],
+        }))
+        .unwrap();
+        assert_eq!(
+            build_progress_upload_body(&prog),
+            Some(json!({
+                "books": [{
+                    "book_id": "71234567890",
+                    "item_id": "71234567891",
+                    "book_type": 0,
+                    "read_timestamp_ms": 1700000000000i64,
+                    "item_progress_rate": 42,
+                    "progress_rate": 15,
+                }],
+                "write_mode": 1,
+            }))
+        );
+
+        let hist: CaptureRequest = serde_json::from_value(json!({
+            "resource": "history_update", "cookie": "sessionid=test",
+            "history_items": [{
+                "book_id": "71234567890",
+                "book_type": 0,
+                "read_timestamp_ms": 1700000000000i64,
+                "is_delete": false,
+            }],
+        }))
+        .unwrap();
+        assert_eq!(
+            build_history_update_body(&hist),
+            Some(json!({
+                "update_datas": [{
+                    "book_id": "71234567890",
+                    "book_type": 0,
+                    "read_timestamp_ms": 1700000000000i64,
+                    "is_delete": false,
+                }],
+            }))
+        );
     }
 }

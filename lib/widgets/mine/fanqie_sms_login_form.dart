@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,22 +9,37 @@ import '../wenku/wenku_ui.dart';
 
 /// 手机号 + 短信验证码登录（官方 `passport/mobile/*`）。
 ///
-/// 验证码是 4 位数字，60 秒冷却后才允许重发：上游对同一号码的发码频率有风控，
-/// 界面不重复点就不会撞上去。手机号与验证码只在 POST 体里出现，日志里不出现。
+/// 验证码默认 4 位数字（支持 4–8 位），60 秒冷却后才允许重发；支持上游返回的
+/// 图形验证码（error_code 1101）和 `sms_login_only`（仅登录已有账号）选项。
 class FanqieSmsLoginForm extends StatefulWidget {
   const FanqieSmsLoginForm({
     super.key,
     required this.onSendCode,
     required this.onLogin,
     required this.onLoggedIn,
+    this.onSendCodeWithCaptcha,
+    this.onLoginWithOptions,
     this.enabled = true,
   });
 
-  /// 请求验证码。
+  /// 请求验证码（基础回调）。
   final Future<FanqieLoginResult> Function(String mobile) onSendCode;
 
-  /// 手机号 + 验证码登录。
+  /// 请求验证码（带图形验证码）。
+  final Future<FanqieLoginResult> Function(String mobile, String captcha)?
+  onSendCodeWithCaptcha;
+
+  /// 手机号 + 验证码登录（基础回调）。
   final Future<FanqieLoginResult> Function(String mobile, String code) onLogin;
+
+  /// 手机号 + 验证码登录（带图形验证码与是否自动注册选项）。
+  final Future<FanqieLoginResult> Function(
+    String mobile,
+    String code, {
+    String captcha,
+    bool? register,
+  })?
+  onLoginWithOptions;
 
   /// 登录成功后的收尾（同步书架等）。
   final Future<void> Function() onLoggedIn;
@@ -40,10 +56,14 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
 
   final TextEditingController _mobile = TextEditingController();
   final TextEditingController _code = TextEditingController();
+  final TextEditingController _captcha = TextEditingController();
   Timer? _timer;
   int _remaining = 0;
   bool _sending = false;
   bool _logging = false;
+  bool _loginOnly = false;
+  Uint8List? _captchaImage;
+  bool _needsCaptcha = false;
   String? _error;
   String? _notice;
 
@@ -52,6 +72,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
     super.initState();
     _mobile.addListener(_onChanged);
     _code.addListener(_onChanged);
+    _captcha.addListener(_onChanged);
   }
 
   @override
@@ -59,6 +80,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
     _timer?.cancel();
     _mobile.dispose();
     _code.dispose();
+    _captcha.dispose();
     super.dispose();
   }
 
@@ -69,6 +91,19 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
   bool get _mobileReady => _mobile.text.trim().length >= 6;
   bool get _codeReady => _code.text.trim().length >= _codeLength;
   bool get _busy => _sending || _logging || !widget.enabled;
+
+  void _handleCaptchaChallenge(FanqieLoginResult result) {
+    if (!result.needsCaptcha) return;
+    _needsCaptcha = true;
+    final raw = result.captcha;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        _captchaImage = base64Decode(raw);
+      } catch (_) {
+        _captchaImage = null;
+      }
+    }
+  }
 
   void _startCooldown() {
     _timer?.cancel();
@@ -92,14 +127,24 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
       _error = null;
       _notice = null;
     });
-    final result = await widget.onSendCode(_mobile.text.trim());
+    final mobile = _mobile.text.trim();
+    final captcha = _captcha.text.trim();
+    final result = widget.onSendCodeWithCaptcha != null
+        ? await widget.onSendCodeWithCaptcha!(mobile, captcha)
+        : await widget.onSendCode(mobile);
     if (!mounted) return;
     setState(() {
       _sending = false;
       if (result.ok) {
+        _needsCaptcha = false;
+        _captchaImage = null;
+        _captcha.clear();
         _notice = '验证码已发送，请查看手机短信（$_codeLength 位数字）';
       } else {
-        _error = result.error;
+        _handleCaptchaChallenge(result);
+        _error = result.needsSecondaryVerify
+            ? '触发安全二次验证，请改用官方网页登录完成验证。'
+            : result.error;
       }
     });
     if (result.ok) _startCooldown();
@@ -112,14 +157,28 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
       _error = null;
       _notice = null;
     });
-    final result = await widget.onLogin(
-      _mobile.text.trim(),
-      _code.text.trim(),
-    );
+    final mobile = _mobile.text.trim();
+    final code = _code.text.trim();
+    final captcha = _captcha.text.trim();
+    final result = widget.onLoginWithOptions != null
+        ? await widget.onLoginWithOptions!(
+            mobile,
+            code,
+            captcha: captcha,
+            register: _loginOnly ? false : null,
+          )
+        : await widget.onLogin(mobile, code);
     if (!mounted) return;
     setState(() => _logging = false);
     if (!result.ok) {
-      setState(() => _error = result.error);
+      setState(() {
+        _handleCaptchaChallenge(result);
+        _error = result.accountCancelling
+            ? '该账号处于注销冷静期，请在官方 App/网页恢复后再登录。'
+            : result.needsSecondaryVerify
+            ? '触发安全二次验证，请改用官方网页登录完成验证。'
+            : result.error;
+      });
       return;
     }
     await widget.onLoggedIn();
@@ -136,7 +195,7 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
         const SizedBox(height: 6),
         AppText('手机号验证码登录', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface)),
         const SizedBox(height: 2),
-        AppText('不用打开网页：手机号收 4 位短信验证码即可登录，会话同样存在本机。', style: hint),
+        AppText('不用打开网页：手机号收短信验证码即可登录，会话与 Token 同样存在本机安全存储。', style: hint),
         const SizedBox(height: 12),
         TextField(
           key: const ValueKey('fanqie-sms-mobile'),
@@ -189,6 +248,55 @@ class _FanqieSmsLoginFormState extends State<FanqieSmsLoginForm> {
             ),
           ],
         ),
+        if (_needsCaptcha) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (_captchaImage case final bytes?) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.memory(
+                    bytes,
+                    height: 44,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('fanqie-sms-captcha'),
+                  controller: _captcha,
+                  enabled: !_busy,
+                  textInputAction: TextInputAction.done,
+                  maxLength: 64,
+                  decoration: const InputDecoration(
+                    labelText: '图形验证码',
+                    hintText: '按图片输入字符',
+                    counterText: '',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (widget.onLoginWithOptions != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Checkbox(
+                value: _loginOnly,
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _loginOnly = value ?? false),
+              ),
+              Expanded(
+                child: AppText('仅登录已有账号（不自动注册新账号）', style: hint),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,

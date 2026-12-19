@@ -19,11 +19,26 @@ class FanqieLibraryCaptureService {
     bool? dark,
     bool eink = false,
     String? cookie,
+    String? xTtToken,
+    String? deviceId,
+    int serverTime = 0,
+    void Function(String deviceId)? onDeviceSelected,
+    void Function(String token)? onTokenRotated,
     bool persist = true,
   }) async {
     final session = cookie ?? await login(dark: dark, eink: eink);
     if (session == null) return null;
-    final run = _Collection(session, request, progress, persist: persist);
+    final run = _Collection(
+      session,
+      request,
+      progress,
+      xTtToken: xTtToken,
+      initialDeviceId: deviceId,
+      serverTime: serverTime,
+      onDeviceSelected: onDeviceSelected,
+      onTokenRotated: onTokenRotated,
+      persist: persist,
+    );
     return ApiClient.instance.withCancellation(request, run.collect);
   }
 
@@ -93,8 +108,24 @@ class _CaptureStorage implements Exception {}
 class _IdentityChanged implements Exception {}
 
 class _Collection {
-  _Collection(this.cookie, this.request, this.progress, {this.persist = true});
+  _Collection(
+    this.cookie,
+    this.request,
+    this.progress, {
+    this.xTtToken,
+    String? initialDeviceId,
+    this.serverTime = 0,
+    this.onDeviceSelected,
+    this.onTokenRotated,
+    this.persist = true,
+  }) : deviceId = (initialDeviceId != null && initialDeviceId.isNotEmpty)
+           ? initialDeviceId
+           : null;
   final String cookie;
+  String? xTtToken;
+  final int serverTime;
+  final void Function(String deviceId)? onDeviceSelected;
+  final void Function(String token)? onTokenRotated;
   final BackendRequest request;
   final void Function(String) progress;
 
@@ -328,8 +359,10 @@ class _Collection {
         cookie: cookie,
         resource: resource,
         deviceId: deviceId,
+        xTtToken: xTtToken,
         offset: offset,
         bookType: type,
+        serverTime: resource == 'shelf_list' ? serverTime : 0,
         bookIds: ids,
         folderId: folder,
       );
@@ -339,7 +372,17 @@ class _Collection {
           (deviceId != null && selected != deviceId)) {
         throw _IdentityChanged();
       }
-      deviceId ??= selected;
+      if (deviceId == null) {
+        deviceId = selected;
+        onDeviceSelected?.call(selected);
+      }
+      final rotatedToken = result['x_tt_token'];
+      if (rotatedToken is String &&
+          rotatedToken.trim().isNotEmpty &&
+          rotatedToken.trim() != xTtToken) {
+        xTtToken = rotatedToken.trim();
+        onTokenRotated?.call(xTtToken!);
+      }
       final payload = result['payload'];
       final success =
           result['upstream_status'] == 200 &&

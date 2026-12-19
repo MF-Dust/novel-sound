@@ -9,15 +9,44 @@ class FanqieNotLoggedInException implements Exception {
   String toString() => '尚未登录番茄账号';
 }
 
-/// 站内登录（发码/验证码登录）的结果：成功或一句给用户看的原因。
+/// 站内登录（发码/验证码登录）的结果：成功或一句给用户看的原因及风控字段。
 @immutable
 class FanqieLoginResult {
-  const FanqieLoginResult.success() : error = null;
-  const FanqieLoginResult.failure(this.error);
+  const FanqieLoginResult.success()
+    : error = null,
+      errorCode = null,
+      captcha = null,
+      verifyConf = null,
+      cancelToken = null;
+  const FanqieLoginResult.failure(
+    this.error, {
+    this.errorCode,
+    this.captcha,
+    this.verifyConf,
+    this.cancelToken,
+  });
 
   final String? error;
 
+  /// 上游 passport 错误码（例如 1101 图形验证码、2046 二次验证、1075 注销冷静期）。
+  final int? errorCode;
+
+  /// 上游返回的图形验证码 base64 字符串。
+  final String? captcha;
+
+  /// 上游返回的二次验证配置 JSON（error_code == 2046）。
+  final String? verifyConf;
+
+  /// 注销冷静期账号恢复凭证（error_code == 1075）。
+  final String? cancelToken;
+
   bool get ok => error == null;
+  bool get needsCaptcha =>
+      errorCode == 1101 || (captcha != null && captcha!.isNotEmpty);
+  bool get needsSecondaryVerify =>
+      errorCode == 2046 || (verifyConf != null && verifyConf!.isNotEmpty);
+  bool get accountCancelling =>
+      errorCode == 1075 || (cancelToken != null && cancelToken!.isNotEmpty);
 }
 
 /// 当前登录用户在番茄的公开身份：昵称与头像。

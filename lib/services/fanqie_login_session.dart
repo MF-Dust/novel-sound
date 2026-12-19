@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'native_secure_key_storage.dart';
 import 'secure_key_storage.dart';
 
-/// 站内手机号登录拿到的番茄会话 cookie。
+/// 站内手机号登录拿到的番茄会话 cookie、Token 与固定设备 id。
 ///
 /// 只存在平台安全存储里：不进备份、不进日志、不进采集文件，也不随
 /// `SharedPreferences` 落到明文。网页登录（WebView）的会话仍由 WebView 自己
@@ -21,35 +21,59 @@ class FanqieLoginSession {
 
   /// 键名带版本号：以后要换存储位置时能安全地同时存在。
   static const _key = 'fqapp_fanqie_login_cookie_v1';
+  static const _tokenKey = 'fqapp_fanqie_tt_token_v1';
+  static const _deviceIdKey = 'fqapp_fanqie_device_id_v1';
 
   final SecureKeyStorage _storage;
 
-  Future<String?> read() async {
+  Future<String?> _readKey(String key) async {
     try {
-      final value = await _storage.read(_key);
-      final cookie = value?.trim() ?? '';
-      return cookie.isEmpty ? null : cookie;
+      final value = await _storage.read(key);
+      final trimmed = value?.trim() ?? '';
+      return trimmed.isEmpty ? null : trimmed;
     } catch (_) {
-      // 平台没有安全存储（或通道不可用）时按未登录处理，不影响网页登录。
       return null;
     }
   }
 
-  Future<void> write(String cookie) async {
-    final value = cookie.trim();
-    if (value.isEmpty) return;
+  Future<void> _writeKey(String key, String value) async {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
     try {
-      await _storage.write(_key, value);
+      await _storage.write(key, trimmed);
     } catch (_) {
       // 写失败只影响下次启动能否自动续用，本次会话仍然有效。
     }
   }
 
-  Future<void> clear() async {
+  Future<void> _deleteKey(String key) async {
     try {
-      await _storage.delete(_key);
+      await _storage.delete(key);
     } catch (_) {
       // 同上：删不掉也不该让退出登录失败。
     }
+  }
+
+  Future<String?> read() => _readKey(_key);
+
+  Future<void> write(String cookie) => _writeKey(_key, cookie);
+
+  Future<String?> readToken() => _readKey(_tokenKey);
+
+  Future<void> writeToken(String token) => _writeKey(_tokenKey, token);
+
+  Future<void> clearToken() => _deleteKey(_tokenKey);
+
+  Future<String?> readDeviceId() => _readKey(_deviceIdKey);
+
+  Future<void> writeDeviceId(String deviceId) =>
+      _writeKey(_deviceIdKey, deviceId);
+
+  Future<void> clearDeviceId() => _deleteKey(_deviceIdKey);
+
+  Future<void> clear() async {
+    await _deleteKey(_key);
+    await _deleteKey(_tokenKey);
+    await _deleteKey(_deviceIdKey);
   }
 }

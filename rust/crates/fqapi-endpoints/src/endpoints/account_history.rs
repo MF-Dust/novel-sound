@@ -1,6 +1,5 @@
-//! Experimental, read-only account history adapter. Static protocol evidence:
-//! official com.dragon.read 7.3.9.32, GetReadHistoryRequest/Response.
-//! Website-session compatibility still requires a real user login acceptance.
+//! Account history adapter aligned with official 7.4.3.32
+//! (`GetReadHistoryRequest` / `GetReadHistoryResponse`).
 //!
 //! Cookie rules, device selection, the signed request and the error envelope
 //! are shared with `account_library`; see [`crate::endpoints::account`].
@@ -10,8 +9,9 @@ use serde_json::Value;
 
 use crate::dispatch::{Request, Response};
 use crate::endpoints::account::{
-    check_request, failure, no_store_json, push_base_query, select_device, signed_request,
-    upstream_url, valid_cookie, RequestFailure, INVALID_SESSION, RESPONSE_LIMIT,
+    check_request, extract_header, failure, no_store_json, push_base_query, select_device,
+    signed_request_with_token, upstream_url, valid_cookie, valid_token, RequestFailure,
+    INVALID_SESSION, RESPONSE_LIMIT,
 };
 use crate::endpoints::Ctx;
 
@@ -25,6 +25,16 @@ struct HistoryRequest {
     last_min_read_timestamp_ms: u64,
     is_first_load: bool,
     device_id: Option<String>,
+    #[serde(default)]
+    book_type: u32,
+    #[serde(default = "default_full_field")]
+    full_field: bool,
+    #[serde(default)]
+    x_tt_token: String,
+}
+
+fn default_full_field() -> bool {
+    true
 }
 
 pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
@@ -39,7 +49,9 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     let cookie = input.cookie.trim();
     if !valid_cookie(cookie)
         || input.offset > 100_000
+        || !matches!(input.book_type, 0..=6 | 35)
         || input.last_min_read_timestamp_ms > 8_640_000_000_000_000
+        || (!input.x_tt_token.is_empty() && !valid_token(input.x_tt_token.trim()))
     {
         return failure(400, INVALID_SESSION);
     }
@@ -51,19 +63,32 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     };
     push_base_query(&mut url, &device);
     url.query_pairs_mut().extend_pairs([
-        ("book_type", "0"),
-        // nh4.n in the inspected APK uses the request defaults and offset.
-        ("limit", "0"),
-        ("offset", &input.offset.to_string()),
-        ("last_min_read_timestamp_ms", "0"),
-        ("full_field", "false"),
+        ("book_type", input.book_type.to_string()),
+        ("limit", "0".into()),
+        ("offset", input.offset.to_string()),
+        (
+            "last_min_read_timestamp_ms",
+            input.last_min_read_timestamp_ms.to_string(),
+        ),
+        (
+            "full_field",
+            if input.full_field { "true" } else { "false" }.into(),
+        ),
         (
             "is_first_load",
-            if input.is_first_load { "true" } else { "false" },
+            if input.is_first_load { "true" } else { "false" }.into(),
         ),
-        ("query_soft_deleted", "false"),
+        ("query_soft_deleted", "false".into()),
     ]);
-    let upstream = match signed_request(&url, cookie, "GET", None).await {
+    let req_token = {
+        let t = input.x_tt_token.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    };
+    let upstream = match signed_request_with_token(&url, cookie, req_token, "GET", None).await {
         Ok(response) => response,
         Err(RequestFailure::Transport) => return failure(503, "无法初始化历史读取连接"),
         Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄历史接口，请稍后重试"),
@@ -74,6 +99,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     if upstream.body.len() > RESPONSE_LIMIT {
         return failure(502, "番茄历史响应过大，已停止读取");
     }
+    let next_token = extract_header(&upstream.headers, "x-tt-token");
     let mut payload: Value = match serde_json::from_slice(&upstream.body) {
         Ok(Value::Object(payload)) => Value::Object(payload),
         _ => return failure(502, "番茄历史响应格式不受支持"),
@@ -91,5 +117,8 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         return failure(502, "响应未包含历史列表，未将其当作空历史导入");
     }
     payload["_fqapp_device_id"] = Value::String(device.device_id);
+    if !next_token.is_empty() {
+        payload["_fqapp_x_tt_token"] = Value::String(next_token);
+    }
     no_store_json(200, &payload)
 }

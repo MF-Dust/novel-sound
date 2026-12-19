@@ -1,51 +1,50 @@
-//! 手机号验证码登录（发码 / 短信登录）。
+//! 手机号验证码登录（发码 / 短信登录）与会话生命周期（注销 / 心跳 / 账号信息）。
 //!
-//! 官方 7.4.3.32 静态证据（REPORT-SMS，全部方法体级）：
-//! - 发码：`com.bytedance.sdk.account.impl.c.k` + 拼参器 `si1.g.o`
-//!   → `POST /passport/mobile/send_code/v1/`
+//! 官方 7.4.3.32 静态证据（REPORT-SMS + REA 反编译）：
+//! - Host：`th1.d.a(path)` 恒拼接 `https://security.snssdk.com` + path
+//! - 发码：`pf7.h.s` → `pf7.h.a(24, 1, mobile, captcha, null)` → `si1.g.o`
+//!   → `POST /passport/mobile/send_code/v1/`（`type=24`, `unbind_exist=1`, `auto_read=0`）
 //! - 登录：`impl.c.m` → `POST /passport/mobile/sms_login/`；
 //!   `impl.c.b` → 同构参数、`POST /passport/mobile/sms_login_only/`
 //! - 编码：`StringUtils.encryptWithXor` = UTF-8 每字节 `^0x05` → 小写 hex；
 //!   `captcha` 明文透传，两个请求恒带 `mix_mode=1`
+//! - 生命周期：`TTTokenManager.logout` → `POST /passport/user/logout/`；
+//!   `token.b.e` → `GET /passport/token/beat/v2/?scene=&first_beat=`；
+//!   `token.b.a` → `GET /passport/account/info/v2/`
 //!
-//! 报告未确立的两点在这里也照实处理：
-//! 1. **上游 host**：`th1.d.a(path)` 只拼路径，基址在配置里未取。这里按 app
-//!    已在用的账号域先试，再退到字节 passport 的两个历史域，命中哪个回报哪个。
-//! 2. **响应体结构与登录态落盘**：只认 `Set-Cookie` 里的会话 cookie；拿不到
-//!    `sessionid`/`sessionid_ss`/`sid_tt` 就按失败返回并附上游原文，不猜。
-//!
-//! 登录凭据（手机号、验证码）只进 POST 体，不进 URL、日志或错误信封。
+//! 登录凭据（手机号、验证码、cookie、token）只进 POST 体，不进 URL、日志或错误信封。
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::dispatch::{Request, Response};
 use crate::endpoints::account::{
-    check_request, collect_cookies, failure, no_store_json, select_device, signed_request,
-    RequestFailure, RESPONSE_LIMIT, SESSION_COOKIE_KEYS,
+    check_request, collect_cookies, extract_header, failure, merge_cookie_header, no_store_json,
+    push_base_query, select_device, signed_form_request, signed_request_with_token, valid_cookie,
+    valid_token, RequestFailure, INVALID_SESSION, RESPONSE_LIMIT, SESSION_COOKIE_KEYS,
 };
 use crate::endpoints::Ctx;
 
 const SEND_CODE_PATH: &str = "/passport/mobile/send_code/v1/";
 const SMS_LOGIN_PATH: &str = "/passport/mobile/sms_login/";
 const SMS_LOGIN_ONLY_PATH: &str = "/passport/mobile/sms_login_only/";
+const LOGOUT_PATH: &str = "/passport/user/logout/";
+const TOKEN_BEAT_PATH: &str = "/passport/token/beat/v2/";
+const ACCOUNT_INFO_PATH: &str = "/passport/account/info/v2/";
 
-/// 官方 `check_code` 里唯一确证的 `type` 常量：手机号+验证码直验。
-const DEFAULT_CODE_TYPE: i64 = 34;
+/// 官方 7.4.3.32 `pf7.h.s` → `pf7.h.a(24, 1, mobile, captcha, null)` 确证的发码默认值。
+const DEFAULT_CODE_TYPE: i64 = 24;
+const DEFAULT_UNBIND_EXIST: i64 = 1;
 
-/// 上游基址候选。第一条是 app 里其它账号 RPC 正在用的域（书架/历史/资料），
-/// 后两条是字节 passport 的历史域（`security.snssdk.com` 在海外包的字面量里
-/// 出现过，用于 token 心跳）。
+/// 上游基址候选：官方 `th1.d.a(path)` 固定为 `https://security.snssdk.com`，
+/// 其余两条仅在首个域名返回非 200 或网络错误时作为回退。
 const HOSTS: [&str; 3] = [
-    "https://api5-normal-sinfonlineb.fqnovel.com",
     "https://security.snssdk.com",
+    "https://api5-normal-sinfonlineb.fqnovel.com",
     "https://api.snssdk.com",
 ];
 
 /// 官方的字符串混淆：UTF-8 每字节异或 `0x05`，转小写十六进制。
-///
-/// 它只是一个固定单字节异或（等价于弱编码），不是加密；这里照抄是为了让请求
-/// 与服务端 `mix_mode=1` 的解析一致。
 fn xor_hex(value: &str) -> String {
     let mut out = String::with_capacity(value.len() * 2);
     for byte in value.as_bytes() {
@@ -54,20 +53,27 @@ fn xor_hex(value: &str) -> String {
     out
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum Action {
     /// 请求验证码。
     SendCode,
     /// 验证码登录。
     SmsLogin,
+    /// 官方登出（`POST /passport/user/logout/`）。
+    Logout,
+    /// 官方 token 心跳（`GET /passport/token/beat/v2/`）。
+    TokenBeat,
+    /// 官方账号信息（`GET /passport/account/info/v2/`）。
+    AccountInfo,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LoginRequest {
     action: Action,
-    /// 手机号（纯数字，不带 +86）。
+    /// 手机号（纯数字，不带 +86）；仅 `send_code` / `sms_login` 必填。
+    #[serde(default)]
     mobile: String,
     /// 短信验证码；`sms_login` 必填。
     #[serde(default)]
@@ -75,27 +81,46 @@ struct LoginRequest {
     /// 图形/行为验证码答案，可选，明文透传。
     #[serde(default)]
     captcha: String,
-    /// 发码类型（`send_code` 用）；默认取官方 `check_code` 里确证的 34。
+    /// 发码类型（`send_code` 用）；默认官方 `pf7.h.s` 的 24。
     #[serde(default)]
     code_type: Option<i64>,
+    /// `unbind_exist`：默认官方 `pf7.h.s` 的 1。
+    #[serde(default)]
+    unbind_exist: Option<i64>,
+    /// `is6Digits`：官方 6 位验证码开关打开时传 `"1"`。
+    #[serde(default)]
+    is_6_digits: bool,
     /// `check_register`：0/1 两态，只有调用方明确要求时才带。
     #[serde(default)]
     check_register: Option<i64>,
-    /// `sms_login` 用：false 走 `sms_login_only`（推测为仅登录不注册）。
+    /// `sms_login` 用：false 走 `sms_login_only`（仅登录不注册）。
     #[serde(default)]
     register: Option<bool>,
     /// 固定设备身份；不传则由后端按配置选择。
     #[serde(default)]
     device_id: String,
+    /// 既有会话 cookie；`logout` / `token_beat` / `account_info` 用。
+    #[serde(default)]
+    cookie: String,
+    /// 既有 `X-Tt-Token`；可选透传。
+    #[serde(default)]
+    x_tt_token: String,
+    /// `logout_from`（官方 `TTTokenManager.logout` 参数）。
+    #[serde(default)]
+    logout_from: String,
+    /// `token_beat` 的 `scene`（`boot` / `polling` / `wap_login`）。
+    #[serde(default)]
+    scene: String,
+    /// `token_beat` 的 `first_beat`。
+    #[serde(default)]
+    first_beat: bool,
 }
 
-/// 手机号：只收数字（区号不入参，与官方一致）。
 fn valid_mobile(value: &str) -> bool {
     (6..=15).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn valid_code(value: &str) -> bool {
-    // 官方是 4 位数字验证码；给个 4–8 的窗口，避免把上游改版直接判死。
     (4..=8).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit())
 }
 
@@ -103,17 +128,25 @@ fn valid_captcha(value: &str) -> bool {
     value.len() <= 64 && value.bytes().all(|b| (0x20..=0x7e).contains(&b))
 }
 
-/// 请求体（JSON）里的参数集合。发码与登录的参数表都钉在这里，测试直接比对。
-fn query_params(input: &LoginRequest) -> Vec<(String, String)> {
-    let mut params: Vec<(String, String)> = vec![("mobile".into(), xor_hex(&input.mobile))];
+fn valid_scene(value: &str) -> bool {
+    value.is_empty() || matches!(value, "boot" | "polling" | "wap_login" | "normal")
+}
+
+/// 表单/请求参数集合。发码与登录参数严格对齐官方 `si1.g.o` / `impl.c.m` / `impl.c.b`。
+fn form_params(input: &LoginRequest) -> Vec<(String, String)> {
     match input.action {
         Action::SendCode => {
-            // 官方拼参器恒带这两项：换绑手机号为空、auto_read=false。
-            params.push((
-                "type".into(),
-                xor_hex(&input.code_type.unwrap_or(DEFAULT_CODE_TYPE).to_string()),
-            ));
-            params.push(("unbind_exist".into(), xor_hex("0")));
+            let mut params = vec![
+                ("mobile".into(), xor_hex(&input.mobile)),
+                (
+                    "type".into(),
+                    xor_hex(&input.code_type.unwrap_or(DEFAULT_CODE_TYPE).to_string()),
+                ),
+                (
+                    "unbind_exist".into(),
+                    xor_hex(&input.unbind_exist.unwrap_or(DEFAULT_UNBIND_EXIST).to_string()),
+                ),
+            ];
             if !input.captcha.is_empty() {
                 params.push(("captcha".into(), input.captcha.clone()));
             }
@@ -121,35 +154,60 @@ fn query_params(input: &LoginRequest) -> Vec<(String, String)> {
             if let Some(flag) = input.check_register {
                 params.push(("check_register".into(), flag.to_string()));
             }
-            params.push(("auto_read".into(), "false".into()));
+            params.push(("auto_read".into(), "0".into()));
+            if input.is_6_digits {
+                params.push(("is6Digits".into(), "1".into()));
+            }
+            params
         }
         Action::SmsLogin => {
+            let mut params = vec![("mobile".into(), xor_hex(&input.mobile))];
             if !input.captcha.is_empty() {
                 params.push(("captcha".into(), input.captcha.clone()));
             }
             params.push(("code".into(), xor_hex(&input.code)));
             params.push(("mix_mode".into(), "1".into()));
+            params
         }
+        Action::Logout => {
+            let from = if input.logout_from.trim().is_empty() {
+                "user_logout"
+            } else {
+                input.logout_from.trim()
+            };
+            vec![("logout_from".into(), from.into())]
+        }
+        Action::TokenBeat | Action::AccountInfo => Vec::new(),
     }
-    params
 }
 
 fn valid(input: &LoginRequest) -> bool {
-    if !valid_mobile(&input.mobile) || !valid_captcha(&input.captcha) {
+    if !input.x_tt_token.is_empty() && !valid_token(input.x_tt_token.trim()) {
         return false;
     }
     match input.action {
         Action::SendCode => {
-            input
-                .code_type
-                .map(|t| (1..=1000).contains(&t))
-                .unwrap_or(true)
+            valid_mobile(&input.mobile)
+                && valid_captcha(&input.captcha)
+                && input
+                    .code_type
+                    .map(|t| (1..=1000).contains(&t))
+                    .unwrap_or(true)
+                && input
+                    .unbind_exist
+                    .map(|u| u == 0 || u == 1)
+                    .unwrap_or(true)
                 && input
                     .check_register
                     .map(|flag| flag == 0 || flag == 1)
                     .unwrap_or(true)
         }
-        Action::SmsLogin => valid_code(&input.code),
+        Action::SmsLogin => {
+            valid_mobile(&input.mobile) && valid_captcha(&input.captcha) && valid_code(&input.code)
+        }
+        Action::Logout => valid_cookie(input.cookie.trim()) && input.logout_from.len() <= 64,
+        Action::TokenBeat => valid_cookie(input.cookie.trim()) && valid_scene(input.scene.trim()),
+        Action::AccountInfo => valid_cookie(input.cookie.trim()),
     }
 }
 
@@ -158,19 +216,45 @@ fn path_for(input: &LoginRequest) -> &'static str {
         Action::SendCode => SEND_CODE_PATH,
         Action::SmsLogin if input.register == Some(false) => SMS_LOGIN_ONLY_PATH,
         Action::SmsLogin => SMS_LOGIN_PATH,
+        Action::Logout => LOGOUT_PATH,
+        Action::TokenBeat => TOKEN_BEAT_PATH,
+        Action::AccountInfo => ACCOUNT_INFO_PATH,
     }
 }
 
-fn build_url(host: &str, path: &str, params: &[(String, String)]) -> Option<reqwest::Url> {
+fn build_url(
+    host: &str,
+    path: &str,
+    device: &fqapi_upstream::device::Device,
+    input: &LoginRequest,
+) -> Option<reqwest::Url> {
     let mut url = reqwest::Url::parse(&format!("{host}{path}")).ok()?;
-    url.query_pairs_mut().extend_pairs(params.iter().cloned());
+    push_base_query(&mut url, device);
+    if input.action == Action::TokenBeat {
+        let scene = if input.scene.trim().is_empty() {
+            "polling"
+        } else {
+            input.scene.trim()
+        };
+        url.query_pairs_mut().extend_pairs([
+            ("scene", scene),
+            ("first_beat", if input.first_beat { "true" } else { "false" }),
+        ]);
+    }
     Some(url)
 }
 
-/// 上游回包只有 `message`/`data.error_code`，没有统一信封：只要有会话 cookie
-/// 就算登录成功，否则把上游原文交回调用方判断。
 fn parse_json(body: &[u8]) -> Option<Value> {
     serde_json::from_slice(body).ok()
+}
+
+fn upstream_error_code(payload: Option<&Value>) -> Option<i64> {
+    let payload = payload?;
+    payload
+        .pointer("/data/error_code")
+        .and_then(Value::as_i64)
+        .or_else(|| payload.get("error_code").and_then(Value::as_i64))
+        .or_else(|| payload.get("code").and_then(Value::as_i64))
 }
 
 fn upstream_message(payload: Option<&Value>) -> String {
@@ -178,9 +262,10 @@ fn upstream_message(payload: Option<&Value>) -> String {
         return String::new();
     };
     let candidates = [
-        payload.get("message"),
-        payload.get("data").and_then(|data| data.get("description")),
+        payload.pointer("/data/description"),
         payload.pointer("/data/message"),
+        payload.get("description"),
+        payload.get("message"),
     ];
     for candidate in candidates.into_iter().flatten() {
         if let Some(text) = candidate.as_str() {
@@ -193,19 +278,11 @@ fn upstream_message(payload: Option<&Value>) -> String {
     String::new()
 }
 
-/// 上游业务成功判定。
-///
-/// passport 没有统一信封：成功是 `{"message":"success","data":{…}}`，失败是
-/// `{"message":"error","data":{"description":…,"error_code":N}}`。有明确
-/// 错误码就以它为准，否则看 `message`，两者都没有时退回 HTTP 200。
 fn passport_ok(payload: Option<&Value>) -> bool {
     let Some(payload) = payload else {
         return false;
     };
-    if let Some(code) = payload.pointer("/data/error_code").and_then(Value::as_i64) {
-        return code == 0;
-    }
-    if let Some(code) = payload.get("code").and_then(Value::as_i64) {
+    if let Some(code) = upstream_error_code(Some(payload)) {
         return code == 0;
     }
     match payload.get("message").and_then(Value::as_str) {
@@ -213,6 +290,15 @@ fn passport_ok(payload: Option<&Value>) -> bool {
         Some("error") => false,
         _ => true,
     }
+}
+
+fn extract_str(payload: Option<&Value>, pointer: &str) -> Option<String> {
+    payload
+        .and_then(|p| p.pointer(pointer))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
 }
 
 pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
@@ -225,38 +311,59 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         Err(_) => return failure(400, "登录参数无效"),
     };
     if !valid(&input) {
-        return failure(400, "手机号或验证码格式不正确");
+        let msg = match input.action {
+            Action::Logout | Action::TokenBeat | Action::AccountInfo => INVALID_SESSION,
+            _ => "手机号或验证码格式不正确",
+        };
+        return failure(400, msg);
     }
-    // 固定身份：上游按设备维度下发风控票据，轮换设备会让刚发的码对不上。
+    // 固定身份：上游按设备维度下发风控票据与 token，轮换设备会让刚发的码或会话对不上。
     let Some(device) = select_device(ctx, Some(&input.device_id)).await else {
         return failure(503, "登录所需设备不可用，请重新开始");
     };
     let path = path_for(&input);
-    // 登录前没有 cookie：设备公共参数照带，身份靠手机号。
-    let mut params = query_params(&input);
-    params.push(("aid".into(), "1967".into()));
-    params.push(("app_name".into(), "novelapp".into()));
-    params.push(("device_platform".into(), "android".into()));
-    params.push(("device_id".into(), device.device_id.clone()));
-    if !device.install_id.is_empty() {
-        params.push(("iid".into(), device.install_id.clone()));
-    }
+    let params = form_params(&input);
+    let req_cookie = input.cookie.trim();
+    let req_token = {
+        let t = input.x_tt_token.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    };
     log::info!(
-        "fanqie login {} path={} host_tries={}",
+        "fanqie login {} path={} host_tries={} has_cookie={} has_token={}",
         match input.action {
             Action::SendCode => "send_code",
             Action::SmsLogin => "sms_login",
+            Action::Logout => "logout",
+            Action::TokenBeat => "token_beat",
+            Action::AccountInfo => "account_info",
         },
         path,
-        HOSTS.len()
+        HOSTS.len(),
+        !req_cookie.is_empty(),
+        req_token.is_some(),
     );
 
     let mut last_error = String::new();
     for host in HOSTS {
-        let Some(url) = build_url(host, path, &params) else {
+        let Some(url) = build_url(host, path, &device, &input) else {
             continue;
         };
-        let upstream = match signed_request(&url, "", "POST", None).await {
+        let upstream = match input.action {
+            Action::SendCode | Action::SmsLogin => {
+                signed_form_request(&url, "", req_token, &params).await
+            }
+            Action::Logout => {
+                signed_form_request(&url, req_cookie, req_token, &params).await
+            }
+            Action::TokenBeat | Action::AccountInfo => {
+                signed_request_with_token(&url, req_cookie, req_token, "GET", None).await
+            }
+        };
+        let upstream = match upstream {
             Ok(response) => response,
             Err(RequestFailure::Transport) => return failure(503, "无法初始化登录连接"),
             Err(RequestFailure::Upstream) => {
@@ -271,7 +378,13 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         if upstream.body.len() > RESPONSE_LIMIT {
             return failure(502, "番茄登录响应过大，已停止读取");
         }
-        let cookie = collect_cookies(&upstream.headers);
+        let cookie = if req_cookie.is_empty() {
+            collect_cookies(&upstream.headers)
+        } else {
+            merge_cookie_header(req_cookie, &upstream.headers)
+        };
+        let x_tt_token = extract_header(&upstream.headers, "x-tt-token");
+        let log_id = extract_header(&upstream.headers, "x-tt-logid");
         let logged_in = SESSION_COOKIE_KEYS.iter().any(|key| {
             cookie
                 .split(';')
@@ -280,33 +393,66 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         });
         let payload = parse_json(&upstream.body);
         let ok = passport_ok(payload.as_ref());
-        // 发码只需要一次成功应答；登录必须同时拿到会话 cookie，光有 code=0 不算。
+        let error_code = upstream_error_code(payload.as_ref());
         let success = match input.action {
-            Action::SendCode => ok,
+            Action::SendCode | Action::Logout | Action::TokenBeat | Action::AccountInfo => ok,
             Action::SmsLogin => ok && logged_in,
         };
         if success {
-            return no_store_json(
-                200,
-                &json!({
-                    "success": true,
-                    "host": host,
-                    "cookie": cookie,
-                    "upstream": payload,
-                }),
-            );
+            let mut body = json!({
+                "success": true,
+                "host": host,
+                "device_id": device.device_id,
+                "cookie": cookie,
+                "upstream": payload,
+            });
+            if !x_tt_token.is_empty() {
+                body["x_tt_token"] = json!(x_tt_token);
+            }
+            if !log_id.is_empty() {
+                body["log_id"] = json!(log_id);
+            }
+            return no_store_json(200, &body);
         }
-        // 没成功：上游把原因写在 body 里，原样交出（有 cookie 但业务失败也算失败）。
         let message = upstream_message(payload.as_ref());
         let text = if message.is_empty() {
-            "番茄没有下发登录态，请确认验证码是否正确".to_string()
+            match input.action {
+                Action::SmsLogin => "番茄没有下发登录态，请确认验证码是否正确".to_string(),
+                _ => "番茄账号接口拒绝了本次请求".to_string(),
+            }
         } else {
             message
         };
-        return no_store_json(
-            401,
-            &json!({"success": false, "error": text, "host": host, "upstream": payload}),
-        );
+        let mut body = json!({
+            "success": false,
+            "error": text,
+            "host": host,
+            "device_id": device.device_id,
+            "upstream": payload,
+        });
+        if let Some(code) = error_code {
+            body["error_code"] = json!(code);
+        }
+        if let Some(captcha) = extract_str(payload.as_ref(), "/data/captcha") {
+            body["captcha"] = json!(captcha);
+        }
+        if let Some(conf) =
+            extract_str(payload.as_ref(), "/data/verify_center_secondary_decision_conf")
+        {
+            body["verify_conf"] = json!(conf);
+        }
+        if error_code == Some(1075) {
+            if let Some(cancel_token) = extract_str(payload.as_ref(), "/data/token") {
+                body["cancel_token"] = json!(cancel_token);
+            }
+        }
+        if !x_tt_token.is_empty() {
+            body["x_tt_token"] = json!(x_tt_token);
+        }
+        if !log_id.is_empty() {
+            body["log_id"] = json!(log_id);
+        }
+        return no_store_json(401, &body);
     }
     failure(
         502,
@@ -328,27 +474,31 @@ mod tests {
 
     #[test]
     fn xor_matches_the_official_helper() {
-        // 与官方 `StringUtils.encryptWithXor` 的字节异或 + 小写 hex 一致。
         assert_eq!(xor_hex("13800138000"), "34363d353534363d353535");
-        assert_eq!(xor_hex("34"), "3631");
+        assert_eq!(xor_hex("24"), "3731");
+        assert_eq!(xor_hex("1"), "34");
         assert_eq!(xor_hex("1234"), "34373631");
     }
 
     #[test]
-    fn send_code_carries_the_official_parameter_set() {
+    fn primary_host_matches_official_security_snssdk() {
+        assert_eq!(HOSTS[0], "https://security.snssdk.com");
+    }
+
+    #[test]
+    fn send_code_carries_the_official_74332_parameter_set() {
         let input = request(json!({
             "action": "send_code", "mobile": "13800138000",
         }));
         assert!(valid(&input));
-        let params = query_params(&input);
         assert_eq!(
-            params,
+            form_params(&input),
             vec![
                 ("mobile".to_string(), "34363d353534363d353535".to_string()),
-                ("type".to_string(), "3631".to_string()),
-                ("unbind_exist".to_string(), "35".to_string()),
+                ("type".to_string(), "3731".to_string()),
+                ("unbind_exist".to_string(), "34".to_string()),
                 ("mix_mode".to_string(), "1".to_string()),
-                ("auto_read".to_string(), "false".to_string()),
+                ("auto_read".to_string(), "0".to_string()),
             ]
         );
         assert_eq!(path_for(&input), SEND_CODE_PATH);
@@ -358,11 +508,14 @@ mod tests {
     fn send_code_optional_fields_only_when_asked() {
         let input = request(json!({
             "action": "send_code", "mobile": "13800138000",
-            "captcha": "ab12", "check_register": 1, "code_type": 34,
+            "captcha": "ab12", "check_register": 1, "code_type": 24,
+            "unbind_exist": 0, "is_6_digits": true,
         }));
-        let params = query_params(&input);
+        let params = form_params(&input);
         assert!(params.contains(&("captcha".to_string(), "ab12".to_string())));
         assert!(params.contains(&("check_register".to_string(), "1".to_string())));
+        assert!(params.contains(&("unbind_exist".to_string(), "35".to_string())));
+        assert!(params.contains(&("is6Digits".to_string(), "1".to_string())));
     }
 
     #[test]
@@ -372,7 +525,7 @@ mod tests {
         }));
         assert!(valid(&input));
         assert_eq!(
-            query_params(&input),
+            form_params(&input),
             vec![
                 ("mobile".to_string(), "34363d353534363d353535".to_string()),
                 ("code".to_string(), "34373631".to_string()),
@@ -392,6 +545,32 @@ mod tests {
     }
 
     #[test]
+    fn lifecycle_actions_route_to_official_passport_paths() {
+        let logout = request(json!({
+            "action": "logout", "cookie": "sessionid=abc",
+        }));
+        assert!(valid(&logout));
+        assert_eq!(path_for(&logout), LOGOUT_PATH);
+        assert_eq!(
+            form_params(&logout),
+            vec![("logout_from".to_string(), "user_logout".to_string())]
+        );
+
+        let beat = request(json!({
+            "action": "token_beat", "cookie": "sessionid=abc",
+            "scene": "boot", "first_beat": true,
+        }));
+        assert!(valid(&beat));
+        assert_eq!(path_for(&beat), TOKEN_BEAT_PATH);
+
+        let info = request(json!({
+            "action": "account_info", "cookie": "sessionid=abc",
+        }));
+        assert!(valid(&info));
+        assert_eq!(path_for(&info), ACCOUNT_INFO_PATH);
+    }
+
+    #[test]
     fn rejects_bad_input() {
         assert!(!valid(&request(
             json!({"action": "sms_login", "mobile": "13800138000"})
@@ -404,6 +583,12 @@ mod tests {
         )));
         assert!(!valid(&request(
             json!({"action": "send_code", "mobile": "13800138000", "check_register": 2})
+        )));
+        assert!(!valid(&request(
+            json!({"action": "logout", "cookie": ""})
+        )));
+        assert!(!valid(&request(
+            json!({"action": "token_beat", "cookie": "sessionid=abc", "scene": "bogus"})
         )));
     }
 
@@ -436,5 +621,25 @@ mod tests {
         ];
         let cookie = collect_cookies(&headers);
         assert_eq!(cookie, "sessionid=abc456; sid_tt=xyz");
+    }
+
+    #[test]
+    fn extracts_cancel_captcha_and_secondary_verify_fields() {
+        let payload = json!({
+            "message": "error",
+            "data": {
+                "error_code": 2046,
+                "verify_center_secondary_decision_conf": "{\"scene\":\"sms\"}",
+                "captcha": "BASE64IMG",
+                "token": "CANCEL_TOK"
+            }
+        });
+        assert_eq!(upstream_error_code(Some(&payload)), Some(2046));
+        assert_eq!(
+            extract_str(Some(&payload), "/data/verify_center_secondary_decision_conf").as_deref(),
+            Some("{\"scene\":\"sms\"}")
+        );
+        assert_eq!(extract_str(Some(&payload), "/data/captcha").as_deref(), Some("BASE64IMG"));
+        assert_eq!(extract_str(Some(&payload), "/data/token").as_deref(), Some("CANCEL_TOK"));
     }
 }

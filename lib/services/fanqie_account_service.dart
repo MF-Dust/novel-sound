@@ -16,12 +16,12 @@ import 'fanqie_library_import_service.dart';
 
 part 'fanqie_account_models.dart';
 
-/// Login state and pull-only shelf sync for the official Fanqie account.
+/// Login state and bidirectional shelf/progress sync for the official Fanqie account.
 ///
-/// The session cookie never leaves the platform WebView store or this
-/// in-memory copy: it is not written to preferences, captures, or backups.
-/// Sync reuses the same fixed read-only capture and merge pipeline as the
-/// import page, so it never writes to the account.
+/// The session cookie, `X-Tt-Token`, and pinned `device_id` stay in the platform
+/// WebView/secure storage (never in preferences, captures, or backups). Sync
+/// pulls the account shelf/history/positions, merges newer local positions, and
+/// retries pending local shelf writes.
 class FanqieAccountService extends ChangeNotifier {
   FanqieAccountService({
     FanqieLibraryCaptureService? collector,
@@ -37,6 +37,8 @@ class FanqieAccountService extends ChangeNotifier {
   static const _lastSyncKey = 'fanqie_account_last_sync_v1';
   static const _lastSummaryKey = 'fanqie_account_last_summary_v1';
   static const _autoSyncKey = 'fanqie_account_auto_sync_v1';
+  static const _pendingPushKey = 'fanqie_account_pending_shelf_v1';
+  static const _shelfServerTimeKey = 'fanqie_account_bs_server_time_v1';
 
   /// Background sync is skipped while the last successful pull is this fresh.
   static const autoSyncInterval = Duration(hours: 6);
@@ -50,6 +52,14 @@ class FanqieAccountService extends ChangeNotifier {
   /// 站内手机号登录拿到的会话（与网页登录的 WebView 会话分开存：一份退出不
   /// 影响另一份，重启后由安全存储恢复）。
   String? _directCookie;
+
+  /// 官方 `TTTokenManager` 维护的 `X-Tt-Token`（与会话配套保存与轮换）。
+  String? _xTtToken;
+
+  /// 官方 `BookshelfSyncSystemExt` 维护的 `<userId>_bs_server_time` 游标。
+  int _serverTime = 0;
+  bool _firstBeat = true;
+
   bool _busy = false;
   bool _autoSync = false;
   DateTime? _lastSync;
@@ -60,6 +70,9 @@ class FanqieAccountService extends ChangeNotifier {
   List<String> _pendingPushAdd = <String>[];
   List<String> _pendingPushRemove = <String>[];
   bool _pushScheduled = false;
+  Timer? _progressUploadTimer;
+  Map<String, Map<String, dynamic>> _pendingProgress =
+      <String, Map<String, dynamic>>{};
   FanqieAccountIdentity? _identity;
   bool _identityLoading = false;
 
@@ -94,13 +107,18 @@ class FanqieAccountService extends ChangeNotifier {
   /// Human-readable capture/parse progress while [busy].
   String? get status => _status;
 
-  bool _setSession(String? cookie) {
+  bool _setSession(String? cookie, {bool preservePersistedMeta = false}) {
     if (cookie == _cookie) return false;
     _cookie = cookie;
-    _deviceId = null;
+    if (!preservePersistedMeta) {
+      _deviceId = null;
+      _xTtToken = null;
+      _serverTime = 0;
+      _firstBeat = true;
+      _lastSync = null;
+      _lastSummary = null;
+    }
     _identity = null;
-    _lastSync = null;
-    _lastSummary = null;
     _status = null;
     _sessionGeneration++;
     return true;
@@ -117,10 +135,15 @@ class FanqieAccountService extends ChangeNotifier {
       remoteBookIds(ids);
 
   Future<String?> _sessionCookie() async {
-    // 顺序：本会话刚登录的 > 站内登录持久化的 > WebView 网页登录的。
-    final cookie = _cookie ?? _directCookie ?? await _collector.session();
+    // 顺序：本会话已加载的 > 站内登录持久化的 > WebView 网页登录的。
+    if (_cookie != null) return _cookie;
+    if (_directCookie != null) {
+      _setSession(_directCookie, preservePersistedMeta: true);
+      return _directCookie;
+    }
+    final cookie = await _collector.session();
     if (cookie == null) return null;
-    _setSession(cookie);
+    _setSession(cookie, preservePersistedMeta: true);
     return cookie;
   }
 
@@ -132,9 +155,27 @@ class FanqieAccountService extends ChangeNotifier {
       final preferences = await SharedPreferences.getInstance();
       _autoSync = preferences.getBool(_autoSyncKey) ?? false;
       _lastSync = DateTime.tryParse(preferences.getString(_lastSyncKey) ?? '');
+      _serverTime = preferences.getInt(_shelfServerTimeKey) ?? 0;
       final summary = preferences.getString(_lastSummaryKey);
       if (summary != null) _lastSummary = FanqieSyncSummary.decode(summary);
+      final pendingRaw = preferences.getString(_pendingPushKey);
+      if (pendingRaw != null) {
+        final decoded = jsonDecode(pendingRaw);
+        if (decoded is Map) {
+          _pendingPushAdd = [
+            for (final id in (decoded['add'] as List? ?? const [])) '$id',
+          ];
+          _pendingPushRemove = [
+            for (final id in (decoded['remove'] as List? ?? const [])) '$id',
+          ];
+        }
+      }
       _directCookie = await FanqieLoginSession.instance.read();
+      _xTtToken = await FanqieLoginSession.instance.readToken();
+      _deviceId = await FanqieLoginSession.instance.readDeviceId();
+      if (_directCookie != null && _cookie == null) {
+        _cookie = _directCookie;
+      }
     } catch (error, stack) {
       AppLog.w(
         'fanqie_account',
@@ -167,8 +208,12 @@ class FanqieAccountService extends ChangeNotifier {
     return true;
   }
 
-  /// 请求短信验证码。成功返回 true；失败带一句给用户看的原因。
-  Future<FanqieLoginResult> sendLoginCode(String mobile) async {
+  /// 请求短信验证码。成功返回 ok；需要图形验证码/二次验证时携带对应字段。
+  Future<FanqieLoginResult> sendLoginCode(
+    String mobile, {
+    String captcha = '',
+    bool is6Digits = false,
+  }) async {
     if (!available) {
       return const FanqieLoginResult.failure('当前平台不支持番茄登录');
     }
@@ -176,23 +221,27 @@ class FanqieAccountService extends ChangeNotifier {
       final payload = await ApiClient.instance.fanqieLogin(
         action: 'send_code',
         mobile: mobile,
+        captcha: captcha,
+        is6Digits: is6Digits,
         deviceId: _deviceId,
+        xTtToken: _xTtToken,
       );
+      _rememberDevice(payload);
+      await _rememberToken(payload);
       if (payload['success'] == true) return const FanqieLoginResult.success();
-      final message = '${payload['error'] ?? ''}'.trim();
-      return FanqieLoginResult.failure(
-        message.isEmpty ? '验证码发送失败，请稍后重试' : message,
-      );
+      return _loginFailureFromPayload(payload, fallback: '验证码发送失败，请稍后重试');
     } catch (error, stack) {
       AppLog.w('fanqie_account', '发送登录验证码失败', error: error, stack: stack);
       return FanqieLoginResult.failure(_loginError(error));
     }
   }
 
-  /// 用手机号 + 短信验证码登录。成功后会话写进安全存储并立即生效。
+  /// 用手机号 + 短信验证码登录。成功后会话、Token 与固定设备 id 写进安全存储。
   Future<FanqieLoginResult> loginWithSmsCode({
     required String mobile,
     required String code,
+    String captcha = '',
+    bool? register,
   }) async {
     if (!available) {
       return const FanqieLoginResult.failure('当前平台不支持番茄登录');
@@ -202,23 +251,80 @@ class FanqieAccountService extends ChangeNotifier {
         action: 'sms_login',
         mobile: mobile,
         code: code,
+        captcha: captcha,
+        register: register,
         deviceId: _deviceId,
+        xTtToken: _xTtToken,
       );
+      final devId = '${payload['device_id'] ?? ''}'.trim();
+      final token = '${payload['x_tt_token'] ?? ''}'.trim();
       final cookie = '${payload['cookie'] ?? ''}'.trim();
       if (payload['success'] != true || cookie.isEmpty) {
-        final message = '${payload['error'] ?? ''}'.trim();
-        return FanqieLoginResult.failure(
-          message.isEmpty ? '登录失败，请确认验证码是否正确' : message,
-        );
+        _rememberDevice(payload);
+        await _rememberToken(payload);
+        return _loginFailureFromPayload(payload, fallback: '登录失败，请确认验证码是否正确');
       }
       await FanqieLoginSession.instance.write(cookie);
       _directCookie = cookie;
       _setSession(cookie);
+      if (devId.isNotEmpty) {
+        _deviceId = devId;
+        await FanqieLoginSession.instance.writeDeviceId(devId);
+      }
+      if (token.isNotEmpty) {
+        _xTtToken = token;
+        await FanqieLoginSession.instance.writeToken(token);
+      }
       notifyListeners();
+      unawaited(checkSession(scene: 'wap_login'));
       return const FanqieLoginResult.success();
     } catch (error, stack) {
       AppLog.w('fanqie_account', '短信登录失败', error: error, stack: stack);
       return FanqieLoginResult.failure(_loginError(error));
+    }
+  }
+
+  static FanqieLoginResult _loginFailureFromPayload(
+    Map<String, dynamic> payload, {
+    required String fallback,
+  }) {
+    final message = '${payload['error'] ?? ''}'.trim();
+    final rawCode = payload['error_code'];
+    final errorCode = rawCode is int ? rawCode : int.tryParse('$rawCode');
+    final captcha = '${payload['captcha'] ?? ''}'.trim();
+    final verifyConf = '${payload['verify_conf'] ?? ''}'.trim();
+    final cancelToken = '${payload['cancel_token'] ?? ''}'.trim();
+    return FanqieLoginResult.failure(
+      message.isEmpty ? fallback : message,
+      errorCode: errorCode,
+      captcha: captcha.isEmpty ? null : captcha,
+      verifyConf: verifyConf.isEmpty ? null : verifyConf,
+      cancelToken: cancelToken.isEmpty ? null : cancelToken,
+    );
+  }
+
+  /// 调用官方 `/passport/token/beat/v2/` 保活并在响应头轮换时更新 token。
+  Future<bool> checkSession({String scene = 'polling'}) async {
+    if (!available) return false;
+    final cookie = await _sessionCookie();
+    if (cookie == null) return false;
+    try {
+      final generation = _sessionGeneration;
+      final payload = await ApiClient.instance.fanqieLogin(
+        action: 'token_beat',
+        cookie: cookie,
+        xTtToken: _xTtToken,
+        deviceId: _deviceId,
+        scene: scene,
+        firstBeat: _firstBeat,
+      );
+      _firstBeat = false;
+      _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
+      return payload['success'] == true;
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '番茄会话心跳失败', error: error, stack: stack);
+      return false;
     }
   }
 
@@ -243,13 +349,33 @@ class FanqieAccountService extends ChangeNotifier {
     return '无法连接番茄登录接口，请检查网络后重试';
   }
 
-  /// Clear the official WebView session and forget local sync bookkeeping.
+  /// Notify official `/passport/user/logout/`, clear WebView/secure session,
+  /// and forget local sync bookkeeping.
   Future<void> logout() async {
+    final cookie = _cookie ?? _directCookie;
+    if (available && cookie != null && cookie.isNotEmpty) {
+      try {
+        await ApiClient.instance.fanqieLogin(
+          action: 'logout',
+          cookie: cookie,
+          xTtToken: _xTtToken,
+          deviceId: _deviceId,
+          logoutFrom: 'user_logout',
+        );
+      } catch (error, stack) {
+        AppLog.w('fanqie_account', '远端退出番茄登录失败，继续清理本机会话', error: error, stack: stack);
+      }
+    }
     try {
       await _collector.logout();
     } catch (error, stack) {
       AppLog.w('fanqie_account', '退出番茄登录失败', error: error, stack: stack);
     }
+    _pendingPushAdd = <String>[];
+    _pendingPushRemove = <String>[];
+    _progressUploadTimer?.cancel();
+    _progressUploadTimer = null;
+    _pendingProgress = <String, Map<String, dynamic>>{};
     await _forgetDirectSession();
     _setSession(null);
     await _persist();
@@ -272,10 +398,15 @@ class FanqieAccountService extends ChangeNotifier {
     _identityLoading = true;
     notifyListeners();
     try {
+      final generation = _sessionGeneration;
       final payload = await ApiClient.instance.fanqieAccountProfile(
         cookie: cookie,
         resource: 'user',
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
       );
+      _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
       final identity = FanqieAccountIdentity.fromPayload(payload);
       if (!_isCurrentSession(cookie)) return false;
       _identity = identity;
@@ -324,6 +455,20 @@ class FanqieAccountService extends ChangeNotifier {
         run,
         report,
         cookie: cookie,
+        xTtToken: _xTtToken,
+        deviceId: _deviceId,
+        onDeviceSelected: (id) {
+          if (_isCurrentSession(cookie) && (_deviceId == null || _deviceId!.isEmpty)) {
+            _deviceId = id;
+            unawaited(FanqieLoginSession.instance.writeDeviceId(id));
+          }
+        },
+        onTokenRotated: (token) {
+          if (_isCurrentSession(cookie) && token != _xTtToken) {
+            _xTtToken = token;
+            unawaited(FanqieLoginSession.instance.writeToken(token));
+          }
+        },
         // Sync is a single merge; writing a fresh part set every automatic
         // pull would grow the private capture cache without a user-visible
         // benefit. The import page still owns persisted captures.
@@ -331,6 +476,15 @@ class FanqieAccountService extends ChangeNotifier {
       );
       if (capture == null) throw const FanqieNotLoggedInException();
       if (run.isCancelled) throw BackendRequestAborted('请求已取消');
+      for (final source in capture.sources) {
+        if (source['resource'] == 'shelf_list' && source['status'] == 'received') {
+          final payload = source['payload'];
+          if (payload is Map && payload['data'] is Map) {
+            final st = int.tryParse('${payload['data']['server_time'] ?? 0}') ?? 0;
+            if (st > _serverTime) _serverTime = st;
+          }
+        }
+      }
       final preview = await _importer.prepare(capture, run, report);
       final merged = await _importer.merge(preview);
       final summary = FanqieSyncSummary(
@@ -350,6 +504,9 @@ class FanqieAccountService extends ChangeNotifier {
       _lastSync = summary.finishedAt;
       _lastSummary = summary;
       await _persist();
+      if (_pendingPushAdd.isNotEmpty || _pendingPushRemove.isNotEmpty) {
+        unawaited(pushShelf(add: const [], remove: const []));
+      }
       return summary;
     } finally {
       _busy = false;
@@ -370,6 +527,7 @@ class FanqieAccountService extends ChangeNotifier {
     }
     try {
       await _backendStarter();
+      await checkSession(scene: 'boot');
       await sync();
     } catch (error, stack) {
       AppLog.w('fanqie_account', '自动同步番茄账号失败', error: error, stack: stack);
@@ -397,29 +555,39 @@ class FanqieAccountService extends ChangeNotifier {
       return Future<FanqiePushResult>.value(const FanqiePushResult(0, 0, 0));
     }
     _pushScheduled = true;
-    final result = _pushQueue.then((_) async {
-      var added = 0;
-      var removed = 0;
-      while (_pendingPushAdd.isNotEmpty || _pendingPushRemove.isNotEmpty) {
-        final currentAdd = _pendingPushAdd;
-        final currentRemove = _pendingPushRemove;
-        _pendingPushAdd = <String>[];
-        _pendingPushRemove = <String>[];
-        final part = await _pushShelfNow(
-          add: currentAdd,
-          remove: currentRemove,
-        );
-        added += part.added;
-        removed += part.removed;
-      }
-      return FanqiePushResult(added, removed, 0);
-    });
+    final result = _pushQueue
+        .then((_) async {
+          var added = 0;
+          var removed = 0;
+          while (_pendingPushAdd.isNotEmpty || _pendingPushRemove.isNotEmpty) {
+            final currentAdd = _pendingPushAdd;
+            final currentRemove = _pendingPushRemove;
+            _pendingPushAdd = <String>[];
+            _pendingPushRemove = <String>[];
+            final part = await _pushShelfNow(
+              add: currentAdd,
+              remove: currentRemove,
+            );
+            added += part.added;
+            removed += part.removed;
+          }
+          return FanqiePushResult(added, removed, 0);
+        })
+        .whenComplete(() {
+          _pushScheduled = false;
+        });
     _pushQueue = result.then<void>(
       (_) {},
       onError: (Object _, StackTrace _) {},
     );
-    _pushScheduled = false;
     return result;
+  }
+
+  static bool _isRemoteSuccess(Map<String, dynamic> payload) {
+    final status = payload['upstream_status'];
+    if (status is! int || status < 200 || status >= 300) return false;
+    final code = _upstreamCode(payload);
+    return code == null || code == 0;
   }
 
   Future<FanqiePushResult> _pushShelfNow({
@@ -428,27 +596,44 @@ class FanqieAccountService extends ChangeNotifier {
   }) async {
     if (!available) return const FanqiePushResult(0, 0, 0);
     final cookie = await _sessionCookie();
-    if (cookie == null) return const FanqiePushResult(0, 0, 0);
+    if (cookie == null) {
+      _retainPendingPush(add: add, remove: remove);
+      return const FanqiePushResult(0, 0, 0);
+    }
+    final generation = _sessionGeneration;
     final remoteAdd = _remoteBookIds(add);
     final remoteRemove = _remoteBookIds(remove);
 
     var added = 0;
     var removed = 0;
-    // 官方接口按批接受 book_id 数组，但一次失败会带走整批；分成小批让单个
-    // 坏 id 只损失自己那一批。
+    final failedAdd = <String>[];
+    final failedRemove = <String>[];
     final addChunks = RustLib.instance.initialized
         ? await rust.fanqieChunkBookIdsNative(bookIds: remoteAdd, chunkSize: 20)
         : _chunks(remoteAdd, 20);
     for (final chunk in addChunks) {
       try {
-        await ApiClient.instance.fanqieLibraryResource(
+        final payload = await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
           resource: 'shelf_add',
           deviceId: _deviceId,
+          xTtToken: _xTtToken,
           bookIds: chunk,
+          modifyTime: DateTime.now().millisecondsSinceEpoch,
         );
-        added += chunk.length;
+        _rememberDevice(payload, generation: generation);
+        await _rememberToken(payload, generation: generation);
+        if (_isRemoteSuccess(payload)) {
+          added += chunk.length;
+        } else {
+          failedAdd.addAll(chunk);
+          AppLog.w(
+            'fanqie_account',
+            '推送书架新增被拒: ${_upstreamCode(payload)} ${_upstreamMessage(payload) ?? ''}',
+          );
+        }
       } catch (error, stack) {
+        failedAdd.addAll(chunk);
         AppLog.w('fanqie_account', '推送书架新增失败', error: error, stack: stack);
       }
     }
@@ -461,35 +646,188 @@ class FanqieAccountService extends ChangeNotifier {
         : _chunks(remoteRemove, 20);
     for (final chunk in removeChunks) {
       try {
-        await ApiClient.instance.fanqieLibraryResource(
+        final payload = await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
           resource: 'shelf_delete',
           deviceId: _deviceId,
+          xTtToken: _xTtToken,
           bookIds: chunk,
         );
-        removed += chunk.length;
+        _rememberDevice(payload, generation: generation);
+        await _rememberToken(payload, generation: generation);
+        if (_isRemoteSuccess(payload)) {
+          removed += chunk.length;
+        } else {
+          failedRemove.addAll(chunk);
+          AppLog.w(
+            'fanqie_account',
+            '推送书架移除被拒: ${_upstreamCode(payload)} ${_upstreamMessage(payload) ?? ''}',
+          );
+        }
       } catch (error, stack) {
+        failedRemove.addAll(chunk);
         AppLog.w('fanqie_account', '推送书架移除失败', error: error, stack: stack);
       }
     }
     if (!_isCurrentSession(cookie)) return FanqiePushResult(added, removed, 0);
+    if (failedAdd.isNotEmpty || failedRemove.isNotEmpty) {
+      _retainPendingPush(add: failedAdd, remove: failedRemove);
+    }
+    await _persist();
     notifyListeners();
     return FanqiePushResult(added, removed, 0);
+  }
+
+  void _retainPendingPush({
+    required List<String> add,
+    required List<String> remove,
+  }) {
+    for (final id in add) {
+      if (!_pendingPushAdd.contains(id) && !_pendingPushRemove.contains(id)) {
+        _pendingPushAdd.add(id);
+      }
+    }
+    for (final id in remove) {
+      if (!_pendingPushRemove.contains(id) && !_pendingPushAdd.contains(id)) {
+        _pendingPushRemove.add(id);
+      }
+    }
+  }
+
+  /// 节流排队上传阅读/听书进度（默认 15 秒合并同一本书的连续翻页/滚动）。
+  void scheduleReadingProgress({
+    required String bookId,
+    required String itemId,
+    int bookType = 0,
+    int? readTimestampMs,
+    double? itemProgressRate,
+    double? progressRate,
+    int? currentPlayTime,
+    int? playerCumulativeTotalDuration,
+    bool? isListenMode,
+  }) {
+    if (!available || !loggedIn) return;
+    final cleanBookId = bookId.trim();
+    if (!RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return;
+    final cleanItemId = itemId.trim();
+    _pendingProgress['$bookType:$cleanBookId'] = {
+      'book_id': cleanBookId,
+      'item_id': RegExp(r'^[0-9]+$').hasMatch(cleanItemId)
+          ? cleanItemId
+          : cleanBookId,
+      'book_type': bookType,
+      'read_timestamp_ms':
+          readTimestampMs ?? DateTime.now().millisecondsSinceEpoch,
+      if (itemProgressRate != null)
+        'item_progress_rate': (itemProgressRate.clamp(0, 1) * 100).round(),
+      if (progressRate != null)
+        'progress_rate': (progressRate.clamp(0, 1) * 100).round(),
+      'current_play_time': ?currentPlayTime,
+      'player_cumulative_total_duration': ?playerCumulativeTotalDuration,
+      'is_listen_mode': ?isListenMode,
+    };
+    _progressUploadTimer ??= Timer(const Duration(seconds: 15), () {
+      _progressUploadTimer = null;
+      unawaited(_flushPendingProgress());
+    });
+  }
+
+  Future<void> _flushPendingProgress() async {
+    if (_pendingProgress.isEmpty || !available) return;
+    final items = _pendingProgress.values.toList();
+    _pendingProgress = <String, Map<String, dynamic>>{};
+    final cookie = await _sessionCookie();
+    if (cookie == null) return;
+    final generation = _sessionGeneration;
+    for (final chunk in _chunks(items, 20)) {
+      try {
+        final payload = await ApiClient.instance.fanqieLibraryResource(
+          cookie: cookie,
+          resource: 'progress_upload',
+          deviceId: _deviceId,
+          xTtToken: _xTtToken,
+          progressItems: chunk,
+          writeMode: 1,
+        );
+        _rememberDevice(payload, generation: generation);
+        await _rememberToken(payload, generation: generation);
+      } catch (error, stack) {
+        AppLog.w('fanqie_account', '批量上传番茄阅读进度失败', error: error, stack: stack);
+      }
+    }
+  }
+
+  /// 上传阅读/听书进度到官方 `read_progress/upload/v1/`（`write_mode: 1` 同时更新历史）。
+  Future<bool> pushReadingProgress({
+    required String bookId,
+    required String itemId,
+    int bookType = 0,
+    int? readTimestampMs,
+    double? itemProgressRate,
+    double? progressRate,
+    int? currentPlayTime,
+    int? playerCumulativeTotalDuration,
+    bool? isListenMode,
+    int writeMode = 1,
+  }) async {
+    if (!available) return false;
+    final cleanBookId = bookId.trim();
+    final cleanItemId = itemId.trim();
+    if (!RegExp(r'^[0-9]+$').hasMatch(cleanBookId)) return false;
+    final cookie = await _sessionCookie();
+    if (cookie == null) return false;
+    final generation = _sessionGeneration;
+    final item = <String, dynamic>{
+      'book_id': cleanBookId,
+      'item_id': RegExp(r'^[0-9]+$').hasMatch(cleanItemId)
+          ? cleanItemId
+          : cleanBookId,
+      'book_type': bookType,
+      'read_timestamp_ms':
+          readTimestampMs ?? DateTime.now().millisecondsSinceEpoch,
+      if (itemProgressRate != null)
+        'item_progress_rate': (itemProgressRate.clamp(0, 1) * 100).round(),
+      if (progressRate != null)
+        'progress_rate': (progressRate.clamp(0, 1) * 100).round(),
+      'current_play_time': ?currentPlayTime,
+      'player_cumulative_total_duration': ?playerCumulativeTotalDuration,
+      'is_listen_mode': ?isListenMode,
+    };
+    try {
+      final payload = await ApiClient.instance.fanqieLibraryResource(
+        cookie: cookie,
+        resource: 'progress_upload',
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        progressItems: [item],
+        writeMode: writeMode,
+      );
+      _rememberDevice(payload, generation: generation);
+      await _rememberToken(payload, generation: generation);
+      return _isRemoteSuccess(payload);
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '上传番茄阅读进度失败', error: error, stack: stack);
+      return false;
+    }
   }
 
   /// Writes an ordinary bookshelf group, never a collection folder.
   Future<void> writeShelfGroup(List<String> bookIds, String name) async {
     final cookie = await _sessionCookie();
     if (cookie == null) throw const FanqieNotLoggedInException();
-    final payload = await ApiClient.instance.fanqieLibraryResource(
-      cookie: cookie,
-      resource: 'shelf_update',
-      deviceId: _deviceId,
-      bookIds: bookIds,
-      groupName: name,
-      modifyTime: DateTime.now().millisecondsSinceEpoch,
-    );
-    if (_isCurrentSession(cookie)) _rememberDevice(payload);
+      final payload = await ApiClient.instance.fanqieLibraryResource(
+        cookie: cookie,
+        resource: 'shelf_update',
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        bookIds: bookIds,
+        groupName: name,
+        modifyTime: DateTime.now().millisecondsSinceEpoch,
+      );
+      if (_isCurrentSession(cookie)) {
+        _rememberDevice(payload);
+        await _rememberToken(payload);
+      }
     if (RustLib.instance.initialized) {
       try {
         await rust.fanqieValidateGroupWriteNative(
@@ -534,8 +872,12 @@ class FanqieAccountService extends ChangeNotifier {
         cookie: cookie,
         resource: 'folder_list',
         deviceId: _deviceId,
+        xTtToken: _xTtToken,
       );
-      if (_isCurrentSession(cookie)) _rememberDevice(payload);
+      if (_isCurrentSession(cookie)) {
+        _rememberDevice(payload);
+        await _rememberToken(payload);
+      }
       // 只记键名不记值：登录态不完整时书架接口仍回 code:0 但数据是降级的，
       // 靠这份键名清单能判断缺了哪些会话项。
       AppLog.d(
@@ -568,11 +910,15 @@ class FanqieAccountService extends ChangeNotifier {
         cookie: cookie,
         resource: 'folder_update',
         deviceId: _deviceId,
+        xTtToken: _xTtToken,
         folderOperate: 'create',
         folderName: trimmed,
         modifyTime: DateTime.now().millisecondsSinceEpoch,
       );
-      if (_isCurrentSession(cookie)) _rememberDevice(payload);
+      if (_isCurrentSession(cookie)) {
+        _rememberDevice(payload);
+        await _rememberToken(payload);
+      }
       // 上游把业务错误放在 `payload.code`（外层 `code` 恒为 0）。
       final code = _upstreamCode(payload);
       if (code != null && code != 0) {
@@ -610,7 +956,20 @@ class FanqieAccountService extends ChangeNotifier {
     final id = '${payload['device_id'] ?? ''}'.trim();
     if (id.isEmpty) return;
     _deviceId = id;
+    unawaited(FanqieLoginSession.instance.writeDeviceId(id));
     AppLog.d('fanqie_account', '固定设备身份: $id');
+  }
+
+  Future<void> _rememberToken(
+    Map<String, dynamic> payload, {
+    int? generation,
+  }) async {
+    if (generation != null && generation != _sessionGeneration) return;
+    final token =
+        '${payload['x_tt_token'] ?? payload['_fqapp_x_tt_token'] ?? ''}'.trim();
+    if (token.isEmpty || token == _xTtToken) return;
+    _xTtToken = token;
+    await FanqieLoginSession.instance.writeToken(token);
   }
 
   /// 上游业务码（`payload.code`）。外层 `code` 恒为 0，业务码在内层。
@@ -658,17 +1017,27 @@ class FanqieAccountService extends ChangeNotifier {
         : _chunks(bookIds, 20);
     for (final chunk in chunks) {
       try {
-        await ApiClient.instance.fanqieLibraryResource(
+        final payload = await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
           resource: 'folder_item_update',
           deviceId: _deviceId,
+          xTtToken: _xTtToken,
           itemOperate: operate,
           folderId: folderId,
           bookIds: chunk,
           modifyTime: now,
           originFolderId: originFolderId,
         );
-        ok += chunk.length;
+        _rememberDevice(payload);
+        await _rememberToken(payload);
+        if (_isRemoteSuccess(payload)) {
+          ok += chunk.length;
+        } else {
+          AppLog.w(
+            'fanqie_account',
+            '番茄分组操作被拒: ${_upstreamCode(payload)} ${_upstreamMessage(payload) ?? ''}',
+          );
+        }
       } catch (error, stack) {
         AppLog.w('fanqie_account', '番茄分组操作失败', error: error, stack: stack);
       }
@@ -839,6 +1208,7 @@ class FanqieAccountService extends ChangeNotifier {
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool(_autoSyncKey, _autoSync);
+      await preferences.setInt(_shelfServerTimeKey, _serverTime);
       final last = _lastSync;
       if (last == null) {
         await preferences.remove(_lastSyncKey);
@@ -852,6 +1222,14 @@ class FanqieAccountService extends ChangeNotifier {
         await preferences.setString(
           _lastSummaryKey,
           jsonEncode(summary.toJson()),
+        );
+      }
+      if (_pendingPushAdd.isEmpty && _pendingPushRemove.isEmpty) {
+        await preferences.remove(_pendingPushKey);
+      } else {
+        await preferences.setString(
+          _pendingPushKey,
+          jsonEncode({'add': _pendingPushAdd, 'remove': _pendingPushRemove}),
         );
       }
     } catch (error, stack) {

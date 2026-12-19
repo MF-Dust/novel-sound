@@ -58,9 +58,9 @@ const ACCOUNT_PROFILE_PATH: &str = "/api/v1/account/fanqie/profile";
 const ACCOUNT_COMMENT_PATH: &str = "/api/v1/account/fanqie/comment";
 const ACCOUNT_LOGIN_PATH: &str = "/api/v1/account/fanqie/login";
 
-/// Largest body the account routes accept. Both handlers reject anything
+/// Largest body the account routes accept. All handlers reject anything
 /// above this, so the loopback adapter refuses it before buffering.
-pub const ACCOUNT_REQUEST_BODY_LIMIT: usize = 16 * 1024;
+pub const ACCOUNT_REQUEST_BODY_LIMIT: usize = 64 * 1024;
 
 /// Routes that read the request body. The loopback adapter retains and
 /// forwards the body for exactly these paths; every other route ignores

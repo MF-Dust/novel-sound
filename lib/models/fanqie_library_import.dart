@@ -25,6 +25,7 @@ class FanqieLibraryImport {
       {};
   bool _hasShelfSource = false;
   bool _shelfSourceFailed = false;
+  int _serverTime = 0;
   int received = 0;
   int failed = 0;
   int skipped = 0;
@@ -71,6 +72,21 @@ class FanqieLibraryImport {
       _hasShelfSource = true;
       if (data is Map && resource != 'folder_detail') {
         _readShelfGroups(resource, data);
+        if (resource == 'shelf_list') {
+          final st = int.tryParse('${data['server_time'] ?? 0}') ?? 0;
+          if (st > _serverTime) _serverTime = st;
+          final update = data['book_shelf_info_update'];
+          if (update is Map && update['del_book_data'] is List) {
+            for (final raw in update['del_book_data'] as List) {
+              if (raw is! Map) continue;
+              final key = _shelfKey(raw);
+              if (key != null) {
+                _deletedShelfIds.add(key);
+                _shelfIds.remove(key);
+              }
+            }
+          }
+        }
       }
       void visit(dynamic value) {
         if (value is List) {
@@ -273,6 +289,10 @@ class FanqieLibraryImport {
   }
 
   Set<String> get shelfIds => Set<String>.unmodifiable(_shelfIds);
+
+  Set<String> get deletedShelfIds => Set<String>.unmodifiable(_deletedShelfIds);
+
+  int get serverTime => _serverTime;
 
   bool get hasShelfSource => _hasShelfSource;
 

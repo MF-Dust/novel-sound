@@ -15,12 +15,11 @@ import '../widgets/settings/settings_archive_rows.dart';
 import '../widgets/settings/settings_widgets.dart';
 import '../widgets/wenku/wenku_ui.dart';
 
-/// Official-account login and pull-only shelf sync.
+/// Official-account login and bidirectional shelf/progress sync.
 ///
-/// 登录有两条路：官方 WebView（导入流程用的同一个页面）与站内短信登录（手机号 +
-/// 4 位验证码，走 `/passport/mobile/*`，会话存平台安全存储）。两条路拿到的
-/// cookie 走同一套书架/历史/进度读取。同步复用固定的只读采集与合并流程：只
-/// 新增与刷新本机书架/历史，保留较新的本机进度，不向账号写入。
+/// 登录有两条路：官方 WebView 与站内短信登录（手机号 + 验证码，走
+/// `/passport/mobile/*`，会话、Token 与固定设备 id 存平台安全存储）。同步拉取
+/// 账号书架、历史与进度并保留较新的本机位置，同时将本地书架变动队列重试上行。
 class FanqieAccountPage extends StatefulWidget {
   const FanqieAccountPage({super.key});
 
@@ -197,7 +196,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
       SettingsHeading(
         title: '登录番茄，书架跟着来',
         subtitle: _service.available
-            ? '登录官方账号后，把账号书架、阅读历史和进度同步到本机。只读取，不向账号写入。'
+            ? '登录官方账号后，同步账号书架、分组、阅读历史与进度，并支持把本机书架改动写回番茄账号。'
             : '当前平台没有官方登录窗口；可在“备份与导入”里导入已保存的番茄历史文件。',
       ),
       const SizedBox(height: 24),
@@ -217,8 +216,21 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
               FanqieSmsLoginForm(
                 enabled: !working && !_checking,
                 onSendCode: _service.sendLoginCode,
+                onSendCodeWithCaptcha: (mobile, captcha) =>
+                    _service.sendLoginCode(mobile, captcha: captcha),
                 onLogin: (mobile, code) =>
                     _service.loginWithSmsCode(mobile: mobile, code: code),
+                onLoginWithOptions: (
+                  mobile,
+                  code, {
+                  String captcha = '',
+                  bool? register,
+                }) => _service.loginWithSmsCode(
+                  mobile: mobile,
+                  code: code,
+                  captcha: captcha,
+                  register: register,
+                ),
                 onLoggedIn: _loggedInBySms,
               ),
             ],
@@ -324,8 +336,8 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
       ],
       const SizedBox(height: 24),
       Text(
-        '登录状态保存在本应用的官方网页存储中，可随时退出；同步文件不包含登录凭证，'
-        '也不会修改番茄账号里的书架或进度。',
+        '登录凭证（Cookie / X-Tt-Token / 设备 ID）仅保存在本机安全存储或官方网页存储中，'
+        '退出时会通知官方登出接口并清理本机凭证；同步导出文件不包含任何凭证。',
         style: TextStyle(
           fontSize: 12,
           height: 1.7,
@@ -360,7 +372,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
     final subtitle = checking
         ? '读取本机保存的官方网页登录状态'
         : loggedIn
-        ? '同步只读取账号数据；本机新增的书和阅读位置不会被删除。'
+        ? '拉取会保留较新的本机阅读位置与本地书；本机书架增删会自动排队同步至番茄账号。'
         : '登录后可同步账号书架、阅读历史和进度。';
     return ContentPanel(
       child: Row(

@@ -478,6 +478,15 @@ extension _ReaderPageProgress on _ReaderPageState {
       'time': DateTime.now().millisecondsSinceEpoch,
     };
     await _history.save(entry);
+    final chapterFraction = max > 0 ? (position / max).clamp(0.0, 1.0) : 0.0;
+    FanqieAccountService.instance.scheduleReadingProgress(
+      bookId: widget.bookId,
+      itemId: chapterId,
+      bookType: 0,
+      readTimestampMs: entry['time'] as int?,
+      itemProgressRate: chapterFraction,
+      progressRate: progress,
+    );
   }
 
   double _chapterProgress({double? position, double? maxScroll, int? index}) {

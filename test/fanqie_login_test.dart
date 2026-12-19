@@ -32,6 +32,21 @@ Finder glassButton(String label) => find.ancestor(
       await session.write('   ');
       expect(await session.read(), isNull);
     });
+
+    test('persists and clears x-tt-token and pinned device_id', () async {
+      final storage = InMemorySecureKeyStorage();
+      final session = FanqieLoginSession.withStorage(storage);
+      await session.write('sessionid=abc');
+      await session.writeToken('tt-tok-123');
+      await session.writeDeviceId('123456789');
+      expect(await session.readToken(), 'tt-tok-123');
+      expect(await session.readDeviceId(), '123456789');
+
+      await session.clear();
+      expect(await session.read(), isNull);
+      expect(await session.readToken(), isNull);
+      expect(await session.readDeviceId(), isNull);
+    });
   });
 
   group('FanqieSmsLoginForm', () {
@@ -175,6 +190,74 @@ Finder glassButton(String label) => find.ancestor(
       );
       await tester.pump();
       expect(probe().enabled, isTrue);
+    });
+
+    testWidgets('shows captcha field on 1101 and forwards loginOnly option', (
+      tester,
+    ) async {
+      String? sentCaptcha;
+      String? loginCaptcha;
+      bool? loginRegister;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FanqieSmsLoginForm(
+                onSendCode: (_) async => const FanqieLoginResult.success(),
+                onSendCodeWithCaptcha: (_, captcha) async {
+                  sentCaptcha = captcha;
+                  if (captcha.isEmpty) {
+                    return const FanqieLoginResult.failure(
+                      '请输入图形验证码',
+                      errorCode: 1101,
+                    );
+                  }
+                  return const FanqieLoginResult.success();
+                },
+                onLogin: (_, _) async => const FanqieLoginResult.success(),
+                onLoginWithOptions: (
+                  _,
+                  _, {
+                  String captcha = '',
+                  bool? register,
+                }) async {
+                  loginCaptcha = captcha;
+                  loginRegister = register;
+                  return const FanqieLoginResult.success();
+                },
+                onLoggedIn: () async {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('fanqie-sms-mobile')),
+        '13800138000',
+      );
+      await tester.pump();
+      await tester.tap(glassButton('获取验证码'));
+      await tester.pump();
+      expect(sentCaptcha, '');
+      expect(find.byKey(const ValueKey('fanqie-sms-captcha')), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('fanqie-sms-captcha')),
+        'ab12',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('fanqie-sms-code')),
+        '1234',
+      );
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(glassButton('登录'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(loginCaptcha, 'ab12');
+      expect(loginRegister, isFalse);
     });
   });
 }

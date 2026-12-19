@@ -1,13 +1,16 @@
 part of '../api_client.dart';
 
 extension ApiFanqie on ApiClient {
-  /// Fixed read-only library resources; credentials stay in the POST body.
+  /// Library resources (reads and official writes); credentials stay in POST body.
   Future<Map<String, dynamic>> fanqieLibraryResource({
     required String cookie,
     required String resource,
     String? deviceId,
+    String? xTtToken,
     int offset = 0,
     int bookType = 0,
+    int serverTime = 0,
+    int addBookSource = 0,
     List<String> bookIds = const [],
     String? folderId,
 
@@ -28,6 +31,15 @@ extension ApiFanqie on ApiClient {
 
     /// `folder_item_update` 的源分组（`move` 时用）。
     String? originFolderId,
+
+    /// `progress_upload` 的条目列表（官方 `ProgressRateInfo` JSON）。
+    List<Map<String, dynamic>> progressItems = const [],
+
+    /// `progress_upload` 写入模式：`0` 仅进度，`1` 进度+历史。
+    int? writeMode,
+
+    /// `history_update` 的条目列表（官方 `ReadHistoryData` JSON）。
+    List<Map<String, dynamic>> historyItems = const [],
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/library',
@@ -38,8 +50,11 @@ extension ApiFanqie on ApiClient {
             'cookie': cookie,
             'resource': resource,
             'device_id': ?deviceId,
+            if (xTtToken != null && xTtToken.isNotEmpty) 'x_tt_token': xTtToken,
             'offset': offset,
             'book_type': bookType,
+            if (serverTime > 0) 'server_time': serverTime,
+            if (addBookSource > 0) 'add_book_source': addBookSource,
             'book_ids': bookIds,
             'folder_id': ?folderId,
             if (resource == 'shelf_update') 'group_name': groupName,
@@ -48,6 +63,9 @@ extension ApiFanqie on ApiClient {
             if (folderName.isNotEmpty) 'folder_name': folderName,
             if (itemOperate.isNotEmpty) 'item_operate': itemOperate,
             'origin_folder_id': ?originFolderId,
+            if (progressItems.isNotEmpty) 'progress_items': progressItems,
+            'write_mode': ?writeMode,
+            if (historyItems.isNotEmpty) 'history_items': historyItems,
           }),
         ),
       ),
@@ -72,6 +90,9 @@ extension ApiFanqie on ApiClient {
     required int lastMinReadTimestampMs,
     required bool firstLoad,
     String? deviceId,
+    String? xTtToken,
+    int bookType = 0,
+    bool fullField = true,
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/history',
@@ -84,6 +105,9 @@ extension ApiFanqie on ApiClient {
             'last_min_read_timestamp_ms': lastMinReadTimestampMs,
             'is_first_load': firstLoad,
             'device_id': ?deviceId,
+            if (xTtToken != null && xTtToken.isNotEmpty) 'x_tt_token': xTtToken,
+            'book_type': bookType,
+            'full_field': fullField,
           }),
         ),
       ),
@@ -91,15 +115,12 @@ extension ApiFanqie on ApiClient {
     return _decodeAsync(response);
   }
 
-  /// 账号资料与会员状态（`resource` 取 `info` 或 `vip`）。
-  ///
-  /// 和书架/历史一样走 POST：登录 cookie 只进请求体，不进 URL。返回体原样透传
-  /// 上游结构 —— `info` 是 `{balance, ticket}`，`vip` 是 `{isVip, updateTime,
-  /// vipPriceInfo}`，都包在 `data` 里。
+  /// 账号资料与会员状态（`resource` 取 `info` 或 `vip` 或 `user`）。
   Future<Map<String, dynamic>> fanqieAccountProfile({
     required String cookie,
     required String resource,
     String? deviceId,
+    String? xTtToken,
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/profile',
@@ -110,6 +131,7 @@ extension ApiFanqie on ApiClient {
             'cookie': cookie,
             'resource': resource,
             'device_id': ?deviceId,
+            if (xTtToken != null && xTtToken.isNotEmpty) 'x_tt_token': xTtToken,
           }),
         ),
       ),
@@ -117,19 +139,23 @@ extension ApiFanqie on ApiClient {
     return _decodeAsync(response);
   }
 
-  /// 站内手机号登录（发码 / 验证码登录）。
-  ///
-  /// 和后端其它账号接口一样走 POST：手机号与验证码只进请求体，不进 URL 与
-  /// 日志。返回体原样透传，`success` 与 `cookie` 由 Rust 侧判定。
+  /// 站内手机号登录与会话生命周期（发码 / 验证码登录 / 登出 / token 心跳 / 账号信息）。
   Future<Map<String, dynamic>> fanqieLogin({
     required String action,
-    required String mobile,
+    String mobile = '',
     String code = '',
     String captcha = '',
     int? codeType,
+    int? unbindExist,
+    bool is6Digits = false,
     int? checkRegister,
     bool? register,
     String? deviceId,
+    String? cookie,
+    String? xTtToken,
+    String? logoutFrom,
+    String? scene,
+    bool? firstBeat,
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/login',
@@ -138,13 +164,21 @@ extension ApiFanqie on ApiClient {
         utf8.encode(
           jsonEncode({
             'action': action,
-            'mobile': mobile,
+            if (mobile.isNotEmpty) 'mobile': mobile,
             if (code.isNotEmpty) 'code': code,
             if (captcha.isNotEmpty) 'captcha': captcha,
             'code_type': ?codeType,
+            'unbind_exist': ?unbindExist,
+            if (is6Digits) 'is_6_digits': true,
             'check_register': ?checkRegister,
             'register': ?register,
             if (deviceId != null && deviceId.isNotEmpty) 'device_id': deviceId,
+            if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
+            if (xTtToken != null && xTtToken.isNotEmpty) 'x_tt_token': xTtToken,
+            if (logoutFrom != null && logoutFrom.isNotEmpty)
+              'logout_from': logoutFrom,
+            if (scene != null && scene.isNotEmpty) 'scene': scene,
+            'first_beat': ?firstBeat,
           }),
         ),
       ),

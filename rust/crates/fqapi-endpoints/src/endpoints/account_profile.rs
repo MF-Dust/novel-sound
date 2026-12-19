@@ -16,8 +16,9 @@ use serde_json::Value;
 
 use crate::dispatch::{Request, Response};
 use crate::endpoints::account::{
-    check_request, failure, no_store_json, push_base_query, select_device, signed_request,
-    upstream_url, valid_cookie, RequestFailure, INVALID_SESSION, RESPONSE_LIMIT,
+    check_request, extract_header, failure, no_store_json, push_base_query, select_device,
+    signed_request_with_token, upstream_url, valid_cookie, valid_token, RequestFailure,
+    INVALID_SESSION, RESPONSE_LIMIT,
 };
 use crate::endpoints::Ctx;
 
@@ -58,6 +59,8 @@ struct ProfileRequest {
     cookie: String,
     device_id: Option<String>,
     resource: Resource,
+    #[serde(default)]
+    x_tt_token: String,
 }
 
 pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
@@ -70,9 +73,19 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         Err(_) => return failure(400, "账号资料参数无效"),
     };
     let cookie = input.cookie.trim();
-    if !valid_cookie(cookie) {
+    if !valid_cookie(cookie)
+        || (!input.x_tt_token.is_empty() && !valid_token(input.x_tt_token.trim()))
+    {
         return failure(400, INVALID_SESSION);
     }
+    let req_token = {
+        let t = input.x_tt_token.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
+    };
     // 一次账号资料读取固定一个身份；失败不静默换设备。
     let Some(device) = select_device(ctx, input.device_id.as_deref()).await else {
         return failure(503, "读取账号资料所需设备不可用，请重新开始");
@@ -81,7 +94,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         return failure(500, "账号资料接口配置无效");
     };
     push_base_query(&mut url, &device);
-    let upstream = match signed_request(&url, cookie, "GET", None).await {
+    let upstream = match signed_request_with_token(&url, cookie, req_token, "GET", None).await {
         Ok(response) => response,
         Err(RequestFailure::Transport) => return failure(503, "无法初始化账号资料连接"),
         Err(RequestFailure::Upstream) => return failure(502, "无法连接番茄账号接口，请稍后重试"),
@@ -92,6 +105,7 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
     if upstream.body.len() > RESPONSE_LIMIT {
         return failure(502, "番茄账号资料响应过大，已停止读取");
     }
+    let next_token = extract_header(&upstream.headers, "x-tt-token");
     let mut payload: Value = match serde_json::from_slice(&upstream.body) {
         Ok(Value::Object(payload)) => Value::Object(payload),
         _ => return failure(502, "番茄账号资料响应格式不受支持"),
@@ -100,5 +114,8 @@ pub async fn handle(ctx: &Ctx, req: &Request) -> Response {
         return failure(401, "读取账号资料未获授权，请重新登录");
     }
     payload["_fqapp_device_id"] = Value::String(device.device_id);
+    if !next_token.is_empty() {
+        payload["_fqapp_x_tt_token"] = Value::String(next_token);
+    }
     no_store_json(200, &payload)
 }
