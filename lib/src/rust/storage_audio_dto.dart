@@ -6,31 +6,6 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-class AudioTimePointInputDto {
-  final PlatformInt64 startTimeMs;
-  final PlatformInt64 startPara;
-  final bool isTitle;
-
-  const AudioTimePointInputDto({
-    required this.startTimeMs,
-    required this.startPara,
-    required this.isTitle,
-  });
-
-  @override
-  int get hashCode =>
-      startTimeMs.hashCode ^ startPara.hashCode ^ isTitle.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AudioTimePointInputDto &&
-          runtimeType == other.runtimeType &&
-          startTimeMs == other.startTimeMs &&
-          startPara == other.startPara &&
-          isTitle == other.isTitle;
-}
-
 class AudioTransferParamsDto {
   final String itemId;
   final String toneId;

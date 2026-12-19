@@ -32,9 +32,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
-  AudioTimePointInputDto dco_decode_audio_time_point_input_dto(dynamic raw);
-
-  @protected
   AudioTransferParamsDto dco_decode_audio_transfer_params_dto(dynamic raw);
 
   @protected
@@ -178,11 +175,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
-  List<AudioTimePointInputDto> dco_decode_list_audio_time_point_input_dto(
-    dynamic raw,
-  );
-
-  @protected
   List<BlockDialogueRangesDto> dco_decode_list_block_dialogue_ranges_dto(
     dynamic raw,
   );
@@ -227,9 +219,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImportedChapterDto> dco_decode_list_imported_chapter_dto(dynamic raw);
-
-  @protected
-  List<List<String>> dco_decode_list_list_String(dynamic raw);
 
   @protected
   List<LocalProxyCandidateDto> dco_decode_list_local_proxy_candidate_dto(
@@ -286,11 +275,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TextOffsetStageDto> dco_decode_list_text_offset_stage_dto(dynamic raw);
-
-  @protected
-  List<TxtExportChapterInput> dco_decode_list_txt_export_chapter_input(
-    dynamic raw,
-  );
 
   @protected
   List<UnderlineRecordDto> dco_decode_list_underline_record_dto(dynamic raw);
@@ -391,12 +375,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TextRangeU16Dto dco_decode_text_range_u_16_dto(dynamic raw);
 
   @protected
-  TxtExportChapterInput dco_decode_txt_export_chapter_input(dynamic raw);
-
-  @protected
-  TxtExportSummary dco_decode_txt_export_summary(dynamic raw);
-
-  @protected
   int dco_decode_u_16(dynamic raw);
 
   @protected
@@ -428,11 +406,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
-
-  @protected
-  AudioTimePointInputDto sse_decode_audio_time_point_input_dto(
-    SseDeserializer deserializer,
-  );
 
   @protected
   AudioTransferParamsDto sse_decode_audio_transfer_params_dto(
@@ -624,11 +597,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
-  List<AudioTimePointInputDto> sse_decode_list_audio_time_point_input_dto(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   List<BlockDialogueRangesDto> sse_decode_list_block_dialogue_ranges_dto(
     SseDeserializer deserializer,
   );
@@ -691,9 +659,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ImportedChapterDto> sse_decode_list_imported_chapter_dto(
     SseDeserializer deserializer,
   );
-
-  @protected
-  List<List<String>> sse_decode_list_list_String(SseDeserializer deserializer);
 
   @protected
   List<LocalProxyCandidateDto> sse_decode_list_local_proxy_candidate_dto(
@@ -764,11 +729,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TextOffsetStageDto> sse_decode_list_text_offset_stage_dto(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<TxtExportChapterInput> sse_decode_list_txt_export_chapter_input(
     SseDeserializer deserializer,
   );
 
@@ -905,14 +865,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TextRangeU16Dto sse_decode_text_range_u_16_dto(SseDeserializer deserializer);
 
   @protected
-  TxtExportChapterInput sse_decode_txt_export_chapter_input(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  TxtExportSummary sse_decode_txt_export_summary(SseDeserializer deserializer);
-
-  @protected
   int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
@@ -949,12 +901,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_audio_time_point_input_dto(
-    AudioTimePointInputDto self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_audio_transfer_params_dto(
@@ -1197,12 +1143,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_audio_time_point_input_dto(
-    List<AudioTimePointInputDto> self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_list_block_dialogue_ranges_dto(
     List<BlockDialogueRangesDto> self,
     SseSerializer serializer,
@@ -1277,12 +1217,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_imported_chapter_dto(
     List<ImportedChapterDto> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_list_String(
-    List<List<String>> self,
     SseSerializer serializer,
   );
 
@@ -1376,12 +1310,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_text_offset_stage_dto(
     List<TextOffsetStageDto> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_txt_export_chapter_input(
-    List<TxtExportChapterInput> self,
     SseSerializer serializer,
   );
 
@@ -1547,18 +1475,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_text_range_u_16_dto(
     TextRangeU16Dto self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_txt_export_chapter_input(
-    TxtExportChapterInput self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_txt_export_summary(
-    TxtExportSummary self,
     SseSerializer serializer,
   );
 

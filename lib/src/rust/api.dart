@@ -166,14 +166,19 @@ Future<SearchChapterResultDto> searchChapterTextNative({
   limit: limit,
 );
 
-/// Assembles a whole-book TXT export directly into `output_path`.
-Future<TxtExportSummary> assembleTxtExportFileNative({
-  required List<TxtExportChapterInput> chapters,
-  required String outputPath,
-}) => RustLib.instance.api.crateApiAssembleTxtExportFileNative(
-  chapters: chapters,
-  outputPath: outputPath,
+/// Sweeps the oldest regular files directly inside `root_dir` until total bytes
+/// are within `limit_bytes` (`fqapi-storage::cache_sweep`).
+Future<BigInt> enforceImageCacheBudgetNative({
+  required String rootDir,
+  required BigInt limitBytes,
+}) => RustLib.instance.api.crateApiEnforceImageCacheBudgetNative(
+  rootDir: rootDir,
+  limitBytes: limitBytes,
 );
+
+/// Redacts credentials, cookies, bearer tokens, and capability paths from one log string.
+String sanitizeLogTextSync({required String input}) =>
+    RustLib.instance.api.crateApiSanitizeLogTextSync(input: input);
 
 /// Fetches, decrypts, and parses a chapter directly in Rust without a Dart JSON/HTML round-trip.
 Future<ParsedChapter> fetchAndParseChapterNative({
@@ -399,19 +404,6 @@ Future<String> fanqieResolveChapterNative({
   chaptersJson: chaptersJson,
 );
 
-Future<List<List<String>>> fanqieChunkBookIdsNative({
-  required List<String> bookIds,
-  required int chunkSize,
-}) => RustLib.instance.api.crateApiFanqieChunkBookIdsNative(
-  bookIds: bookIds,
-  chunkSize: chunkSize,
-);
-
-Future<void> fanqieValidateGroupWriteNative({required String envelopeJson}) =>
-    RustLib.instance.api.crateApiFanqieValidateGroupWriteNative(
-      envelopeJson: envelopeJson,
-    );
-
 /// Deterministic SHA-256 group ID matching Dart's `g0-<hash>`.
 Future<String> fanqieGroupIdNative({required String name}) =>
     RustLib.instance.api.crateApiFanqieGroupIdNative(name: name);
@@ -616,20 +608,6 @@ Future<int?> audioMatchNarratorChapterNative({
 }) => RustLib.instance.api.crateApiAudioMatchNarratorChapterNative(
   textTitle: textTitle,
   candidateTitles: candidateTitles,
-);
-
-Future<PlatformInt64?> audioEstimateStartMsNative({
-  required List<AudioTimePointInputDto> points,
-  PlatformInt64? paraIndex,
-  required PlatformInt64 ordinal,
-  double? fraction,
-  required PlatformInt64 durationMs,
-}) => RustLib.instance.api.crateApiAudioEstimateStartMsNative(
-  points: points,
-  paraIndex: paraIndex,
-  ordinal: ordinal,
-  fraction: fraction,
-  durationMs: durationMs,
 );
 
 /// Idempotent initialization. A second call while running returns `"running"`.

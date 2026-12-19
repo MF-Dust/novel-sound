@@ -19,11 +19,14 @@
 //! * **Indexed reader marks**: composite keys make "one chapter" / "one book"
 //!   queries a prefix range scan instead of a full-table decode.
 
+pub mod cache_sweep;
 pub mod chapter_cache;
 pub mod crypto;
 pub mod db;
 pub mod reader_marks;
 pub mod stats;
+
+pub use cache_sweep::enforce_image_cache_budget;
 
 pub use chapter_cache::{
     chapter_cache_key, CachedChapterMeta, ChapterCacheBookSummary, ChapterCacheStats,

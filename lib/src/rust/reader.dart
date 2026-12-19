@@ -627,39 +627,3 @@ class TextRangeU16Dto {
           start == other.start &&
           end == other.end;
 }
-
-class TxtExportChapterInput {
-  final String title;
-  final String rawText;
-
-  const TxtExportChapterInput({required this.title, required this.rawText});
-
-  @override
-  int get hashCode => title.hashCode ^ rawText.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TxtExportChapterInput &&
-          runtimeType == other.runtimeType &&
-          title == other.title &&
-          rawText == other.rawText;
-}
-
-class TxtExportSummary {
-  final int completed;
-  final int failed;
-
-  const TxtExportSummary({required this.completed, required this.failed});
-
-  @override
-  int get hashCode => completed.hashCode ^ failed.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TxtExportSummary &&
-          runtimeType == other.runtimeType &&
-          completed == other.completed &&
-          failed == other.failed;
-}

@@ -123,18 +123,6 @@ pub struct ImportedBookDto {
 }
 
 #[derive(Debug, Clone)]
-pub struct TxtExportChapterInput {
-    pub title: String,
-    pub raw_text: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct TxtExportSummary {
-    pub completed: u32,
-    pub failed: u32,
-}
-
-#[derive(Debug, Clone)]
 pub struct SearchParagraphInputDto {
     pub start: u32,
     pub text: String,

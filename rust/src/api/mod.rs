@@ -42,14 +42,12 @@ pub use crate::reader::{
     ParsedChapter, ParsedChapterBlock, PreparedChapterResult, ReplacementRuleInput,
     RuleValidationOutcome, SearchChapterResultDto, SearchMatchDto, SearchParagraphInputDto,
     SubtitleAnchorInput, SubtitleCue, TextOffsetEditDto, TextOffsetStageDto, TextRangeU16Dto,
-    TxtExportChapterInput, TxtExportSummary,
 };
 pub use crate::storage_audio_dto::{
-    AudioTimePointInputDto, AudioTransferParamsDto, AudioTransferProgressDto,
-    AudioTransferResultDto, BookmarkRecordDto, ChapterCacheBookSummaryDto, ChapterCacheStatsDto,
-    DayMinutesDto, ExtractedFontDto, HistoryStatsInputDto, ReadTimeEntryInputDto,
-    ReadingRankItemDto, ReadingStatsSummaryDto, StoreKvEntryDto, UnderlineRecordDto,
-    ZipEntryInputDto,
+    AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
+    ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto, ExtractedFontDto,
+    HistoryStatsInputDto, ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto,
+    StoreKvEntryDto, UnderlineRecordDto, ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -332,21 +330,23 @@ pub async fn search_chapter_text_native(
     .map_err(|e| format!("search_chapter_text task failed: {e}"))?
 }
 
-/// Assembles a whole-book TXT export directly into `output_path`.
-pub async fn assemble_txt_export_file_native(
-    chapters: Vec<TxtExportChapterInput>,
-    output_path: String,
-) -> Result<TxtExportSummary, String> {
+/// Sweeps the oldest regular files directly inside `root_dir` until total bytes
+/// are within `limit_bytes` (`fqapi-storage::cache_sweep`).
+pub async fn enforce_image_cache_budget_native(
+    root_dir: String,
+    limit_bytes: u64,
+) -> Result<u64, String> {
     tokio::task::spawn_blocking(move || {
-        let pairs: Vec<(String, String)> = chapters
-            .into_iter()
-            .map(|c| (c.title, c.raw_text))
-            .collect();
-        fqapi_book_io::assemble_txt_export_file(&pairs, &output_path)
-            .map(|(completed, failed)| TxtExportSummary { completed, failed })
+        fqapi_storage::enforce_image_cache_budget(std::path::Path::new(&root_dir), limit_bytes)
     })
     .await
-    .map_err(|e| format!("assemble_txt_export_file task failed: {e}"))?
+    .map_err(|e| format!("enforce_image_cache_budget task failed: {e}"))
+}
+
+/// Redacts credentials, cookies, bearer tokens, and capability paths from one log string.
+#[flutter_rust_bridge::frb(sync)]
+pub fn sanitize_log_text_sync(input: String) -> String {
+    fqapi_reader::log_redact::sanitize_log_text(&input)
 }
 
 /// Fetches, decrypts, and parses a chapter directly in Rust without a Dart JSON/HTML round-trip.
@@ -979,25 +979,6 @@ pub async fn fanqie_resolve_chapter_native(
     .map_err(|e| format!("fanqie_resolve_chapter task failed: {e}"))?
 }
 
-pub fn fanqie_chunk_book_ids_native(book_ids: Vec<String>, chunk_size: u32) -> Vec<Vec<String>> {
-    let size = if chunk_size == 0 {
-        fqapi_sync::SHELF_BATCH_SIZE
-    } else {
-        chunk_size as usize
-    };
-    fqapi_sync::chunk_book_ids(&book_ids, size)
-}
-
-pub async fn fanqie_validate_group_write_native(envelope_json: String) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || {
-        let envelope: serde_json::Value = serde_json::from_str(&envelope_json)
-            .map_err(|e| format!("解析分组写入响应失败：{e}"))?;
-        fqapi_sync::validate_shelf_group_write_response(&envelope).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| format!("fanqie_validate_group_write task failed: {e}"))?
-}
-
 /// Deterministic SHA-256 group ID matching Dart's `g0-<hash>`.
 pub fn fanqie_group_id_native(name: String) -> String {
     fqapi_sync::fanqie_group_id(&name)
@@ -1420,30 +1401,6 @@ pub fn audio_match_narrator_chapter_native(
     candidate_titles: Vec<String>,
 ) -> Option<u32> {
     fqapi_audio::match_narrator_chapter_index(&text_title, &candidate_titles).map(|idx| idx as u32)
-}
-
-pub fn audio_estimate_start_ms_native(
-    points: Vec<AudioTimePointInputDto>,
-    para_index: Option<i64>,
-    ordinal: i64,
-    fraction: Option<f64>,
-    duration_ms: i64,
-) -> Option<i64> {
-    let converted: Vec<fqapi_audio::AudioTimePointInput> = points
-        .into_iter()
-        .map(|p| fqapi_audio::AudioTimePointInput {
-            start_time_ms: p.start_time_ms,
-            start_para: p.start_para,
-            is_title: p.is_title,
-        })
-        .collect();
-    fqapi_audio::estimate_start_ms_for_paragraph(
-        &converted,
-        para_index,
-        ordinal,
-        fraction,
-        duration_ms,
-    )
 }
 
 /// Resolves the runtime root (contains web/, filters/).

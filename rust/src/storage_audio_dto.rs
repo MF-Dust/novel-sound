@@ -223,10 +223,3 @@ pub struct ReadingStatsSummaryDto {
     pub heatmap_max_minutes: f64,
     pub rolling_7_averages: Vec<f64>,
 }
-
-#[derive(Debug, Clone)]
-pub struct AudioTimePointInputDto {
-    pub start_time_ms: i64,
-    pub start_para: i64,
-    pub is_title: bool,
-}

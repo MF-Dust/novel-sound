@@ -1,9 +1,11 @@
 import 'dart:io' as io;
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../src/rust/api.dart' as rust;
+import '../src/rust/frb_generated.dart';
 
 /// The app's single image cache.
 ///
@@ -56,47 +58,17 @@ class PosterCache extends CacheManager with ImageCacheManager {
   }
 }
 
-/// The sweep proper, split from [PosterCache.enforceBudget] so tests can run
-/// it against a scratch directory without touching `path_provider`.
+/// The sweep proper, delegated to Rust (`fqapi-storage::cache_sweep`).
 Future<int> enforceImageCacheBudget({
   required io.Directory root,
   required int limit,
-}) {
-  final rootPath = root.path;
-  return Isolate.run(() => _enforceImageCacheBudgetSync(rootPath, limit));
-}
-
-int _enforceImageCacheBudgetSync(String rootPath, int limit) {
-  final root = io.Directory(rootPath);
-  if (!root.existsSync()) return 0;
-  final entries = <({io.File file, int size, DateTime modified})>[];
-  var total = 0;
-  for (final entity in root.listSync()) {
-    if (entity is! io.File) continue;
-    try {
-      final stat = entity.statSync();
-      if (stat.type != io.FileSystemEntityType.file) continue;
-      total += stat.size;
-      entries.add((file: entity, size: stat.size, modified: stat.modified));
-    } catch (_) {
-      // A file that vanishes mid-sweep neither counts nor blocks.
-    }
-  }
-  if (total <= limit) return 0;
-
-  entries.sort((a, b) => a.modified.compareTo(b.modified));
-  var removed = 0;
-  for (final entry in entries) {
-    if (total <= limit) break;
-    try {
-      entry.file.deleteSync();
-      total -= entry.size;
-      removed++;
-    } catch (_) {
-      break;
-    }
-  }
-  return removed;
+}) async {
+  if (!RustLib.instance.initialized) return 0;
+  final removed = await rust.enforceImageCacheBudgetNative(
+    rootDir: root.path,
+    limitBytes: BigInt.from(limit < 0 ? 0 : limit),
+  );
+  return removed.toInt();
 }
 
 io.Directory _join(io.Directory base, String key) {
