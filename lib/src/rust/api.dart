@@ -258,6 +258,10 @@ Future<void> storeKvApplyBatchNative({
 Future<void> storeKvClearNative({required String table}) =>
     RustLib.instance.api.crateApiStoreKvClearNative(table: table);
 
+Future<void> storeKvApplyMultiBatchNative({
+  required List<StoreTableBatchDto> ops,
+}) => RustLib.instance.api.crateApiStoreKvApplyMultiBatchNative(ops: ops);
+
 Future<List<UnderlineRecordDto>> underlineLoadChapterNative({
   required String bookId,
   required String chapterId,

@@ -1,11 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
+import '../src/rust/storage_audio_dto.dart' show StoreKvEntryDto;
 import 'audio_download_store.dart';
 import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 import 'secure_key_provider.dart';
 
 enum DownloadKind { audio }
@@ -293,11 +297,22 @@ class DownloadResumeStore {
   DownloadResumeStore.memory() : _hive = null, keys = null;
 
   static final instance = DownloadResumeStore();
-  static const _name = 'download_resume_v1';
+  static const _boxName = 'download_resume_v1';
+  static const _table = 'download_resume_journal';
   final HiveInterface? _hive;
   final SecureKeyProvider? keys;
   final Map<String, DownloadResumeEntry> _memoryEntries = {};
   Future<void> _writes = Future<void>.value();
+
+  bool get _memoryOnly => _hive == null;
+  bool get _canUseNative =>
+      !_memoryOnly && identical(_hive, Hive) && keys == null;
+
+  @visibleForTesting
+  void resetForTest() {
+    _memoryEntries.clear();
+    _writes = Future<void>.value();
+  }
 
   Future<T> _serializeMemory<T>(Future<T> Function() action) {
     final operation = _writes.then((_) => action());
@@ -305,26 +320,113 @@ class DownloadResumeStore {
     return operation;
   }
 
-  Future<T> _serialize<T>(Future<T> Function(Box<dynamic>) action) {
+  Future<T> _serialize<T>({
+    required Future<T> Function() native,
+    required Future<T> Function(Box<dynamic>) hive,
+  }) {
     final operation = _writes.then((_) async {
+      if (_canUseNative) {
+        await RustStorageBridge.ensureInitialized();
+        if (RustStorageBridge.isReady) {
+          await RustStorageBridge.ensureStoreMigrated(
+            _boxName,
+            _collectLegacyEntries,
+            table: _table,
+          );
+          return native();
+        }
+      }
       final box = await EncryptedHive.openBox<dynamic>(
         _hive!,
-        _name,
+        _boxName,
         keys: keys,
         requireEncryption: true,
       );
-      return action(box);
+      return hive(box);
     });
     _writes = operation.then<void>((_) {}, onError: (Object _) {});
     return operation;
   }
 
+  Future<List<StoreKvEntryDto>> _collectLegacyEntries() async {
+    final wasOpen = EncryptedHive.isBoxOpen(Hive, _boxName);
+    final encName = EncryptedHive.encryptedBoxName(_boxName);
+    if (!wasOpen &&
+        !await Hive.boxExists(encName) &&
+        !await Hive.boxExists(_boxName)) {
+      return const <StoreKvEntryDto>[];
+    }
+    // An unopenable or unreadable legacy box throws so ensureStoreMigrated
+    // leaves the migration marker unset and stays retryable.
+    final box = wasOpen
+        ? EncryptedHive.box<dynamic>(Hive, _boxName)
+        : await EncryptedHive.openBox<dynamic>(Hive, _boxName);
+    try {
+      final entries = <StoreKvEntryDto>[];
+      for (final key in box.keys.toList(growable: false)) {
+        final raw = box.get(key);
+        if (raw is! Map) continue;
+        final jsonSafe = _toJsonSafe(raw);
+        final Uint8List encoded;
+        try {
+          encoded = Uint8List.fromList(utf8.encode(jsonEncode(jsonSafe)));
+        } on JsonUnsupportedObjectError {
+          continue;
+        }
+        entries.add(StoreKvEntryDto(key: key.toString(), value: encoded));
+      }
+      return entries;
+    } finally {
+      if (!wasOpen && box.isOpen) {
+        try {
+          await box.close();
+        } catch (_) {}
+      }
+    }
+  }
+
+  static Object? _toJsonSafe(Object? value) {
+    if (value == null || value is bool || value is String || value is int) {
+      return value;
+    }
+    if (value is double) return value.isFinite ? value : null;
+    if (value is List) {
+      return [for (final item in value) _toJsonSafe(item)];
+    }
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          '${entry.key}': _toJsonSafe(entry.value),
+      };
+    }
+    return value;
+  }
+
+  static Map<String, dynamic>? _decodeEntry(Uint8List bytes) {
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      // Treat corrupt UTF-8 or JSON payloads as absent.
+    }
+    return null;
+  }
+
   Future<DownloadResumeEntry?> read(DownloadKey key) {
-    if (_hive == null) {
+    if (_memoryOnly) {
       return _serializeMemory(() async => _memoryEntries[key.storageKey]);
     }
     return _serialize(
-      (box) async => DownloadResumeEntry.fromMap(key, box.get(key.storageKey)),
+      native: () async {
+        final raw = await RustStorageBridge.getKv(
+          table: _table,
+          key: key.storageKey,
+        );
+        if (raw == null) return null;
+        return DownloadResumeEntry.fromMap(key, _decodeEntry(raw));
+      },
+      hive: (box) async =>
+          DownloadResumeEntry.fromMap(key, box.get(key.storageKey)),
     );
   }
 
@@ -333,27 +435,39 @@ class DownloadResumeStore {
     if (DownloadResumeEntry.fromMap(entry.key, raw) == null) {
       return Future<void>.error(StateError('Invalid resume identity'));
     }
-    if (_hive == null) {
+    if (_memoryOnly) {
       return _serializeMemory(() async {
         _memoryEntries[entry.key.storageKey] = entry;
       });
     }
-    return _serialize((box) async {
-      await box.put(entry.key.storageKey, raw);
-      await box.flush();
-    });
+    return _serialize(
+      native: () => RustStorageBridge.putKv(
+        table: _table,
+        key: entry.key.storageKey,
+        value: Uint8List.fromList(utf8.encode(jsonEncode(raw))),
+      ),
+      hive: (box) async {
+        await box.put(entry.key.storageKey, raw);
+        await box.flush();
+      },
+    );
   }
 
   Future<void> remove(DownloadKey key) {
-    if (_hive == null) {
+    if (_memoryOnly) {
       return _serializeMemory(() async {
         _memoryEntries.remove(key.storageKey);
       });
     }
-    return _serialize((box) async {
-      await box.delete(key.storageKey);
-      await box.flush();
-    });
+    return _serialize(
+      native: () async {
+        await RustStorageBridge.deleteKv(table: _table, key: key.storageKey);
+      },
+      hive: (box) async {
+        await box.delete(key.storageKey);
+        await box.flush();
+      },
+    );
   }
 }
 

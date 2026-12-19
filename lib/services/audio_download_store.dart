@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/chapter_media.dart';
 import '../models/media_item.dart';
+import '../src/rust/storage_audio_dto.dart';
 import 'encrypted_hive.dart';
+import 'rust_storage_bridge.dart';
 import 'secure_key_provider.dart';
 
 /// 一章真人讲书/智能朗读音频的离线缓存记录。
@@ -243,8 +246,9 @@ class AudioDownloadChanges extends ValueNotifier<int> {
   }
 }
 
-/// Hive 实现。箱名 `audio_download_v1`：记录形状与
-/// 目录和删除语义都不同，混箱会让迁移和清理互相牵连。
+/// 离线音频元数据存储。原生运行时优先落到 Rust `fqapi-storage` (`redb`) 的
+/// 三张加密表，未加载原生库或显式传入自定义 Hive / `keys` 时回落到加密 Hive 箱
+/// `audio_download_v1`（保留类名以兼容调用方的类型判断）。
 class HiveAudioDownloadStore implements AudioDownloadStore {
   HiveAudioDownloadStore({
     HiveInterface? hive,
@@ -256,13 +260,20 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   static final HiveAudioDownloadStore instance = HiveAudioDownloadStore();
 
   static const _boxName = 'audio_download_v1';
+  static const _booksTable = 'audio_download_books';
+  static const _chaptersTable = 'audio_download_chapters';
+  static const _keysTable = 'audio_download_keys';
+  static const _bookPrefix = 'book:';
+  static const _chapterPrefix = 'chapter:';
+  static const _keyPrefix = 'key:';
 
   /// 章节记录与内容密钥的键名。密钥单独一条，永不写进章节记录（P1-4 约定）。
   static String _chapterKey(String itemId, String toneId) =>
-      'chapter:$itemId|$toneId';
-  static String _keyKey(String itemId, String toneId) => 'key:$itemId|$toneId';
+      '$_chapterPrefix$itemId|$toneId';
+  static String _keyKey(String itemId, String toneId) =>
+      '$_keyPrefix$itemId|$toneId';
   static String _bookKey(String bookId, String toneId) =>
-      'book:$bookId|$toneId';
+      '$_bookPrefix$bookId|$toneId';
 
   final HiveInterface _hive;
   final SecureKeyProvider? _keys;
@@ -273,22 +284,254 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   final AudioDownloadChanges changes = AudioDownloadChanges();
 
   Future<Box<dynamic>>? _opening;
+  Future<void>? _nativeInitializing;
   Future<void>? _writes;
   Box<dynamic>? _indexedBox;
+  bool _nativeReady = false;
+  int _generation = 0;
   final Map<(String, String), Set<String>> _downloadedIndex = {};
+  final Set<String> _downloadedChapterKeys = {};
   int _cachedTotalBytes = 0;
 
+  bool get _canUseNative => identical(_hive, Hive) && _keys == null;
+  bool get _useNative =>
+      _nativeReady && _canUseNative && RustStorageBridge.isReady;
+
   @override
-  bool get isReady => EncryptedHive.isBoxOpen(_hive, _boxName);
+  bool get isReady => _useNative || EncryptedHive.isBoxOpen(_hive, _boxName);
+
+  @visibleForTesting
+  void resetForTest() {
+    _generation++;
+    _opening = null;
+    _nativeInitializing = null;
+    _writes = null;
+    _nativeReady = false;
+    _dir = null;
+    _resetIndex();
+    changes._latest = null;
+    changes.value = 0;
+  }
 
   @override
   Future<void> warmUp() async {
+    if (_canUseNative) {
+      final ready = await RustStorageBridge.ensureInitialized();
+      if (ready && RustStorageBridge.isReady) {
+        await _warmUpNative();
+        return;
+      }
+    }
     try {
       await _box();
     } catch (_) {
       // 可选数据：打不开就退化为「本会话不查离线」。
       _opening = null;
     }
+  }
+
+  Future<void> _warmUpNative() {
+    if (_nativeReady) return Future<void>.value();
+    final inflight = _nativeInitializing;
+    if (inflight != null) return inflight;
+    final generation = _generation;
+    late final Future<void> future;
+    future = () async {
+      await RustStorageBridge.runCustomMigration(
+        _boxName,
+        _migrateLegacyToNative,
+        table: _booksTable,
+      );
+      if (generation != _generation) return;
+      final entries = await RustStorageBridge.listPrefix(
+        table: _chaptersTable,
+        prefix: _chapterPrefix,
+      );
+      if (generation != _generation) return;
+      _hydrateIndexFromNative(entries);
+      _nativeReady = true;
+    }().whenComplete(() {
+      if (identical(_nativeInitializing, future)) {
+        _nativeInitializing = null;
+      }
+    });
+    _nativeInitializing = future;
+    return future;
+  }
+
+  Future<void> _migrateLegacyToNative() async {
+    final encName = EncryptedHive.encryptedBoxName(_boxName);
+    final alreadyOpen = EncryptedHive.isBoxOpen(_hive, _boxName);
+    if (!alreadyOpen &&
+        !await _hive.boxExists(encName) &&
+        !await _hive.boxExists(_boxName)) {
+      return;
+    }
+    // An existing legacy box that cannot be opened/read must throw so
+    // `runCustomMigration` does not record an empty migration marker.
+    final box = alreadyOpen
+        ? EncryptedHive.box<dynamic>(_hive, _boxName)
+        : await _openBox();
+    try {
+      final booksPuts = <StoreKvEntryDto>[];
+      final chaptersPuts = <StoreKvEntryDto>[];
+      final keysPuts = <StoreKvEntryDto>[];
+      for (final rawKey in box.keys) {
+        if (rawKey is! String) continue;
+        final value = box.get(rawKey);
+        if (rawKey.startsWith(_bookPrefix)) {
+          final normalized = _toJsonMap(value);
+          if (normalized == null) continue;
+          try {
+            booksPuts.add(_encodeJsonEntry(rawKey, normalized));
+          } catch (_) {
+            // Skip unencodable legacy entry.
+          }
+        } else if (rawKey.startsWith(_chapterPrefix)) {
+          final normalized = _toJsonMap(value);
+          if (normalized == null) continue;
+          normalized.remove('keyHex');
+          try {
+            chaptersPuts.add(_encodeJsonEntry(rawKey, normalized));
+          } catch (_) {
+            // Skip unencodable legacy entry.
+          }
+        } else if (rawKey.startsWith(_keyPrefix)) {
+          if (value is String) {
+            keysPuts.add(
+              StoreKvEntryDto(
+                key: rawKey,
+                value: Uint8List.fromList(utf8.encode(value)),
+              ),
+            );
+          }
+        }
+      }
+      if (booksPuts.isNotEmpty ||
+          chaptersPuts.isNotEmpty ||
+          keysPuts.isNotEmpty) {
+        await RustStorageBridge.applyMultiBatch(
+          ops: [
+            StoreTableBatchDto(
+              table: _booksTable,
+              puts: booksPuts,
+              deletes: const <String>[],
+              clearFirst: false,
+            ),
+            StoreTableBatchDto(
+              table: _chaptersTable,
+              puts: chaptersPuts,
+              deletes: const <String>[],
+              clearFirst: false,
+            ),
+            StoreTableBatchDto(
+              table: _keysTable,
+              puts: keysPuts,
+              deletes: const <String>[],
+              clearFirst: false,
+            ),
+          ],
+        );
+      }
+    } finally {
+      if (!alreadyOpen && box.isOpen) {
+        await box.close();
+      }
+    }
+  }
+
+  void _hydrateIndexFromNative(List<StoreKvEntryDto> entries) {
+    _resetIndex();
+    for (final entry in entries) {
+      final record = _decodeNativeMap(entry.value);
+      if (!_isChapter(record)) continue;
+      final map = record!;
+      _indexChapter(
+        map['bookId'] as String,
+        map['itemId'] as String,
+        map['toneId'] as String,
+        _chapterBytes(map),
+      );
+    }
+  }
+
+  static Map<String, dynamic>? _toJsonMap(dynamic raw) {
+    if (raw is! Map) return null;
+    final result = <String, dynamic>{};
+    for (final entry in raw.entries) {
+      final key = entry.key;
+      if (key is! String) return null;
+      result[key] = _toJsonValue(entry.value);
+    }
+    return result;
+  }
+
+  static dynamic _toJsonValue(dynamic value) {
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          entry.key.toString(): _toJsonValue(entry.value),
+      };
+    }
+    if (value is List) {
+      return [for (final item in value) _toJsonValue(item)];
+    }
+    return value;
+  }
+
+  static Uint8List _encodeJsonBytes(Map<String, dynamic> record) =>
+      Uint8List.fromList(utf8.encode(jsonEncode(record)));
+
+  static StoreKvEntryDto _encodeJsonEntry(
+    String key,
+    Map<String, dynamic> record,
+  ) => StoreKvEntryDto(key: key, value: _encodeJsonBytes(record));
+
+  static Map<String, dynamic>? _decodeNativeMap(Uint8List? bytes) {
+    if (bytes == null) return null;
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {
+      // Skip corrupt UTF-8/JSON/non-map entries.
+    }
+    return null;
+  }
+
+  static String _decodeNativeString(Uint8List? bytes) {
+    if (bytes == null) return '';
+    try {
+      return utf8.decode(bytes);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<T> _serializeNative<T>(Future<T> Function() action) {
+    final prev = _writes;
+    final generation = _generation;
+    final operation = (prev ?? Future<void>.value()).then((_) async {
+      if (!_nativeReady) {
+        await _warmUpNative();
+      }
+      if (generation != _generation) {
+        throw StateError('AudioDownloadStore was reset');
+      }
+      return action();
+    });
+    late final Future<void> tail;
+    tail = operation.then<void>(
+      (_) {
+        if (identical(_writes, tail)) _writes = null;
+      },
+      onError: (Object _) {
+        if (identical(_writes, tail)) _writes = null;
+      },
+    );
+    _writes = tail;
+    return operation;
   }
 
   Future<Box<dynamic>> _box() async {
@@ -363,12 +606,14 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   void _resetIndex() {
     _indexedBox = null;
     _downloadedIndex.clear();
+    _downloadedChapterKeys.clear();
     _cachedTotalBytes = 0;
   }
 
   void _ensureIndex(Box<dynamic> box) {
     if (identical(_indexedBox, box)) return;
     _downloadedIndex.clear();
+    _downloadedChapterKeys.clear();
     var bytes = 0;
     for (final value in box.values) {
       if (!_isChapter(value)) continue;
@@ -376,20 +621,22 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
       final bookId = record['bookId'] as String;
       final itemId = record['itemId'] as String;
       final toneId = record['toneId'] as String;
-      _downloadedIndex
+      final added = _downloadedIndex
           .putIfAbsent((bookId, toneId), () => <String>{})
           .add(itemId);
-      bytes += _chapterBytes(record);
+      _downloadedChapterKeys.add(_chapterKey(itemId, toneId));
+      if (added) bytes += _chapterBytes(record);
     }
     _cachedTotalBytes = bytes;
     _indexedBox = box;
   }
 
   void _indexChapter(String bookId, String itemId, String toneId, int bytes) {
-    _downloadedIndex
+    final added = _downloadedIndex
         .putIfAbsent((bookId, toneId), () => <String>{})
         .add(itemId);
-    if (bytes > 0) _cachedTotalBytes += bytes;
+    _downloadedChapterKeys.add(_chapterKey(itemId, toneId));
+    if (added && bytes > 0) _cachedTotalBytes += bytes;
   }
 
   void _unindexRawChapter(dynamic raw) {
@@ -400,10 +647,10 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
     final toneId = record['toneId'] as String;
     final key = (bookId, toneId);
     final ids = _downloadedIndex[key];
-    if (ids != null) {
-      ids.remove(itemId);
-      if (ids.isEmpty) _downloadedIndex.remove(key);
-    }
+    final removed = ids?.remove(itemId) ?? false;
+    if (ids != null && ids.isEmpty) _downloadedIndex.remove(key);
+    _downloadedChapterKeys.remove(_chapterKey(itemId, toneId));
+    if (!removed) return;
     final bytes = _chapterBytes(record);
     if (bytes > 0) {
       final remaining = _cachedTotalBytes - bytes;
@@ -412,166 +659,414 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
   }
 
   @override
-  Future<void> ensureBook(CachedAudioBook book) => _serialize((box) async {
-    if (book.bookId.isEmpty || book.chapters.isEmpty) return;
-    final record = book.toMap()
-      ..['cachedAt'] = DateTime.now().millisecondsSinceEpoch;
-    await box.put(_bookKey(book.bookId, book.toneId), record);
-    changes.record(
-      AudioDownloadChange(
-        kind: AudioDownloadChangeKind.bookEnsured,
-        bookId: book.bookId,
-        toneId: book.toneId,
-      ),
-    );
-  });
-
-  @override
-  Future<void> saveChapter(CachedAudioChapter chapter) => _serialize((
-    box,
-  ) async {
-    if (chapter.bookId.isEmpty ||
-        chapter.itemId.isEmpty ||
-        chapter.toneId.isEmpty) {
-      return;
-    }
-    await _requireExistingFile(chapter.filePath, chapter.bytes);
-    final chapterKey = _chapterKey(chapter.itemId, chapter.toneId);
-    final indexReady = identical(_indexedBox, box);
-    final previous = indexReady ? box.get(chapterKey) : null;
-    final chapterMap = chapter.toMap();
-    // 先写密钥：中途崩溃只会留下一条孤立密钥（下次删除/重下覆盖），
-    // 不会出现「记录说有 key 但箱里没有」的不可播记录。
-    try {
-      await box.put(_keyKey(chapter.itemId, chapter.toneId), chapter.keyHex);
-      await box.put(chapterKey, chapterMap);
-      await box.flush();
-    } catch (_) {
-      _resetIndex();
-      rethrow;
-    }
-    if (indexReady) {
-      _unindexRawChapter(previous);
-      _indexChapter(
-        chapter.bookId,
-        chapter.itemId,
-        chapter.toneId,
-        _chapterBytes(chapterMap),
-      );
-    }
-    changes.record(
-      AudioDownloadChange(
-        kind: AudioDownloadChangeKind.chapterSaved,
-        bookId: chapter.bookId,
-        itemId: chapter.itemId,
-        toneId: chapter.toneId,
-        bytes: chapter.bytes,
-      ),
-    );
-  });
-
-  @override
-  Future<bool> isDownloaded(String itemId, {required String toneId}) =>
-      _serialize((box) async {
-        if (itemId.isEmpty || toneId.isEmpty) return false;
-        return _isChapter(box.get(_chapterKey(itemId, toneId)));
+  Future<void> ensureBook(CachedAudioBook book) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      final generation = _generation;
+      return _serializeNative(() async {
+        if (book.bookId.isEmpty || book.chapters.isEmpty) return;
+        final record = book.toMap()
+          ..['cachedAt'] = DateTime.now().millisecondsSinceEpoch;
+        await RustStorageBridge.putKv(
+          table: _booksTable,
+          key: _bookKey(book.bookId, book.toneId),
+          value: _encodeJsonBytes(record),
+        );
+        if (generation != _generation) return;
+        changes.record(
+          AudioDownloadChange(
+            kind: AudioDownloadChangeKind.bookEnsured,
+            bookId: book.bookId,
+            toneId: book.toneId,
+          ),
+        );
       });
+    }
+    return _serialize((box) async {
+      if (book.bookId.isEmpty || book.chapters.isEmpty) return;
+      final record = book.toMap()
+        ..['cachedAt'] = DateTime.now().millisecondsSinceEpoch;
+      await box.put(_bookKey(book.bookId, book.toneId), record);
+      changes.record(
+        AudioDownloadChange(
+          kind: AudioDownloadChangeKind.bookEnsured,
+          bookId: book.bookId,
+          toneId: book.toneId,
+        ),
+      );
+    });
+  }
+
+  @override
+  Future<void> saveChapter(CachedAudioChapter chapter) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      final generation = _generation;
+      return _serializeNative(() async {
+        if (chapter.bookId.isEmpty ||
+            chapter.itemId.isEmpty ||
+            chapter.toneId.isEmpty) {
+          return;
+        }
+        await _requireExistingFile(chapter.filePath, chapter.bytes);
+        final chapterKey = _chapterKey(chapter.itemId, chapter.toneId);
+        final keyKey = _keyKey(chapter.itemId, chapter.toneId);
+        final previous = _decodeNativeMap(
+          await RustStorageBridge.getKv(table: _chaptersTable, key: chapterKey),
+        );
+        final chapterMap = chapter.toMap();
+        await RustStorageBridge.applyMultiBatch(
+          ops: [
+            StoreTableBatchDto(
+              table: _keysTable,
+              puts: [
+                StoreKvEntryDto(
+                  key: keyKey,
+                  value: Uint8List.fromList(utf8.encode(chapter.keyHex)),
+                ),
+              ],
+              deletes: const <String>[],
+              clearFirst: false,
+            ),
+            StoreTableBatchDto(
+              table: _chaptersTable,
+              puts: [_encodeJsonEntry(chapterKey, chapterMap)],
+              deletes: const <String>[],
+              clearFirst: false,
+            ),
+          ],
+        );
+        if (generation != _generation) return;
+        _unindexRawChapter(previous);
+        _indexChapter(
+          chapter.bookId,
+          chapter.itemId,
+          chapter.toneId,
+          _chapterBytes(chapterMap),
+        );
+        changes.record(
+          AudioDownloadChange(
+            kind: AudioDownloadChangeKind.chapterSaved,
+            bookId: chapter.bookId,
+            itemId: chapter.itemId,
+            toneId: chapter.toneId,
+            bytes: chapter.bytes,
+          ),
+        );
+      });
+    }
+    return _serialize((box) async {
+      if (chapter.bookId.isEmpty ||
+          chapter.itemId.isEmpty ||
+          chapter.toneId.isEmpty) {
+        return;
+      }
+      await _requireExistingFile(chapter.filePath, chapter.bytes);
+      final chapterKey = _chapterKey(chapter.itemId, chapter.toneId);
+      final indexReady = identical(_indexedBox, box);
+      final previous = indexReady ? box.get(chapterKey) : null;
+      final chapterMap = chapter.toMap();
+      // 先写密钥：中途崩溃只会留下一条孤立密钥（下次删除/重下覆盖），
+      // 不会出现「记录说有 key 但箱里没有」的不可播记录。
+      try {
+        await box.put(_keyKey(chapter.itemId, chapter.toneId), chapter.keyHex);
+        await box.put(chapterKey, chapterMap);
+        await box.flush();
+      } catch (_) {
+        _resetIndex();
+        rethrow;
+      }
+      if (indexReady) {
+        _unindexRawChapter(previous);
+        _indexChapter(
+          chapter.bookId,
+          chapter.itemId,
+          chapter.toneId,
+          _chapterBytes(chapterMap),
+        );
+      }
+      changes.record(
+        AudioDownloadChange(
+          kind: AudioDownloadChangeKind.chapterSaved,
+          bookId: chapter.bookId,
+          itemId: chapter.itemId,
+          toneId: chapter.toneId,
+          bytes: chapter.bytes,
+        ),
+      );
+    });
+  }
+
+  @override
+  Future<bool> isDownloaded(String itemId, {required String toneId}) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      return _serializeNative(() async {
+        if (itemId.isEmpty || toneId.isEmpty) return false;
+        return _downloadedChapterKeys.contains(_chapterKey(itemId, toneId));
+      });
+    }
+    return _serialize((box) async {
+      if (itemId.isEmpty || toneId.isEmpty) return false;
+      return _isChapter(box.get(_chapterKey(itemId, toneId)));
+    });
+  }
 
   @override
   Future<CachedAudioChapter?> chapter(
     String itemId, {
     required String toneId,
-  }) => _serialize((box) async {
-    if (itemId.isEmpty || toneId.isEmpty) return null;
-    final raw = box.get(_chapterKey(itemId, toneId));
-    if (!_isChapter(raw)) return null;
-    final keyHex = box.get(_keyKey(itemId, toneId));
-    return CachedAudioChapter.fromMap(
-      raw,
-      keyHex: keyHex is String ? keyHex : '',
-    );
-  });
+  }) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      return _serializeNative(() async {
+        if (itemId.isEmpty || toneId.isEmpty) return null;
+        final raw = _decodeNativeMap(
+          await RustStorageBridge.getKv(
+            table: _chaptersTable,
+            key: _chapterKey(itemId, toneId),
+          ),
+        );
+        if (!_isChapter(raw)) return null;
+        final keyHex = _decodeNativeString(
+          await RustStorageBridge.getKv(
+            table: _keysTable,
+            key: _keyKey(itemId, toneId),
+          ),
+        );
+        return CachedAudioChapter.fromMap(raw, keyHex: keyHex);
+      });
+    }
+    return _serialize((box) async {
+      if (itemId.isEmpty || toneId.isEmpty) return null;
+      final raw = box.get(_chapterKey(itemId, toneId));
+      if (!_isChapter(raw)) return null;
+      final keyHex = box.get(_keyKey(itemId, toneId));
+      return CachedAudioChapter.fromMap(
+        raw,
+        keyHex: keyHex is String ? keyHex : '',
+      );
+    });
+  }
 
   @override
-  Future<Set<String>> downloadedIds(String bookId, {required String toneId}) =>
-      _serialize((box) async {
+  Future<Set<String>> downloadedIds(String bookId, {required String toneId}) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      return _serializeNative(() async {
         if (bookId.isEmpty || toneId.isEmpty) return <String>{};
-        _ensureIndex(box);
         final ids = _downloadedIndex[(bookId, toneId)];
         return ids == null ? <String>{} : Set<String>.of(ids);
       });
+    }
+    return _serialize((box) async {
+      if (bookId.isEmpty || toneId.isEmpty) return <String>{};
+      _ensureIndex(box);
+      final ids = _downloadedIndex[(bookId, toneId)];
+      return ids == null ? <String>{} : Set<String>.of(ids);
+    });
+  }
 
   @override
-  Future<void> removeChapter(String itemId, {required String toneId}) =>
-      _serialize((box) async {
+  Future<void> removeChapter(String itemId, {required String toneId}) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      final generation = _generation;
+      return _serializeNative(() async {
         if (itemId.isEmpty || toneId.isEmpty) return;
-        final raw = box.get(_chapterKey(itemId, toneId));
-        if (_isChapter(raw)) await _deleteOwnedFile(raw['filePath'] as String);
-        try {
-          await box.deleteAll([
-            _chapterKey(itemId, toneId),
-            _keyKey(itemId, toneId),
-          ]);
-          await box.flush();
-        } catch (_) {
-          _resetIndex();
-          rethrow;
-        }
-        if (identical(_indexedBox, box)) _unindexRawChapter(raw);
-        changes.record(
-          AudioDownloadChange(
-            kind: AudioDownloadChangeKind.chapterRemoved,
-            bookId: _isChapter(raw) ? raw['bookId'] as String : '',
-            itemId: itemId,
-            toneId: toneId,
-          ),
+        final chapterKey = _chapterKey(itemId, toneId);
+        final raw = _decodeNativeMap(
+          await RustStorageBridge.getKv(table: _chaptersTable, key: chapterKey),
         );
+        final valid = _isChapter(raw);
+        final bookId = valid ? raw!['bookId'] as String : '';
+        final remainingIds = bookId.isNotEmpty
+            ? _downloadedIndex[(bookId, toneId)]
+            : null;
+        final deleteBook =
+            bookId.isNotEmpty &&
+            remainingIds != null &&
+            remainingIds.length == 1 &&
+            remainingIds.contains(itemId);
+        await RustStorageBridge.applyMultiBatch(
+          ops: [
+            StoreTableBatchDto(
+              table: _chaptersTable,
+              puts: const <StoreKvEntryDto>[],
+              deletes: [chapterKey],
+              clearFirst: false,
+            ),
+            StoreTableBatchDto(
+              table: _keysTable,
+              puts: const <StoreKvEntryDto>[],
+              deletes: [_keyKey(itemId, toneId)],
+              clearFirst: false,
+            ),
+            if (deleteBook)
+              StoreTableBatchDto(
+                table: _booksTable,
+                puts: const <StoreKvEntryDto>[],
+                deletes: [_bookKey(bookId, toneId)],
+                clearFirst: false,
+              ),
+          ],
+        );
+        if (generation != _generation) return;
+        if (valid) _unindexRawChapter(raw);
+        try {
+          if (valid) {
+            await _deleteOwnedFile(raw!['filePath'] as String);
+          }
+        } finally {
+          if (generation == _generation) {
+            changes.record(
+              AudioDownloadChange(
+                kind: AudioDownloadChangeKind.chapterRemoved,
+                bookId: bookId,
+                itemId: itemId,
+                toneId: toneId,
+              ),
+            );
+          }
+        }
       });
+    }
+    return _serialize((box) async {
+      if (itemId.isEmpty || toneId.isEmpty) return;
+      final raw = box.get(_chapterKey(itemId, toneId));
+      if (_isChapter(raw)) await _deleteOwnedFile(raw['filePath'] as String);
+      try {
+        await box.deleteAll([
+          _chapterKey(itemId, toneId),
+          _keyKey(itemId, toneId),
+        ]);
+        await box.flush();
+      } catch (_) {
+        _resetIndex();
+        rethrow;
+      }
+      if (identical(_indexedBox, box)) _unindexRawChapter(raw);
+      changes.record(
+        AudioDownloadChange(
+          kind: AudioDownloadChangeKind.chapterRemoved,
+          bookId: _isChapter(raw) ? raw['bookId'] as String : '',
+          itemId: itemId,
+          toneId: toneId,
+        ),
+      );
+    });
+  }
 
   @override
-  Future<void> removeBook(String bookId, {required String toneId}) =>
-      _serialize((box) async {
+  Future<void> removeBook(String bookId, {required String toneId}) {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      final generation = _generation;
+      return _serializeNative(() async {
         if (bookId.isEmpty || toneId.isEmpty) return;
-        _ensureIndex(box);
-        final doomed = <String>[_bookKey(bookId, toneId)];
-        final removedRecords = <dynamic>[];
-        final ids = _downloadedIndex[(bookId, toneId)];
-        if (ids != null) {
-          for (final itemId in ids.toList()) {
-            final raw = box.get(_chapterKey(itemId, toneId));
-            if (!_isChapter(raw)) continue;
-            doomed
-              ..add(_chapterKey(itemId, toneId))
-              ..add(_keyKey(itemId, toneId));
-            removedRecords.add(raw);
-            await _deleteOwnedFile((raw as Map)['filePath'] as String);
-          }
+        final ids = _downloadedIndex[(bookId, toneId)]?.toList() ?? const [];
+        final chapterDeletes = <String>[];
+        final keyDeletes = <String>[];
+        final removedRecords = <Map<String, dynamic>>[];
+        for (final itemId in ids) {
+          final chapterKey = _chapterKey(itemId, toneId);
+          final raw = _decodeNativeMap(
+            await RustStorageBridge.getKv(
+              table: _chaptersTable,
+              key: chapterKey,
+            ),
+          );
+          if (!_isChapter(raw)) continue;
+          chapterDeletes.add(chapterKey);
+          keyDeletes.add(_keyKey(itemId, toneId));
+          removedRecords.add(raw!);
+        }
+        await RustStorageBridge.applyMultiBatch(
+          ops: [
+            StoreTableBatchDto(
+              table: _booksTable,
+              puts: const <StoreKvEntryDto>[],
+              deletes: [_bookKey(bookId, toneId)],
+              clearFirst: false,
+            ),
+            if (chapterDeletes.isNotEmpty)
+              StoreTableBatchDto(
+                table: _chaptersTable,
+                puts: const <StoreKvEntryDto>[],
+                deletes: chapterDeletes,
+                clearFirst: false,
+              ),
+            if (keyDeletes.isNotEmpty)
+              StoreTableBatchDto(
+                table: _keysTable,
+                puts: const <StoreKvEntryDto>[],
+                deletes: keyDeletes,
+                clearFirst: false,
+              ),
+          ],
+        );
+        if (generation != _generation) return;
+        for (final raw in removedRecords) {
+          _unindexRawChapter(raw);
         }
         try {
-          await box.deleteAll(doomed);
-        } catch (_) {
-          _resetIndex();
-          rethrow;
-        }
-        if (identical(_indexedBox, box)) {
           for (final raw in removedRecords) {
-            _unindexRawChapter(raw);
+            await _deleteOwnedFile(raw['filePath'] as String);
+          }
+        } finally {
+          if (generation == _generation) {
+            changes.record(
+              AudioDownloadChange(
+                kind: AudioDownloadChangeKind.bookRemoved,
+                bookId: bookId,
+                toneId: toneId,
+              ),
+            );
           }
         }
-        changes.record(
-          AudioDownloadChange(
-            kind: AudioDownloadChangeKind.bookRemoved,
-            bookId: bookId,
-            toneId: toneId,
-          ),
-        );
       });
+    }
+    return _serialize((box) async {
+      if (bookId.isEmpty || toneId.isEmpty) return;
+      _ensureIndex(box);
+      final doomed = <String>[_bookKey(bookId, toneId)];
+      final removedRecords = <dynamic>[];
+      final ids = _downloadedIndex[(bookId, toneId)];
+      if (ids != null) {
+        for (final itemId in ids.toList()) {
+          final raw = box.get(_chapterKey(itemId, toneId));
+          if (!_isChapter(raw)) continue;
+          doomed
+            ..add(_chapterKey(itemId, toneId))
+            ..add(_keyKey(itemId, toneId));
+          removedRecords.add(raw);
+          await _deleteOwnedFile((raw as Map)['filePath'] as String);
+        }
+      }
+      try {
+        await box.deleteAll(doomed);
+      } catch (_) {
+        _resetIndex();
+        rethrow;
+      }
+      if (identical(_indexedBox, box)) {
+        for (final raw in removedRecords) {
+          _unindexRawChapter(raw);
+        }
+      }
+      changes.record(
+        AudioDownloadChange(
+          kind: AudioDownloadChangeKind.bookRemoved,
+          bookId: bookId,
+          toneId: toneId,
+        ),
+      );
+    });
+  }
 
   @override
-  Future<int> totalBytes() => _serialize((box) async {
-    _ensureIndex(box);
-    return _cachedTotalBytes;
-  });
+  Future<int> totalBytes() {
+    if (_canUseNative && RustStorageBridge.isReady) {
+      return _serializeNative(() async => _cachedTotalBytes);
+    }
+    return _serialize((box) async {
+      _ensureIndex(box);
+      return _cachedTotalBytes;
+    });
+  }
 
   Future<void> _requireExistingFile(String path, int bytes) async {
     final file = File(path);

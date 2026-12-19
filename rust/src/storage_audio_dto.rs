@@ -5,6 +5,14 @@ pub struct StoreKvEntryDto {
 }
 
 #[derive(Debug, Clone)]
+pub struct StoreTableBatchDto {
+    pub table: String,
+    pub puts: Vec<StoreKvEntryDto>,
+    pub deletes: Vec<String>,
+    pub clear_first: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct UnderlineRecordDto {
     pub book_id: String,
     pub chapter_id: String,

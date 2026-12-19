@@ -273,17 +273,7 @@ pub fn account_transport() -> Result<Arc<HttpTransport>, String> {
     ACCOUNT_TRANSPORT.get(|policy| HttpTransport::build_with_policy(20, true, policy).map(Arc::new))
 }
 
-/// reqwest is built with `rustls-no-provider` so exactly one TLS backend is
-/// linked; that means the process-wide crypto provider has to be installed
-/// before any client is constructed. Installing it here keeps the requirement
-/// with the only code that needs it.
-fn ensure_crypto_provider() {
-    use std::sync::Once;
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
-}
+use crate::network::ensure_crypto_provider;
 
 fn build_tls_config() -> Result<rustls::ClientConfig, String> {
     let mut roots = rustls::RootCertStore::empty();

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1459332266;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 866894900;
             
 
 // Section: executor
@@ -778,6 +778,15 @@ let api_deletes = <Vec<String>>::sse_decode(&mut deserializer);deserializer.end(
                          let output_ok = crate::api::store_kv_apply_batch_native(api_table, api_puts, api_deletes).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
+            }fn wire__crate__api__store_kv_apply_multi_batch_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "store_kv_apply_multi_batch_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_ops = <Vec<crate::storage_audio_dto::StoreTableBatchDto>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::store_kv_apply_multi_batch_native(api_ops).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
             }fn wire__crate__api__store_kv_clear_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "store_kv_clear_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -1425,6 +1434,14 @@ return crate::reader::ImportedChapterDto{item_id: var_itemId, title: var_title, 
         return ans_;}
                 }
                 
+                impl SseDecode for Vec<crate::storage_audio_dto::StoreTableBatchDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::storage_audio_dto::StoreTableBatchDto>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
                 impl SseDecode for Vec<crate::reader::SubtitleAnchorInput> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
@@ -1706,6 +1723,15 @@ let mut var_value = <Vec<u8>>::sse_decode(deserializer);
 return crate::storage_audio_dto::StoreKvEntryDto{key: var_key, value: var_value};}
                 }
                 
+                impl SseDecode for crate::storage_audio_dto::StoreTableBatchDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_table = <String>::sse_decode(deserializer);
+let mut var_puts = <Vec<crate::storage_audio_dto::StoreKvEntryDto>>::sse_decode(deserializer);
+let mut var_deletes = <Vec<String>>::sse_decode(deserializer);
+let mut var_clearFirst = <bool>::sse_decode(deserializer);
+return crate::storage_audio_dto::StoreTableBatchDto{table: var_table, puts: var_puts, deletes: var_deletes, clear_first: var_clearFirst};}
+                }
+                
                 impl SseDecode for crate::reader::SubtitleAnchorInput {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_startPara = <i32>::sse_decode(deserializer);
@@ -1864,20 +1890,21 @@ return crate::storage_audio_dto::ZipEntryInputDto{name: var_name, bytes: var_byt
 69 => wire__crate__api__store_commit_migration_native_impl(port, ptr, rust_vec_len, data_len),
 70 => wire__crate__api__store_is_migrated_native_impl(port, ptr, rust_vec_len, data_len),
 71 => wire__crate__api__store_kv_apply_batch_native_impl(port, ptr, rust_vec_len, data_len),
-72 => wire__crate__api__store_kv_clear_native_impl(port, ptr, rust_vec_len, data_len),
-73 => wire__crate__api__store_kv_delete_native_impl(port, ptr, rust_vec_len, data_len),
-74 => wire__crate__api__store_kv_get_native_impl(port, ptr, rust_vec_len, data_len),
-75 => wire__crate__api__store_kv_list_prefix_native_impl(port, ptr, rust_vec_len, data_len),
-76 => wire__crate__api__store_kv_put_native_impl(port, ptr, rust_vec_len, data_len),
-77 => wire__crate__api__synthesize_subtitles_native_impl(port, ptr, rust_vec_len, data_len),
-78 => wire__crate__api__underline_clear_book_native_impl(port, ptr, rust_vec_len, data_len),
-79 => wire__crate__api__underline_delete_native_impl(port, ptr, rust_vec_len, data_len),
-80 => wire__crate__api__underline_load_all_native_impl(port, ptr, rust_vec_len, data_len),
-81 => wire__crate__api__underline_load_book_native_impl(port, ptr, rust_vec_len, data_len),
-82 => wire__crate__api__underline_load_chapter_native_impl(port, ptr, rust_vec_len, data_len),
-83 => wire__crate__api__underline_save_native_impl(port, ptr, rust_vec_len, data_len),
-84 => wire__crate__api__validate_replacement_rules_native_impl(port, ptr, rust_vec_len, data_len),
-85 => wire__crate__api__version_impl(port, ptr, rust_vec_len, data_len),
+72 => wire__crate__api__store_kv_apply_multi_batch_native_impl(port, ptr, rust_vec_len, data_len),
+73 => wire__crate__api__store_kv_clear_native_impl(port, ptr, rust_vec_len, data_len),
+74 => wire__crate__api__store_kv_delete_native_impl(port, ptr, rust_vec_len, data_len),
+75 => wire__crate__api__store_kv_get_native_impl(port, ptr, rust_vec_len, data_len),
+76 => wire__crate__api__store_kv_list_prefix_native_impl(port, ptr, rust_vec_len, data_len),
+77 => wire__crate__api__store_kv_put_native_impl(port, ptr, rust_vec_len, data_len),
+78 => wire__crate__api__synthesize_subtitles_native_impl(port, ptr, rust_vec_len, data_len),
+79 => wire__crate__api__underline_clear_book_native_impl(port, ptr, rust_vec_len, data_len),
+80 => wire__crate__api__underline_delete_native_impl(port, ptr, rust_vec_len, data_len),
+81 => wire__crate__api__underline_load_all_native_impl(port, ptr, rust_vec_len, data_len),
+82 => wire__crate__api__underline_load_book_native_impl(port, ptr, rust_vec_len, data_len),
+83 => wire__crate__api__underline_load_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+84 => wire__crate__api__underline_save_native_impl(port, ptr, rust_vec_len, data_len),
+85 => wire__crate__api__validate_replacement_rules_native_impl(port, ptr, rust_vec_len, data_len),
+86 => wire__crate__api__version_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -2652,6 +2679,23 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::StoreKvEntryDto
             }
         }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::storage_audio_dto::StoreTableBatchDto {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.table.into_into_dart().into_dart(),
+self.puts.into_into_dart().into_dart(),
+self.deletes.into_into_dart().into_dart(),
+self.clear_first.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::storage_audio_dto::StoreTableBatchDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::StoreTableBatchDto> for crate::storage_audio_dto::StoreTableBatchDto {
+            fn into_into_dart(self) -> crate::storage_audio_dto::StoreTableBatchDto {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
             impl flutter_rust_bridge::IntoDart for crate::reader::SubtitleAnchorInput {
                 fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
                     [
@@ -3194,6 +3238,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ZipEntryInputDt
         for item in self { <crate::storage_audio_dto::StoreKvEntryDto>::sse_encode(item, serializer); }}
                 }
                 
+                impl SseEncode for Vec<crate::storage_audio_dto::StoreTableBatchDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::storage_audio_dto::StoreTableBatchDto>::sse_encode(item, serializer); }}
+                }
+                
                 impl SseEncode for Vec<crate::reader::SubtitleAnchorInput> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
@@ -3436,6 +3486,14 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ZipEntryInputDt
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.key, serializer);
 <Vec<u8>>::sse_encode(self.value, serializer);}
+                }
+                
+                impl SseEncode for crate::storage_audio_dto::StoreTableBatchDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.table, serializer);
+<Vec<crate::storage_audio_dto::StoreKvEntryDto>>::sse_encode(self.puts, serializer);
+<Vec<String>>::sse_encode(self.deletes, serializer);
+<bool>::sse_encode(self.clear_first, serializer);}
                 }
                 
                 impl SseEncode for crate::reader::SubtitleAnchorInput {

@@ -11,8 +11,8 @@ extension _HistoryTrim on LibraryStore {
     final cached = _localHistoryCount;
     if (cached != null) return cached;
     var count = 0;
-    for (final key in _histBox.keys) {
-      final raw = _histBox.get(key);
+    for (final key in _rawHistoryKeys) {
+      final raw = _rawHistoryGet(key);
       if (raw is! Map || raw['fanqieImported'] != true) count++;
     }
     return _localHistoryCount = count;
@@ -34,6 +34,7 @@ extension _HistoryTrim on LibraryStore {
     String insertedId,
     Map<String, dynamic> inserted,
   ) async {
+    final generation = _generation;
     // Trim history to 50 entries once it grows past 100 (leaves headroom so
     // we don't prune on every single write). The gate counts non-imported
     // records: imported history is exempt from this trim, so a large import
@@ -50,9 +51,9 @@ extension _HistoryTrim on LibraryStore {
             // Never trim the record this write just inserted, even without a time.
             ..add(LibraryStore._historyIdentity(inserted));
       final oldestKeys = <dynamic>[];
-      for (final key in _histBox.keys) {
+      for (final key in _rawHistoryKeys) {
         final record = LibraryStore._historyRecord(
-          _histBox.get(key),
+          _rawHistoryGet(key),
           id: key.toString(),
         );
         if (record == null ||
@@ -61,17 +62,28 @@ extension _HistoryTrim on LibraryStore {
           oldestKeys.add(key);
         }
       }
-      await _histBox.deleteAll(oldestKeys);
-      _localHistoryCount = null;
+      if (_nativeReady) {
+        if (oldestKeys.isNotEmpty) {
+          final committed = await _applyHistoryBatchNative(
+            deletes: [for (final key in oldestKeys) key.toString()],
+            generation: generation,
+          );
+          if (!committed) return;
+          _localHistoryCount = null;
+        }
+      } else {
+        await _histBox!.deleteAll(oldestKeys);
+        _localHistoryCount = null;
+      }
     }
     // Imported records are exempt from the 50-entry trim above, so a bulk
     // import is not wiped by the next local write. They still get their own
     // bound: past the cap, drop the oldest imported records.
-    if (_histBox.length > LibraryStore._importedHistoryCap) {
+    if (_rawHistoryLength > LibraryStore._importedHistoryCap) {
       final imported = <MapEntry<dynamic, Map<String, dynamic>>>[];
-      for (final key in _histBox.keys) {
+      for (final key in _rawHistoryKeys) {
         final record = LibraryStore._historyRecord(
-          _histBox.get(key),
+          _rawHistoryGet(key),
           id: key.toString(),
         );
         if (record != null && record['fanqieImported'] == true) {
@@ -91,7 +103,16 @@ extension _HistoryTrim on LibraryStore {
             // Never trim the record this write just inserted.
             if (entry.key != insertedId) entry.key,
         ];
-        await _histBox.deleteAll(doomed);
+        if (_nativeReady) {
+          if (doomed.isNotEmpty) {
+            await _applyHistoryBatchNative(
+              deletes: [for (final key in doomed) key.toString()],
+              generation: generation,
+            );
+          }
+        } else {
+          await _histBox!.deleteAll(doomed);
+        }
       }
     }
   }

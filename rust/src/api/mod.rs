@@ -47,7 +47,7 @@ pub use crate::storage_audio_dto::{
     AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
     ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto, ExtractedFontDto,
     HistoryStatsInputDto, ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto,
-    StoreKvEntryDto, UnderlineRecordDto, ZipEntryInputDto,
+    StoreKvEntryDto, StoreTableBatchDto, UnderlineRecordDto, ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -520,6 +520,25 @@ pub async fn store_kv_clear_native(table: String) -> Result<(), String> {
     tokio::task::spawn_blocking(move || store.clear_table(table_id))
         .await
         .map_err(|e| format!("store_kv_clear task failed: {e}"))?
+}
+
+pub async fn store_kv_apply_multi_batch_native(
+    ops: Vec<StoreTableBatchDto>,
+) -> Result<(), String> {
+    let store = get_storage().await?;
+    let mut parsed = Vec::with_capacity(ops.len());
+    for op in ops {
+        let table = parse_table_id(&op.table)?;
+        parsed.push(fqapi_storage::TableBatchOp {
+            table,
+            puts: op.puts.into_iter().map(|e| (e.key, e.value)).collect(),
+            deletes: op.deletes,
+            clear_first: op.clear_first,
+        });
+    }
+    tokio::task::spawn_blocking(move || store.apply_multi_batch(&parsed))
+        .await
+        .map_err(|e| format!("store_kv_apply_multi_batch task failed: {e}"))?
 }
 
 pub async fn underline_load_chapter_native(

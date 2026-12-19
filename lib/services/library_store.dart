@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../src/rust/storage_audio_dto.dart';
+import 'app_log.dart';
 import 'encrypted_hive.dart';
 import 'reader_bookmark_store.dart';
 import 'reader_underline_store.dart';
+import 'rust_storage_bridge.dart';
 
 part 'history_trim.dart';
 part 'library_read_time.dart';
@@ -83,6 +86,8 @@ class LibraryStore implements ReaderStore {
 
   static const _histBoxName = 'history';
   static const _readTimeBoxName = 'read_time';
+  static const _histTable = 'history';
+  static const _readTimeTable = 'read_time';
   static const _mediaMigrationKey = 'history_typed_media_migration_v1';
   static const _lastReadTimeSweepKey = 'read_time_sweep_day_v1';
 
@@ -94,8 +99,19 @@ class LibraryStore implements ReaderStore {
   /// touched first.
   static const int maxReadTimeIdentities = 5000;
 
-  late Box<dynamic> _histBox;
-  late Box<dynamic> _readTimeBox;
+  Box<dynamic>? _histBox;
+  Box<dynamic>? _readTimeBox;
+  ValueListenable<Box<dynamic>>? _histBoxListenable;
+  ValueListenable<Box<dynamic>>? _readTimeBoxListenable;
+  bool _nativeReady = false;
+  final Map<String, Map<String, dynamic>> _historyCache =
+      <String, Map<String, dynamic>>{};
+  final Map<String, Map<String, dynamic>> _readTimeCache =
+      <String, Map<String, dynamic>>{};
+  final ValueNotifier<int> _historyRevision = ValueNotifier<int>(0);
+  final ValueNotifier<int> _readTimeRevision = ValueNotifier<int>(0);
+  Future<void>? _initializing;
+  int _generation = 0;
   Future<void> _writes = Future<void>.value();
 
   /// Non-imported history records, or null when a bulk write left the count
@@ -121,52 +137,436 @@ class LibraryStore implements ReaderStore {
     return write;
   }
 
-  /// Hive-backed notifications for retained tabs. Visible pages update after
-  /// writes; hidden pages defer their snapshots until the next visit.
+  /// Revision-backed notifications for retained tabs. Visible pages update
+  /// after writes; hidden pages defer their snapshots until the next visit.
   bool _initialized = false;
   bool get isInitialized =>
-      _initialized && EncryptedHive.isBoxOpen(Hive, _histBoxName);
-  ValueListenable<Box<dynamic>> get historyListenable => _histBox.listenable();
-  Stream<BoxEvent> get historyChanges => _histBox.watch();
-  ValueListenable<Box<dynamic>> get readTimeListenable =>
-      _readTimeBox.listenable();
+      _nativeReady ||
+      (_initialized &&
+          _histBox?.isOpen == true &&
+          _readTimeBox?.isOpen == true &&
+          EncryptedHive.isBoxOpen(Hive, _histBoxName) &&
+          EncryptedHive.isBoxOpen(Hive, _readTimeBoxName));
+  ValueListenable<int> get historyListenable => _historyRevision;
+  ValueListenable<int> get readTimeListenable => _readTimeRevision;
 
-  Future<void> init() async {
+  void _onHistBoxChanged() => _historyRevision.value++;
+  void _onReadTimeBoxChanged() => _readTimeRevision.value++;
+
+  void _attachHiveListeners(Box<dynamic> histBox, Box<dynamic> readTimeBox) {
+    _detachHiveListeners();
+    _histBoxListenable = histBox.listenable()..addListener(_onHistBoxChanged);
+    _readTimeBoxListenable = readTimeBox.listenable()
+      ..addListener(_onReadTimeBoxChanged);
+  }
+
+  void _detachHiveListeners() {
+    _histBoxListenable?.removeListener(_onHistBoxChanged);
+    _histBoxListenable = null;
+    _readTimeBoxListenable?.removeListener(_onReadTimeBoxChanged);
+    _readTimeBoxListenable = null;
+  }
+
+  Iterable<dynamic> get _rawHistoryKeys =>
+      _nativeReady ? _historyCache.keys : _histBox!.keys;
+  int get _rawHistoryLength =>
+      _nativeReady ? _historyCache.length : _histBox!.length;
+  Object? _rawHistoryGet(Object? key) =>
+      _nativeReady ? _historyCache[key] : _histBox!.get(key);
+  bool _rawHistoryContainsKey(Object? key) =>
+      _nativeReady ? _historyCache.containsKey(key) : _histBox!.containsKey(key);
+
+  Iterable<dynamic> get _rawReadTimeKeys =>
+      _nativeReady ? _readTimeCache.keys : _readTimeBox!.keys;
+  Iterable<dynamic> get _rawReadTimeValues =>
+      _nativeReady ? _readTimeCache.values : _readTimeBox!.values;
+  int get _rawReadTimeLength =>
+      _nativeReady ? _readTimeCache.length : _readTimeBox!.length;
+  Object? _rawReadTimeGet(Object? key) =>
+      _nativeReady ? _readTimeCache[key] : _readTimeBox!.get(key);
+
+  @visibleForTesting
+  void resetForTest() {
+    _generation++;
+    _initializing = null;
+    _writes = Future<void>.value();
+    _localHistoryCount = null;
+    _nativeReady = false;
+    _initialized = false;
+    _detachHiveListeners();
+    _histBox = null;
+    _readTimeBox = null;
+    _historyCache.clear();
+    _readTimeCache.clear();
+    _historyRevision.value = 0;
+    _readTimeRevision.value = 0;
+    keepHistoryForSync = false;
+  }
+
+  Future<void> init() {
+    if (isInitialized) return Future<void>.value();
+    return _initializing ??= _initImpl().whenComplete(() {
+      _initializing = null;
+    });
+  }
+
+  Future<void> _initImpl() async {
+    final generation = _generation;
+    _detachHiveListeners();
+    _nativeReady = false;
     _initialized = false;
     _writes = Future<void>.value();
     _localHistoryCount = null;
+    await RustStorageBridge.ensureInitialized();
+    if (generation != _generation) return;
+    if (RustStorageBridge.isReady) {
+      await RustStorageBridge.ensureStoreMigrated(
+        _histBoxName,
+        () => _collectLegacyBoxEntries(_histBoxName, isReadTime: false),
+        table: _histTable,
+      );
+      if (generation != _generation) return;
+      await RustStorageBridge.ensureStoreMigrated(
+        _readTimeBoxName,
+        () => _collectLegacyBoxEntries(_readTimeBoxName, isReadTime: true),
+        table: _readTimeTable,
+      );
+      if (generation != _generation) return;
+      final hydrated = await Future.wait([
+        RustStorageBridge.listPrefix(table: _histTable, prefix: ''),
+        RustStorageBridge.listPrefix(table: _readTimeTable, prefix: ''),
+      ]);
+      if (generation != _generation) return;
+      final historyCache = <String, Map<String, dynamic>>{};
+      for (final entry in hydrated[0]) {
+        final decoded = _decodeNativeEntry(_histTable, entry.key, entry.value);
+        if (decoded != null) historyCache[entry.key] = decoded;
+      }
+      final readTimeCache = <String, Map<String, dynamic>>{};
+      for (final entry in hydrated[1]) {
+        final decoded = _decodeNativeEntry(
+          _readTimeTable,
+          entry.key,
+          entry.value,
+        );
+        if (decoded != null) readTimeCache[entry.key] = decoded;
+      }
+      final sp = await SharedPreferences.getInstance();
+      if (generation != _generation) return;
+      _histBox = null;
+      _readTimeBox = null;
+      _historyCache
+        ..clear()
+        ..addAll(historyCache);
+      _readTimeCache
+        ..clear()
+        ..addAll(readTimeCache);
+      _nativeReady = true;
+      _initialized = true;
+      ReaderUnderlineStore.hiveReady = true;
+      ReaderBookmarkStore.hiveReady = true;
+      await _runPostOpenMigrations(sp, generation);
+      if (generation != _generation) return;
+      _historyRevision.value++;
+      _readTimeRevision.value++;
+      return;
+    }
+
     final boxes = await Future.wait([
       EncryptedHive.openBox<dynamic>(Hive, _histBoxName),
       EncryptedHive.openBox<dynamic>(Hive, _readTimeBoxName),
     ]);
+    if (generation != _generation) return;
     _histBox = boxes[0];
     _readTimeBox = boxes[1];
+    _attachHiveListeners(boxes[0], boxes[1]);
     // Hive has a directory now, so optional boxes may be opened too.
     ReaderUnderlineStore.hiveReady = true;
     ReaderBookmarkStore.hiveReady = true;
     final sp = await SharedPreferences.getInstance();
+    if (generation != _generation) return;
+    await _runPostOpenMigrations(sp, generation);
+    if (generation != _generation) return;
+    _initialized = true;
+    _historyRevision.value++;
+    _readTimeRevision.value++;
+  }
+
+  Future<void> _runPostOpenMigrations(
+    SharedPreferences sp,
+    int generation,
+  ) async {
     // A delayed legacy preference migration may supply additional history or
     // read-time records even after a previous typed migration completed.
     final hadLegacyData =
         sp.containsKey('hist') || sp.containsKey('read_time_map');
-    if (hadLegacyData) await sp.remove(_mediaMigrationKey);
-    await _migrateFromSp(sp);
+    if (hadLegacyData) {
+      await sp.remove(_mediaMigrationKey);
+      if (generation != _generation) return;
+    }
+    await _migrateFromSp(sp, generation);
+    if (generation != _generation) return;
     if (hadLegacyData || sp.getBool(_mediaMigrationKey) != true) {
-      if (await _migrateTypedHistory()) {
-        await _histBox.flush();
-        await _readTimeBox.flush();
+      if (await _migrateTypedHistory(generation)) {
+        if (generation != _generation) return;
+        if (!_nativeReady) {
+          await _histBox!.flush();
+          await _readTimeBox!.flush();
+        }
         await sp.setBool(_mediaMigrationKey, true);
       }
     }
-    _initialized = true;
   }
 
-  Future<bool> _migrateTypedHistory() async {
+  static Future<List<StoreKvEntryDto>> _collectLegacyBoxEntries(
+    String boxName, {
+    required bool isReadTime,
+  }) async {
+    final encName = EncryptedHive.encryptedBoxName(boxName);
+    final alreadyOpen = EncryptedHive.isBoxOpen(Hive, boxName);
+    if (!alreadyOpen &&
+        !await Hive.boxExists(encName) &&
+        !await Hive.boxExists(boxName)) {
+      return const <StoreKvEntryDto>[];
+    }
+    // An existing legacy box that cannot be opened/read must throw so
+    // `ensureStoreMigrated` does not record an empty migration marker.
+    final box = alreadyOpen
+        ? EncryptedHive.box<dynamic>(Hive, boxName)
+        : await EncryptedHive.openBox<dynamic>(Hive, boxName);
+    try {
+      final entries = <StoreKvEntryDto>[];
+      for (final key in box.keys) {
+        final raw = box.get(key);
+        if (raw is! Map) continue;
+        final normalized = isReadTime
+            ? _normalizeReadTimeMapForJson(raw)
+            : _normalizeHistoryMapForJson(raw);
+        try {
+          entries.add(_encodeEntry(key.toString(), normalized));
+        } catch (error, stack) {
+          AppLog.w(
+            'library',
+            '迁移 $boxName 记录失败，已跳过无法编码的条目',
+            error: error,
+            stack: stack,
+          );
+        }
+      }
+      return entries;
+    } finally {
+      if (!alreadyOpen && box.isOpen) {
+        await box.close();
+      }
+    }
+  }
+
+  static Map<String, dynamic> _normalizeHistoryMapForJson(
+    Map<dynamic, dynamic> raw,
+  ) {
+    final result = <String, dynamic>{};
+    for (final entry in raw.entries) {
+      if (entry.key is! String) continue;
+      final value = entry.value;
+      if (value is double && !value.isFinite) continue;
+      result[entry.key as String] = _normalizeJsonValue(
+        value,
+        dropNonFiniteDoubles: true,
+      );
+    }
+    return result;
+  }
+
+  static Map<String, dynamic> _normalizeReadTimeMapForJson(
+    Map<dynamic, dynamic> raw,
+  ) {
+    final result = <String, dynamic>{};
+    for (final entry in raw.entries) {
+      final value = entry.value;
+      if (value is double && !value.isFinite) continue;
+      result[entry.key.toString()] = _normalizeJsonValue(
+        value,
+        dropNonFiniteDoubles: true,
+      );
+    }
+    return result;
+  }
+
+  static dynamic _normalizeJsonValue(
+    dynamic value, {
+    required bool dropNonFiniteDoubles,
+  }) {
+    if (value is Map) {
+      final result = <String, dynamic>{};
+      for (final entry in value.entries) {
+        final child = entry.value;
+        if (dropNonFiniteDoubles && child is double && !child.isFinite) {
+          continue;
+        }
+        result[entry.key.toString()] = _normalizeJsonValue(
+          child,
+          dropNonFiniteDoubles: dropNonFiniteDoubles,
+        );
+      }
+      return result;
+    }
+    if (value is List) {
+      return [
+        for (final item in value)
+          if (!(dropNonFiniteDoubles && item is double && !item.isFinite))
+            _normalizeJsonValue(
+              item,
+              dropNonFiniteDoubles: dropNonFiniteDoubles,
+            ),
+      ];
+    }
+    return value;
+  }
+
+  static Map<String, dynamic>? _decodeNativeEntry(
+    String table,
+    String key,
+    Uint8List bytes,
+  ) {
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (error, stack) {
+      AppLog.w(
+        'library',
+        '读取 $table 记录($key)失败，已跳过损坏条目',
+        error: error,
+        stack: stack,
+      );
+    }
+    return null;
+  }
+
+  static dynamic _cloneJsonValue(dynamic value) {
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          entry.key.toString(): _cloneJsonValue(entry.value),
+      };
+    }
+    if (value is List) {
+      return [for (final item in value) _cloneJsonValue(item)];
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _cloneJsonMap(Map<dynamic, dynamic> raw) => {
+    for (final entry in raw.entries)
+      entry.key.toString(): _cloneJsonValue(entry.value),
+  };
+
+  static Uint8List _encodeRecord(Map<String, dynamic> record) =>
+      Uint8List.fromList(utf8.encode(jsonEncode(record)));
+
+  static StoreKvEntryDto _encodeEntry(
+    String key,
+    Map<String, dynamic> record,
+  ) => StoreKvEntryDto(key: key, value: _encodeRecord(record));
+
+  Future<bool> _putHistoryNative(
+    String key,
+    Map<String, dynamic> record,
+    int generation,
+  ) async {
+    if (generation != _generation || !_nativeReady) return false;
+    final stored = _cloneJsonMap(record);
+    final bytes = _encodeRecord(stored);
+    await RustStorageBridge.putKv(table: _histTable, key: key, value: bytes);
+    if (generation != _generation || !_nativeReady) return false;
+    _historyCache[key] = stored;
+    _historyRevision.value++;
+    return true;
+  }
+
+  Future<bool> _applyHistoryBatchNative({
+    Map<String, Map<String, dynamic>> puts = const {},
+    List<String> deletes = const [],
+    required int generation,
+  }) async {
+    if (generation != _generation || !_nativeReady) return false;
+    if (puts.isEmpty && deletes.isEmpty) return true;
+    final clonedPuts = <String, Map<String, dynamic>>{
+      for (final entry in puts.entries) entry.key: _cloneJsonMap(entry.value),
+    };
+    final encodedPuts = [
+      for (final entry in clonedPuts.entries)
+        _encodeEntry(entry.key, entry.value),
+    ];
+    await RustStorageBridge.applyBatch(
+      table: _histTable,
+      puts: encodedPuts,
+      deletes: deletes,
+    );
+    if (generation != _generation || !_nativeReady) return false;
+    for (final key in deletes) {
+      _historyCache.remove(key);
+    }
+    _historyCache.addAll(clonedPuts);
+    _historyRevision.value++;
+    return true;
+  }
+
+  Future<bool> _putReadTimeNative(
+    String key,
+    Map<String, dynamic> record,
+    int generation,
+  ) async {
+    if (generation != _generation || !_nativeReady) return false;
+    final stored = _cloneJsonMap(record);
+    final bytes = _encodeRecord(stored);
+    await RustStorageBridge.putKv(
+      table: _readTimeTable,
+      key: key,
+      value: bytes,
+    );
+    if (generation != _generation || !_nativeReady) return false;
+    _readTimeCache[key] = stored;
+    _readTimeRevision.value++;
+    return true;
+  }
+
+  Future<bool> _applyReadTimeBatchNative({
+    Map<String, Map<String, dynamic>> puts = const {},
+    List<String> deletes = const [],
+    required int generation,
+  }) async {
+    if (generation != _generation || !_nativeReady) return false;
+    if (puts.isEmpty && deletes.isEmpty) return true;
+    final clonedPuts = <String, Map<String, dynamic>>{
+      for (final entry in puts.entries) entry.key: _cloneJsonMap(entry.value),
+    };
+    final encodedPuts = [
+      for (final entry in clonedPuts.entries)
+        _encodeEntry(entry.key, entry.value),
+    ];
+    await RustStorageBridge.applyBatch(
+      table: _readTimeTable,
+      puts: encodedPuts,
+      deletes: deletes,
+    );
+    if (generation != _generation || !_nativeReady) return false;
+    for (final key in deletes) {
+      _readTimeCache.remove(key);
+    }
+    _readTimeCache.addAll(clonedPuts);
+    _readTimeRevision.value++;
+    return true;
+  }
+
+  Future<bool> _migrateTypedHistory(int generation) async {
     // Copy typed legacy media before a novel can reuse its original key.
     // The originals remain available if a write fails or migration is retried.
     var complete = true;
-    for (final key in _histBox.keys.toList()) {
-      final record = _historyRecord(_histBox.get(key), id: key.toString());
+    for (final key in _rawHistoryKeys.toList()) {
+      if (generation != _generation) return false;
+      final record = _historyRecord(_rawHistoryGet(key), id: key.toString());
       if (record == null) continue;
       try {
         await _preserveLegacyMedia(record);
@@ -181,69 +581,132 @@ class LibraryStore implements ReaderStore {
   /// Prunes older records after startup, allowing user writes between chunks.
   Future<void> maintainReadTime() async {
     if (!isInitialized) return;
+    final generation = _generation;
     final sp = await SharedPreferences.getInstance();
+    if (generation != _generation || !isInitialized) return;
     final day = DateTime.now().toIso8601String().substring(0, 10);
     if (sp.getString(_lastReadTimeSweepKey) == day) return;
-    final keys = _readTimeBox.keys.toList(growable: false);
+    final keys = _rawReadTimeKeys.toList(growable: false);
     const chunkSize = 32;
     for (var start = 0; start < keys.length; start += chunkSize) {
       await Future<void>.delayed(Duration.zero);
+      if (generation != _generation || !isInitialized) return;
       await _serialize(
         () => _pruneReadTimeChunk(keys.skip(start).take(chunkSize)),
       );
     }
+    if (generation != _generation || !isInitialized) return;
     await _serialize(_trimReadTimeIdentities);
+    if (generation != _generation || !isInitialized) return;
     await sp.setString(_lastReadTimeSweepKey, day);
   }
 
-  Future<void> _migrateFromSp(SharedPreferences sp) async {
-    // Retry incomplete migrations without overwriting newer Hive records.
+  Future<void> _migrateFromSp(SharedPreferences sp, int generation) async {
+    // Retry incomplete migrations without overwriting newer records.
     final history = sp.get('hist');
     if (history is String) {
       try {
         final decoded = jsonDecode(history);
         if (decoded is List) {
-          for (final item in decoded.reversed) {
-            final map = _historyRecord(item);
-            if (map == null) continue;
-            final id = map['id'] as String;
-            if (!_histBox.containsKey(id)) await _histBox.put(id, map);
+          if (_nativeReady) {
+            final puts = <String, Map<String, dynamic>>{};
+            for (final item in decoded.reversed) {
+              final map = _historyRecord(item);
+              if (map == null) continue;
+              final id = map['id'] as String;
+              if (!_historyCache.containsKey(id) && !puts.containsKey(id)) {
+                puts[id] = map;
+              }
+            }
+            if (puts.isNotEmpty) {
+              final committed = await _applyHistoryBatchNative(
+                puts: puts,
+                generation: generation,
+              );
+              if (!committed) return;
+              _localHistoryCount = null;
+            }
+            if (generation != _generation || !_nativeReady) return;
+            await sp.remove('hist');
+          } else {
+            for (final item in decoded.reversed) {
+              final map = _historyRecord(item);
+              if (map == null) continue;
+              final id = map['id'] as String;
+              if (!_histBox!.containsKey(id)) await _histBox!.put(id, map);
+            }
+            await sp.remove('hist');
           }
-          await sp.remove('hist');
         }
       } catch (_) {
         // Keep the raw string until all valid records have been written.
       }
     }
 
+    if (generation != _generation) return;
     final readTime = sp.get('read_time_map');
     if (readTime is String) {
       try {
         final decoded = jsonDecode(readTime);
         if (decoded is Map) {
-          for (final entry in decoded.entries) {
-            final id = entry.key.toString();
-            if (id.isEmpty) continue;
-            final days = _readTimeRecord(entry.value);
-            if (days.isEmpty) continue;
-            final current = _readTimeStorage(_readTimeBox.get(id));
-            final savedDays = _readTimeRecord(current);
-            final newDays = _newReadTime(current);
-            for (final day in days.entries) {
-              final newSeconds = newDays[day.key] ?? 0;
-              final oldSeconds = (savedDays[day.key] ?? 0) - newSeconds;
-              if (day.value > oldSeconds) {
-                // A retry may backfill old seconds on a day that already has
-                // new reading time. Keep both without importing the old twice.
-                current[day.key] = day.value + newSeconds;
+          if (_nativeReady) {
+            final puts = <String, Map<String, dynamic>>{};
+            for (final entry in decoded.entries) {
+              final id = entry.key.toString();
+              if (id.isEmpty) continue;
+              final days = _readTimeRecord(entry.value);
+              if (days.isEmpty) continue;
+              final current = _readTimeStorage(puts[id] ?? _readTimeCache[id]);
+              final savedDays = _readTimeRecord(current);
+              final newDays = _newReadTime(current);
+              for (final day in days.entries) {
+                final newSeconds = newDays[day.key] ?? 0;
+                final oldSeconds = (savedDays[day.key] ?? 0) - newSeconds;
+                if (day.value > oldSeconds) {
+                  // A retry may backfill old seconds on a day that already has
+                  // new reading time. Keep both without importing the old twice.
+                  current[day.key] = day.value + newSeconds;
+                }
               }
+              current[_touchedKey] = DateTime.now().millisecondsSinceEpoch;
+              _pruneRecordDays(current);
+              puts[id] = current;
             }
-            current[_touchedKey] = DateTime.now().millisecondsSinceEpoch;
-            _pruneRecordDays(current);
-            await _readTimeBox.put(id, current);
+            if (puts.isNotEmpty) {
+              final committed = await _applyReadTimeBatchNative(
+                puts: puts,
+                generation: generation,
+              );
+              if (!committed) return;
+            }
+            await _trimReadTimeIdentities();
+            if (generation != _generation || !_nativeReady) return;
+            await sp.remove('read_time_map');
+          } else {
+            for (final entry in decoded.entries) {
+              final id = entry.key.toString();
+              if (id.isEmpty) continue;
+              final days = _readTimeRecord(entry.value);
+              if (days.isEmpty) continue;
+              final current = _readTimeStorage(_readTimeBox!.get(id));
+              final savedDays = _readTimeRecord(current);
+              final newDays = _newReadTime(current);
+              for (final day in days.entries) {
+                final newSeconds = newDays[day.key] ?? 0;
+                final oldSeconds = (savedDays[day.key] ?? 0) - newSeconds;
+                if (day.value > oldSeconds) {
+                  // A retry may backfill old seconds on a day that already has
+                  // new reading time. Keep both without importing the old twice.
+                  current[day.key] = day.value + newSeconds;
+                }
+              }
+              current[_touchedKey] = DateTime.now().millisecondsSinceEpoch;
+              _pruneRecordDays(current);
+              await _readTimeBox!.put(id, current);
+            }
+            await _trimReadTimeIdentities();
+            await sp.remove('read_time_map');
           }
-          await _trimReadTimeIdentities();
-          await sp.remove('read_time_map');
         }
       } catch (_) {
         // A later launch can finish a partially written migration.
@@ -254,8 +717,8 @@ class LibraryStore implements ReaderStore {
   List<Map<String, dynamic>> historySnapshot() {
     if (!isInitialized) return const [];
     final byIdentity = <(String, String), Map<String, dynamic>>{};
-    for (final key in _histBox.keys) {
-      final record = _historyRecord(_histBox.get(key), id: key.toString());
+    for (final key in _rawHistoryKeys) {
+      final record = _historyRecord(_rawHistoryGet(key), id: key.toString());
       if (record == null) continue;
       final identity = _historyIdentity(record);
       final previous = byIdentity[identity];
@@ -286,38 +749,61 @@ class LibraryStore implements ReaderStore {
   Future<bool> applySyncedRecords({
     required List<Map<String, dynamic>> history,
     required bool Function(List<Map<String, dynamic>>) acceptsCurrent,
-  }) => _serializeResult(() async {
-    if (!acceptsCurrent(historySnapshot())) return false;
-    final oldKeys = <dynamic>[];
-    for (final key in _histBox.keys) {
-      final record = _historyRecord(_histBox.get(key), id: key.toString());
-      if (record != null) {
-        final (_, contentId) = _historyIdentity(record);
-        if (!contentId.startsWith('local_')) {
-          oldKeys.add(key);
+  }) {
+    final isNative = _nativeReady;
+    final generation = _generation;
+    return _serializeResult(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) {
+        throw StateError('历史尚未初始化');
+      }
+      if (!acceptsCurrent(historySnapshot())) return false;
+      final oldKeys = <dynamic>[];
+      for (final key in _rawHistoryKeys) {
+        final record = _historyRecord(_rawHistoryGet(key), id: key.toString());
+        if (record != null) {
+          final (_, contentId) = _historyIdentity(record);
+          if (!contentId.startsWith('local_')) {
+            oldKeys.add(key);
+          }
         }
       }
-    }
-    final writes = <String, dynamic>{};
-    // Reserve novel identities first; colliding media keep a scoped key.
-    final ordered = [...history]
-      ..sort(
-        (a, b) => (a['kind'] == 'book' ? 0 : 1).compareTo(
-          b['kind'] == 'book' ? 0 : 1,
-        ),
-      );
-    for (final entry in ordered) {
-      final kind = entry['kind'] as String, id = entry['id'] as String;
-      var key = kind == 'audio' || kind == 'manga' ? '$kind:$id' : id;
-      if (writes.containsKey(key)) key = '$kind:$id';
-      writes[key] = {...entry, 'id': key, if (key != id) 'contentId': id};
-    }
-    _localHistoryCount = null;
-    if (writes.isNotEmpty) await _histBox.putAll(writes);
-    await _histBox.deleteAll(oldKeys.where((k) => !writes.containsKey(k)));
-    await _histBox.flush();
-    return true;
-  });
+      final writes = <String, Map<String, dynamic>>{};
+      // Reserve novel identities first; colliding media keep a scoped key.
+      final ordered = [...history]
+        ..sort(
+          (a, b) => (a['kind'] == 'book' ? 0 : 1).compareTo(
+            b['kind'] == 'book' ? 0 : 1,
+          ),
+        );
+      for (final entry in ordered) {
+        final kind = entry['kind'] as String, id = entry['id'] as String;
+        var key = kind == 'audio' || kind == 'manga' ? '$kind:$id' : id;
+        if (writes.containsKey(key)) key = '$kind:$id';
+        writes[key] = {...entry, 'id': key, if (key != id) 'contentId': id};
+      }
+      if (_nativeReady) {
+        final deletes = [
+          for (final key in oldKeys)
+            if (!writes.containsKey(key)) key.toString(),
+        ];
+        if (writes.isNotEmpty || deletes.isNotEmpty) {
+          final committed = await _applyHistoryBatchNative(
+            puts: writes,
+            deletes: deletes,
+            generation: generation,
+          );
+          if (!committed) throw StateError('历史尚未初始化');
+          _localHistoryCount = null;
+        }
+        return true;
+      }
+      _localHistoryCount = null;
+      if (writes.isNotEmpty) await _histBox!.putAll(writes);
+      await _histBox!.deleteAll(oldKeys.where((k) => !writes.containsKey(k)));
+      await _histBox!.flush();
+      return true;
+    });
+  }
 
   /// Queue the snapshot behind saves already submitted to the store.
   Future<List<Map<String, dynamic>>> backupSnapshot() =>
@@ -330,10 +816,45 @@ class LibraryStore implements ReaderStore {
     required List<Map<String, dynamic>> history,
   }) {
     final guard = ReadingDataWriteGuard(this);
+    final isNative = _nativeReady;
+    final generation = _generation;
     return _serializeResult(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) {
+        throw StateError('历史尚未初始化');
+      }
       if (!guard.canWriteHistory) throw StateError('历史已清理，请重新导入');
       final identities = historySnapshot().map(_historyIdentity).toSet();
       var addedHistory = 0;
+      if (_nativeReady) {
+        final puts = <String, Map<String, dynamic>>{};
+        for (final entry in history) {
+          final kind = entry['kind'] as String;
+          final contentId = (entry['contentId'] ?? entry['id']).toString();
+          final identity = (kind, contentId);
+          final key = historyStorageKeyFor(contentId, kind);
+          if (identities.contains(identity) ||
+              _historyCache.containsKey(key) ||
+              puts.containsKey(key)) {
+            continue;
+          }
+          puts[key] = {
+            ...entry,
+            'id': key,
+            if (key != contentId) 'contentId': contentId,
+          };
+          identities.add(identity);
+          addedHistory++;
+        }
+        if (puts.isNotEmpty) {
+          final committed = await _applyHistoryBatchNative(
+            puts: puts,
+            generation: generation,
+          );
+          if (!committed) throw StateError('历史尚未初始化');
+          _localHistoryCount = null;
+        }
+        return addedHistory;
+      }
       for (final entry in history) {
         final kind = entry['kind'] as String;
         final contentId = (entry['contentId'] ?? entry['id']).toString();
@@ -341,10 +862,10 @@ class LibraryStore implements ReaderStore {
         final key = historyStorageKeyFor(contentId, kind);
         // A bare book key may also be occupied by another kind. Do not
         // overwrite it or invoke legacy statistics migration during restore.
-        if (identities.contains(identity) || _histBox.containsKey(key)) {
+        if (identities.contains(identity) || _histBox!.containsKey(key)) {
           continue;
         }
-        await _histBox.put(key, {
+        await _histBox!.put(key, {
           ...entry,
           'id': key,
           if (key != contentId) 'contentId': contentId,
@@ -353,7 +874,7 @@ class LibraryStore implements ReaderStore {
         addedHistory++;
       }
       _localHistoryCount = null;
-      await _histBox.flush();
+      await _histBox!.flush();
       return addedHistory;
     });
   }
@@ -362,12 +883,21 @@ class LibraryStore implements ReaderStore {
   /// and chapter IDs; a newer local reading position always wins.
   Future<int> mergeFanqie(List<Map<String, dynamic>> records) {
     final guard = ReadingDataWriteGuard(this);
+    final isNative = _nativeReady;
+    final generation = _generation;
     return _serializeResult(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) {
+        throw StateError('历史尚未初始化');
+      }
       if (!guard.canWriteHistory) throw StateError('历史已清理，请重新导入');
       var changed = 0;
+      final puts = _nativeReady ? <String, Map<String, dynamic>>{} : null;
       for (final incoming in records) {
         final id = incoming['id'] as String;
-        final previous = _historyRecord(_histBox.get(id), id: id);
+        final previous = _historyRecord(
+          puts != null ? (puts[id] ?? _historyCache[id]) : _histBox!.get(id),
+          id: id,
+        );
         if (previous != null && previous['kind'] != 'book') continue;
         final next = <String, dynamic>{...?previous};
         final hasPosition =
@@ -407,24 +937,46 @@ class LibraryStore implements ReaderStore {
         }
         final clean = _historyRecord(next, id: id);
         if (clean == null) continue;
-        await _histBox.put(id, clean);
+        if (puts != null) {
+          puts[id] = clean;
+        } else {
+          await _histBox!.put(id, clean);
+        }
         changed++;
       }
+      if (puts != null) {
+        if (puts.isNotEmpty) {
+          final committed = await _applyHistoryBatchNative(
+            puts: puts,
+            generation: generation,
+          );
+          if (!committed) throw StateError('历史尚未初始化');
+          _localHistoryCount = null;
+        }
+        return changed;
+      }
       _localHistoryCount = null;
-      await _histBox.flush();
+      await _histBox!.flush();
       return changed;
     });
   }
 
   @override
   Future<Map<String, dynamic>?> historyEntry(String id) async {
-    final entry = _histBox.get(id);
-    return _historyRecord(entry, id: id);
+    if (_nativeReady) return _historyRecord(_historyCache[id], id: id);
+    final box = _histBox;
+    if (box == null || !box.isOpen) return null;
+    return _historyRecord(box.get(id), id: id);
   }
 
   @override
   Future<void> addHistory(Map<String, dynamic> entry) {
-    return _serialize(() => _addHistoryInWrite(entry));
+    final isNative = _nativeReady;
+    final generation = _generation;
+    return _serialize(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) return;
+      await _addHistoryInWrite(entry, generation);
+    });
   }
 
   /// Bound for imported history. Imported records are kept until the user
@@ -434,23 +986,35 @@ class LibraryStore implements ReaderStore {
   /// it only bounds what can accumulate through restores or direct writes.
   static const _importedHistoryCap = 10000;
 
-  Future<void> _addHistoryInWrite(Map<String, dynamic> entry) async {
+  Future<void> _addHistoryInWrite(
+    Map<String, dynamic> entry,
+    int generation,
+  ) async {
     final record = _historyRecord(entry);
     if (record == null) return;
     final id = record['id'] as String;
 
     final originalId = record['contentId']?.toString() ?? id;
-    final previous = _historyRecord(_histBox.get(originalId), id: originalId);
+    final previous = _historyRecord(
+      _rawHistoryGet(originalId),
+      id: originalId,
+    );
     if (previous != null &&
         (record['contentId'] != null || previous['kind'] != record['kind'])) {
       await _preserveLegacyMediaInWrite(previous);
+      if (_nativeReady && generation != _generation) return;
     }
 
-    final existing = _histBox.get(id);
+    final existing = _rawHistoryGet(id);
     if (existing is Map && existing['fanqieImported'] == true) {
       record['fanqieImported'] = true;
     }
-    await _histBox.put(id, record);
+    if (_nativeReady) {
+      final committed = await _putHistoryNative(id, record, generation);
+      if (!committed) return;
+    } else {
+      await _histBox!.put(id, record);
+    }
     _noteHistoryWrite(existing, record);
     if (!keepHistoryForSync) await _trimHistory(id, record);
   }
@@ -463,20 +1027,31 @@ class LibraryStore implements ReaderStore {
     String? chapterId,
     double? position,
     double? maxScroll,
-  }) => _serialize(() async {
-    final map = _historyRecord(_histBox.get(id), id: id);
-    // Partial novel updates cannot establish their kind after a failed insert.
-    // Scoped media first copies its legacy record, then updates the scoped key.
-    if (map != null && _legacyMediaKey(map) == null) {
-      map['episode'] = episode;
-      map['progress'] = progress;
-      if (chapterId != null) map['chapterId'] = chapterId;
-      if (position != null) map['position'] = position;
-      if (maxScroll != null) map['maxScroll'] = maxScroll;
-      map['time'] = DateTime.now().millisecondsSinceEpoch;
-      await _histBox.put(id, _historyRecord(map));
-    }
-  });
+  }) {
+    final isNative = _nativeReady;
+    final generation = _generation;
+    return _serialize(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) return;
+      final map = _historyRecord(_rawHistoryGet(id), id: id);
+      // Partial novel updates cannot establish their kind after a failed insert.
+      // Scoped media first copies its legacy record, then updates the scoped key.
+      if (map != null && _legacyMediaKey(map) == null) {
+        map['episode'] = episode;
+        map['progress'] = progress;
+        if (chapterId != null) map['chapterId'] = chapterId;
+        if (position != null) map['position'] = position;
+        if (maxScroll != null) map['maxScroll'] = maxScroll;
+        map['time'] = DateTime.now().millisecondsSinceEpoch;
+        final sanitized = _historyRecord(map);
+        if (sanitized == null) return;
+        if (_nativeReady) {
+          await _putHistoryNative(id, sanitized, generation);
+        } else {
+          await _histBox!.put(id, sanitized);
+        }
+      }
+    });
+  }
 
   /// 删除单条观看记录（最近页的编辑/删除，官方 `w0.I0()` 调删除接口后
   /// 本地也要去掉）。返回是否真的删掉了一条。
@@ -485,17 +1060,31 @@ class LibraryStore implements ReaderStore {
   /// 「保护未选中的历史记录」。
   Future<bool> removeHistoryEntry(String contentId, String kind) async {
     if (contentId.isEmpty) return false;
+    final isNative = _nativeReady;
+    final generation = _generation;
     return _serializeResult(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) {
+        return false;
+      }
       final keys = <dynamic>[];
-      for (final key in _histBox.keys) {
-        final record = _historyRecord(_histBox.get(key), id: key.toString());
+      for (final key in _rawHistoryKeys) {
+        final record = _historyRecord(_rawHistoryGet(key), id: key.toString());
         if (record == null) continue;
         if (_historyIdentity(record) == (kind, contentId)) {
           keys.add(key);
         }
       }
       if (keys.isEmpty) return false;
-      await _histBox.deleteAll(keys);
+      if (_nativeReady) {
+        final committed = await _applyHistoryBatchNative(
+          deletes: [for (final key in keys) key.toString()],
+          generation: generation,
+        );
+        if (!committed) return false;
+        _localHistoryCount = null;
+        return true;
+      }
+      await _histBox!.deleteAll(keys);
       _localHistoryCount = null;
       return true;
     });
@@ -510,15 +1099,27 @@ class LibraryStore implements ReaderStore {
         .map((target) => (target.kind, target.contentId))
         .toSet();
     if (wanted.isEmpty) return 0;
+    final isNative = _nativeReady;
+    final generation = _generation;
     return _serializeResult(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) return 0;
       final keys = <dynamic>[];
-      for (final key in _histBox.keys) {
-        final record = _historyRecord(_histBox.get(key), id: key.toString());
+      for (final key in _rawHistoryKeys) {
+        final record = _historyRecord(_rawHistoryGet(key), id: key.toString());
         if (record == null) continue;
         if (wanted.contains(_historyIdentity(record))) keys.add(key);
       }
       if (keys.isEmpty) return 0;
-      await _histBox.deleteAll(keys);
+      if (_nativeReady) {
+        final committed = await _applyHistoryBatchNative(
+          deletes: [for (final key in keys) key.toString()],
+          generation: generation,
+        );
+        if (!committed) return 0;
+        _localHistoryCount = null;
+        return keys.length;
+      }
+      await _histBox!.deleteAll(keys);
       _localHistoryCount = null;
       return keys.length;
     });
@@ -527,10 +1128,22 @@ class LibraryStore implements ReaderStore {
   Future<void> clearHistory() {
     // Invalidate delayed wrapper saves synchronously, before they can enqueue.
     ReadingDataWriteGuard._forStore(this).history++;
+    final isNative = _nativeReady;
+    final storeGen = _generation;
     return _serialize(() async {
+      if (isNative && (storeGen != _generation || !_nativeReady)) return;
       final preferences = await SharedPreferences.getInstance();
       await _removeLegacySource(preferences, 'hist');
-      await _histBox.clear();
+      if (_nativeReady) {
+        if (storeGen != _generation) return;
+        await RustStorageBridge.clearTable(table: _histTable);
+        if (storeGen != _generation || !_nativeReady) return;
+        _historyCache.clear();
+        _localHistoryCount = null;
+        _historyRevision.value++;
+        return;
+      }
+      await _histBox!.clear();
       _localHistoryCount = null;
     });
   }
@@ -541,15 +1154,44 @@ class LibraryStore implements ReaderStore {
     final generation = ReadingDataWriteGuard._forStore(this);
     generation.history++;
     generation.readTime++;
+    final isNative = _nativeReady;
+    final storeGen = _generation;
     // One queue keeps newer statistics behind the clear as well as history.
     // Legacy preservation can touch both boxes, so separate queues can cycle.
     return _serialize(() async {
+      if (isNative && (storeGen != _generation || !_nativeReady)) return;
       final preferences = await SharedPreferences.getInstance();
       await _removeLegacySource(preferences, 'hist');
       await _removeLegacySource(preferences, 'read_time_map');
-      await _histBox.clear();
+      if (_nativeReady) {
+        if (storeGen != _generation) return;
+        await RustStorageBridge.applyMultiBatch(
+          ops: const [
+            StoreTableBatchDto(
+              table: _histTable,
+              puts: <StoreKvEntryDto>[],
+              deletes: <String>[],
+              clearFirst: true,
+            ),
+            StoreTableBatchDto(
+              table: _readTimeTable,
+              puts: <StoreKvEntryDto>[],
+              deletes: <String>[],
+              clearFirst: true,
+            ),
+          ],
+        );
+        if (storeGen != _generation || !_nativeReady) return;
+        _historyCache.clear();
+        _readTimeCache.clear();
+        _localHistoryCount = null;
+        _historyRevision.value++;
+        _readTimeRevision.value++;
+        return;
+      }
+      await _histBox!.clear();
       _localHistoryCount = null;
-      await _readTimeBox.clear();
+      await _readTimeBox!.clear();
     });
   }
 
@@ -573,8 +1215,8 @@ class LibraryStore implements ReaderStore {
     if (!isInitialized) return 0;
     final day = _dayKey(date);
     var seconds = 0.0;
-    for (final key in _readTimeBox.keys) {
-      final raw = _readTimeBox.get(key);
+    for (final key in _rawReadTimeKeys) {
+      final raw = _rawReadTimeGet(key);
       if (raw is! Map) continue;
       if (key is! String ||
           raw.length > readTimeRetentionDays ||
@@ -606,8 +1248,8 @@ class LibraryStore implements ReaderStore {
       readTimeKindSnapshot(),
     );
     if (_legacyHistoryRecords.isNotEmpty) return normalized();
-    for (final key in _readTimeBox.keys) {
-      final raw = _readTimeBox.get(key);
+    for (final key in _rawReadTimeKeys) {
+      final raw = _rawReadTimeGet(key);
       if (raw is! Map) continue;
       if (key is! String ||
           raw.length > readTimeRetentionDays ||
@@ -623,8 +1265,8 @@ class LibraryStore implements ReaderStore {
     if (!isInitialized) return const {};
     final out = <String, Map<String, double>>{};
     var hasAllocations = false;
-    for (final key in _readTimeBox.keys) {
-      final raw = _readTimeBox.get(key);
+    for (final key in _rawReadTimeKeys) {
+      final raw = _rawReadTimeGet(key);
       if (raw is Map && _hasAllocation(raw)) hasAllocations = true;
       final days = _readTimeRecord(raw);
       if (days.isNotEmpty) out[key.toString()] = days;
@@ -634,21 +1276,21 @@ class LibraryStore implements ReaderStore {
       // A saved baseline assigns old seconds to their media without deleting
       // the original data. Future novel seconds at the original ID remain its
       // own time, and retrying migration never adds the baseline twice.
-      for (final key in _readTimeBox.keys) {
-        final allocation = _legacyTimeAllocation(_readTimeBox.get(key));
+      for (final key in _rawReadTimeKeys) {
+        final allocation = _legacyTimeAllocation(_rawReadTimeGet(key));
         if (allocation == null) continue;
         _addDays(
           out,
           key.toString(),
-          _visibleLegacyDays(_readTimeBox.get(key)),
+          _visibleLegacyDays(_rawReadTimeGet(key)),
         );
       }
       for (final entry in _allocationBaselines().entries) {
         final sourceId = entry.key;
         // The source may have been evicted and then recreated for a novel. Only
         // its old component can belong to an allocation; fresh seconds survive.
-        final oldDays = _readTimeRecord(_readTimeBox.get(sourceId));
-        _subtractDays(oldDays, _newReadTime(_readTimeBox.get(sourceId)));
+        final oldDays = _readTimeRecord(_rawReadTimeGet(sourceId));
+        _subtractDays(oldDays, _newReadTime(_rawReadTimeGet(sourceId)));
         final deductible = <String, double>{
           for (final day in entry.value.entries)
             if ((oldDays[day.key] ?? 0) > 0)
@@ -665,7 +1307,7 @@ class LibraryStore implements ReaderStore {
       final remaining = out[id];
       if (remaining == null) continue;
       final days = Map<String, double>.from(remaining);
-      _subtractDays(days, _newReadTime(_readTimeBox.get(id)));
+      _subtractDays(days, _newReadTime(_rawReadTimeGet(id)));
       _addDays(out, target, days);
       _subtractDays(remaining, days);
       if (remaining.isEmpty) out.remove(id);
@@ -684,8 +1326,8 @@ class LibraryStore implements ReaderStore {
   Map<String, String> readTimeKindSnapshot() {
     if (!isInitialized) return const {};
     final out = <String, String>{};
-    for (final key in _readTimeBox.keys) {
-      final raw = _readTimeBox.get(key);
+    for (final key in _rawReadTimeKeys) {
+      final raw = _rawReadTimeGet(key);
       final kind = raw is Map ? raw[_kindKey] : null;
       if (kind is String && kind.trim().isNotEmpty) {
         out[key.toString()] = kind.trim();
@@ -705,17 +1347,21 @@ class LibraryStore implements ReaderStore {
       return Future<void>.value();
     }
     final day = _dayKey(at ?? DateTime.now());
+    final isNative = _nativeReady;
+    final generation = _generation;
     return _serialize(() async {
-      final history = _historyRecord(_histBox.get(bookId), id: bookId);
+      if (isNative && (generation != _generation || !_nativeReady)) return;
+      final history = _historyRecord(_rawHistoryGet(bookId), id: bookId);
       final legacy = history != null && _legacyMediaKey(history) != null;
       final newTime = !legacy || history['kind'] != kind;
       if (legacy && newTime) {
         // This callback already owns the queue. Preserve directly so a failed
         // history insert cannot make new novel seconds part of the old media.
         await _preserveLegacyMediaInWrite(history);
+        if (_nativeReady && generation != _generation) return;
       }
       // Storage already gives us independent, sanitized day maps.
-      final perBook = _readTimeStorage(_readTimeBox.get(bookId));
+      final perBook = _readTimeStorage(_rawReadTimeGet(bookId));
       perBook[day] = (perBook[day] as double? ?? 0) + seconds;
       final kindLabel = kind.trim();
       if (kindLabel.isNotEmpty) perBook[_kindKey] = kindLabel;
@@ -730,7 +1376,12 @@ class LibraryStore implements ReaderStore {
       }
       perBook[_touchedKey] = (at ?? DateTime.now()).millisecondsSinceEpoch;
       _pruneRecordDays(perBook);
-      await _readTimeBox.put(bookId, perBook);
+      if (_nativeReady) {
+        final committed = await _putReadTimeNative(bookId, perBook, generation);
+        if (!committed) return;
+      } else {
+        await _readTimeBox!.put(bookId, perBook);
+      }
       await _trimReadTimeIdentities();
     });
   }
@@ -746,7 +1397,8 @@ class LibraryStore implements ReaderStore {
     if (raw is! Map) return null;
     final record = <String, dynamic>{
       for (final entry in raw.entries)
-        if (entry.key is String) entry.key as String: entry.value,
+        if (entry.key is String)
+          entry.key as String: _cloneJsonValue(entry.value),
     };
     final recordId = id ?? record['id']?.toString();
     if (recordId == null || recordId.isEmpty) return null;

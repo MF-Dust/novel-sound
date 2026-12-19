@@ -303,8 +303,8 @@ extension _LibraryReadTime on LibraryStore {
   // Only unscoped audio/manga rows need a migration. Avoid copying and
   // sanitizing every history row just to check the kind and identity.
   Iterable<(String, String)> get _legacyHistoryRecords sync* {
-    for (final key in _histBox.keys) {
-      final raw = _histBox.get(key);
+    for (final key in _rawHistoryKeys) {
+      final raw = _rawHistoryGet(key);
       if (raw is! Map) continue;
       final id = key.toString();
       final target = _legacyMediaKey(raw, id: id);
@@ -313,10 +313,32 @@ extension _LibraryReadTime on LibraryStore {
   }
 
   Future<void> _pruneReadTimeChunk(Iterable<dynamic> keys) async {
+    final generation = _generation;
+    if (_nativeReady) {
+      final puts = <String, Map<String, dynamic>>{};
+      final deletes = <String>[];
+      for (final key in keys) {
+        final raw = _readTimeCache[key];
+        if (raw == null || !_hasReadTimeData(raw)) {
+          if (_readTimeCache.containsKey(key)) deletes.add(key.toString());
+          continue;
+        }
+        if (!_readTimeNeedsPrune(raw)) continue;
+        final record = _readTimeStorage(raw);
+        _pruneRecordDays(record);
+        puts[key.toString()] = record;
+      }
+      await _applyReadTimeBatchNative(
+        puts: puts,
+        deletes: deletes,
+        generation: generation,
+      );
+      return;
+    }
     final updated = <dynamic, dynamic>{};
     final empty = <dynamic>[];
     for (final key in keys) {
-      final raw = _readTimeBox.get(key);
+      final raw = _readTimeBox!.get(key);
       if (raw is! Map || !_hasReadTimeData(raw)) {
         empty.add(key);
         continue;
@@ -326,26 +348,33 @@ extension _LibraryReadTime on LibraryStore {
       _pruneRecordDays(record);
       updated[key] = record;
     }
-    if (updated.isNotEmpty) await _readTimeBox.putAll(updated);
-    if (empty.isNotEmpty) await _readTimeBox.deleteAll(empty);
+    if (updated.isNotEmpty) await _readTimeBox!.putAll(updated);
+    if (empty.isNotEmpty) await _readTimeBox!.deleteAll(empty);
   }
 
   Future<void> _preserveLegacyMedia(Map<String, dynamic> record) {
     if (_legacyMediaKey(record) == null) return Future<void>.value();
-    return _serialize(() => _preserveLegacyMediaInWrite(record));
+    final isNative = _nativeReady;
+    final generation = _generation;
+    return _serialize(() async {
+      if (isNative && (generation != _generation || !_nativeReady)) return;
+      await _preserveLegacyMediaInWrite(record);
+    });
   }
 
   Future<void> _preserveLegacyMediaInWrite(Map<String, dynamic> record) async {
     final target = _legacyMediaKey(record);
     if (target == null) return;
     final id = record['id'] as String;
-    if (!_histBox.containsKey(target)) {
-      await _histBox.put(target, {...record, 'id': target, 'contentId': id});
-      _localHistoryCount = null;
-    }
-    final current = _readTimeBox.get(target);
+    final generation = _generation;
+    final shouldPutHistory = !_rawHistoryContainsKey(target);
+    final historyRecord = shouldPutHistory
+        ? <String, dynamic>{...record, 'id': target, 'contentId': id}
+        : null;
+
+    final current = _rawReadTimeGet(target);
     final previous = _legacyTimeAllocation(current);
-    final source = _readTimeBox.get(id);
+    final source = _rawReadTimeGet(id);
     final days = _readTimeRecord(source);
     _subtractDays(days, _newReadTime(source));
     // A retry can find both an existing allocation and newly migrated days.
@@ -382,24 +411,89 @@ extension _LibraryReadTime on LibraryStore {
       _touchedKey: DateTime.now().millisecondsSinceEpoch,
     };
     _pruneRecordDays(nextRecord);
-    if (_hasReadTimeData(nextRecord)) {
-      await _readTimeBox.put(target, nextRecord);
-    } else if (_readTimeBox.containsKey(target)) {
-      // Never keep an empty preservation artifact: it would count against the
-      // identity cap and could evict a record that holds real seconds.
-      await _readTimeBox.delete(target);
-    }
+    Map<String, dynamic>? sourceRecord;
     if (source is Map) {
       // The source keeps its own copy of the days; prune it too so the
       // allocation above does not re-credit an over-window bucket.
-      final sourceRecord = _readTimeStorage(source);
+      sourceRecord = _readTimeStorage(source);
       _pruneRecordDays(sourceRecord);
       final touched = _finiteNumber(source[_touchedKey]);
       if (touched != null) sourceRecord[_touchedKey] = touched;
+    }
+
+    if (_nativeReady) {
+      final readTimePuts = <String, Map<String, dynamic>>{};
+      final readTimeDeletes = <String>[];
+      if (_hasReadTimeData(nextRecord)) {
+        readTimePuts[target] = LibraryStore._cloneJsonMap(nextRecord);
+      } else if (_readTimeCache.containsKey(target)) {
+        readTimeDeletes.add(target);
+      }
+      if (sourceRecord != null) {
+        if (_hasReadTimeData(sourceRecord)) {
+          readTimePuts[id] = LibraryStore._cloneJsonMap(sourceRecord);
+        } else if (_readTimeCache.containsKey(id)) {
+          readTimeDeletes.add(id);
+        }
+      }
+      final historyPut = historyRecord == null
+          ? null
+          : LibraryStore._cloneJsonMap(historyRecord);
+      final ops = <StoreTableBatchDto>[
+        if (historyPut != null)
+          StoreTableBatchDto(
+            table: LibraryStore._histTable,
+            puts: [LibraryStore._encodeEntry(target, historyPut)],
+            deletes: const <String>[],
+            clearFirst: false,
+          ),
+        if (readTimePuts.isNotEmpty || readTimeDeletes.isNotEmpty)
+          StoreTableBatchDto(
+            table: LibraryStore._readTimeTable,
+            puts: [
+              for (final entry in readTimePuts.entries)
+                LibraryStore._encodeEntry(entry.key, entry.value),
+            ],
+            deletes: readTimeDeletes,
+            clearFirst: false,
+          ),
+      ];
+      if (ops.isNotEmpty) {
+        await RustStorageBridge.applyMultiBatch(ops: ops);
+        if (generation != _generation || !_nativeReady) return;
+        if (historyPut != null) {
+          _historyCache[target] = historyPut;
+          _localHistoryCount = null;
+          _historyRevision.value++;
+        }
+        if (readTimePuts.isNotEmpty || readTimeDeletes.isNotEmpty) {
+          for (final key in readTimeDeletes) {
+            _readTimeCache.remove(key);
+          }
+          _readTimeCache.addAll(readTimePuts);
+          _readTimeRevision.value++;
+        }
+      }
+      await _trimReadTimeIdentities();
+      return;
+    }
+
+    if (historyRecord != null) {
+      await _histBox!.put(target, historyRecord);
+      _localHistoryCount = null;
+    }
+    if (_hasReadTimeData(nextRecord)) {
+      await _readTimeBox!.put(target, nextRecord);
+    } else if (_readTimeBox!.containsKey(target)) {
+      // Never keep an empty preservation artifact: it would count against the
+      // identity cap and could evict a record that holds real seconds.
+      await _readTimeBox!.delete(target);
+    }
+    if (sourceRecord != null) {
       if (_hasReadTimeData(sourceRecord)) {
-        await _readTimeBox.put(id, sourceRecord);
-      } else if (_readTimeBox.containsKey(id)) {
-        await _readTimeBox.delete(id);
+        await _readTimeBox!.put(id, sourceRecord);
+      } else if (_readTimeBox!.containsKey(id)) {
+        await _readTimeBox!.delete(id);
       }
     }
     await _trimReadTimeIdentities();
@@ -407,7 +501,7 @@ extension _LibraryReadTime on LibraryStore {
 
   Map<String, Map<String, double>> _liveAllocationBaselines() {
     final baselines = <String, Map<String, double>>{};
-    for (final raw in _readTimeBox.values) {
+    for (final raw in _rawReadTimeValues) {
       final allocation = _legacyTimeAllocation(raw);
       if (allocation != null) _addDays(baselines, allocation.$1, allocation.$2);
     }
@@ -416,8 +510,8 @@ extension _LibraryReadTime on LibraryStore {
 
   Map<String, Map<String, double>> _allocationBaselines() {
     final baselines = _liveAllocationBaselines();
-    for (final key in _readTimeBox.keys) {
-      final assigned = _allocatedReadTime(_readTimeBox.get(key));
+    for (final key in _rawReadTimeKeys) {
+      final assigned = _allocatedReadTime(_rawReadTimeGet(key));
       if (assigned.isEmpty) continue;
       _mergeMaxDays(baselines.putIfAbsent(key.toString(), () => {}), assigned);
     }
@@ -425,10 +519,11 @@ extension _LibraryReadTime on LibraryStore {
   }
 
   Future<void> _trimReadTimeIdentities() async {
-    if (_readTimeBox.length <= LibraryStore.maxReadTimeIdentities) return;
+    if (_rawReadTimeLength <= LibraryStore.maxReadTimeIdentities) return;
+    final generation = _generation;
     final entries = <({dynamic key, num touched, bool hasData})>[];
-    for (final key in _readTimeBox.keys) {
-      final raw = _readTimeBox.get(key);
+    for (final key in _rawReadTimeKeys) {
+      final raw = _rawReadTimeGet(key);
       entries.add((
         key: key,
         touched: raw is Map ? (_finiteNumber(raw[_touchedKey]) ?? 0) : 0,
@@ -447,19 +542,27 @@ extension _LibraryReadTime on LibraryStore {
     // Keep the assigned baseline on surviving sources before removing a
     // target. A failed delete leaves both copies, combined by max, not sum.
     final baselines = _allocationBaselines();
-    final sources = <dynamic, dynamic>{};
+    final sources = <String, Map<String, dynamic>>{};
     for (final key in doomed) {
-      final allocation = _legacyTimeAllocation(_readTimeBox.get(key));
+      final allocation = _legacyTimeAllocation(_rawReadTimeGet(key));
       if (allocation == null || doomed.contains(allocation.$1)) continue;
       final sourceId = allocation.$1;
-      final source = _readTimeBox.get(sourceId);
+      final source = _rawReadTimeGet(sourceId);
       if (source is! Map) continue;
       final record = _readTimeStorage(source);
       record[_allocatedTimeKey] = baselines[sourceId]!;
       _pruneRecordDays(record);
       sources[sourceId] = record;
     }
-    if (sources.isNotEmpty) await _readTimeBox.putAll(sources);
-    await _readTimeBox.deleteAll(doomed);
+    if (_nativeReady) {
+      await _applyReadTimeBatchNative(
+        puts: sources,
+        deletes: [for (final key in doomed) key.toString()],
+        generation: generation,
+      );
+      return;
+    }
+    if (sources.isNotEmpty) await _readTimeBox!.putAll(sources);
+    await _readTimeBox!.deleteAll(doomed);
   }
 }

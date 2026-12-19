@@ -9,7 +9,8 @@ use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use fqapi_upstream::network::policy;
+pub use fqapi_upstream::network::{parse_content_range, ContentRange};
+use fqapi_upstream::network::{policy, ClientCache};
 use reqwest::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_RANGE, ETAG, IF_RANGE, RANGE};
 use reqwest::{Client, Response};
 use tokio::fs;
@@ -190,61 +191,26 @@ impl AudioPaths {
     }
 }
 
-/// Shared client for audio transfers: process-default ring provider plus the runtime
-/// proxy policy, exactly like `rust/src/desktop_fetch.rs`.
+/// Shared client for audio transfers: reuses one pool per network policy
+/// generation for the default connect timeout.
 pub fn build_audio_client() -> Result<Client, TransferError> {
     build_audio_client_with(CONNECT_TIMEOUT)
 }
 
 pub fn build_audio_client_with(connect_timeout: Duration) -> Result<Client, TransferError> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let policy = policy();
-    policy
-        .configure(Client::builder())
-        .connect_timeout(connect_timeout)
-        .pool_idle_timeout(Duration::from_secs(120))
-        .build()
+    if connect_timeout == CONNECT_TIMEOUT {
+        static AUDIO_CLIENT: ClientCache<Client> = ClientCache::new();
+        return AUDIO_CLIENT
+            .get(|policy| {
+                policy
+                    .build_http_client(connect_timeout, Duration::from_secs(120))
+                    .map_err(|error| format!("build audio client: {error}"))
+            })
+            .map_err(TransferError::Transport);
+    }
+    policy()
+        .build_http_client(connect_timeout, Duration::from_secs(120))
         .map_err(|error| TransferError::Transport(format!("build audio client: {error}")))
-}
-
-/// Parsed `Content-Range: bytes start-end/total`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ContentRange {
-    pub start: u64,
-    pub end: u64,
-    pub total: u64,
-}
-
-impl ContentRange {
-    pub fn length(&self) -> u64 {
-        self.end.saturating_sub(self.start) + 1
-    }
-}
-
-fn parse_digits(text: &str) -> Option<u64> {
-    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    text.parse().ok()
-}
-
-/// Dart `_ContentRange.parse`, including its rejection rules.
-pub fn parse_content_range(header: &str) -> Option<ContentRange> {
-    let mut split = header.trim().splitn(2, |c: char| c.is_ascii_whitespace());
-    let unit = split.next()?;
-    if !unit.eq_ignore_ascii_case("bytes") {
-        return None;
-    }
-    let span = split.next()?.trim();
-    let (range, total) = span.split_once('/')?;
-    let (start, end) = range.split_once('-')?;
-    let start = parse_digits(start)?;
-    let end = parse_digits(end)?;
-    let total = parse_digits(total)?;
-    if end < start || total <= end {
-        return None;
-    }
-    Some(ContentRange { start, end, total })
 }
 
 fn header_value(response: &Response, name: reqwest::header::HeaderName) -> Option<String> {

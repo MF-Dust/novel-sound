@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/shelf_view_state.dart';
 import 'package:fqapp/pages/library_page.dart';
 import 'package:fqapp/services/encrypted_hive.dart';
-import 'package:fqapp/services/library_store.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
 import 'package:fqapp/services/shelf_view_store.dart';
@@ -154,7 +153,7 @@ void main() {
     expect(titles(), isEmpty);
 
     await tester.runAsync(
-      () => LibraryStore.instance.historyListenable.value.putAll({
+      () => EncryptedHive.box<dynamic>(Hive, 'history').putAll({
         '7': {'title': 'Z', 'time': 2},
         '8': {'title': 'X', 'time': 1},
       }),

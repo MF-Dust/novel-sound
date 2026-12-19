@@ -41,6 +41,8 @@ typedef StorageKvApplyBatch =
       required List<String> deletes,
     });
 typedef StorageKvClear = Future<void> Function({required String table});
+typedef StorageKvApplyMultiBatch =
+    Future<void> Function({required List<StoreTableBatchDto> ops});
 
 /// Lifecycle & migration coordinator for the Rust `fqapi-storage` (`redb` +
 /// AES-256-GCM) store.
@@ -95,6 +97,10 @@ class RustStorageBridge {
   @visibleForTesting
   static StorageKvClear clearTableNative = rust.storeKvClearNative;
 
+  @visibleForTesting
+  static StorageKvApplyMultiBatch applyMultiBatchNative =
+      rust.storeKvApplyMultiBatchNative;
+
   static Future<Uint8List?> getKv({
     required String table,
     required String key,
@@ -124,6 +130,10 @@ class RustStorageBridge {
 
   static Future<void> clearTable({required String table}) =>
       clearTableNative(table: table);
+
+  static Future<void> applyMultiBatch({
+    required List<StoreTableBatchDto> ops,
+  }) => applyMultiBatchNative(ops: ops);
 
   /// Whether the FRB runtime is loaded. Unlike [isReady] the encrypted store
   /// itself may not be open yet.
@@ -254,5 +264,6 @@ class RustStorageBridge {
     listPrefixNative = rust.storeKvListPrefixNative;
     applyBatchNative = rust.storeKvApplyBatchNative;
     clearTableNative = rust.storeKvClearNative;
+    applyMultiBatchNative = rust.storeKvApplyMultiBatchNative;
   }
 }

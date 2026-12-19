@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/reading_stats.dart';
+import 'package:fqapp/services/encrypted_hive.dart';
 import 'package:fqapp/services/library_store.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -15,7 +16,7 @@ void main() {
     late Box<dynamic> times;
     setUp(() async {
       await openTestLibrary();
-      times = store.readTimeListenable.value;
+      times = EncryptedHive.box<dynamic>(Hive, 'read_time');
     });
 
     void check(int minutes) {
@@ -91,7 +92,7 @@ void main() {
     );
 
     test('unmigrated history uses the Hive key, not the embedded id', () async {
-      await store.historyListenable.value.put('7', {
+      await EncryptedHive.box<dynamic>(Hive, 'history').put('7', {
         'id': 'wrong',
         'kind': 'audio',
       });
@@ -106,7 +107,7 @@ void main() {
     test(
       'direct statistics distinguish zero, missing and typed time',
       () async {
-        await store.historyListenable.value.putAll({
+        await EncryptedHive.box<dynamic>(Hive, 'history').putAll({
           for (final id in ['zero', 'missing'])
             id: {'time': date.millisecondsSinceEpoch, 'kind': 'book'},
         });

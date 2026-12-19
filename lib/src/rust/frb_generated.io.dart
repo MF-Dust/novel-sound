@@ -265,6 +265,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<StoreKvEntryDto> dco_decode_list_store_kv_entry_dto(dynamic raw);
 
   @protected
+  List<StoreTableBatchDto> dco_decode_list_store_table_batch_dto(dynamic raw);
+
+  @protected
   List<SubtitleAnchorInput> dco_decode_list_subtitle_anchor_input(dynamic raw);
 
   @protected
@@ -358,6 +361,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StoreKvEntryDto dco_decode_store_kv_entry_dto(dynamic raw);
+
+  @protected
+  StoreTableBatchDto dco_decode_store_table_batch_dto(dynamic raw);
 
   @protected
   SubtitleAnchorInput dco_decode_subtitle_anchor_input(dynamic raw);
@@ -715,6 +721,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StoreTableBatchDto> sse_decode_list_store_table_batch_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SubtitleAnchorInput> sse_decode_list_subtitle_anchor_input(
     SseDeserializer deserializer,
   );
@@ -842,6 +853,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StoreKvEntryDto sse_decode_store_kv_entry_dto(SseDeserializer deserializer);
+
+  @protected
+  StoreTableBatchDto sse_decode_store_table_batch_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SubtitleAnchorInput sse_decode_subtitle_anchor_input(
@@ -1290,6 +1306,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_store_table_batch_dto(
+    List<StoreTableBatchDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_subtitle_anchor_input(
     List<SubtitleAnchorInput> self,
     SseSerializer serializer,
@@ -1448,6 +1470,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_store_kv_entry_dto(
     StoreKvEntryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_store_table_batch_dto(
+    StoreTableBatchDto self,
     SseSerializer serializer,
   );
 

@@ -2,8 +2,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/reading_stats.dart';
 import 'package:fqapp/pages/library_page.dart';
-import 'package:fqapp/services/library_store.dart';
+import 'package:fqapp/services/encrypted_hive.dart';
 import 'package:fqapp/services/shelf_store.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:fqapp/widgets/mine/mine_top_books.dart';
 import 'package:fqapp/widgets/shelf/book_collection_tiles.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,7 @@ void main() {
           },
       });
       // Reading order differs from insertion order.
-      await LibraryStore.instance.historyListenable.value.putAll({
+      await EncryptedHive.box<dynamic>(Hive, 'history').putAll({
         for (var i = 0; i < count; i++)
           'audio:$i': {
             'contentId': '$i',

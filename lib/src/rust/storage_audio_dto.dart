@@ -440,6 +440,34 @@ class StoreKvEntryDto {
           value == other.value;
 }
 
+class StoreTableBatchDto {
+  final String table;
+  final List<StoreKvEntryDto> puts;
+  final List<String> deletes;
+  final bool clearFirst;
+
+  const StoreTableBatchDto({
+    required this.table,
+    required this.puts,
+    required this.deletes,
+    required this.clearFirst,
+  });
+
+  @override
+  int get hashCode =>
+      table.hashCode ^ puts.hashCode ^ deletes.hashCode ^ clearFirst.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StoreTableBatchDto &&
+          runtimeType == other.runtimeType &&
+          table == other.table &&
+          puts == other.puts &&
+          deletes == other.deletes &&
+          clearFirst == other.clearFirst;
+}
+
 class UnderlineRecordDto {
   final String bookId;
   final String chapterId;

@@ -187,6 +187,15 @@ fn quarantine_path(path: &Path, stamp: u128) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// One table's mutations inside [`EncryptedStore::apply_multi_batch`].
+#[derive(Debug, Clone)]
+pub struct TableBatchOp {
+    pub table: TableId,
+    pub puts: Vec<(String, Vec<u8>)>,
+    pub deletes: Vec<String>,
+    pub clear_first: bool,
+}
+
 impl EncryptedStore {
     /// Opens (or creates) the encrypted database at `db_path`.
     ///
@@ -509,6 +518,67 @@ impl EncryptedStore {
         }
         self.commit(tx)?;
         self.invalidate_index_for(table);
+        Ok(())
+    }
+
+    /// Atomically applies puts, deletes, and optional clears across one or more
+    /// tables inside a single `redb` write transaction.
+    pub fn apply_multi_batch(&self, ops: &[TableBatchOp]) -> Result<(), String> {
+        if ops.is_empty()
+            || ops
+                .iter()
+                .all(|op| !op.clear_first && op.puts.is_empty() && op.deletes.is_empty())
+        {
+            return Ok(());
+        }
+        let mut encrypted_ops = Vec::with_capacity(ops.len());
+        for op in ops {
+            let mut puts = Vec::with_capacity(op.puts.len());
+            for (key, value) in &op.puts {
+                let blob = self.cipher.encrypt(op.table.name(), key, value)?;
+                puts.push((key.as_str(), blob));
+            }
+            encrypted_ops.push((op, puts));
+        }
+        let tx = self.begin_write()?;
+        for (op, puts) in &encrypted_ops {
+            let mut handle = tx
+                .open_table(op.table.definition())
+                .map_err(|e| format!("打开 {} 表失败：{e}", op.table.name()))?;
+            if op.clear_first {
+                let mut doomed: Vec<String> = Vec::new();
+                {
+                    let range = handle
+                        .iter()
+                        .map_err(|e| format!("扫描 {} 表失败：{e}", op.table.name()))?;
+                    for item in range {
+                        let (key, _value) =
+                            item.map_err(|e| format!("扫描 {} 表失败：{e}", op.table.name()))?;
+                        doomed.push(key.value().to_string());
+                    }
+                }
+                for key in doomed {
+                    handle
+                        .remove(key.as_str())
+                        .map_err(|e| format!("删除 {} 表记录失败：{e}", op.table.name()))?;
+                }
+            } else {
+                for key in &op.deletes {
+                    handle
+                        .remove(key.as_str())
+                        .map_err(|e| format!("删除 {} 表记录失败：{e}", op.table.name()))?;
+                }
+            }
+            for (key, blob) in puts {
+                handle
+                    .insert(*key, blob.as_slice())
+                    .map_err(|e| format!("写入 {} 表失败：{e}", op.table.name()))?;
+            }
+        }
+        self.commit(tx)?;
+        for op in ops {
+            self.invalidate_index_for(op.table);
+        }
         Ok(())
     }
 

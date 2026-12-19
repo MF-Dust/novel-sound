@@ -121,3 +121,69 @@ impl<T: Clone> ClientCache<T> {
         Ok(client)
     }
 }
+
+/// reqwest is built with `rustls-no-provider` so exactly one TLS backend is
+/// linked; install the process-wide ring provider once before building clients.
+pub fn ensure_crypto_provider() {
+    use std::sync::Once;
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
+impl Policy {
+    pub fn build_http_client(
+        &self,
+        connect_timeout: std::time::Duration,
+        pool_idle_timeout: std::time::Duration,
+    ) -> Result<reqwest::Client, String> {
+        ensure_crypto_provider();
+        self.configure(reqwest::Client::builder())
+            .connect_timeout(connect_timeout)
+            .pool_idle_timeout(pool_idle_timeout)
+            .build()
+            .map_err(|e| format!("build http client: {e}"))
+    }
+}
+
+/// Parsed `Content-Range: bytes start-end/total`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContentRange {
+    pub start: u64,
+    pub end: u64,
+    pub total: u64,
+}
+
+impl ContentRange {
+    pub fn length(&self) -> u64 {
+        self.end.saturating_sub(self.start) + 1
+    }
+}
+
+fn parse_digits(text: &str) -> Option<u64> {
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// Strict `Content-Range: bytes start-end/total` parser shared by audio transfers
+/// and desktop media range fetches.
+pub fn parse_content_range(header: &str) -> Option<ContentRange> {
+    let mut split = header.trim().splitn(2, |c: char| c.is_ascii_whitespace());
+    let unit = split.next()?;
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return None;
+    }
+    let span = split.next()?.trim();
+    let (range, total) = span.split_once('/')?;
+    let (start, end) = range.split_once('-')?;
+    let start = parse_digits(start)?;
+    let end = parse_digits(end)?;
+    let total = parse_digits(total)?;
+    if end < start || total <= end {
+        return None;
+    }
+    Some(ContentRange { start, end, total })
+}

@@ -37,7 +37,8 @@ pub use crypto::{
     MIN_BLOB_LEN, NONCE_LEN, TAG_LEN,
 };
 pub use db::{
-    migration_marker_key, EncryptedStore, TableId, AUDIO_DOWNLOAD_BOOKS, AUDIO_DOWNLOAD_CHAPTERS,
+    migration_marker_key, EncryptedStore, TableBatchOp, TableId, AUDIO_DOWNLOAD_BOOKS,
+    AUDIO_DOWNLOAD_CHAPTERS,
     AUDIO_DOWNLOAD_KEYS, CANARY_KEY, CANARY_PLAINTEXT, CHAPTER_CACHE_BODY, CHAPTER_CACHE_BOOKS,
     CHAPTER_CACHE_META, DOWNLOAD_RESUME_JOURNAL, HISTORY, META, MIGRATION_MARKER, READER_BOOKMARKS,
     READER_UNDERLINES, READ_TIME, SHELF_GROUPS, SHELF_RECORDS, UI_CACHES,
@@ -265,6 +266,42 @@ mod tests {
             br#"{"id":"4"}"#.to_vec()
         );
         assert_eq!(store.table_len(TableId::ShelfRecords).expect("len"), 2);
+        store
+            .apply_multi_batch(&[
+                TableBatchOp {
+                    table: TableId::History,
+                    puts: vec![("h1".to_string(), br#"{"id":"h1"}"#.to_vec())],
+                    deletes: Vec::new(),
+                    clear_first: false,
+                },
+                TableBatchOp {
+                    table: TableId::ReadTime,
+                    puts: vec![("h1".to_string(), br#"{"2026-1-1":60}"#.to_vec())],
+                    deletes: Vec::new(),
+                    clear_first: false,
+                },
+            ])
+            .expect("apply multi batch");
+        assert!(store.get(TableId::History, "h1").expect("h1").is_some());
+        assert!(store.get(TableId::ReadTime, "h1").expect("rt1").is_some());
+        store
+            .apply_multi_batch(&[
+                TableBatchOp {
+                    table: TableId::History,
+                    puts: Vec::new(),
+                    deletes: Vec::new(),
+                    clear_first: true,
+                },
+                TableBatchOp {
+                    table: TableId::ReadTime,
+                    puts: Vec::new(),
+                    deletes: Vec::new(),
+                    clear_first: true,
+                },
+            ])
+            .expect("clear multi batch");
+        assert_eq!(store.table_len(TableId::History).expect("hlen"), 0);
+        assert_eq!(store.table_len(TableId::ReadTime).expect("rlen"), 0);
         store
             .clear_table(TableId::ShelfRecords)
             .expect("clear table");

@@ -115,12 +115,8 @@ pub(crate) fn shared_client() -> Option<Client> {
     static CLIENT: ClientCache<Client> = ClientCache::new();
     CLIENT
         .get(|policy| {
-            let _ = rustls::crypto::ring::default_provider().install_default();
             policy
-                .configure(Client::builder())
-                .connect_timeout(Duration::from_secs(5))
-                .pool_idle_timeout(Duration::from_secs(120))
-                .build()
+                .build_http_client(Duration::from_secs(5), Duration::from_secs(120))
                 .map_err(|e| format!("build media client: {e}"))
         })
         .ok()
@@ -180,12 +176,13 @@ async fn fetch_range_checked(
     if status != 206 {
         return Err(FetchError::Status(status));
     }
-    let (actual_start, actual_end, total) = response
+    let range = response
         .headers()
         .get(header::CONTENT_RANGE)
         .and_then(|v| v.to_str().ok())
-        .and_then(content_range)
+        .and_then(fqapi_upstream::network::parse_content_range)
         .ok_or(FetchError::Protocol)?;
+    let (actual_start, actual_end, total) = (range.start, range.end, range.total);
     let wanted_end = end.min(total - 1);
     if actual_start != start
         || actual_end != wanted_end
@@ -249,11 +246,4 @@ pub(crate) fn with_retries<T>(
     } else {
         last
     })
-}
-
-fn content_range(value: &str) -> Option<(u64, u64, u64)> {
-    let (range, total) = value.strip_prefix("bytes ")?.split_once('/')?;
-    let (start, end) = range.split_once('-')?;
-    let (start, end, total) = (start.parse().ok()?, end.parse().ok()?, total.parse().ok()?);
-    (start <= end && end < total).then_some((start, end, total))
 }
