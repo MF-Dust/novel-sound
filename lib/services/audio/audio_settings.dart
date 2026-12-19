@@ -236,11 +236,16 @@ extension _AudioSettings on _AudioPlaybackController {
           _completed) {
         return;
       }
-      // Resolve first: a preferred tone may have fallen back to the second
+      // Resolve first: a preferred tone may have fallen back to a later
       // preferred id (or to automatic 0), so only replace the current audio
-      // when the lookup actually resolved to a different preferred voice.
+      // when the lookup resolved to a preferred voice better than the current
+      // one.
+      final currentPreferred = _preferredToneIds;
+      final resolvedRank = currentPreferred.indexOf(source.toneId);
+      final currentRank = currentPreferred.indexOf(_toneId);
       if (source.toneId == _toneId ||
-          !_preferredToneIds.contains(source.toneId)) {
+          resolvedRank < 0 ||
+          (currentRank >= 0 && resolvedRank >= currentRank)) {
         return;
       }
       _AudioPlaybackController._validateAudioSource(source, itemId);

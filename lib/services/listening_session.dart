@@ -56,7 +56,8 @@ class ListeningSession extends ChangeNotifier {
   ({int start, int end})? sentenceRange;
 
   /// Length of the spoken chapter-title prefix in [sentenceRange] coordinates
-  /// (the title plus its '\n' separator), or 0 when the body is spoken first.
+  /// (excluding the '\n' separator that follows it when a body is present), or
+  /// 0 when the body is spoken first.
   int spokenTitleLength = 0;
 
   /// The passage being narrated by 听书 (真人讲书 / 智能朗读), in the backend's
