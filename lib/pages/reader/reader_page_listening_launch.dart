@@ -305,9 +305,7 @@ extension _ReaderPageListeningLaunch on _ReaderPageState {
       AppLog.w('reader', '开始听书失败', error: error, stack: stack);
       if (mounted) {
         _showMessage(
-          isNetworkOrTimeoutError(error)
-              ? '无法开始播放，请检查网络后重试'
-              : '无法开始播放，请稍后重试',
+          isNetworkOrTimeoutError(error) ? '无法开始播放，请检查网络后重试' : '无法开始播放，请稍后重试',
         );
       }
     } finally {

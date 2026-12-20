@@ -749,12 +749,7 @@ class ChapterCacheStore implements ChapterCache {
       try {
         return CachedBook.fromMap(jsonDecode(raw));
       } catch (error, stack) {
-        AppLog.w(
-          'chapter_cache',
-          '解析已保存书籍目录失败',
-          error: error,
-          stack: stack,
-        );
+        AppLog.w('chapter_cache', '解析已保存书籍目录失败', error: error, stack: stack);
         return null;
       }
     }

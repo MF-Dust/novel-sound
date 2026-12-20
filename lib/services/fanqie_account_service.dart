@@ -820,7 +820,12 @@ class FanqieAccountService extends ChangeNotifier {
         }
       } catch (error, stack) {
         retainEntries(chunk, generation);
-        AppLog.w('fanqie_account', '批量上传番茄阅读进度失败，已保留待下次重试', error: error, stack: stack);
+        AppLog.w(
+          'fanqie_account',
+          '批量上传番茄阅读进度失败，已保留待下次重试',
+          error: error,
+          stack: stack,
+        );
       }
     }
   }
@@ -1379,7 +1384,12 @@ class FanqieAccountService extends ChangeNotifier {
         );
         addedLocal++;
       } on StateError catch (error, stack) {
-        AppLog.w('fanqie_account', '合并云端书签已停止（本机书签不可用或已达上限）', error: error, stack: stack);
+        AppLog.w(
+          'fanqie_account',
+          '合并云端书签已停止（本机书签不可用或已达上限）',
+          error: error,
+          stack: stack,
+        );
         break;
       } catch (error, stack) {
         // Ignore single malformed/duplicate bookmark rows.
