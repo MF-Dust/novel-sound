@@ -7,10 +7,6 @@ name: Contributors avatar wall
 # is ignored below as a second guard.
 
 on:
-  push:
-    branches: [master]
-    paths-ignore:
-      - '.github/contributors.svg'
   schedule:
     # GitHub's contributor list is cached for hours; a weekly pass catches
     # anyone the push-triggered runs were too early to see.

@@ -86,7 +86,7 @@ Dart 原生格式器保留原换行，因此入口会额外检查，并在格式
 该步骤同样遵守增量范围和生成文件排除规则。
 C/C++、Kotlin/Java、Python、PowerShell/Shell 的自动格式化留待各自规则确定后扩展。
 
-`.github/workflows/format.yml` 在 PR 与 master push 中检查本次改动的文件，并全量检查
+`.github/workflows/checks.yml` 在 PR 与 push 中检查本次改动的文件，并全量检查
 已有 Rust 和本次建立的 JavaScript 格式基线；手动触发检查这两项全量基线。
 历史 Dart 格式随相关文件后续修改逐步收敛；当前全量 `--check` 可能报告已有差异，
 本次工具接入不批量改写 Dart 或既有测试。CI 始终只检查，不写入、不自动提交格式修改。

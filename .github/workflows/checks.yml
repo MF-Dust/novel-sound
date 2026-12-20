@@ -1,26 +1,32 @@
-name: Source formatting
+name: Checks
 
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, listen-follow, listen-follow-ex]
+    paths-ignore:
+      - '.github/contributors.svg'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: format-${{ github.ref }}
+  group: checks-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  format:
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -36,16 +42,23 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
-          components: rustfmt
+          components: rustfmt, clippy
 
-      - name: Resolve formatter and Dart language settings
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          workspaces: rust
+
+      - name: Install Linux key-store runtime for FFI tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsecret-1-0
+
+      - name: Resolve dependencies
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           flutter pub get --enforce-lockfile
 
-      # Historical Dart formatting is migrated only when a file is edited.
-      # Compare the complete PR/push range, including multi-commit pushes.
-      - name: Check changed sources
+      - name: Check formatting (changed sources + Rust/JS baselines)
         env:
           FORMAT_EVENT: ${{ github.event_name }}
           FORMAT_PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -62,8 +75,20 @@ jobs:
           else
             bash scripts/format_all.sh --check --since "$base"
           fi
-
-      - name: Check the established Rust and JavaScript baselines
-        run: |
           bash scripts/format_all.sh --check --language rust
           bash scripts/format_all.sh --check --language javascript
+
+      - name: Rust lints
+        run: cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+
+      - name: Analyze Dart application
+        run: flutter analyze --no-pub
+
+      - name: Build Rust core library for tests
+        run: cargo build --manifest-path rust/Cargo.toml --locked --lib
+
+      - name: Run Dart tests
+        run: flutter test --no-pub
+
+      - name: Run Rust workspace tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace --locked

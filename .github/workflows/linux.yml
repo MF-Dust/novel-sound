@@ -102,7 +102,6 @@ jobs:
           # SDK migration adds an analysis exclusion; preserve committed source.
           git restore --source=HEAD -- analysis_options.yaml
           CARGO_NET_OFFLINE=false cargo fetch --manifest-path rust/Cargo.toml --locked
-          flutter analyze --no-pub
           bash scripts/build_linux_package.sh /tmp/arch-package HEAD
           git diff --exit-code -- pubspec.lock rust/Cargo.lock
           pacman -Q > build/validation/linux/arch-packages.txt

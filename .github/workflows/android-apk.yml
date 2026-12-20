@@ -160,7 +160,6 @@ jobs:
         with:
           toolchain: stable
           targets: aarch64-linux-android, armv7-linux-androideabi
-          components: rustfmt, clippy
 
       - name: Cache the Cargo build
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
@@ -262,12 +261,6 @@ jobs:
 
       - name: Resolve Dart package dependencies
         run: flutter pub get --enforce-lockfile
-
-      - name: Rust formatting
-        run: bash scripts/format_all.sh --check --language rust
-
-      - name: Rust lints
-        run: cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
 
       - name: Generate the bridge bindings and verify they are reproducible
         run: |
@@ -576,66 +569,3 @@ jobs:
       - name: Remove temporary signing file
         if: always()
         run: rm -f -- "$RUNNER_TEMP/fqapp-release.jks"
-
-  # Dart/Rust 测试门禁：与 `apk` 并行跑，不依赖 Android 工具链、NDK 或
-  # Gradle，只需 Flutter SDK、Rust 工具链与已解析的依赖。workflow 级
-  # paths 已把无关 PR 挡在门外（见文件头），本 job 不再叠加 job 级过滤。
-  #
-  # 真跑 `flutter test --no-pub`（不带路径 = 跑完 test/ 下全部当前套件，
-  # 规模以 CI 日志为准，不在注释里写死数字）和工作区 Rust 测试。
-  # 历史上 dart-gate 只剩 analyze 是测试被整体删除那次顺带造成的，本次
-  # 恢复真正的全量运行，与 windows.yml 的同名门禁保持一致。
-  dart-gate:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-        working-directory: app
-    steps:
-      - name: Check out app source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: app
-          persist-credentials: false
-
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install the Rust toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          toolchain: stable
-
-      - name: Cache the Cargo build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        with:
-          workspaces: app/rust
-
-      # 当前 test/ 套件在测试内用假 SecureKeyProvider 与 Hive 临时目录，
-      # 不打开 libsecret；但保留与历史门禁一致的 libsecret 安装，缺网时
-      # 仍不会悄悄变成静默跳过。
-      - name: Install Linux key-store runtime for FFI tests
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsecret-1-0
-
-      - name: Resolve Dart package dependencies
-        run: flutter pub get --enforce-lockfile
-
-      - name: Analyze
-        run: flutter analyze --no-pub
-
-      - name: Build Rust core library for tests
-        run: cargo build --manifest-path rust/Cargo.toml --locked --lib
-
-      - name: Test
-        run: flutter test --no-pub
-
-      # 必须用 --workspace 覆盖 crates/ 下全部成员，裸
-      # `cargo test --manifest-path rust/Cargo.toml` 会漏掉各子 crate 的
-      # #[cfg(test)] 用例（本地核对：工作区 115 项，单包明显更少）。
-      - name: Rust tests
-        run: cargo test --manifest-path rust/Cargo.toml --workspace --locked
