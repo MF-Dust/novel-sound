@@ -31,10 +31,12 @@ class FanqieAccountService extends ChangeNotifier {
     FanqieLibraryCaptureService? collector,
     FanqieLibraryImportService? importer,
     Future<void> Function()? backendStarter,
+    FanqieLoginSession? loginSession,
     this.availableOverride,
   }) : _collector = collector ?? FanqieLibraryCaptureService(),
        _importer = importer ?? FanqieLibraryImportService(),
-       _backendStarter = backendStarter ?? BackendService.instance.start;
+       _backendStarter = backendStarter ?? BackendService.instance.start,
+       _loginSession = loginSession ?? FanqieLoginSession.instance;
 
   static final FanqieAccountService instance = FanqieAccountService();
 
@@ -52,6 +54,7 @@ class FanqieAccountService extends ChangeNotifier {
   final FanqieLibraryCaptureService _collector;
   final FanqieLibraryImportService _importer;
   final Future<void> Function() _backendStarter;
+  final FanqieLoginSession _loginSession;
 
   String? _cookie;
 
@@ -183,9 +186,9 @@ class FanqieAccountService extends ChangeNotifier {
           ];
         }
       }
-      _directCookie = await FanqieLoginSession.instance.read();
-      _xTtToken = await FanqieLoginSession.instance.readToken();
-      _deviceId = await FanqieLoginSession.instance.readDeviceId();
+      _directCookie = await _loginSession.read();
+      _xTtToken = await _loginSession.readToken();
+      _deviceId = await _loginSession.readDeviceId();
       if (_directCookie != null && _cookie == null) {
         _cookie = _directCookie;
       }
@@ -201,10 +204,25 @@ class FanqieAccountService extends ChangeNotifier {
   }
 
   /// Read the persisted WebView session without presenting the login page.
+  ///
+  /// When an in-app SMS session (`_directCookie`) is active, keep it and its
+  /// pinned device/token intact instead of clearing state on an empty WebView
+  /// cookie jar. On cold start (`_cookie == null`), preserve persisted sync
+  /// metadata loaded from preferences.
   Future<bool> refreshSession() async {
     if (!available) return false;
+    if (_directCookie != null) {
+      if (_cookie == null) {
+        _setSession(_directCookie, preservePersistedMeta: true);
+        notifyListeners();
+      }
+      return true;
+    }
     final cookie = await _collector.session();
-    final changed = _setSession(cookie);
+    final changed = _setSession(
+      cookie,
+      preservePersistedMeta: _cookie == null && cookie != null,
+    );
     if (changed) notifyListeners();
     return cookie != null;
   }
@@ -277,16 +295,16 @@ class FanqieAccountService extends ChangeNotifier {
         await _rememberToken(payload);
         return _loginFailureFromPayload(payload, fallback: '登录失败，请确认验证码是否正确');
       }
-      await FanqieLoginSession.instance.write(cookie);
+      await _loginSession.write(cookie);
       _directCookie = cookie;
       _setSession(cookie);
       if (devId.isNotEmpty) {
         _deviceId = devId;
-        await FanqieLoginSession.instance.writeDeviceId(devId);
+        await _loginSession.writeDeviceId(devId);
       }
       if (token.isNotEmpty) {
         _xTtToken = token;
-        await FanqieLoginSession.instance.writeToken(token);
+        await _loginSession.writeToken(token);
       }
       notifyListeners();
       unawaited(checkSession(scene: 'wap_login'));
@@ -344,7 +362,7 @@ class FanqieAccountService extends ChangeNotifier {
   /// 站内登录只存在安全存储里，退出时一并清掉；网页会话由 [_collector] 管。
   Future<void> _forgetDirectSession() async {
     _directCookie = null;
-    await FanqieLoginSession.instance.clear();
+    await _loginSession.clear();
   }
 
   /// 登录失败的用户可见原因：后端的 401/400 已经带上了上游原话，直接用。
@@ -513,13 +531,13 @@ class FanqieAccountService extends ChangeNotifier {
           if (_isCurrentSession(cookie) &&
               (_deviceId == null || _deviceId!.isEmpty)) {
             _deviceId = id;
-            unawaited(FanqieLoginSession.instance.writeDeviceId(id));
+            unawaited(_loginSession.writeDeviceId(id));
           }
         },
         onTokenRotated: (token) {
           if (_isCurrentSession(cookie) && token != _xTtToken) {
             _xTtToken = token;
-            unawaited(FanqieLoginSession.instance.writeToken(token));
+            unawaited(_loginSession.writeToken(token));
           }
         },
         // Sync is a single merge; writing a fresh part set every automatic
@@ -967,14 +985,14 @@ class FanqieAccountService extends ChangeNotifier {
         deviceId.trim().isNotEmpty) {
       final id = deviceId.trim();
       _deviceId = id;
-      unawaited(FanqieLoginSession.instance.writeDeviceId(id));
+      unawaited(_loginSession.writeDeviceId(id));
       AppLog.d('fanqie_account', '固定设备身份: $id');
     }
     if (xTtToken != null &&
         xTtToken.trim().isNotEmpty &&
         xTtToken.trim() != _xTtToken) {
       _xTtToken = xTtToken.trim();
-      await FanqieLoginSession.instance.writeToken(_xTtToken!);
+      await _loginSession.writeToken(_xTtToken!);
     }
   }
 
@@ -997,7 +1015,7 @@ class FanqieAccountService extends ChangeNotifier {
     final id = deviceIdFromPayload(payload);
     if (id == null) return;
     _deviceId = id;
-    unawaited(FanqieLoginSession.instance.writeDeviceId(id));
+    unawaited(_loginSession.writeDeviceId(id));
     AppLog.d('fanqie_account', '固定设备身份: $id');
   }
 
@@ -1010,7 +1028,7 @@ class FanqieAccountService extends ChangeNotifier {
         '${payload['x_tt_token'] ?? payload['_fqapp_x_tt_token'] ?? ''}'.trim();
     if (token.isEmpty || token == _xTtToken) return;
     _xTtToken = token;
-    await FanqieLoginSession.instance.writeToken(token);
+    await _loginSession.writeToken(token);
   }
 
   /// 上游业务码（`payload.code`）。外层 `code` 恒为 0，业务码在内层。

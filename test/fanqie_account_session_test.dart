@@ -4,6 +4,8 @@ import 'package:fqapp/services/backend_transport.dart';
 import 'package:fqapp/services/fanqie_account_service.dart';
 import 'package:fqapp/services/fanqie_library_capture_service.dart';
 import 'package:fqapp/services/fanqie_library_import_service.dart';
+import 'package:fqapp/services/fanqie_login_session.dart';
+import 'package:fqapp/services/secure_key_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeCollector extends FanqieLibraryCaptureService {
@@ -145,5 +147,62 @@ void main() {
     );
     expect(preview.matched, 0);
     expect(preview.unresolved, 1);
+  });
+
+  test('refreshSession preserves direct SMS session and persisted summary',
+      () async {
+    final now = DateTime.utc(2026, 12, 20, 10, 0);
+    SharedPreferences.setMockInitialValues({
+      'fanqie_account_last_sync_v1': now.toIso8601String(),
+      'fanqie_account_last_summary_v1':
+          '{"shelf":5,"removed":0,"groups":0,"groupAssignments":0,'
+          '"history":2,"books":5,"matched":3,"unresolved":0,'
+          '"shelfSourceFailed":false,"finishedAt":"${now.toIso8601String()}"}',
+    });
+    final loginSession = FanqieLoginSession.withStorage(
+      InMemorySecureKeyStorage(),
+    );
+    await loginSession.write('sessionid=sms-cookie');
+    await loginSession.writeDeviceId('998877');
+    await loginSession.writeToken('tok-abc');
+    final collector = _FakeCollector()..cookieValue = null;
+    final service = FanqieAccountService(
+      collector: collector,
+      loginSession: loginSession,
+      availableOverride: true,
+    );
+    await service.initialize();
+    final loggedIn = await service.refreshSession();
+    expect(loggedIn, isTrue);
+    expect(service.loggedIn, isTrue);
+    expect(service.lastSummary?.shelf, 5);
+    expect(service.lastSync, now);
+    expect(collector.sessionCalls, 0);
+  });
+
+  test('refreshSession preserves persisted metadata on WebView cold start',
+      () async {
+    final now = DateTime.utc(2026, 12, 20, 11, 0);
+    SharedPreferences.setMockInitialValues({
+      'fanqie_account_last_sync_v1': now.toIso8601String(),
+      'fanqie_account_last_summary_v1':
+          '{"shelf":8,"removed":1,"groups":0,"groupAssignments":0,'
+          '"history":3,"books":8,"matched":4,"unresolved":0,'
+          '"shelfSourceFailed":false,"finishedAt":"${now.toIso8601String()}"}',
+    });
+    final loginSession = FanqieLoginSession.withStorage(
+      InMemorySecureKeyStorage(),
+    );
+    final collector = _FakeCollector()..cookieValue = 'sessionid=webview';
+    final service = FanqieAccountService(
+      collector: collector,
+      loginSession: loginSession,
+      availableOverride: true,
+    );
+    await service.initialize();
+    final loggedIn = await service.refreshSession();
+    expect(loggedIn, isTrue);
+    expect(service.lastSummary?.shelf, 8);
+    expect(service.lastSync, now);
   });
 }
