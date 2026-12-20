@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../src/rust/api.dart' as rust;
 import '../src/rust/storage_audio_dto.dart';
+import 'app_log.dart';
 import 'encrypted_hive.dart';
 import 'rust_storage_bridge.dart';
 
@@ -283,7 +284,9 @@ class ReaderBookmarkStore {
           );
           if (deleted) changes.value++;
         }
-      } catch (_) {}
+      } catch (error, stack) {
+        AppLog.w('bookmark', '删除书签失败', error: error, stack: stack);
+      }
       return;
     }
     return _serialize((box) async {

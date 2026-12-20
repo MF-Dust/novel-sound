@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/media_item.dart';
 import '../../services/audio_download_store.dart';
 import '../../services/audio_downloader.dart';
+import '../../services/rust_error.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// 听书页「下载」弹层里的**离线音频**区块。
@@ -141,8 +142,9 @@ class _AudioOfflineSectionState extends State<AudioOfflineSection> {
       );
     } on ArgumentError catch (error) {
       if (mounted) setState(() => _error = '无法下载：${error.message}');
-    } on Exception catch (error) {
-      if (mounted) setState(() => _error = '无法下载：$error');
+    } catch (error) {
+      if (error is! Exception && error is! String) rethrow;
+      if (mounted) setState(() => _error = '无法下载：${unwrapRustError(error)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -173,8 +175,9 @@ class _AudioOfflineSectionState extends State<AudioOfflineSection> {
     try {
       await _store.removeBook(widget.bookId, toneId: widget.toneId);
       await _refresh();
-    } on Exception catch (error) {
-      if (mounted) setState(() => _error = '删除失败：$error');
+    } catch (error) {
+      if (error is! Exception && error is! String) rethrow;
+      if (mounted) setState(() => _error = '删除失败：${unwrapRustError(error)}');
     }
   }
 

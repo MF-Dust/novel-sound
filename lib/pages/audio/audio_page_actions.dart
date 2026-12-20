@@ -57,8 +57,10 @@ extension _AudioPageActions on _AudioPageState {
         'cover': c._cover,
         'inShelf': next,
       });
-    } on Exception {
+    } catch (error, stack) {
       // A storage failure must not desync the visible toggle.
+      if (error is! Exception && error is! String) rethrow;
+      AppLog.w('audio', '保存听书书架标记失败', error: error, stack: stack);
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -80,8 +82,10 @@ extension _AudioPageActions on _AudioPageState {
     );
     try {
       await cache.saveBook(book);
-    } on Exception {
-      // A cache index failure must not block the sheet.
+    } catch (error, stack) {
+      // A cache index failure must not block the sheet; FRB throws raw Strings.
+      if (error is! Exception && error is! String) rethrow;
+      AppLog.w('audio', '保存离线目录索引失败', error: error, stack: stack);
     }
     if (!mounted) return;
     await _showHomeStyleSheet<void>(

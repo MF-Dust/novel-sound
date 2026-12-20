@@ -54,6 +54,16 @@ class BackendRequestAborted implements Exception {
   String toString() => message;
 }
 
+/// Raised when the Rust bridge rejects a transport call with a raw error message.
+class BackendTransportException implements Exception {
+  const BackendTransportException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Cancellation handle for one logical unit of work.
 ///
 /// A page (or a feed loader) creates one, asks [ApiClient.withCancellation] to
@@ -594,6 +604,11 @@ class RustBackendTransport implements BackendTransport {
         response.body,
         response.contentType,
       );
+    } on String catch (error) {
+      if (request != null && request.isCancelled) {
+        throw BackendRequestAborted('请求已取消');
+      }
+      throw BackendTransportException(error);
     } finally {
       request?.unregister(cancelInRust);
     }
@@ -663,6 +678,9 @@ class RustBackendTransport implements BackendTransport {
       if (text == 'cancelled') throw BackendRequestAborted('请求已取消');
       if (text == 'timeout') {
         throw BackendRequestAborted('请求超时', timedOut: true);
+      }
+      if (error is String) {
+        throw BackendTransportException(error);
       }
       rethrow;
     } finally {
