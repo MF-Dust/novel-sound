@@ -857,6 +857,9 @@ pub async fn create_folder<E: LibraryExecutor + ?Sized>(
 
     let envelope = match executor.execute(req).await {
         Ok(env) => env,
+        Err(OpsError::UpstreamRejected { message, .. }) if !message.trim().is_empty() => {
+            return FanqieFolderResult::failure(message);
+        }
         Err(e) => return FanqieFolderResult::failure(friendly_folder_error(&e.to_string())),
     };
     remember_device(device_id, &envelope);
@@ -879,9 +882,6 @@ pub async fn create_folder<E: LibraryExecutor + ?Sized>(
     if let Ok(all) = list_folders(executor, cookie, device_id).await {
         if let Some(found) = all.iter().find(|f| f.name == trimmed) {
             return FanqieFolderResult::success(found.id.clone());
-        }
-        if let Some(first) = all.first() {
-            return FanqieFolderResult::success(first.id.clone());
         }
     }
 
@@ -1073,6 +1073,9 @@ pub async fn create_folder_with_session<E: LibraryExecutor + ?Sized>(
 
     let envelope = match executor.execute(req).await {
         Ok(env) => env,
+        Err(OpsError::UpstreamRejected { message, .. }) if !message.trim().is_empty() => {
+            return FanqieFolderResult::failure(message);
+        }
         Err(e) => return FanqieFolderResult::failure(friendly_folder_error(&e.to_string())),
     };
     remember_device(device_id, &envelope);
@@ -1096,9 +1099,6 @@ pub async fn create_folder_with_session<E: LibraryExecutor + ?Sized>(
     if let Ok(all) = list_folders_with_session(executor, cookie, device_id, x_tt_token).await {
         if let Some(found) = all.iter().find(|f| f.name == trimmed) {
             return FanqieFolderResult::success(found.id.clone());
-        }
-        if let Some(first) = all.first() {
-            return FanqieFolderResult::success(first.id.clone());
         }
     }
 
@@ -1507,5 +1507,59 @@ mod tests {
         let parsed: Value = serde_json::from_slice(&req.body).unwrap();
         assert_eq!(parsed["resource"], json!("shelf_add"));
         assert_eq!(parsed["book_ids"], json!(["456"]));
+    }
+
+    #[tokio::test]
+    async fn create_folder_preserves_rejection_and_ignores_unrelated_folder() {
+        let reject_exec = MockExecutor::new(|_, _| {
+            Err(OpsError::UpstreamRejected {
+                code: Some(400),
+                message: "已经有同名的收藏夹".into(),
+            })
+        });
+        let mut dev = None;
+        let mut tok = None;
+        let rejected =
+            create_folder_with_session(&reject_exec, "sessionid=ok", &mut dev, &mut tok, "重复", 1)
+                .await;
+        assert!(!rejected.ok());
+        assert_eq!(rejected.error.as_deref(), Some("已经有同名的收藏夹"));
+
+        let mismatch_exec = MockExecutor::new(|idx, req| match (idx, req.resource) {
+            (0, LibraryResource::FolderUpdate) => Ok(json!({
+                "code": 0,
+                "device_id": "77",
+                "upstream_status": 200,
+                "payload": {"code": 0, "data": {"folders": []}}
+            })),
+            (1, LibraryResource::FolderList) => Ok(json!({
+                "code": 0,
+                "device_id": "77",
+                "upstream_status": 200,
+                "payload": {
+                    "code": 0,
+                    "data": {
+                        "folders": [
+                            {"folder_id": 999, "folder_name": "其他分组", "item_count": 3}
+                        ]
+                    }
+                }
+            })),
+            _ => unreachable!(),
+        });
+        let unconfirmed = create_folder_with_session(
+            &mismatch_exec,
+            "sessionid=ok",
+            &mut dev,
+            &mut tok,
+            "新分组",
+            2,
+        )
+        .await;
+        assert!(!unconfirmed.ok());
+        assert_eq!(
+            unconfirmed.error.as_deref(),
+            Some("分组已提交但未能确认，请刷新查看")
+        );
     }
 }

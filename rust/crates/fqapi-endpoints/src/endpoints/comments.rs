@@ -557,6 +557,11 @@ fn handle_comment_user_config<'a>(
 ) -> BoxFuture<'a, ApiResult<Value>> {
     Box::pin(async move {
         let book_id = params.get_str("book_id");
+        if book_id.trim().is_empty() {
+            return Err(ApiError::BadRequest(
+                "missing book_id parameter".to_string(),
+            ));
+        }
         let comment_source = int_default(&params.get_str("comment_source"), 1501);
         let body = serde_json::to_vec(&json!({
             "book_id": book_id,
