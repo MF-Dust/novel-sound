@@ -14,6 +14,7 @@ use fqapi_upstream::error::{ApiError, ApiResult};
 
 const HOMEPAGE_RECOMMEND_PATH: &str = "/reading/bookapi/bookmall/tab/v";
 const UGC_STORY_FEED_PATH: &str = "/reading/ugc/feed/cell_data/v";
+const READ_PROGRESS_RECOMMEND_PATH: &str = "/reading/bookapi/read_progress/recommend/";
 
 /// 顶栏选中下标 `(tab_index, last_tab_index)`。
 ///
@@ -162,7 +163,32 @@ fn ugc_stories<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<
     })
 }
 
+fn read_progress_recommend<'a>(
+    ctx: &'a Ctx,
+    params: &'a Params,
+) -> BoxFuture<'a, ApiResult<EndpointBody>> {
+    Box::pin(async move {
+        let landing_tab_type = default_val(&params.get_str("landing_tab_type"), "16");
+        let mut p = reading724_query();
+        p.set("landing_tab_type", landing_tab_type);
+
+        let raw = Upstream::new(ctx.up.clone())
+            .raw(&UpstreamRequestSpec {
+                mode: UpstreamMode::DeviceSigned,
+                host: HOST_FQNOVEL.to_string(),
+                path: READ_PROGRESS_RECOMMEND_PATH.to_string(),
+                params: p.to_pairs(),
+                headers: dragon_read_headers(),
+                ..Default::default()
+            })
+            .await?;
+        validate_raw_json_only(&raw)?;
+        Ok(EndpointBody::RawJson(raw))
+    })
+}
+
 pub fn register(s: &mut Server) {
     s.add_raw_route("homepage_recommend", homepage_recommend);
     s.add_raw_route("ugc_stories", ugc_stories);
+    s.add_raw_route("read_progress_recommend", read_progress_recommend);
 }

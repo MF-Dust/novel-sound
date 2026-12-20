@@ -273,6 +273,36 @@ fn novel_detail<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult
 // -------------------------------------------------------------------------
 
 const RELATED_PATH: &str = "/reading/reader/book/recommend_data_plan/v";
+const READER_STRATEGY_PATH: &str = "/reading/reader/strategy/v";
+
+fn reader_strategy<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
+    Box::pin(async move {
+        let book_id = params.get_str("book_id");
+        if book_id.is_empty() {
+            return Err(ApiError::BadRequest(
+                "missing book_id parameter".to_string(),
+            ));
+        }
+
+        let mut p = reading724_query();
+        p.set("book_id", book_id);
+        let item_id = params.get_str("item_id");
+        if !item_id.is_empty() {
+            p.set("item_id", item_id);
+        }
+
+        Upstream::new(ctx.up.clone())
+            .json(&UpstreamRequestSpec {
+                mode: UpstreamMode::DeviceSigned,
+                host: HOST_FQNOVEL.to_string(),
+                path: READER_STRATEGY_PATH.to_string(),
+                params: p.to_pairs(),
+                headers: dragon_read_headers(),
+                ..Default::default()
+            })
+            .await
+    })
+}
 
 fn related<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a, ApiResult<Value>> {
     Box::pin(async move {
@@ -467,6 +497,7 @@ pub fn register(s: &mut Server) {
     s.add_raw_route("directory", directory);
     s.add_route("novel_detail", novel_detail);
     s.add_route("related", related);
+    s.add_route("reader_strategy", reader_strategy);
     s.add_route("forum_id", forum_id);
     s.add_route("item_info", item_info);
     s.add_route("book_share", book_share);

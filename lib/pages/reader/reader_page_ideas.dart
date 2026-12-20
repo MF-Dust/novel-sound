@@ -10,6 +10,21 @@ final Expando<Map<String, BookCommentPage>> _readerParagraphPages =
 
 /// Paragraph ideas (段评) loading and the ideas sheet.
 extension _ReaderPageIdeas on _ReaderPageState {
+  /// Upstream per-book comment switch (`comment/user_config/get`).
+  ///
+  /// The official client hides the 段评 entry when `show` is false; core
+  /// exposes the same call as `/api/v1/comments/config`. Cached once per book
+  /// so chapter turns do not re-ask; failures fall back to visible.
+  Future<bool> _commentsAllowedByServer() async {
+    final bookId = widget.bookId;
+    if (_commentConfigBookId == bookId) return _commentConfigShow;
+    final config = await ApiClient.instance.commentUserConfig(bookId);
+    if (!mounted) return config.show;
+    _commentConfigBookId = bookId;
+    _commentConfigShow = config.show;
+    return config.show;
+  }
+
   /// Loads the chapter's paragraph ideas. Decoration only: a failure leaves the
   /// reader fully usable with the段评 action hidden.
   Future<void> _loadIdeas(Chapter chapter, int generation) async {
@@ -19,6 +34,8 @@ extension _ReaderPageIdeas on _ReaderPageState {
       // for the network behind its back.
       return;
     }
+    if (!await _commentsAllowedByServer()) return;
+    if (!mounted || generation != _loadGeneration) return;
     try {
       final ideas = await _defaultIdeas(chapter.itemId);
       if (!mounted || generation != _loadGeneration) return;

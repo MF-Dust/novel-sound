@@ -17,6 +17,8 @@ const IDEA_LIST_PATH: &str = "/novel/commentapi/idea/list/";
 const IDEA_COMMENTS_LEGACY_PATH: &str = "/reading/ugc/idea/comment_list/v";
 const COMMENT_REPLIES_PATH: &str = "/novel/commentapi/reply/list/";
 const CHAPTER_SUMMARY_PATH: &str = "/reading/reader/item_summary/mget/v";
+const COMMENT_USER_CONFIG_GET_PATH: &str = "/novel/commentapi/user_config/get/v1/";
+const COMMENT_USER_CONFIG_SET_PATH: &str = "/novel/commentapi/user_config/set/v1/";
 
 const BOOK_COMMENTS_LEGACY_HOST: &str = "https://api3-normal-sinfonlineb.fqnovel.com";
 const BOOK_COMMENTS_LEGACY_PATH: &str = "/reading/ugc/novel_comment/book/v/";
@@ -549,12 +551,72 @@ fn handle_chapter_summary<'a>(ctx: &'a Ctx, params: &'a Params) -> BoxFuture<'a,
     })
 }
 
+fn handle_comment_user_config<'a>(
+    ctx: &'a Ctx,
+    params: &'a Params,
+) -> BoxFuture<'a, ApiResult<Value>> {
+    Box::pin(async move {
+        let book_id = params.get_str("book_id");
+        let comment_source = int_default(&params.get_str("comment_source"), 1501);
+        let body = serde_json::to_vec(&json!({
+            "book_id": book_id,
+            "comment_source": comment_source,
+        }))
+        .map_err(|e| ApiError::Internal(e.to_string()))?;
+
+        Upstream::new(ctx.up.clone())
+            .json(&UpstreamRequestSpec {
+                mode: UpstreamMode::DeviceSigned,
+                host: HOST_FQNOVEL.to_string(),
+                path: COMMENT_USER_CONFIG_GET_PATH.to_string(),
+                params: reading724_params(),
+                body: Some(body),
+                headers: dragon_read_json_headers(),
+                ..Default::default()
+            })
+            .await
+    })
+}
+
+fn handle_comment_user_config_set<'a>(
+    ctx: &'a Ctx,
+    params: &'a Params,
+) -> BoxFuture<'a, ApiResult<Value>> {
+    Box::pin(async move {
+        let raw_config = params.get_str("config");
+        if raw_config.trim().is_empty() {
+            return Err(ApiError::BadRequest("缺少 config 参数".to_string()));
+        }
+        let parsed: Value = serde_json::from_str(&raw_config)
+            .map_err(|e| ApiError::BadRequest(format!("config 不是合法 JSON: {e}")))?;
+        if !parsed.is_object() {
+            return Err(ApiError::BadRequest("config 必须是 JSON 对象".to_string()));
+        }
+        let body = serde_json::to_vec(&json!({ "config": parsed }))
+            .map_err(|e| ApiError::Internal(e.to_string()))?;
+
+        Upstream::new(ctx.up.clone())
+            .json(&UpstreamRequestSpec {
+                mode: UpstreamMode::DeviceSigned,
+                host: HOST_FQNOVEL.to_string(),
+                path: COMMENT_USER_CONFIG_SET_PATH.to_string(),
+                params: reading724_params(),
+                body: Some(body),
+                headers: dragon_read_json_headers(),
+                ..Default::default()
+            })
+            .await
+    })
+}
+
 pub fn register(s: &mut Server) {
     s.add_route("book_reviews", handle_book_reviews);
     s.add_route("idea_list", handle_idea_list);
     s.add_route("book_comments_legacy", handle_book_comments_legacy);
     s.add_route("comment_replies", handle_comment_replies);
     s.add_route("chapter_summary", handle_chapter_summary);
+    s.add_route("comment_user_config", handle_comment_user_config);
+    s.add_route("comment_user_config_set", handle_comment_user_config_set);
 }
 
 #[cfg(test)]

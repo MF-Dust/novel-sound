@@ -73,6 +73,11 @@ mixin _ReaderPageFields on State<ReaderPage> {
 
   ChapterIdeas _ideas = ChapterIdeas.empty;
   final _ideasCache = <String, ({String version, ChapterIdeas ideas})>{};
+
+  /// Per-book comment switch cached from `comment/user_config/get`: one call
+  /// per book, and a failed call must keep the entry points visible.
+  String? _commentConfigBookId;
+  bool _commentConfigShow = true;
   final _underlineCache =
       <
         String,

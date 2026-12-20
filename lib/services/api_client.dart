@@ -15,9 +15,12 @@ import '../models/chapter_ideas.dart';
 import '../models/chapter_media.dart';
 import '../models/chapter_summary.dart';
 import '../models/comment_reply.dart';
+import '../models/comment_user_config.dart';
 import '../models/media_item.dart';
 import '../models/media_id.dart';
 import '../models/rank.dart';
+import '../models/reader_strategy.dart';
+import '../models/reading_recommendation.dart';
 import '../models/category_front.dart';
 import '../models/search_discovery.dart';
 import '../models/ugc_story.dart';
@@ -225,6 +228,77 @@ class ApiClient {
   /// both.
   String _directoryUrl(String bookId, String tab) =>
       _url('/api/v1/books/${Uri.encodeComponent(bookId)}/directory', const {});
+
+  /// Reader strategy for [bookId] (`GET /reading/reader/strategy/v`).
+  ///
+  /// Tolerant by design: 书末推荐是装饰能力，请求失败或字段缺失都退化为
+  /// [ReaderStrategy.empty]，不能影响正常的最后一章提示。
+  Future<ReaderStrategy> readerStrategy(String bookId) async {
+    try {
+      final r = await _get(
+        _url('/api/v1/books/${Uri.encodeComponent(bookId)}/strategy', const {}),
+      );
+      return ReaderStrategy.fromPayload(await _decodeAsync(r));
+    } on Exception {
+      return ReaderStrategy.empty;
+    }
+  }
+
+  /// One launch recommendation (`read_progress/recommend`).
+  ///
+  /// Returns null when the upstream has nothing to recommend or the call
+  /// fails; callers already own a「已是最后一章」fallback.
+  Future<ReadingRecommendation?> readProgressRecommendation({
+    int landingTabType = 16,
+  }) async {
+    try {
+      final r = await _get(
+        _url('/api/v1/recommend/read-progress', {
+          'landing_tab_type': '$landingTabType',
+        }),
+      );
+      return ReadingRecommendation.fromPayload(await _decodeAsync(r));
+    } on Exception {
+      return null;
+    }
+  }
+
+  /// Per-book comment switches (`comment/user_config/get`).
+  ///
+  /// Missing payloads fall back to [CommentUserConfig.visible]: a config
+  /// request must never be the reason the reader loses its 段评 entry.
+  Future<CommentUserConfig> commentUserConfig(
+    String bookId, {
+    int commentSource = 1501,
+  }) async {
+    try {
+      final r = await _get(
+        _url('/api/v1/comments/config', {
+          'book_id': bookId,
+          'comment_source': '$commentSource',
+        }),
+      );
+      return CommentUserConfig.fromPayload(await _decodeAsync(r));
+    } on Exception {
+      return CommentUserConfig.visible;
+    }
+  }
+
+  /// Writes the per-channel comment switches (`comment/user_config/set`).
+  ///
+  /// The core reads `config` as a JSON object from the query, so the map keeps
+  /// its channel-id keys as strings (`{"1":1,"4":1}`).
+  Future<void> setCommentUserConfig(Map<int, int> config) async {
+    final r = await _get(
+      _url('/api/v1/comments/config/set', {
+        'config': jsonEncode(
+          config.map((key, value) => MapEntry('$key', value)),
+        ),
+      }),
+      method: 'POST',
+    );
+    await _decodeAsync(r);
+  }
 
   Future<HomepagePage> homepagePage({
     int tabType = 2,

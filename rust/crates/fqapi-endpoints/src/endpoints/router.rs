@@ -229,6 +229,10 @@ fn match_books(parts: &[&str], q: &Params) -> Option<RouteMatch> {
             api: "related",
             params: p,
         }),
+        "strategy" => Some(RouteMatch {
+            api: "reader_strategy",
+            params: p,
+        }),
         "topic-tags" => Some(RouteMatch {
             api: "topic_tags",
             params: p,
@@ -398,6 +402,12 @@ fn match_recommend(parts: &[&str], q: &Params) -> Option<RouteMatch> {
             params: q.clone(),
         });
     }
+    if parts[0] == "read-progress" {
+        return Some(RouteMatch {
+            api: "read_progress_recommend",
+            params: q.clone(),
+        });
+    }
     None
 }
 
@@ -426,6 +436,24 @@ fn match_items(parts: &[&str], q: &Params) -> Option<RouteMatch> {
 }
 
 fn match_comments(parts: &[&str], q: &Params) -> Option<RouteMatch> {
+    if parts.is_empty() {
+        return None;
+    }
+    if parts[0] == "config" {
+        if parts.len() == 1 {
+            return Some(RouteMatch {
+                api: "comment_user_config",
+                params: q.clone(),
+            });
+        }
+        if parts.len() == 2 && parts[1] == "set" {
+            return Some(RouteMatch {
+                api: "comment_user_config_set",
+                params: q.clone(),
+            });
+        }
+        return None;
+    }
     if parts.len() < 2 {
         return None;
     }
@@ -449,4 +477,35 @@ pub async fn pin_from_session(
     let pin = super::session::device_key_from_session(&session_id, pool).await?;
     q.set(INTERNAL_DEVICE_PIN_KEY, pin.clone());
     Some(pin)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matches_reading_link_routes() {
+        let q = Params::new();
+        let strategy = match_rest_path("/api/v1/books/12345/strategy", &q).expect("strategy route");
+        assert_eq!(strategy.api, "reader_strategy");
+        assert_eq!(strategy.params.get_str("book_id"), "12345");
+
+        let rq = Params::parse("landing_tab_type=16");
+        let rec =
+            match_rest_path("/api/v1/recommend/read-progress", &rq).expect("read-progress route");
+        assert_eq!(rec.api, "read_progress_recommend");
+        assert_eq!(rec.params.get_str("landing_tab_type"), "16");
+
+        let cq = Params::parse("book_id=12345&comment_source=1501");
+        let cfg = match_rest_path("/api/v1/comments/config", &cq).expect("comments config route");
+        assert_eq!(cfg.api, "comment_user_config");
+        assert_eq!(cfg.params.get_str("book_id"), "12345");
+        assert_eq!(cfg.params.get_str("comment_source"), "1501");
+
+        let sq = Params::parse(r#"config={"1":1}"#);
+        let cfg_set =
+            match_rest_path("/api/v1/comments/config/set", &sq).expect("comments config set route");
+        assert_eq!(cfg_set.api, "comment_user_config_set");
+        assert_eq!(cfg_set.params.get_str("config"), r#"{"1":1}"#);
+    }
 }
