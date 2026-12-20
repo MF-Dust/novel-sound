@@ -8,6 +8,13 @@ import 'backend_transport.dart';
 
 final _hasCuratedText = RegExp(r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]');
 
+/// Whether [error] represents a timeout or network transport failure.
+bool isNetworkOrTimeoutError(Object error) =>
+    error is TimeoutException ||
+    error is SocketException ||
+    error is http.ClientException ||
+    (error is BackendRequestAborted && error.timedOut);
+
 /// The message a content page (search, ranks, author, home, detail)
 /// shows when a load fails. Raw exceptions can carry signed URLs or backend
 /// response bodies — the rule playback_issue.dart states for the player holds

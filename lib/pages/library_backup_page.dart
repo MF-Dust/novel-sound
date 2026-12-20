@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/library_backup.dart';
+import '../services/app_log.dart';
 import '../services/library_backup_service.dart';
 import '../services/linux_platform.dart';
 import '../services/shelf_group_store.dart';
@@ -44,7 +45,13 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     });
     try {
       await action();
-    } catch (error) {
+    } catch (error, stack) {
+      AppLog.w(
+        'library_backup',
+        restoring ? '恢复备份未完成' : '备份操作未完成',
+        error: error,
+        stack: stack,
+      );
       if (!mounted) return;
       setState(() {
         _error = true;

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../models/media_item.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
+import 'app_log.dart';
+import 'user_facing_error.dart';
 
 /// Where a finished export landed, as the platform reported it.
 @immutable
@@ -151,10 +153,15 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
     List<Chapter> chapters;
     try {
       chapters = await directoryLoader(bookId).timeout(timeout);
-    } catch (_) {
+    } catch (error, stack) {
+      AppLog.w('book_txt_export', '导出获取目录失败', error: error, stack: stack);
       if (!_alive(job)) return;
       if (cachedChapters.isEmpty) {
-        value = const BookTxtExportState(message: '导出失败：目录获取失败，请检查网络后重试');
+        value = BookTxtExportState(
+          message: isNetworkOrTimeoutError(error)
+              ? '导出失败：目录获取失败，请检查网络后重试'
+              : '导出失败：目录获取失败，请稍后重试',
+        );
         return;
       }
       chapters = cachedChapters;
@@ -229,7 +236,8 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
           ? await rust.exportFileNameNative(title: title)
           : '${title.trim().isEmpty ? 'book' : title.trim()}.txt';
       target = await sink.saveText(fileName: name, text: buffer.toString());
-    } catch (_) {
+    } catch (error, stack) {
+      AppLog.w('book_txt_export', '导出写入文件失败', error: error, stack: stack);
       if (_alive(job)) {
         value = const BookTxtExportState(message: '导出失败：文件写入失败，请重试');
       }

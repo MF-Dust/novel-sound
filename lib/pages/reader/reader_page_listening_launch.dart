@@ -301,8 +301,15 @@ extension _ReaderPageListeningLaunch on _ReaderPageState {
       } else if (accepted && mounted) {
         _showMessage('已提交播放请求，可从底部胶囊查看状态');
       }
-    } catch (_) {
-      if (mounted) _showMessage('无法开始播放，请检查网络后重试');
+    } catch (error, stack) {
+      AppLog.w('reader', '开始听书失败', error: error, stack: stack);
+      if (mounted) {
+        _showMessage(
+          isNetworkOrTimeoutError(error)
+              ? '无法开始播放，请检查网络后重试'
+              : '无法开始播放，请稍后重试',
+        );
+      }
     } finally {
       if (mounted) _setState(() => _openingListening = false);
     }

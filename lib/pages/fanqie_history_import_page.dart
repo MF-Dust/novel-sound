@@ -6,12 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../models/fanqie_library_capture.dart';
+import '../services/app_log.dart';
 import '../services/backend_transport.dart';
 import '../services/fanqie_account_service.dart';
 import '../services/fanqie_history_import_service.dart';
 import '../services/fanqie_library_capture_service.dart';
 import '../services/fanqie_library_import_service.dart';
 import '../services/linux_platform.dart';
+import '../services/user_facing_error.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
 import '../widgets/wenku/wenku_ui.dart';
@@ -75,12 +77,17 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
     });
     try {
       await action();
-    } catch (error) {
+    } catch (error, stack) {
+      final cancelled = error is BackendRequestAborted && !error.timedOut;
+      if (!cancelled) {
+        AppLog.w('fanqie_import', '番茄导入操作未完成', error: error, stack: stack);
+      }
       if (!mounted) return;
       setState(() {
         _error = true;
         _message = switch (error) {
           FormatException() => error.message,
+          BackendRequestAborted(timedOut: true) => '操作超时，请检查网络后重试。',
           BackendRequestAborted() => '读取已取消，未导入本机',
           MissingPluginException() =>
             isLinuxDesktop
@@ -89,10 +96,12 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
           // Never display raw platform/network exceptions containing account data.
           PlatformException() =>
             isLinuxDesktop ? '文件操作未完成，请重试' : '登录或文件操作未完成，请重试',
+          _ when isNetworkOrTimeoutError(error) =>
+            '网络连接异常，请检查网络后重试。若正在合并，部分记录可能已写入，可重复导入。',
           _ =>
             isLinuxDesktop
                 ? '文件读取或导入未完成，请检查文件后重试。若正在合并，部分记录可能已写入，可重复导入。'
-                : '操作未完成，请检查网络后重试。若正在合并，部分记录可能已写入，可重复导入。',
+                : '操作未完成，请稍后重试。若正在合并，部分记录可能已写入，可重复导入。',
         };
       });
     } finally {

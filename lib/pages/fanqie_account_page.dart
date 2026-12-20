@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_log.dart';
 import '../services/backend_transport.dart';
 import '../services/fanqie_account_service.dart';
 import '../services/shelf_store.dart';
+import '../services/user_facing_error.dart';
 import '../widgets/mine/fanqie_sms_login_form.dart';
 import '../widgets/settings/settings_adaptive.dart';
 import '../widgets/settings/settings_archive_page.dart';
@@ -91,8 +93,14 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
       _notice('当前平台不支持番茄账号登录。', error: true);
     } on PlatformException {
       _notice('登录窗口未能打开，请稍后重试。', error: true);
-    } catch (_) {
-      _notice('登录未完成，请检查网络后重试。', error: true);
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '番茄网页登录未完成', error: error, stack: stack);
+      _notice(
+        isNetworkOrTimeoutError(error)
+            ? '登录超时或网络连接异常，请检查网络后重试。'
+            : '登录未完成，请稍后重试。',
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -125,14 +133,26 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
       _notice(_summaryMessage(summary), error: summary.shelfSourceFailed);
     } on FanqieNotLoggedInException {
       _notice('登录已过期，请重新登录番茄账号。', error: true);
-    } on BackendRequestAborted {
-      _notice('同步已取消，未完成的数据没有写入。', error: true);
+    } on BackendRequestAborted catch (error, stack) {
+      if (error.timedOut) {
+        AppLog.w('fanqie_account', '番茄账号同步超时', error: error, stack: stack);
+        _notice('同步超时，请检查网络后重试。', error: true);
+      } else {
+        _notice('同步已取消，未完成的数据没有写入。', error: true);
+      }
     } on FormatException catch (error) {
       _notice(error.message, error: true);
-    } on PlatformException {
+    } on PlatformException catch (error, stack) {
+      AppLog.w('fanqie_account', '番茄账号同步平台异常', error: error, stack: stack);
       _notice('同步未完成，请稍后重试。', error: true);
-    } catch (_) {
-      _notice('同步未完成，请检查网络后重试。', error: true);
+    } catch (error, stack) {
+      AppLog.w('fanqie_account', '番茄账号同步未完成', error: error, stack: stack);
+      _notice(
+        isNetworkOrTimeoutError(error)
+            ? '同步超时或网络连接异常，请检查网络后重试。'
+            : '同步未完成，请稍后重试。',
+        error: true,
+      );
     } finally {
       _request = null;
       if (mounted) setState(() => _progress = null);
