@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fqapp/models/fanqie_library_capture.dart';
+import 'package:fqapp/services/backend_transport.dart';
 import 'package:fqapp/services/fanqie_account_service.dart';
 import 'package:fqapp/services/fanqie_library_capture_service.dart';
+import 'package:fqapp/services/fanqie_library_import_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeCollector extends FanqieLibraryCaptureService {
@@ -89,5 +92,58 @@ void main() {
     );
     expect(decoded?.removed, 2);
     expect(decoded?.shelf, 12);
+  });
+
+  test('deviceIdFromPayload accepts device_id and _fqapp_device_id', () {
+    expect(
+      FanqieAccountService.deviceIdFromPayload({'device_id': '12345'}),
+      '12345',
+    );
+    expect(
+      FanqieAccountService.deviceIdFromPayload({'_fqapp_device_id': '67890'}),
+      '67890',
+    );
+    expect(
+      FanqieAccountService.deviceIdFromPayload({
+        'device_id': '',
+        '_fqapp_device_id': '67890',
+      }),
+      '67890',
+    );
+    expect(FanqieAccountService.deviceIdFromPayload({'device_id': '  '}), null);
+  });
+
+  test('prepare treats raw String errors from chapter resolution as unresolved',
+      () async {
+    final capture = FanqieLibraryCapture({
+      'format': 'fqapp.fanqie-library-capture',
+      'version': 2,
+      'parts': <String>[],
+      'sources': [
+        {
+          'resource': 'progress_batch',
+          'status': 'received',
+          'payload': {
+            'code': 0,
+            'data': [
+              {
+                'book_id': '1001',
+                'book_type': 0,
+                'item_id': '777',
+                'read_timestamp_ms': 2000,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    final preview = await FanqieLibraryImportService().prepare(
+      capture,
+      BackendRequest(),
+      (_) {},
+      directoryLoader: (_) async => throw 'simulated FRB String error',
+    );
+    expect(preview.matched, 0);
+    expect(preview.unresolved, 1);
   });
 }

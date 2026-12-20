@@ -402,7 +402,9 @@ class _Collection {
       rethrow;
     } on _CaptureStorage {
       rethrow;
-    } on Exception {
+    } catch (error) {
+      // FRB Result<_, String> errors (e.g. NestingTooDeep) throw raw Strings.
+      if (error is! Exception && error is! String) rethrow;
       await _add({
         ...source,
         'status': 'failed',
@@ -447,7 +449,7 @@ class _Collection {
       }
       offset = next;
     }
-    _add({
+    await _add({
       'resource': resource,
       'bookType': type,
       'folderId': ?folder,
@@ -473,7 +475,9 @@ class _Collection {
       rethrow;
     } on _CaptureStorage {
       rethrow;
-    } on Exception {
+    } catch (error) {
+      // FRB Result<_, String> errors throw raw Strings, not Exceptions.
+      if (error is! Exception && error is! String) rethrow;
       await _add({
         'resource': 'book_detail',
         'bookId': id,

@@ -10,6 +10,7 @@ import '../models/shelf_identity.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import 'api_client.dart';
+import 'app_log.dart';
 import 'backend_transport.dart';
 import 'library_store.dart';
 import 'shelf_group_store.dart';
@@ -228,7 +229,7 @@ class FanqieLibraryImportService {
                   recordJson: jsonEncode(record),
                   chaptersJson: jsonEncode([
                     for (final ch in chapters)
-                      {'itemId': ch.itemId, 'title': ch.title},
+                      {'item_id': ch.itemId, 'title': ch.title},
                   ]),
                 );
                 final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -250,9 +251,17 @@ class FanqieLibraryImportService {
             } on BackendRequestAborted catch (error, stack) {
               failure ??= (error, stack);
               return;
-            } on Exception {
+            } catch (error, stack) {
               // Keep the stable chapter ID. The normal reader resolves it again
-              // against the current directory when this book is opened.
+              // against the current directory when this book is opened. FRB
+              // Result<_, String> errors arrive as raw Strings, not Exceptions.
+              if (error is! Exception && error is! String) rethrow;
+              AppLog.w(
+                'fanqie_import',
+                '匹配章节失败，保留章节 ID 等待打开时重试',
+                error: error,
+                stack: stack,
+              );
               unresolved++;
               completed++;
               reportProgress();
@@ -326,6 +335,9 @@ class FanqieLibraryImportService {
     // unfiled) win. Stable ids also keep deleted imported groups deleted.
     if (names.isEmpty) {
       return (shelf: shelf, history: history, groups: 0, assignments: 0);
+    }
+    if (!RustLib.instance.initialized) {
+      throw StateError('Rust 核心尚未初始化，无法生成书架分组标识');
     }
     final ids = <String, String>{};
     for (final name in names) {

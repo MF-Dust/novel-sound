@@ -71,6 +71,7 @@ pub enum ImportError {
 /// Minimal chapter directory entry needed for [`resolve_fanqie_chapter`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChapterRef {
+    #[serde(alias = "itemId")]
     pub item_id: String,
     #[serde(default)]
     pub title: String,
@@ -1212,6 +1213,36 @@ mod tests {
 
         rec.chapter_id = None;
         assert!(!resolve_fanqie_chapter(&mut rec, &chapters));
+    }
+
+    #[test]
+    fn chapter_ref_deserializes_snake_and_camel_case_item_id() {
+        let chapters: Vec<ChapterRef> = serde_json::from_str(
+            r#"[{"item_id":"100","title":"第一章"},{"itemId":"200","title":"第二章"}]"#,
+        )
+        .expect("deserialize ChapterRef with item_id and itemId");
+        assert_eq!(chapters.len(), 2);
+        assert_eq!(chapters[0].item_id, "100");
+        assert_eq!(chapters[1].item_id, "200");
+
+        let mut rec = ImportedBookRecord {
+            id: "1".into(),
+            book_id: "1".into(),
+            kind: "book".into(),
+            title: "书名".into(),
+            cover: String::new(),
+            author: String::new(),
+            time: 1000,
+            fanqie_imported: true,
+            chapter_id: Some("200".into()),
+            official_anchor: None,
+            episode: None,
+            progress: None,
+            ep: None,
+        };
+        assert!(resolve_fanqie_chapter(&mut rec, &chapters));
+        assert_eq!(rec.episode, Some(1));
+        assert_eq!(rec.ep.as_deref(), Some("第 2 章"));
     }
 
     #[test]

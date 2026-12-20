@@ -638,12 +638,24 @@ class FanqieAccountService extends ChangeNotifier {
             final currentRemove = _pendingPushRemove;
             _pendingPushAdd = <String>[];
             _pendingPushRemove = <String>[];
-            final part = await _pushShelfNow(
-              add: currentAdd,
-              remove: currentRemove,
-            );
-            added += part.added;
-            removed += part.removed;
+            try {
+              final part = await _pushShelfNow(
+                add: currentAdd,
+                remove: currentRemove,
+              );
+              added += part.added;
+              removed += part.removed;
+            } catch (error, stack) {
+              _retainPendingPush(add: currentAdd, remove: currentRemove);
+              await _persist();
+              AppLog.w(
+                'fanqie_account',
+                '推送番茄书架变动失败，已保留待重试队列',
+                error: error,
+                stack: stack,
+              );
+              break;
+            }
           }
           return FanqiePushResult(added, removed, 0);
         })
@@ -966,15 +978,24 @@ class FanqieAccountService extends ChangeNotifier {
     }
   }
 
+  @visibleForTesting
+  static String? deviceIdFromPayload(Map<String, dynamic> payload) {
+    final primary = '${payload['device_id'] ?? ''}'.trim();
+    if (primary.isNotEmpty) return primary;
+    final fallback = '${payload['_fqapp_device_id'] ?? ''}'.trim();
+    return fallback.isEmpty ? null : fallback;
+  }
+
   /// 记住后端本次实际使用的设备 id，后续请求复用它。
   ///
-  /// 后端的响应里带 `device_id`；第一次不传时它自己挑一个，我们记下来之后
-  /// 就固定住 —— 否则每次请求换设备，上游按设备隔离的数据就会来回跳。
+  /// 后端的响应里带 `device_id` 或 `_fqapp_device_id`；第一次不传时它自己挑
+  /// 一个，我们记下来之后就固定住 —— 否则每次请求换设备，上游按设备隔离的
+  /// 数据就会来回跳。
   void _rememberDevice(Map<String, dynamic> payload, {int? generation}) {
     if (generation != null && generation != _sessionGeneration) return;
     if (_deviceId != null && _deviceId!.isNotEmpty) return;
-    final id = '${payload['device_id'] ?? ''}'.trim();
-    if (id.isEmpty) return;
+    final id = deviceIdFromPayload(payload);
+    if (id == null) return;
     _deviceId = id;
     unawaited(FanqieLoginSession.instance.writeDeviceId(id));
     AppLog.d('fanqie_account', '固定设备身份: $id');
