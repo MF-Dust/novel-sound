@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../src/rust/api.dart' as rust;
 import '../src/rust/storage_audio_dto.dart';
+import 'app_log.dart';
 import 'encrypted_hive.dart';
 import 'reader_preferences.dart' show ReaderHighlightStyle;
 import 'rust_storage_bridge.dart';
@@ -325,7 +326,9 @@ class ReaderUnderlineStore {
         final id = paraOrNeg1 != -1 ? paraOrNeg1 : -(blockOrNeg1 + 1);
         return '$bookId\x00$chapterId\x00p\x00$id';
       }
-    } catch (_) {}
+    } catch (error, stack) {
+      AppLog.w('underline', '解析划线存储键失败', error: error, stack: stack);
+    }
     return null;
   }
 
@@ -658,8 +661,8 @@ class ReaderUnderlineStore {
       final storageKey = _rustKeyFromDartKey(key);
       if (storageKey != null) {
         await rust.underlineDeleteNative(storageKey: storageKey);
+        changes.value++;
       }
-      changes.value++;
       return;
     }
     return _serialize(

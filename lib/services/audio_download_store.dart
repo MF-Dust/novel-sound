@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/chapter_media.dart';
 import '../models/media_item.dart';
 import '../src/rust/storage_audio_dto.dart';
+import 'app_log.dart';
 import 'encrypted_hive.dart';
 import 'rust_storage_bridge.dart';
 import 'secure_key_provider.dart';
@@ -385,8 +386,13 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
           if (normalized == null) continue;
           try {
             booksPuts.add(_encodeJsonEntry(rawKey, normalized));
-          } catch (_) {
-            // Skip unencodable legacy entry.
+          } catch (error, stack) {
+            AppLog.w(
+              'audio_download',
+              '迁移离线音频书籍记录失败，已跳过无法编码的条目',
+              error: error,
+              stack: stack,
+            );
           }
         } else if (rawKey.startsWith(_chapterPrefix)) {
           final normalized = _toJsonMap(value);
@@ -394,8 +400,13 @@ class HiveAudioDownloadStore implements AudioDownloadStore {
           normalized.remove('keyHex');
           try {
             chaptersPuts.add(_encodeJsonEntry(rawKey, normalized));
-          } catch (_) {
-            // Skip unencodable legacy entry.
+          } catch (error, stack) {
+            AppLog.w(
+              'audio_download',
+              '迁移离线音频章节记录失败，已跳过无法编码的条目',
+              error: error,
+              stack: stack,
+            );
           }
         } else if (rawKey.startsWith(_keyPrefix)) {
           if (value is String) {

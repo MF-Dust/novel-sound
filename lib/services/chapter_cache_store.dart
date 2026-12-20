@@ -6,6 +6,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../models/media_item.dart';
 import '../src/rust/api.dart' as rust;
+import 'app_log.dart';
 import 'chapter_cache_bytes.dart';
 import 'encrypted_hive.dart';
 import 'rust_storage_bridge.dart';
@@ -239,9 +240,21 @@ class ChapterCacheStore implements ChapterCache {
       if (key.startsWith('book:')) {
         final parsed = CachedBook.fromMap(value);
         if (parsed == null) continue;
+        final String encoded;
+        try {
+          encoded = jsonEncode(_toJsonSafe(value));
+        } on JsonUnsupportedObjectError catch (error, stack) {
+          AppLog.w(
+            'chapter_cache',
+            '迁移章节缓存目录失败，已跳过无法编码的条目',
+            error: error,
+            stack: stack,
+          );
+          continue;
+        }
         await rust.chapterCacheSaveBookNative(
           bookId: parsed.id,
-          catalogJson: jsonEncode(value),
+          catalogJson: encoded,
         );
         continue;
       }
@@ -262,6 +275,23 @@ class ChapterCacheStore implements ChapterCache {
         nowUs: chapter.accessedAt,
       );
     }
+  }
+
+  static Object? _toJsonSafe(Object? value) {
+    if (value == null || value is bool || value is String || value is int) {
+      return value;
+    }
+    if (value is double) return value.isFinite ? value : null;
+    if (value is List) {
+      return [for (final item in value) _toJsonSafe(item)];
+    }
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          '${entry.key}': _toJsonSafe(entry.value),
+      };
+    }
+    return value;
   }
 
   static CachedBook _fallbackBookFromMetaRows(
@@ -646,7 +676,14 @@ class ChapterCacheStore implements ChapterCache {
         if (catalogJson != null) {
           try {
             book = CachedBook.fromMap(jsonDecode(catalogJson));
-          } catch (_) {}
+          } catch (error, stack) {
+            AppLog.w(
+              'chapter_cache',
+              '解析缓存书籍目录失败，回退重建',
+              error: error,
+              stack: stack,
+            );
+          }
         }
         book ??= await cachedBook(row.bookId);
         if (book == null) continue;
@@ -687,7 +724,14 @@ class ChapterCacheStore implements ChapterCache {
         try {
           final meta = jsonDecode(utf8.decode(row.value));
           if (meta is Map<String, dynamic>) metas.add(meta);
-        } catch (_) {}
+        } catch (error, stack) {
+          AppLog.w(
+            'chapter_cache',
+            '解析缓存章节元信息失败，已跳过',
+            error: error,
+            stack: stack,
+          );
+        }
       }
       return metas.isEmpty ? null : _fallbackBookFromMetaRows(bookId, metas);
     }
@@ -704,7 +748,13 @@ class ChapterCacheStore implements ChapterCache {
       if (raw == null) return null;
       try {
         return CachedBook.fromMap(jsonDecode(raw));
-      } catch (_) {
+      } catch (error, stack) {
+        AppLog.w(
+          'chapter_cache',
+          '解析已保存书籍目录失败',
+          error: error,
+          stack: stack,
+        );
         return null;
       }
     }

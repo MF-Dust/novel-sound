@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import 'native_secure_key_storage.dart';
 import 'secure_key_storage.dart';
 
@@ -31,7 +32,13 @@ class FanqieLoginSession {
       final value = await _storage.read(key);
       final trimmed = value?.trim() ?? '';
       return trimmed.isEmpty ? null : trimmed;
-    } catch (_) {
+    } catch (error, stack) {
+      AppLog.w(
+        'fanqie_login_session',
+        '读取安全存储键 $key 失败',
+        error: error,
+        stack: stack,
+      );
       return null;
     }
   }
@@ -41,16 +48,28 @@ class FanqieLoginSession {
     if (trimmed.isEmpty) return;
     try {
       await _storage.write(key, trimmed);
-    } catch (_) {
+    } catch (error, stack) {
       // 写失败只影响下次启动能否自动续用，本次会话仍然有效。
+      AppLog.w(
+        'fanqie_login_session',
+        '写入安全存储键 $key 失败',
+        error: error,
+        stack: stack,
+      );
     }
   }
 
   Future<void> _deleteKey(String key) async {
     try {
       await _storage.delete(key);
-    } catch (_) {
+    } catch (error, stack) {
       // 同上：删不掉也不该让退出登录失败。
+      AppLog.w(
+        'fanqie_login_session',
+        '删除安全存储键 $key 失败',
+        error: error,
+        stack: stack,
+      );
     }
   }
 
