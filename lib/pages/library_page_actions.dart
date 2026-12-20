@@ -340,18 +340,18 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
     final preferences = BookOpenPreferences.instance;
     await preferences.load();
     if (!mounted) return;
-    if (importedResume || preferences.shelfDirectReader.value) {
-      if (await openRecentBook(
-        context,
-        item,
-        readerStore: widget.readerStore,
-        directoryLoader: widget.directoryLoader,
-      )) {
-        return;
-      }
+    final directReader = preferences.shelfDirectReader.value;
+    if (directReader &&
+        await openRecentBook(
+          context,
+          item,
+          readerStore: widget.readerStore,
+          directoryLoader: widget.directoryLoader,
+        )) {
+      return;
     }
     if (!mounted) return;
-    if (await _openCached(item)) return;
+    if (directReader && await _openCached(item)) return;
     if (!mounted) return;
     if (importedResume) {
       await Navigator.push(
@@ -360,7 +360,7 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
           builder: (_) => DetailPage(
             item: item,
             readerStore: widget.readerStore,
-            autoOpenReader: true,
+            autoOpenReader: directReader,
           ),
         ),
       );

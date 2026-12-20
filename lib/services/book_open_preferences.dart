@@ -52,10 +52,14 @@ class BookOpenPreferences {
   );
 
   bool _loaded = false;
+  Future<void>? _loading;
 
-  Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void> load() {
+    if (_loaded) return Future<void>.value();
+    return _loading ??= _load();
+  }
+
+  Future<void> _load() async {
     try {
       final sp = await SharedPreferences.getInstance();
       final legacy = sp.getBool(legacyKey);
@@ -71,7 +75,24 @@ class BookOpenPreferences {
       }
     } catch (_) {
       // A broken optional preference reads as its default.
+    } finally {
+      _loaded = true;
+      _loading = null;
     }
+  }
+
+  Future<void> reload() async {
+    await _loading;
+    _loaded = false;
+    await load();
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _loaded = false;
+    _loading = null;
+    shelfDirectReader.value = defaultShelfDirectReader;
+    discoverDirectReader.value = defaultDiscoverDirectReader;
   }
 
   /// 某个入口当前是否直达阅读器。调用前应确保 [load] 已完成。
@@ -81,11 +102,13 @@ class BookOpenPreferences {
   };
 
   Future<void> setShelfDirectReader(bool value) async {
+    await load();
     shelfDirectReader.value = value;
     await _persist(shelf: value);
   }
 
   Future<void> setDiscoverDirectReader(bool value) async {
+    await load();
     discoverDirectReader.value = value;
     await _persist(discover: value);
   }

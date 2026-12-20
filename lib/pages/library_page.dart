@@ -368,7 +368,23 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
       if (!mounted) break;
       for (final item in batch) {
         final snap = snapshots[item.id];
-        if (snap == null || snap.chapterCount <= 0) continue;
+        if (snap == null) continue;
+        final missingMeta =
+            item.title.trim().isEmpty ||
+            item.title == '未知作品' ||
+            item.cover.trim().isEmpty ||
+            item.author.trim().isEmpty;
+        if (missingMeta) {
+          unawaited(
+            ShelfStore.instance.backfillMetadata(
+              item,
+              title: snap.title,
+              cover: snap.cover,
+              author: snap.author,
+            ),
+          );
+        }
+        if (snap.chapterCount <= 0) continue;
         changed |= _applyChapterCount(item, snap.chapterCount);
       }
       // 把解码与落库的 CPU 让回 UI 线程。

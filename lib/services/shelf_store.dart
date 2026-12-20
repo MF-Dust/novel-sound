@@ -629,6 +629,63 @@ class ShelfStore {
     return deletes.length;
   }
 
+  /// Backfills missing title/cover/author on an existing shelf record (for
+  /// example, books imported without detail metadata) without overwriting
+  /// already-populated real values.
+  Future<bool> backfillMetadata(
+    MediaItem item, {
+    String? title,
+    String? cover,
+    String? author,
+  }) async {
+    Map<String, dynamic>? applyTo(Map<String, dynamic> old) {
+      final next = Map<String, dynamic>.from(old);
+      var changed = false;
+
+      void maybeFill(String field, String? incoming) {
+        final value = incoming?.trim() ?? '';
+        if (value.isEmpty || (field == 'title' && value == '未知作品')) return;
+        final current = next[field]?.toString().trim() ?? '';
+        final missing =
+            current.isEmpty || (field == 'title' && current == '未知作品');
+        if (!missing) return;
+        next[field] = value;
+        changed = true;
+      }
+
+      maybeFill('title', title);
+      maybeFill('cover', cover);
+      maybeFill('author', author);
+      return changed ? next : null;
+    }
+
+    final key = keyOf(item);
+    if (_nativeReady) {
+      final generation = _generation;
+      return _enqueue(() async {
+        if (generation != _generation || !_nativeReady) return false;
+        final old = _cache[key];
+        if (old == null) return false;
+        final next = applyTo(old);
+        if (next == null) return false;
+        await _applyBatch(puts: {key: next});
+        if (generation != _generation || !_nativeReady) return false;
+        _cache[key] = next;
+        _revision.value++;
+        return true;
+      });
+    }
+    final box = _openBox;
+    if (box == null) return false;
+    final old = box.get(key);
+    if (old is! Map) return false;
+    final next = applyTo(Map<String, dynamic>.from(old));
+    if (next == null) return false;
+    await box.put(key, next);
+    _revision.value++;
+    return true;
+  }
+
   /// One in-memory Hive batch: a user toggle after this starts wins naturally.
   /// Null placeholders hide removed entries without an await/delete race.
   Future<bool> applySyncedRecords({
