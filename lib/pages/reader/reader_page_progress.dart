@@ -235,9 +235,10 @@ extension _ReaderPageProgress on _ReaderPageState {
           _setState(() => _foregroundLayout = (key: key, layout: layout));
         } on ReaderLayoutCancelledException {
           return;
-        } catch (error) {
+        } catch (error, stack) {
           if (cancelled()) return;
-          _setState(() => _error = '$error');
+          AppLog.w('reader', '章节排版失败', error: error, stack: stack);
+          _setState(() => _error = userFacingError(error));
         }
       },
     );

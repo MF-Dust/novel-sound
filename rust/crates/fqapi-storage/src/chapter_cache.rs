@@ -354,12 +354,14 @@ impl EncryptedStore {
                 } else if let Some(old) = prev {
                     (
                         idx.unpinned_budget_count,
-                        idx.unpinned_budget_bytes - old.bytes + bytes,
+                        idx.unpinned_budget_bytes
+                            .saturating_sub(old.bytes)
+                            .saturating_add(bytes),
                     )
                 } else {
                     (
-                        idx.unpinned_budget_count + 1,
-                        idx.unpinned_budget_bytes + bytes,
+                        idx.unpinned_budget_count.saturating_add(1),
+                        idx.unpinned_budget_bytes.saturating_add(bytes),
                     )
                 };
 

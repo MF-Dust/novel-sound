@@ -331,10 +331,11 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       if (!loaded.fetched && content.needsRefresh()) {
         unawaited(_refreshCachedChapter(chapter));
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (!mounted || generation != _loadGeneration) return;
+      AppLog.w('reader', '加载章节失败', error: e, stack: stack);
       _setState(() {
-        _error = '$e';
+        _error = userFacingError(e);
         _loading = false;
         _chapterTurnRequest = null;
       });

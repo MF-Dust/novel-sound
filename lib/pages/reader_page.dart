@@ -27,7 +27,8 @@ import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
 import '../services/app_log.dart';
 import '../services/fanqie_account_service.dart';
-import '../services/user_facing_error.dart' show isNetworkOrTimeoutError;
+import '../services/user_facing_error.dart'
+    show isNetworkOrTimeoutError, userFacingError;
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_request_tracker.dart';
 import '../services/chapter_text_formatter.dart';
