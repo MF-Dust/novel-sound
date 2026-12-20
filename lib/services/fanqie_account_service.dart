@@ -782,25 +782,45 @@ class FanqieAccountService extends ChangeNotifier {
 
   Future<void> _flushPendingProgress() async {
     if (_pendingProgress.isEmpty || !available) return;
-    final items = _pendingProgress.values.toList();
+    final initialGeneration = _sessionGeneration;
+    final pending = _pendingProgress;
     _pendingProgress = <String, Map<String, dynamic>>{};
+    void retainEntries(
+      Iterable<MapEntry<String, Map<String, dynamic>>> rows,
+      int expectedGeneration,
+    ) {
+      if (expectedGeneration != _sessionGeneration) return;
+      for (final entry in rows) {
+        _pendingProgress.putIfAbsent(entry.key, () => entry.value);
+      }
+    }
+
     final cookie = await _sessionCookie();
-    if (cookie == null) return;
+    if (cookie == null) {
+      retainEntries(pending.entries, initialGeneration);
+      return;
+    }
     final generation = _sessionGeneration;
-    for (final chunk in _chunks(items, 20)) {
+    final entries = pending.entries.toList();
+    for (final chunk in _chunks(entries, 20)) {
       try {
         final payload = await ApiClient.instance.fanqieLibraryResource(
           cookie: cookie,
           resource: 'progress_upload',
           deviceId: _deviceId,
           xTtToken: _xTtToken,
-          progressItems: chunk,
+          progressItems: [for (final entry in chunk) entry.value],
           writeMode: 1,
         );
         _rememberDevice(payload, generation: generation);
         await _rememberToken(payload, generation: generation);
+        if (!_isRemoteSuccess(payload)) {
+          retainEntries(chunk, generation);
+          AppLog.w('fanqie_account', '批量上传番茄阅读进度未获确认，已保留待下次重试');
+        }
       } catch (error, stack) {
-        AppLog.w('fanqie_account', '批量上传番茄阅读进度失败', error: error, stack: stack);
+        retainEntries(chunk, generation);
+        AppLog.w('fanqie_account', '批量上传番茄阅读进度失败，已保留待下次重试', error: error, stack: stack);
       }
     }
   }
@@ -1358,8 +1378,12 @@ class FanqieAccountService extends ChangeNotifier {
           ),
         );
         addedLocal++;
-      } catch (_) {
+      } on StateError catch (error, stack) {
+        AppLog.w('fanqie_account', '合并云端书签已停止（本机书签不可用或已达上限）', error: error, stack: stack);
+        break;
+      } catch (error, stack) {
         // Ignore single malformed/duplicate bookmark rows.
+        AppLog.w('fanqie_account', '跳过异常云端书签条目', error: error, stack: stack);
       }
     }
     return addedLocal;
