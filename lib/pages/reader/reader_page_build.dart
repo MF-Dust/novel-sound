@@ -733,7 +733,6 @@ extension _ReaderPageBuild on _ReaderPageState {
         preferences: _displayPreferences,
         chapterIndex: _index,
         chapterTitle: _chapter.title,
-        currentPage: _paged && _chapterLayout != null ? _pageIndex + 1 : null,
         totalPages: _paged ? _chapterLayout?.pages.length : null,
         fraction: _chapterLocalFraction,
         fractionListenable: _controlsFractionNotifier,

@@ -45,7 +45,6 @@ class ReaderParagraphMenu extends StatelessWidget {
   static const _margin = 10.0;
 
   final bool underlined;
-  final bool isDark;
 
   /// True for a whole-paragraph selection (long press): the bar keeps
   /// 从本段听. A dragged character range drops it — the official selection
@@ -54,11 +53,6 @@ class ReaderParagraphMenu extends StatelessWidget {
   final bool showListening;
   final bool showBookmark;
   final double? maxWidth;
-
-  /// True when the bar sits below the touched line. Kept because the reader
-  /// page's anchor maths decides the flip side; the Wenku8 glass bar has no
-  /// arrow tip of its own.
-  final bool belowAnchor;
 
   /// Fired when an item is tapped. The bar is a plain overlay child of the
   /// reader page (the official one is a non-modal PopupWindow), so there is
@@ -77,12 +71,10 @@ class ReaderParagraphMenu extends StatelessWidget {
     this.preset = ReaderThemePreset.light,
     this.customBackground,
     this.underlined = false,
-    this.isDark = false,
     this.paragraphScoped = true,
     this.showListening = true,
     this.showBookmark = false,
     this.maxWidth,
-    this.belowAnchor = true,
   });
 
   /// Number of items the bar will render; the caller sizes the anchor with it.

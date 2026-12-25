@@ -393,7 +393,6 @@ class _LogViewerPageState extends State<LogViewerPage>
     };
     return SettingsArchivePage(
       title: '日志',
-      code: 'SYSTEM / LOGS',
       actions: [
         GlassIconButton(
           icon: CupertinoIcons.ellipsis,

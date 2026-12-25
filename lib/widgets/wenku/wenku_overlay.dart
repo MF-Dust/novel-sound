@@ -312,7 +312,6 @@ class _GlassOverlaySurfaceState extends State<GlassOverlaySurface> {
       transparent: widget.transparent,
       radius: widget.radius,
       thickness: 20,
-      elevated: false,
       preserveOptics: widget.preserveOptics,
       morph: widget.morph,
       tintColor: surfaceTint,

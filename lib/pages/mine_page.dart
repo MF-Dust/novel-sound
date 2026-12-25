@@ -570,7 +570,6 @@ class _LocalIdentityPanel extends StatelessWidget {
                     );
                     final avatar = _IdentityAvatar(
                       avatarUrl: identity?.avatarUrl,
-                      loading: account.identityLoading,
                     );
                     final goalRing = _DailyGoalRing(
                       todayMinutes: todayMinutes,
@@ -683,10 +682,9 @@ class _LocalIdentityPanel extends StatelessWidget {
 /// 已登录时显示番茄头像，未登录或加载失败时回退到本地 logo：头像只是身份
 /// 装饰，不能因为网络失败就变成空白。
 class _IdentityAvatar extends StatelessWidget {
-  const _IdentityAvatar({this.avatarUrl, this.loading = false});
+  const _IdentityAvatar({this.avatarUrl});
 
   final String? avatarUrl;
-  final bool loading;
 
   static const double _size = 50;
 

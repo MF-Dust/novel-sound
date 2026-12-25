@@ -4,62 +4,7 @@ import 'package:fqapp/widgets/apple_books/apple_books_design.dart';
 import 'package:fqapp/widgets/wenku/book_collection_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
-void _resetGlobals() {
-  themeModeNotifier.value = ThemeMode.light;
-}
-
 void main() {
-  setUp(_resetGlobals);
-  tearDown(_resetGlobals);
-
-  group('AppleBooksPalette colours', () {
-    test('brandKey and brandCharcoal flip between light and dark', () {
-      const light = AppleBooksPalette(false);
-      const dark = AppleBooksPalette(true);
-      expect(light.brandKey, const Color(0xFF000000));
-      expect(dark.brandKey, const Color(0xFFFFFFFF));
-      expect(light.brandCharcoal, const Color(0xFF262626));
-      expect(dark.brandCharcoal, const Color(0xFFFFFFFF));
-    });
-
-    test('booksCyan is the accessible light/dark accent', () {
-      expect(const AppleBooksPalette(false).booksCyan, const Color(0xFF009DDC));
-      expect(const AppleBooksPalette(true).booksCyan, const Color(0xFF2A71A8));
-    });
-
-    test('semantic colours match spec 1.2 for light and dark', () {
-      const light = AppleBooksPalette(false);
-      const dark = AppleBooksPalette(true);
-      expect(light.booksRed, const Color(0xFFC83C3C));
-      expect(dark.booksRed, const Color(0xFF943434));
-      expect(light.booksOrange, const Color(0xFFFF9500));
-      expect(dark.booksOrange, const Color(0xFFB35D12));
-      expect(light.booksGreen, const Color(0xFF369462));
-      expect(dark.booksGreen, const Color(0xFF286346));
-      expect(light.booksBlue, const Color(0xFF07478E));
-      expect(dark.booksBlue, const Color(0xFF1D4675));
-      expect(light.booksPurple, const Color(0xFF545494));
-      expect(dark.booksPurple, const Color(0xFF3F3F6E));
-      expect(light.booksMagenta, const Color(0xFFEF274C));
-      expect(dark.booksMagenta, const Color(0xFFC93C4D));
-    });
-
-    test('ctaFill / ctaOnFill pairs', () {
-      // Light: black fill with white label. Dark: white fill with black label.
-      const light = AppleBooksPalette(false);
-      const dark = AppleBooksPalette(true);
-      expect(light.ctaFill, const Color(0xFF000000));
-      expect(light.ctaOnFill, const Color(0xFFFFFFFF));
-      expect(dark.ctaFill, const Color(0xFFFFFFFF));
-      expect(dark.ctaOnFill, const Color(0xFF000000));
-    });
-
-    test('canvas uses pure black in dark and white in light', () {
-      expect(const AppleBooksPalette(true).canvas, const Color(0xFF000000));
-      expect(const AppleBooksPalette(false).canvas, const Color(0xFFFFFFFF));
-    });
-  });
-
   group('accent contrast', () {
     test('contrastRatio matches the WCAG definition', () {
       expect(contrastRatio(Colors.white, Colors.black), closeTo(21, 0.01));
@@ -202,37 +147,6 @@ void main() {
       expect(AppleBooksTypography.goalHeroNumber(narrow: true).fontSize, 56);
       expect(AppleBooksTypography.goalHeroNumber(narrow: false).fontSize, 72);
     });
-
-    testWidgets('largeTitle switches between 34 (iOS/compact) and 32 (macOS/wide) by window size', (
-      tester,
-    ) async {
-      Future<double?> sizeFor(Size windowSize, TargetPlatform platform) async {
-        late BuildContext context;
-        await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(size: windowSize),
-            child: Theme(
-              data: ThemeData(platform: platform),
-              child: Builder(
-                builder: (ctx) {
-                  context = ctx;
-                  return const SizedBox();
-                },
-              ),
-            ),
-          ),
-        );
-        return AppleBooksTypography.largeTitle(context).fontSize;
-      }
-
-      expect(await sizeFor(const Size(390, 844), TargetPlatform.iOS), 34);
-      expect(await sizeFor(const Size(390, 844), TargetPlatform.macOS), 34);
-      expect(await sizeFor(const Size(880, 420), TargetPlatform.macOS), 34);
-      expect(await sizeFor(const Size(1024, 768), TargetPlatform.iOS), 32);
-      expect(await sizeFor(const Size(1024, 768), TargetPlatform.macOS), 32);
-      expect(await sizeFor(const Size(1024, 768), TargetPlatform.linux), 32);
-      expect(await sizeFor(const Size(1024, 768), TargetPlatform.windows), 32);
-    });
   });
 
   group('AppleBooksMotion', () {
@@ -248,32 +162,23 @@ void main() {
 
     test('HomePressable defaults to the button pressed scale', () {
       final pressable = HomePressable(onTap: () {}, child: const SizedBox());
-      expect(pressable.pressedScale, 0.98);
       expect(pressable.pressedScale, AppleBooksMotion.buttonPressedScale);
     });
   });
 
   group('macOS 27.3 Books 9.0 tokens & window-size iOS/macOS style switching', () {
-    test('shape and gutter constants match BooksUI.SizeConstants', () {
+    test('sheet radii match BooksUI.SizeConstants', () {
       expect(AppleBooksShape.sheetRadius, 32.0);
       expect(AppleBooksShape.macosSheetRadius, 20.0);
-      expect(AppleBooksShape.smallButtonRadius, 8.0);
-      expect(AppleBooksGutter.compact, 16.0);
-      expect(AppleBooksGutter.regular, 24.0);
     });
 
     test('new Assets.car palette tokens resolve light and dark pairs', () {
       const light = AppleBooksPalette(false);
       const dark = AppleBooksPalette(true);
-      expect(light.toolbarTitle, const Color(0xFF4D4D4D));
-      expect(dark.toolbarTitle, const Color(0xFFE5E5E5));
-      expect(light.sliderFill, const Color(0xB2000000));
-      expect(dark.sliderFill, const Color(0x33FFFFFF));
       expect(light.readingStreakControl, const Color(0xFFE5E5E5));
       expect(dark.readingStreakControl, const Color(0xFF333333));
       expect(light.searchField, const Color(0xFFF2F2F7));
       expect(light.searchFieldPlaceholder, const Color(0xFF66666B));
-      expect(light.highlightedRow, const Color(0xFFDAD9D8));
     });
 
     test('AppleBooksLayout.styleForSize switches by width and height', () {
@@ -302,7 +207,7 @@ void main() {
     testWidgets(
       'typography switches iOS/macOS style by window size regardless of host platform',
       (tester) async {
-        Future<(double?, double?, double?, double?, double?, double)> measure(
+        Future<(double?, double?, double?, double?, double?)> measure(
           Size size,
           TargetPlatform platform,
         ) async {
@@ -327,25 +232,17 @@ void main() {
             AppleBooksTypography.sectionHeaderFor(ctx).fontSize,
             AppleBooksTypography.smallSectionHeaderFor(ctx).fontSize,
             AppleBooksTypography.chartNumberFor(ctx).fontSize,
-            AppleBooksLayout.gutterOf(ctx),
           );
         }
 
-        // Narrow macOS window -> iOS style
-        expect(
-          await measure(const Size(420, 800), TargetPlatform.macOS),
-          (34.0, 18.0, 22.0, 17.0, 26.0, 16.0),
-        );
-        // Short landscape phone -> iOS style
-        expect(
-          await measure(const Size(880, 420), TargetPlatform.iOS),
-          (34.0, 18.0, 22.0, 17.0, 26.0, 16.0),
-        );
-        // Wide tablet / desktop window -> macOS style
-        expect(
-          await measure(const Size(1024, 768), TargetPlatform.iOS),
-          (32.0, 16.0, 19.0, 15.0, 22.0, 24.0),
-        );
+        const compact = (34.0, 18.0, 22.0, 17.0, 26.0);
+        const wide = (32.0, 16.0, 19.0, 15.0, 22.0);
+        for (final platform in TargetPlatform.values) {
+          expect(await measure(const Size(390, 844), platform), compact);
+          expect(await measure(const Size(420, 800), platform), compact);
+          expect(await measure(const Size(880, 420), platform), compact);
+          expect(await measure(const Size(1024, 768), platform), wide);
+        }
       },
     );
   });

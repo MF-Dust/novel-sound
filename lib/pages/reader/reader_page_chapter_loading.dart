@@ -181,7 +181,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       isCancelled: isCancelled,
     );
     final entry = _PreparedChapterEntry(
-      chapterId: chapter.itemId,
       version: chapter.version,
       text: text,
       content: prepared.content,
@@ -1071,7 +1070,6 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       _rememberPreparedLayout(
         job.chapterId,
         _PreparedChapterEntry(
-          chapterId: job.chapterId,
           version: job.version,
           text: job.text,
           content: job.content,

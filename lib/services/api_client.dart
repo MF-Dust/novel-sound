@@ -284,22 +284,6 @@ class ApiClient {
     }
   }
 
-  /// Writes the per-channel comment switches (`comment/user_config/set`).
-  ///
-  /// The core reads `config` as a JSON object from the query, so the map keeps
-  /// its channel-id keys as strings (`{"1":1,"4":1}`).
-  Future<void> setCommentUserConfig(Map<int, int> config) async {
-    final r = await _get(
-      _url('/api/v1/comments/config/set', {
-        'config': jsonEncode(
-          config.map((key, value) => MapEntry('$key', value)),
-        ),
-      }),
-      method: 'POST',
-    );
-    await _decodeAsync(r);
-  }
-
   Future<HomepagePage> homepagePage({
     int tabType = 2,
     int offset = 0,
@@ -389,19 +373,6 @@ class ApiClient {
     if (lastTabIndex != null) 'last_tab_index': '$lastTabIndex',
     if (sessionId != null && sessionId.isNotEmpty) 'session_id': sessionId,
   });
-
-  /// Health check.
-  Future<bool> health() async {
-    try {
-      final r = await _get(
-        '$_base/health',
-        timeout: const Duration(seconds: 3),
-      );
-      return r.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
-  }
 }
 
 String? _errorMessageFromBody(List<int> bodyBytes) {

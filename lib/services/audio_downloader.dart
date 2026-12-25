@@ -38,12 +38,6 @@ class AudioDownloadTask {
   final int? total;
   final String? error;
 
-  double? get progress {
-    final size = total;
-    if (size == null || size <= 0) return null;
-    return (received / size).clamp(0.0, 1.0);
-  }
-
   AudioDownloadTask copyWith({
     AudioDownloadStatus? status,
     int? received,
@@ -367,7 +361,7 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     if (task.prepared) return;
     final generation = task.generation;
     try {
-      await _waitDeletion(key);
+      await _retrySettledCleanup(key);
       if (!identical(_tasks[key], task) || task.generation != generation) {
         return;
       }
@@ -403,72 +397,13 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     );
   }
 
-  // Install the deletion reservation before the first await. The run alone
-  // writes its journal; discard waits for all submitted writes and cleanup.
-  Future<void> discard(String itemId, {String toneId = ''}) {
-    var resolvedTone = toneId;
-    if (resolvedTone.isEmpty) {
-      for (final task in _tasks.values) {
-        if (task.snapshot.itemId == itemId) {
-          resolvedTone = task.snapshot.toneId;
-          break;
-        }
-      }
-    }
-    if (resolvedTone.isEmpty) {
-      // Preserve the old no-op for an unknown item while still rejecting an
-      // unsafe id before any file or journal operation.
-      try {
-        DownloadKey(DownloadKind.audio, itemId, 'unused');
-      } catch (error, stack) {
-        return Future<void>.error(error, stack);
-      }
-      return Future<void>.value();
-    }
-    late final DownloadKey downloadKey;
-    try {
-      downloadKey = DownloadKey(DownloadKind.audio, itemId, resolvedTone);
-    } catch (error, stack) {
-      return Future<void>.error(error, stack);
-    }
-    final key = taskId(itemId, resolvedTone);
-    final task = _tasks.remove(key);
-    if (task != null) _clearRemovedTask(key, task);
-    final existing = _runs[key];
-    final run = existing ?? _AudioRun(downloadKey, task);
-    _runs[key] = run;
-    run.discard();
-    _publishStructural();
-    if (existing == null) {
-      unawaited(_deleteIdle(key, run));
-    } else if (run.settled) {
-      unawaited(_retryCleanup(key, run));
-    }
-    // The deletion reservation is installed synchronously. Cleanup continues
-    // in the background; _pump keeps a re-enqueued task waiting until the
-    // reservation is gone.
-    return Future<void>.value();
-  }
-
-  Future<void> _deleteIdle(String key, _AudioRun run) async {
-    try {
-      run.closeClient();
-      await _cleanup(run);
-    } catch (error) {
-      run.cleanupError = error;
-    } finally {
-      _finish(key, run);
-    }
-  }
-
   Future<void> _retryCleanup(String key, _AudioRun run) {
     final pending = run.cleanupOperation;
     if (pending != null) return pending;
     final operation = () async {
       try {
         run.closeClient();
-        if (run.discardRequested ||
-            run.entry?.stage == DownloadResumeStage.discarding) {
+        if (run.entry?.stage == DownloadResumeStage.discarding) {
           await _cleanup(run);
         }
         run.cleanupError = null;
@@ -527,11 +462,9 @@ class AudioDownloader extends ValueNotifier<List<AudioDownloadTask>> {
     }
   }
 
-  Future<void> _waitDeletion(String key) async {
+  Future<void> _retrySettledCleanup(String key) async {
     final run = _runs[key];
-    if (run == null) return;
-    if (run.discardRequested && !run.settled) await run.terminal;
-    if (identical(_runs[key], run) && run.settled) {
+    if (run != null && run.settled) {
       await _retryCleanup(key, run);
     }
   }
@@ -868,7 +801,6 @@ class _ReadyCandidate {
 class _TaskMinHeap {
   final List<_ReadyCandidate> _items = [];
 
-  bool get isEmpty => _items.isEmpty;
   bool get isNotEmpty => _items.isNotEmpty;
   int get length => _items.length;
 
@@ -932,8 +864,8 @@ class _TaskMinHeap {
 }
 
 class _AudioRun extends DownloadRun {
-  _AudioRun(DownloadKey key, this.task) : super(key, task?.generation ?? 0);
-  final _MutableTask? task;
+  _AudioRun(DownloadKey key, this.task) : super(key, task.generation);
+  final _MutableTask task;
   Future<void>? cleanupOperation;
   int completedBytes = 0;
 }

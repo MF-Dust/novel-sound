@@ -228,9 +228,6 @@ class AudioRealSubtitle extends StatelessWidget {
   /// 上下渐隐高度（官方 `fadingEdgeLength`）。
   static const double fadeExtent = 24;
 
-  /// 固定行高：16sp 正文 + 上下各 10dp 内边距 ≈ 40dp。
-  static const double rowHeight = AudioSubtitleScroller.realRowHeight;
-
   /// 「展开」距右、距底（样稿）。
   static const double expandRight = 20;
   static const double expandBottom = 6;

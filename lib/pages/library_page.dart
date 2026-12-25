@@ -135,12 +135,6 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
   bool _cacheScanFailed = false;
   Future<void>? _cacheScan;
 
-  /// 立体书架只在首次出现时播放入场；切 tab / 隐藏后回来不重播。
-  bool _carouselEntrancePlayed = false;
-
-  /// 最近一次宫格几何，供视图弹层的密度预览使用。
-  BookGridViewport? _gridViewport;
-
   late final Listenable _historyChanges;
   late final Listenable _readTimeChanges;
   late final ValueListenable<int> _shelfChanges;

@@ -30,7 +30,6 @@ class AudioFloatingPlayer extends StatefulWidget {
     this.onMore,
     this.canMore = true,
     this.inReaderMenu = false,
-    this.monochrome = false,
     this.keyPrefix = 'audio-floating',
   });
 
@@ -60,7 +59,6 @@ class AudioFloatingPlayer extends StatefulWidget {
   /// Keeps [onMore] visible but disabled while the action is in flight.
   final bool canMore;
   final bool inReaderMenu;
-  final bool monochrome;
 
   /// 前缀给按钮的 key。悬浮胶囊与阅读菜单内那颗是同一个控件，同时存在时
   /// key 必须能区分，否则自动化只能靠出现顺序猜。

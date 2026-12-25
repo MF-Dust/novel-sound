@@ -243,7 +243,6 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage>
   Widget build(BuildContext context) {
     return ArchiveFeaturePage(
       title: '小说阅读器',
-      code: 'READING / APPEARANCE',
       child: ReaderSettingsTheme(
         preset: _settingsPreset,
         child: _loading

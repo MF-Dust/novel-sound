@@ -125,14 +125,12 @@ class ReaderPagedView extends StatefulWidget {
 /// directly (drag turns), and the overlay reads it as-is.
 class _CurlTurn {
   final int direction;
-  final int fromIndex;
   final int toIndex;
   final Widget outgoing;
   final Widget incoming;
 
   const _CurlTurn({
     required this.direction,
-    required this.fromIndex,
     required this.toIndex,
     required this.outgoing,
     required this.incoming,
@@ -532,7 +530,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         final fromIndex = current.round();
         final turn = _CurlTurn(
           direction: direction,
-          fromIndex: fromIndex,
           toIndex: target,
           outgoing: _pageWidget(fromIndex),
           incoming: _pageWidget(target),
@@ -668,22 +665,7 @@ class ReaderPagedViewState extends State<ReaderPagedView>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  /// 听书跟随翻页: lands on the page holding the estimated narration
-  /// position. Jumps without animation — the narration keeps moving, an
-  /// animated chase would lag behind forever.
-  void followProgress(double progress) {
-    final pages = widget.layout.pages.length;
-    if (pages == 0) return;
-    followPage((progress * pages).floor());
-  }
-
-  /// 听书跟随翻页（精确）: lands on the page holding [offset].
-  ///
-  /// [followProgress] can only approximate this: the progress ratio is "read
-  /// characters / chapter characters", and page count is not a linear function
-  /// of it (titles, illustrations and paragraph spacing make pages hold
-  /// different amounts of text), so a proportional jump parks the reader a page
-  /// or two away from the sentence being read.
+  /// 听书跟随直接跳到目标页，避免翻页动画落后于朗读进度。
   void followPage(int page) {
     if (_turning || _boundaryPending || !_controller.hasClients) return;
     final pages = widget.layout.pages.length;
@@ -695,14 +677,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
   }
 
   /// 把页面寻址到正文字符 [offset] 所在的那一页，供听书跟随使用。
-  ///
-  /// 这是「寻址」而不是「逐页推进」：offset 就是正在读的那个字，它属于哪一页
-  /// 就停在哪一页，前后都允许。此前的「每 tick 最多进一页 / 只跟随前进」都是
-  /// 在补偿位置算错；位置准了就该拿掉 —— 拿掉之后，双击跳读跳到很远的一句，
-  /// 页面也能一步跟过去。
-  ///
-  /// [followProgress] 拿时间比例乘页数，隐含「每页字数一样多」，长段落章节里
-  /// 会提前翻；这里用排版阶段算出来的真实区间，没有那个假设。
   void followOffset(int offset) {
     if (_turning || _boundaryPending || !_controller.hasClients) return;
     final pages = widget.layout.pages;
@@ -997,7 +971,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
           setState(() {
             _curlTurn = _CurlTurn(
               direction: direction,
-              fromIndex: current,
               toIndex: target,
               outgoing: _pageWidget(current),
               incoming: _pageWidget(target),

@@ -35,15 +35,11 @@ abstract final class ReaderAudioBridge {
 
   static Widget buildMenuPlayer(
     BuildContext context, {
-    required bool monochrome,
     VoidCallback? onOpenBook,
   }) =>
-      _owner(context)?._buildCapsule(
+      _owner(
         context,
-        inReaderMenu: true,
-        monochrome: monochrome,
-        onOpenBook: onOpenBook,
-      ) ??
+      )?._buildCapsule(context, inReaderMenu: true, onOpenBook: onOpenBook) ??
       const SizedBox.shrink();
 
   static _AudioPlaybackScopeState? _owner(BuildContext context) =>

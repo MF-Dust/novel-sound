@@ -587,7 +587,6 @@ class ReaderChapterLayout {
     String text, {
     required int index,
     required int start,
-    int legacyStart = 0,
     required double top,
     required ReaderLayoutSpec spec,
     int? paraIndex,
@@ -643,7 +642,6 @@ class ReaderChapterLayout {
         index: index,
         text: text,
         start: start,
-        legacyStart: legacyStart,
         top: top,
         height: 0,
         span: span,
@@ -655,7 +653,6 @@ class ReaderChapterLayout {
         blkSpans: blkSpans,
         bubbleCount: bubbleCount,
         bubbleVariant: bubbleVariant,
-        underlined: underlined != null,
       );
     }
     final ownsPainter = true;
@@ -691,7 +688,6 @@ class ReaderChapterLayout {
           index: index,
           text: text,
           start: start,
-          legacyStart: legacyStart,
           top: top,
           height: painter.height,
           span: span,
@@ -738,7 +734,6 @@ class ReaderChapterLayout {
           index: index,
           text: text,
           start: start,
-          legacyStart: legacyStart,
           top: top,
           height: painter.height,
           span: span,
@@ -780,7 +775,6 @@ class ReaderChapterLayout {
         index: index,
         text: text,
         start: start,
-        legacyStart: legacyStart,
         top: top,
         height: painter.height,
         span: span,
@@ -810,7 +804,6 @@ class ReaderChapterLayout {
     ChapterImage image, {
     required int index,
     required int start,
-    int legacyStart = 0,
     required double top,
     required ReaderLayoutSpec spec,
   }) {
@@ -825,7 +818,6 @@ class ReaderChapterLayout {
       index: index,
       text: '\uFFFC',
       start: start,
-      legacyStart: legacyStart,
       top: top,
       height: height,
       span: const TextSpan(),

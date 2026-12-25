@@ -100,7 +100,6 @@ class UgcStoryPage {
 class UgcStoryDetail {
   const UgcStoryDetail({
     required this.postId,
-    required this.title,
     required this.relatedBookId,
     required this.relatedChapterId,
     required this.truncatedWordCount,
@@ -109,7 +108,6 @@ class UgcStoryDetail {
   });
 
   final String postId;
-  final String title;
   final String relatedBookId;
   final String relatedChapterId;
   final int? truncatedWordCount;
@@ -126,7 +124,6 @@ class UgcStoryDetail {
     final truncatedWordCount = _nullableInt(data['truncate_word_num']);
     return UgcStoryDetail(
       postId: _string(data['post_id']),
-      title: _string(data['title']),
       relatedBookId: _string(data['relate_book_id']),
       relatedChapterId: _string(data['relate_item_id']),
       truncatedWordCount: truncatedWordCount,

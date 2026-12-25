@@ -825,8 +825,6 @@ extension _DetailDesktopWorkspace on _DetailPageState {
     }
     return DetailReviews(
       page: _comments,
-      detail: _bookDetail,
-      bookId: _contentId,
       onLoadMore: _comments.hasMore ? _loadMoreComments : null,
       onOpenAll: _openAllReviews,
       onWriteReview: _canWriteReview ? _writeReview : null,

@@ -160,7 +160,6 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
       const SettingsSection(
         key: ValueKey('backup-local-section'),
         title: '本机数据',
-        code: 'BACKUP / LOCAL',
       ),
       const SizedBox(height: 14),
       SettingsCard(
@@ -181,7 +180,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         ],
       ),
       const SizedBox(height: 24),
-      const SettingsSection(title: '其他来源', code: 'BACKUP / OTHER SOURCES'),
+      const SettingsSection(title: '其他来源'),
       const SizedBox(height: 14),
       SettingsEntryCard(
         key: const ValueKey('backup-fanqie'),
@@ -198,11 +197,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
       ),
       if (preview != null) ...[
         const SizedBox(height: 28),
-        SettingsSection(
-          key: _previewKey,
-          title: '恢复预览',
-          code: 'BACKUP / MERGED PREVIEW',
-        ),
+        SettingsSection(key: _previewKey, title: '恢复预览'),
         const SizedBox(height: 14),
         SettingsCard(
           children: [
@@ -293,7 +288,6 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
       canPop: enabled,
       child: SettingsArchivePage(
         title: '备份与导入',
-        code: 'SYSTEM / DATA TRANSFER',
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

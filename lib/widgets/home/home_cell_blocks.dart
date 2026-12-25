@@ -169,7 +169,6 @@ class _HomeRankCellState extends State<HomeRankCell> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             HomeSectionLabel(
-              code: '01 / RANKING',
               title: title,
               action: HomeBlockMore(onTap: widget.onMore),
               gutter: gutter,

@@ -116,7 +116,6 @@ class FanqieAccountService extends ChangeNotifier {
 
   /// 当前登录用户的昵称与头像；未登录或尚未读到时为 null。
   FanqieAccountIdentity? get identity => _identity;
-  bool get identityLoading => _identityLoading;
 
   /// Human-readable capture/parse progress while [busy].
   String? get status => _status;
@@ -866,54 +865,6 @@ class FanqieAccountService extends ChangeNotifier {
     };
   }
 
-  /// 上传阅读/听书进度到官方 `read_progress/upload/v1/`（`write_mode: 1` 同时更新历史）。
-  Future<bool> pushReadingProgress({
-    required String bookId,
-    required String itemId,
-    int bookType = 0,
-    int? readTimestampMs,
-    double? itemProgressRate,
-    double? progressRate,
-    int? currentPlayTime,
-    int? playerCumulativeTotalDuration,
-    bool? isListenMode,
-    int writeMode = 1,
-  }) async {
-    if (!available) return false;
-    final cleanBookId = bookId.trim();
-    if (!isAsciiDigits(cleanBookId)) return false;
-    final cookie = await _sessionCookie();
-    if (cookie == null) return false;
-    final generation = _sessionGeneration;
-    final item = _buildProgressItem(
-      bookId: cleanBookId,
-      itemId: itemId,
-      bookType: bookType,
-      readTimestampMs: readTimestampMs,
-      itemProgressRate: itemProgressRate,
-      progressRate: progressRate,
-      currentPlayTime: currentPlayTime,
-      playerCumulativeTotalDuration: playerCumulativeTotalDuration,
-      isListenMode: isListenMode,
-    );
-    try {
-      final payload = await ApiClient.instance.fanqieLibraryResource(
-        cookie: cookie,
-        resource: 'progress_upload',
-        deviceId: _deviceId,
-        xTtToken: _xTtToken,
-        progressItems: [item],
-        writeMode: writeMode,
-      );
-      _rememberDevice(payload, generation: generation);
-      await _rememberToken(payload, generation: generation);
-      return _isRemoteSuccess(payload);
-    } catch (error, stack) {
-      AppLog.w('fanqie_account', '上传番茄阅读进度失败', error: error, stack: stack);
-      return false;
-    }
-  }
-
   /// Writes an ordinary bookshelf group, never a collection folder.
   Future<void> writeShelfGroup(List<String> bookIds, String name) async {
     final cookie = await _sessionCookie();
@@ -1143,18 +1094,6 @@ class FanqieAccountService extends ChangeNotifier {
         ),
       );
 
-  /// 点赞/取消点赞一条回复。
-  Future<bool> likeReply(String objectId, {required bool liked}) => _commentAct(
-    (cookie, token) => ApiClient.instance.fanqieCommentAction(
-      cookie: cookie,
-      xTtToken: token,
-      action: 'like_reply',
-      deviceId: _deviceId,
-      objectId: objectId,
-      liked: liked,
-    ),
-  );
-
   /// 发表书评（[groupId] 为书籍 id，[score] 0-10）。
   Future<bool> addBookComment(
     String bookId, {
@@ -1254,26 +1193,6 @@ class FanqieAccountService extends ChangeNotifier {
       replyToCommentId: commentId,
     ),
   );
-
-  /// 删除自己发表的评论。
-  Future<bool> deleteComment(String commentId, {int serviceId = 1}) =>
-      _commentAct(
-        (cookie, token) => ApiClient.instance.fanqieCommentAction(
-          cookie: cookie,
-          xTtToken: token,
-          action: 'del_comment',
-          deviceId: _deviceId,
-          objectId: commentId,
-          commentSource: serviceId,
-          groupType: 1,
-        ),
-      );
-
-  /// 获取指定书籍的云端书签列表（官方 `GET /reading/reader/bookmark/list/`）。
-  Future<List<Map<String, dynamic>>> listBookmarks(
-    String bookId, {
-    int offset = 0,
-  }) async => await _fetchBookmarks(bookId, offset: offset) ?? const [];
 
   /// 读取失败返回 null，与「云端没有书签」区分开。
   Future<List<Map<String, dynamic>>?> _fetchBookmarks(
@@ -1430,29 +1349,6 @@ class FanqieAccountService extends ChangeNotifier {
     }
     if (!uploaded) throw StateError('上传本地书签失败');
     return addedLocal;
-  }
-
-  /// 上报书架置顶（官方 `POST /reading/bookapi/bookshelf/topping/report/v1/`）。
-  Future<bool> reportTopping(List<Map<String, dynamic>> datas) async {
-    if (!available || datas.isEmpty) return false;
-    final cookie = await _sessionCookie();
-    if (cookie == null) return false;
-    try {
-      final generation = _sessionGeneration;
-      final payload = await ApiClient.instance.fanqieLibraryResource(
-        cookie: cookie,
-        resource: 'topping_report',
-        deviceId: _deviceId,
-        xTtToken: _xTtToken,
-        toppingDatas: datas,
-      );
-      _rememberDevice(payload, generation: generation);
-      await _rememberToken(payload, generation: generation);
-      return _isRemoteSuccess(payload);
-    } catch (error, stack) {
-      AppLog.w('fanqie_account', '上报番茄书架置顶失败', error: error, stack: stack);
-      return false;
-    }
   }
 
   static Iterable<List<T>> _chunks<T>(List<T> values, int size) sync* {

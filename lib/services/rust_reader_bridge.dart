@@ -7,14 +7,9 @@ import 'text_replacement_engine.dart';
 
 /// Outcome of validating replacement rules in the Rust reader core.
 class RuleValidationResult {
-  const RuleValidationResult({
-    required this.ok,
-    required this.fallbackToDart,
-    this.error,
-  });
+  const RuleValidationResult({required this.ok, this.error});
 
   final bool ok;
-  final bool fallbackToDart;
   final String? error;
 }
 
@@ -164,11 +159,7 @@ class RustReaderBridge {
     final outcome = await _wrapNativeError(
       () => validateReplacementRulesNative(rules: _toRuleInputs(rules)),
     );
-    return RuleValidationResult(
-      ok: outcome.ok,
-      fallbackToDart: outcome.fallbackToDart,
-      error: outcome.error,
-    );
+    return RuleValidationResult(ok: outcome.ok, error: outcome.error);
   }
 
   static Future<T> _wrapNativeError<T>(Future<T> Function() call) async {

@@ -118,13 +118,6 @@ class ChapterIdeas {
     return sum;
   }
 
-  ParagraphIdeas? forParagraph(int paraIndex) {
-    for (final p in paragraphs) {
-      if (p.paraIndex == paraIndex) return p;
-    }
-    return null;
-  }
-
   /// Parses the endpoint payload. Accepts `{code, data}` with `data.data` as the
   /// paragraph map; a business error (e.g. an unknown item) yields [empty].
   static ChapterIdeas fromPayload(Map<String, dynamic> payload) {

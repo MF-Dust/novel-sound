@@ -61,7 +61,6 @@ class NativePlaybackException implements Exception {
 
 /// Flutter-side wrapper of the native ExoPlayer host.
 class NativePlayer {
-
   static const _channel = AppMethodChannel('fqapp/native_player');
   static const _events = AppEventChannel('fqapp/native_player/events');
   static const _methodTimeout = Duration(seconds: 10);
@@ -322,7 +321,6 @@ class NativePlayer {
   Duration _duration = Duration.zero;
   bool _playing = false;
   bool _playWhenReady = false;
-  bool _completed = false;
   bool _buffering = false;
   Object? _lastError;
 
@@ -332,7 +330,6 @@ class NativePlayer {
 
   /// Playback intent stays true while ExoPlayer is buffering or suppressed.
   bool get playWhenReady => _playWhenReady;
-  bool get completed => _completed;
   bool get buffering => _buffering;
   Object? get lastError => _lastError;
 
@@ -447,9 +444,7 @@ class NativePlayer {
         await beforePlay?.call(this);
         if (_disposed || generation != _playWhenReadyGeneration) return;
         if (isIOSPlatform) {
-          final prepared = await IosAudioSession.prepare(
-            owner: iosMediaOwner,
-          );
+          final prepared = await IosAudioSession.prepare(owner: iosMediaOwner);
           if (_disposed || generation != _playWhenReadyGeneration) return;
           if (!prepared) {
             _playWhenReady = false;
@@ -485,7 +480,6 @@ class NativePlayer {
     _lastError = null;
     _position = Duration.zero;
     _duration = Duration.zero;
-    _completed = false;
     final completer = Completer<void>();
     completer.future.ignore();
     final request = ++_reopenRequest;
@@ -512,7 +506,6 @@ class NativePlayer {
     // ExoPlayer acknowledges seek before its next position tick. Preserve the
     // accepted position for immediate exit/reentry and during initial buffering.
     _position = position;
-    _completed = false;
     _positionCtrl.add(position);
   }
 
@@ -637,9 +630,7 @@ class NativePlayer {
     final reopen = _reopenCompleter;
     _reopenCompleter = null;
     if (reopen != null && !reopen.isCompleted) {
-      reopen.completeError(
-        StateError('NativePlayer disposed during reopen'),
-      );
+      reopen.completeError(StateError('NativePlayer disposed during reopen'));
     }
     if (_createFuture != null && !_createdCompleter.isCompleted) {
       _createdCompleter.completeError(StateError('NativePlayer disposed'));
@@ -770,8 +761,7 @@ class NativePlayer {
       case 'completed':
         final value = event['value'];
         if (value is! bool) return;
-        _completed = value;
-        _completedCtrl.add(_completed);
+        _completedCtrl.add(value);
       case 'buffering':
         final value = event['value'];
         if (value is! bool) return;

@@ -110,10 +110,6 @@ class TabSwipeArea extends StatefulWidget {
   static const int settleMs = 170;
   static const int enterMs = 190;
 
-  /// 有邻页预览时，松手后把视口连续推到相邻页边界的时长（毫秒）。这一段是真
-  /// 页面滚动：预览全程可见，到边界铺满整屏再无缝换页，没有两段式之间的停顿。
-  static const int commitMs = 220;
-
   @override
   State<TabSwipeArea> createState() => _TabSwipeAreaState();
 }
@@ -518,10 +514,8 @@ class _TabSwipeAreaState extends State<TabSwipeArea>
               valueListenable: _offset,
               // Keep painting and rebuilds independent of translation.
               child: RepaintBoundary(child: widget.child),
-              builder: (context, offset, child) => Transform.translate(
-                offset: Offset(offset, 0),
-                child: child,
-              ),
+              builder: (context, offset, child) =>
+                  Transform.translate(offset: Offset(offset, 0), child: child),
             ),
           ),
         );

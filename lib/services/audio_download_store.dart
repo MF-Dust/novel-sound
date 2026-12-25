@@ -146,31 +146,6 @@ class CachedAudioBook {
         {'itemId': chapter.itemId, 'title': chapter.title},
     ],
   };
-
-  static CachedAudioBook? fromMap(dynamic raw) {
-    if (raw is! Map) return null;
-    final bookId = raw['bookId'];
-    final toneId = raw['toneId'];
-    if (bookId is! String || bookId.isEmpty || toneId is! String) return null;
-    final rawChapters = raw['chapters'];
-    final chapters = <Chapter>[
-      if (rawChapters is List)
-        for (final entry in rawChapters)
-          if (entry is Map && entry['itemId'] is String)
-            Chapter(
-              itemId: entry['itemId'] as String,
-              title: entry['title']?.toString() ?? '',
-              volumeName: '',
-            ),
-    ];
-    return CachedAudioBook(
-      bookId: bookId,
-      title: raw['title']?.toString() ?? '',
-      cover: raw['cover']?.toString() ?? '',
-      toneId: toneId,
-      chapters: chapters,
-    );
-  }
 }
 
 /// 听书音频的离线缓存。

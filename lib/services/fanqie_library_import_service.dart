@@ -20,7 +20,6 @@ class FanqieImportPreview {
   final List<Map<String, dynamic>> records;
   final int matched;
   final int unresolved;
-  final int skipped;
   final Set<String> shelfIds;
   final Set<String> shelfGroupNames;
   final Map<String, String> shelfBookGroups;
@@ -30,8 +29,7 @@ class FanqieImportPreview {
   const FanqieImportPreview(
     this.records,
     this.matched,
-    this.unresolved,
-    this.skipped, {
+    this.unresolved, {
     this.shelfIds = const {},
     this.shelfGroupNames = const {},
     this.shelfBookGroups = const {},
@@ -116,7 +114,6 @@ class FanqieLibraryImportService {
     }
 
     late final List<Map<String, dynamic>> records;
-    late final int skipped;
     late final Set<String> shelfIds;
     late final Set<String> shelfGroupNames;
     late final Map<String, String> shelfBookGroups;
@@ -152,7 +149,6 @@ class FanqieLibraryImportService {
       );
       records = (jsonDecode(nativePreview.recordsJson) as List)
           .cast<Map<String, dynamic>>();
-      skipped = nativePreview.skipped;
       shelfIds = nativePreview.shelfIds.toSet();
       shelfGroupNames = nativePreview.shelfGroupNames.toSet();
       shelfBookGroups = (jsonDecode(nativePreview.shelfBookGroupsJson) as Map)
@@ -163,7 +159,6 @@ class FanqieLibraryImportService {
       final parser = FanqieLibraryImport();
       await visitSources(parser.addSource);
       records = parser.records;
-      skipped = parser.skipped;
       shelfIds = parser.shelfIds;
       shelfGroupNames = parser.shelfGroupNames;
       shelfBookGroups = parser.shelfBookGroups;
@@ -280,7 +275,6 @@ class FanqieLibraryImportService {
       records,
       matched,
       unresolved,
-      skipped,
       shelfIds: shelfIds,
       shelfGroupNames: shelfGroupNames,
       shelfBookGroups: shelfBookGroups,

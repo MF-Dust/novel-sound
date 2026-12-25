@@ -21,7 +21,6 @@ import '../models/chapter_ideas.dart';
 import '../models/audio_extra.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
-import '../models/book_detail.dart';
 import '../services/backend_transport.dart' show BackendRequest;
 import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
@@ -102,7 +101,6 @@ typedef _LoadedChapter = ({String text, bool fetched});
 
 class _PreparedChapterEntry {
   const _PreparedChapterEntry({
-    required this.chapterId,
     required this.version,
     required this.text,
     required this.content,
@@ -116,7 +114,6 @@ class _PreparedChapterEntry {
     required this.dialogueRanges,
   });
 
-  final String chapterId;
   final String version;
   final String text;
   final ChapterContent content;
@@ -161,8 +158,6 @@ class _PreparedLayoutJob {
   final Map<int, ReaderHighlightStyle> underlines;
   final Map<int, List<(int, int)>>? dialogueRanges;
   final ReaderChapterLayoutBuilder builder;
-
-  String get key => '$chapterId@$version@${spec.hashCode}@$bubblesVisible';
 }
 
 String _replacementBlockText(ChapterBlock block) =>
@@ -212,7 +207,6 @@ class ReaderPage extends StatefulWidget {
   /// 加入书架时用的条目（issue #103）。详情页传入原 `MediaItem`，书架卡片因此
   /// 保留作者/徽标等字段；其他入口省略，按 [bookId]/[title]/[cover] 兜底成小说。
   final MediaItem? shelfItem;
-  final BookDetail? bookDetail;
 
   /// 是否在阅读器菜单里提供「书籍详情」。
   ///
@@ -237,7 +231,6 @@ class ReaderPage extends StatefulWidget {
     this.readerDevice,
     this.imageProviderFactory,
     this.shelfItem,
-    this.bookDetail,
     this.showBookDetail = false,
     this.underlineStore,
     this.replacementStore,
@@ -407,15 +400,6 @@ class _ReaderPageState extends State<ReaderPage>
     // 已经暂停（或者从未播过）时手势得先就位。initState 里不能 setState，
     // 直接赋值。
     _doubleTapArmed = _listenDoubleTapArmed;
-    // 迷你栏的跟随键靠这个函数决定是否可点，而它挂在 Overlay 上、不随本页
-    // 重建；initState 正处于构建阶段，同步广播会撞上 markNeedsBuild 断言，
-    // 所以推到帧后再注册。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ListeningSession.instance.jumpToPlaybackHandler =
-            _jumpToPlaybackPosition;
-      }
-    });
     // 跟随用 10Hz 轮询，不走 ListeningSession 的 1Hz 通知（只在结构性变化时
     // 才来，而且不管翻页）；会话/前台变化时由 [_followPoll.sync] 启停定时器。
     _replacementStore.changes.addListener(_onReplacementChanged);
@@ -519,11 +503,6 @@ class _ReaderPageState extends State<ReaderPage>
     VolumeKeyService.instance.setOnVolumeKey(null);
     unawaited(VolumeKeyService.instance.setEnabled(false));
     ListeningSession.instance.removeListener(_onListeningTick);
-    // 只清自己注册的：换章重建时新实例已经接管。
-    if (ListeningSession.instance.jumpToPlaybackHandler ==
-        _jumpToPlaybackPosition) {
-      ListeningSession.instance.jumpToPlaybackHandler = null;
-    }
     _replacementStore.changes.removeListener(_onReplacementChanged);
     _replacementCancellation?.cancel();
     ++_replacementGeneration;

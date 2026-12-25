@@ -257,9 +257,6 @@ class ShelfGroupStore implements ShelfCategoryMatcher {
     return '全部书籍';
   }
 
-  bool matches(MediaItem item, String category) =>
-      matchesKey(ShelfIdentity.contentKeyOf(item), item.author, category);
-
   @override
   bool matchesKey(String contentKey, String author, String category) {
     if (category.startsWith(ShelfCategory.authorPrefix)) {

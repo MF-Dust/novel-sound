@@ -36,9 +36,6 @@ class HomeCellRenderers {
   /// Whether [showType] has a dedicated widget.
   static bool handles(int showType) => _builders.containsKey(showType);
 
-  /// Number of adopted block types.
-  static int get count => _builders.length;
-
   /// Renders [cell], or null when nothing claims its type.
   ///
   /// Returning null (rather than the fallback) lets the caller decide: the

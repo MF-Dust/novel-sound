@@ -87,7 +87,6 @@ extension _ReaderPageProgress on _ReaderPageState {
       _rememberPreparedLayout(
         layoutChapter.itemId,
         _PreparedChapterEntry(
-          chapterId: layoutChapter.itemId,
           version: layoutChapter.version,
           text: _content,
           content: _chapterContent,

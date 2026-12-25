@@ -81,20 +81,6 @@ class BookOpenPreferences {
     }
   }
 
-  Future<void> reload() async {
-    await _loading;
-    _loaded = false;
-    await load();
-  }
-
-  @visibleForTesting
-  void resetForTest() {
-    _loaded = false;
-    _loading = null;
-    shelfDirectReader.value = defaultShelfDirectReader;
-    discoverDirectReader.value = defaultDiscoverDirectReader;
-  }
-
   /// 某个入口当前是否直达阅读器。调用前应确保 [load] 已完成。
   bool directReaderFor(BookOpenEntry entry) => switch (entry) {
     BookOpenEntry.shelf => shelfDirectReader.value,

@@ -2,7 +2,7 @@
 //
 // Layout ported from Wenku8_Flutter (revision ebcd7f1) `lib/pages.dart`
 // SettingsPage._sectionEntry + ArchiveFeaturePage option lists:
-//   ArchiveFeaturePage(title, code) with a ContentPanel of dividers.
+//   ArchiveFeaturePage(title) with a ContentPanel of dividers.
 //
 // Mechanical substitutions:
 // - `AppControls.toggle` / `GlassSettingMenu` are provided by fqapp's ported
@@ -78,18 +78,6 @@ class SettingsItem {
   });
 }
 
-/// Archive address shown under a category title. fqapp category names are its
-/// own; the upstream `SYSTEM / ...` vocabulary is kept for the ported chrome.
-String settingsCategoryCode(String title) => switch (title) {
-  '外观' => 'SYSTEM / APPEARANCE',
-  '阅读' => 'SYSTEM / READING',
-  '听书' => 'SYSTEM / LISTENING',
-  '数据' => 'SYSTEM / STORAGE',
-  '服务' => 'SYSTEM / SERVICE',
-  '关于' => 'SYSTEM / ABOUT',
-  _ => 'SYSTEM / SETTINGS',
-};
-
 /// The per-category settings page: archive masthead + one panel of setting
 /// rows, matching upstream `ArchiveFeaturePage` option lists.
 class SettingsCategoryPage extends StatefulWidget {
@@ -100,14 +88,11 @@ class SettingsCategoryPage extends StatefulWidget {
   /// 全局偏好变化（OLED 行会随深色外观出现或消失）。
   final List<SettingsItem> Function(BuildContext context)? itemsBuilder;
 
-  final String? code;
-
   const SettingsCategoryPage({
     super.key,
     required this.title,
     this.items = const [],
     this.itemsBuilder,
-    this.code,
   });
 
   @override
@@ -120,7 +105,6 @@ class _SettingsCategoryPageState extends State<SettingsCategoryPage> {
     final items = widget.itemsBuilder?.call(context) ?? widget.items;
     return SettingsArchivePage(
       title: widget.title,
-      code: widget.code ?? settingsCategoryCode(widget.title),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

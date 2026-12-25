@@ -160,8 +160,6 @@ class AudioTone {
   /// `1` male-leaning, `2` female-leaning, `0` unspecified.
   final int gender;
 
-  bool get isEmpty => id.isEmpty && title.isEmpty;
-
   static AudioTone? fromRaw(dynamic raw) {
     if (raw is! Map) return null;
     final id = _string(raw['id']);
@@ -220,17 +218,6 @@ class AudioToneSet {
 
   bool get isEmpty =>
       ttsTones.isEmpty && offlineTones.isEmpty && narratorTones.isEmpty;
-
-  /// First tone to preselect, preferring a multi-role tone as the official page
-  /// does, then the first available voice.
-  AudioTone? get recommended {
-    for (final tone in ttsTones) {
-      if (tone.isMultiTone) return tone;
-    }
-    if (ttsTones.isNotEmpty) return ttsTones.first;
-    if (narratorTones.isNotEmpty) return narratorTones.first;
-    return null;
-  }
 
   /// Listening order for the book's TTS voices.
   ///
@@ -395,18 +382,6 @@ class SubtitleTrack {
     return found;
   }
 
-  SubtitleCue? cueAt(Duration position) {
-    final index = indexAt(position);
-    return index < 0 ? null : cues[index];
-  }
-
-  /// The current line and the one that follows, matching the two-line display.
-  (SubtitleCue? current, SubtitleCue? next) windowAt(Duration position) {
-    final index = indexAt(position);
-    if (index < 0) return (null, cues.isEmpty ? null : cues.first);
-    return (cues[index], index + 1 < cues.length ? cues[index + 1] : null);
-  }
-
   static SubtitleTrack parse(dynamic speechText) {
     final raw = _string(speechText);
     if (raw.isEmpty) return empty;
@@ -422,12 +397,6 @@ class SubtitleTrack {
     if (cues.isEmpty) return empty;
     cues.sort((a, b) => a.startMs.compareTo(b.startMs));
     return SubtitleTrack(List.unmodifiable(cues));
-  }
-
-  static SubtitleTrack fromPayload(Map<String, dynamic> payload) {
-    final data = _resolveData(payload);
-    if (data == null) return empty;
-    return parse(data['speech_text']);
   }
 
   /// `[3025,0]<3025,0,0>对不起`
@@ -453,8 +422,6 @@ class RelatedWork {
 
   /// Caption under the title (`原著小说`).
   final String label;
-
-  bool get isEmpty => id.isEmpty && title.isEmpty;
 
   static List<RelatedWork> fromPayload(Map<String, dynamic> payload) {
     final data = _resolveData(payload);

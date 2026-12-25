@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/book_comment.dart';
-import '../../models/book_detail.dart';
 import '../comment_emoji.dart';
 import '../comment_images.dart';
 import '../copyable_text.dart';
@@ -26,16 +25,12 @@ export 'detail_comment_tile.dart'
 /// button from `wenku_archive.dart`. Renders nothing when there are no reviews.
 class DetailReviews extends StatelessWidget {
   final BookCommentPage page;
-  final BookDetail? detail;
   final VoidCallback? onLoadMore;
   final VoidCallback? onOpenAll;
 
   /// 发表书评入口；null 时不显示（离线注入的调用方保持只读）。
   final VoidCallback? onWriteReview;
   final bool loadingMore;
-
-  /// The book whose reviews these are.
-  final String bookId;
 
   /// True when the caller already supplies the page gutter (the ported detail
   /// page pads its whole sliver); false adds fqapp's 16dp gutter itself.
@@ -44,12 +39,10 @@ class DetailReviews extends StatelessWidget {
   const DetailReviews({
     super.key,
     required this.page,
-    this.detail,
     this.onLoadMore,
     this.onOpenAll,
     this.onWriteReview,
     this.loadingMore = false,
-    this.bookId = '',
     this.flush = false,
   });
 

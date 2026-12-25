@@ -1,19 +1,6 @@
 part of '../api_client.dart';
 
 extension ApiSearch on ApiClient {
-  /// Search across content types (raw envelope).
-  Future<Map<String, dynamic>> search(String query, {int page = 1}) async {
-    final offset = (page > 1 ? page - 1 : 0) * 10;
-    final r = await _get(
-      _url('/api/v1/search', {
-        'query': query,
-        'offset': '$offset',
-        'count': '10',
-      }),
-    );
-    return _decodeAsync(r);
-  }
-
   /// Search with JSON decoding and model parsing combined into one isolate
   /// hop. This avoids decoding a large response in one isolate and then
   /// copying the resulting map into a second isolate for normalization.

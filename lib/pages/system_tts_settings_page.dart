@@ -137,7 +137,6 @@ class _SystemTtsSettingsPageState extends State<SystemTtsSettingsPage>
         ?.label;
     return SettingsArchivePage(
       title: '系统朗读',
-      code: 'AUDIO / SYSTEM ENGINES',
       child: _loading
           ? const Center(child: CircularProgressIndicator())
           : Align(

@@ -229,9 +229,6 @@ class HomeMediaCard extends StatelessWidget {
   /// 书名字号。首页 14.5，其他页面保持原来的 15。
   final double titleSize;
 
-  /// 书名下面的一行等宽档案编号；已弃用（保留参数以兼容调用方）。
-  final String? archiveCode;
-
   const HomeMediaCard({
     super.key,
     required this.item,
@@ -240,7 +237,6 @@ class HomeMediaCard extends StatelessWidget {
     this.showLength = false,
     this.radius = homeCoverRadius,
     this.titleSize = 15,
-    this.archiveCode,
   });
 
   @override

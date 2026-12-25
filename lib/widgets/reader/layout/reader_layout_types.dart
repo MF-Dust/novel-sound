@@ -122,7 +122,6 @@ class ReaderContentBlock {
   final int index;
   final String text;
   final int start;
-  final int legacyStart;
   final double top;
   final double height;
   final TextSpan span;
@@ -162,14 +161,10 @@ class ReaderContentBlock {
   /// Which official mask the bubble uses; see [bubbleCount].
   final ParagraphBubbleVariant? bubbleVariant;
 
-  /// Whether this paragraph carries a locally saved 划线.
-  final bool underlined;
-
   const ReaderContentBlock({
     required this.index,
     required this.text,
     required this.start,
-    this.legacyStart = 0,
     required this.top,
     required this.height,
     required this.span,
@@ -181,7 +176,6 @@ class ReaderContentBlock {
     this.startMs,
     this.bubbleCount,
     this.bubbleVariant,
-    this.underlined = false,
     this.blkSpans = const [],
   });
 

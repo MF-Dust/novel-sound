@@ -87,7 +87,6 @@ class BookTxtExportState {
     this.completed = 0,
     this.total = 0,
     this.failed = 0,
-    this.target,
     this.message,
   });
 
@@ -102,9 +101,6 @@ class BookTxtExportState {
   /// the file still shows the book's shape, and the final message says how many
   /// they were instead of quietly shipping a shorter book.
   final int failed;
-
-  /// Set only after a successful write.
-  final ExportTarget? target;
 
   /// Final report, or the stop notice. Null while the export runs.
   final String? message;
@@ -248,7 +244,6 @@ class BookTxtExport extends ValueNotifier<BookTxtExportState> {
       completed: completed,
       total: chapters.length,
       failed: failed,
-      target: target,
       message: _report(title, target, completed, failed),
     );
   }

@@ -17,8 +17,6 @@ class ReadingRecommendation {
     this.author = '',
     this.cover = '',
     this.abstract = '',
-    this.category = '',
-    this.tags = '',
     this.subInfo = '',
     this.lastChapterTitle = '',
     this.readCount = 0,
@@ -34,12 +32,6 @@ class ReadingRecommendation {
 
   /// Upstream `abstract`; empty when the payload carries none.
   final String abstract;
-
-  /// `category_fm`, a comma-separated list of category ids.
-  final String category;
-
-  /// `tags`, already comma-joined by the upstream.
-  final String tags;
 
   /// Human-readable read-count line such as `372万人在读`.
   final String subInfo;
@@ -86,8 +78,6 @@ class ReadingRecommendation {
       author: _string(data['author']),
       cover: _string(data['thumb_url']),
       abstract: _string(data['abstract']),
-      category: _string(data['category_fm']),
-      tags: _string(data['tags']),
       subInfo: _string(data['sub_info']),
       lastChapterTitle: _string(data['last_chapter_title']),
       readCount: _int(data['read_count']),

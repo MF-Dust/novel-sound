@@ -468,7 +468,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                 selectedIndex: state.tabIndex,
                 onSelect: _selectTab,
                 categories: categories,
-                showBottomBorder: false,
                 horizontalPadding: 0,
               ),
             ),

@@ -22,13 +22,11 @@ class HomeFeedSnapshot {
   final List<HomeCell> cells;
 
   final bool hasMore;
-  final DateTime savedAt;
 
   const HomeFeedSnapshot({
     required this.items,
     this.cells = const [],
     required this.hasMore,
-    required this.savedAt,
   });
 }
 
@@ -297,7 +295,6 @@ class HomeFeedCache {
       items: items,
       cells: cells,
       hasMore: raw['hasMore'] != false,
-      savedAt: DateTime.fromMillisecondsSinceEpoch(savedAt),
     );
   }
 

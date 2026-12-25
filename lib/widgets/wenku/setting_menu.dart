@@ -113,7 +113,6 @@ class _GlassSettingMenuState<T> extends State<GlassSettingMenu<T>> {
         key: _anchor,
         builder: (context) => LiquidGlass(
           radius: 20,
-          elevated: false,
           semanticLabel: widget.semanticLabel ?? '选择${widget.label}',
           onTap: _saving ? null : _open,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

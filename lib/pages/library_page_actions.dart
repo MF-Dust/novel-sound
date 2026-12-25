@@ -83,7 +83,6 @@ mixin _LibraryPageActions on _LibraryPageStateBase {
             preferences: view.shelfPreferences,
             onPreferencesChanged: (preferences) =>
                 _persist(() => view.setShelfPreferences(preferences)),
-            gridViewport: _gridViewport,
             onShowLayoutOptions: target == ShelfViewTarget.collection
                 ? () {
                     Navigator.pop(sheet);

@@ -28,50 +28,6 @@ int shelfCoverDecodeWidth(double width, double devicePixelRatio) {
   return (((raw + 63) ~/ 64) * 64).clamp(64, 1536);
 }
 
-/// The [ImageProvider] used for remote and raster file covers.
-///
-/// SVG covers cannot be decoded by `Image`; [ShelfCoverImage] renders those
-/// with `SvgPicture.file`.
-///
-/// Throws [ArgumentError] when [url] is empty or names an `.svg`: callers that
-/// handle arbitrary covers must use [ShelfCoverImage] (which branches first),
-/// or check [isRemoteCover]/the extension themselves. Never call this for a
-/// blank placeholder.
-ImageProvider<Object> shelfCoverImageProvider(
-  String url,
-  double width,
-  double devicePixelRatio,
-) {
-  final value = url.trim();
-  final decodeWidth = shelfCoverDecodeWidth(width, devicePixelRatio);
-  if (isRemoteCover(value)) {
-    // 与 [ShelfCoverImage] 的 CachedNetworkImage(memCacheWidth) 保持同一个
-    // provider 形状：磁盘缓存键只看 URL，内存缓存键才会带上解码宽度。
-    // 直接用 `maxWidth:` 会改掉磁盘键，预热写进去的文件显示时再下一遍。
-    return ResizeImage.resizeIfNeeded(
-      decodeWidth,
-      null,
-      CachedNetworkImageProvider(value, cacheManager: PosterCache.instance),
-    );
-  }
-  if (value.isEmpty || _isSvgPath(value)) {
-    throw ArgumentError.value(
-      url,
-      'url',
-      'No image provider for an empty or SVG cover',
-    );
-  }
-  final file = _coverFile(value);
-  if (file == null) {
-    throw ArgumentError.value(
-      url,
-      'url',
-      'No image provider for an invalid local cover path',
-    );
-  }
-  return ResizeImage.resizeIfNeeded(decodeWidth, null, FileImage(file));
-}
-
 File? _coverFile(String value) {
   final path = value.toLowerCase().startsWith('file://')
       ? Uri.tryParse(value)?.toFilePath() ?? ''

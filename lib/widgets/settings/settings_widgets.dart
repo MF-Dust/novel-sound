@@ -3,45 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/app_theme.dart';
 import '../apple_books/apple_books_design.dart';
-import '../home/home_back_button.dart';
-
-/// 设置类页面的共享骨架。
-///
-/// 卡片圆角 [SettingsGroupCard.radius]、行高 52/64、行内标题 15sp、
-/// 副标题 12.5sp，颜色一律取 `AppleBooksPalette`。
-
-/// 设置页统一的 AppBar：画布色、无 elevation / surface tint、Lucide 返回。
-///
-/// 背景取 [AppleBooksPalette.groupedCanvas]，与设置页 body 同色。
-AppBar settingsAppBar(
-  BuildContext context, {
-  required String title,
-  List<Widget>? actions,
-  PreferredSizeWidget? bottom,
-  // Embedded panes (Windows two-pane settings) own a Navigator with exactly
-  // one route; a back button there cannot pop, so the shell can omit it.
-  bool showBack = true,
-}) {
-  final palette = AppleBooksPalette.of(context);
-  return AppBar(
-    backgroundColor: palette.groupedCanvas,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    centerTitle: true,
-    leadingWidth: 56,
-    automaticallyImplyLeading: false,
-    leading: showBack
-        ? const Padding(
-            padding: EdgeInsets.only(left: 10),
-            child: Center(child: HomeBackButton()),
-          )
-        : null,
-    title: Text(title),
-    actions: actions,
-    bottom: bottom,
-  );
-}
 
 /// A surface panel: `surface` fill, a 0.6dp `line` border and the shared
 /// corner radius.

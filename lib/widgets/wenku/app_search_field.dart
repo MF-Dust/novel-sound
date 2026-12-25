@@ -121,8 +121,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
         ],
       ),
     );
-    return widget.embedded
-        ? child
-        : LiquidGlass(radius: 24, elevated: false, child: child);
+    return widget.embedded ? child : LiquidGlass(radius: 24, child: child);
   }
 }

@@ -18,9 +18,6 @@ class CatalogueOrderPreferences {
   bool _loaded = false;
   bool _reversed = false;
 
-  /// 目录当前是否倒序。读取前为 false（正序）。
-  bool get reversed => _reversed;
-
   /// 从 SharedPreferences 载入；损坏或缺失时保持正序。
   Future<bool> load() async {
     if (_loaded) return _reversed;

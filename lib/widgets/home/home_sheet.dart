@@ -24,9 +24,6 @@ class HomeSheetFrame extends StatelessWidget {
   /// 统一的弹层顶部圆角（对齐 Apple Books 27.3 Liquid Glass 弹层）。
   static const double radius = AppleBooksShape.sheetRadius;
 
-  /// 统一的弹层标题字号。
-  static const double titleFontSize = 19;
-
   final String title;
   final List<Widget> children;
 

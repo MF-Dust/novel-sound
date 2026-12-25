@@ -384,7 +384,6 @@ class AudioIconAction {
 class AudioTransportRow extends StatelessWidget {
   static const realSideWidth = 48.0;
   static const realChapterIconSize = 26.0;
-  static const realPlayIconSize = 34.0;
   static const realMidGap = 40.0;
   static const realFixedWidth = 208.0;
 

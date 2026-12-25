@@ -48,31 +48,6 @@ class TextOffsetMap {
   final int sourceLength, displayLength;
   final List<_MapStage> _stages;
 
-  factory TextOffsetMap.identity(int length) =>
-      TextOffsetMap(length, length, const []);
-
-  /// Builds one mapping stage from source/display replacement segments.
-  factory TextOffsetMap.fromSegments(
-    int sourceLength,
-    int displayLength,
-    List<({int start, int end, int outputStart, int outputEnd})> segments,
-  ) {
-    final edits = [
-      for (final segment in segments)
-        _Edit(
-          segment.start,
-          segment.end,
-          segment.outputStart,
-          segment.outputEnd,
-        ),
-    ]..sort((a, b) => a.start.compareTo(b.start));
-    return TextOffsetMap(
-      sourceLength,
-      displayLength,
-      edits.isEmpty ? const [] : [_MapStage(edits)],
-    );
-  }
-
   /// Builds a multi-stage offset map directly from precomputed replacement stages.
   factory TextOffsetMap.fromRawStages(
     int sourceLength,
@@ -88,17 +63,6 @@ class TextOffsetMap {
           ]),
     ];
     return TextOffsetMap(sourceLength, displayLength, mapStages);
-  }
-
-  /// Composes this map with [next], where [next] maps this map's display
-  /// coordinates into its own display coordinates.
-  TextOffsetMap followedBy(TextOffsetMap next) {
-    if (_stages.isEmpty) return next;
-    if (next._stages.isEmpty) return this;
-    return TextOffsetMap(sourceLength, next.displayLength, [
-      ..._stages,
-      ...next._stages,
-    ]);
   }
 
   int toSource(int displayOffset, {required TextBoundaryBias bias}) {
@@ -202,7 +166,6 @@ bool _sameRules(List<TextReplacementRule> a, List<TextReplacementRule> b) {
 class TextReplacementEngine {
   TextReplacementEngine._();
   static final instance = TextReplacementEngine._();
-  static const Duration timeout = Duration(seconds: 1);
   final _cache = <_ReplacementCacheKey, TextReplacementResult>{};
 
   Future<void> validateRule(TextReplacementRule rule) => validateRules([rule]);

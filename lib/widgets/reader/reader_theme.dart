@@ -85,20 +85,7 @@ extension ReaderThemeColors on ReaderThemePreset {
     _ => textColor.withValues(alpha: 0.62),
   };
 
-  Color get selectionAccentColor => accentColor;
-  Color get selectionWashColor => accentColor.withValues(alpha: 0.16);
-  Color get selectionHandleColor => accentColor;
   Color get selectionUnderlineColor => const Color(0xffff0000);
-
-  /// 朗读句高亮底色（默认值）：取**当前背景加深**，而不是固定暖黄。
-  Color get narrationHighlightColor =>
-      Color.alphaBlend(textColor.withValues(alpha: 0.10), backgroundColor);
-
-  /// Dialogue uses a quiet theme accent, separate from the playback color.
-  Color get dialogueHighlightColor => Color.alphaBlend(
-    accentColor.withValues(alpha: hasDarkBackground ? 0.18 : 0.12),
-    backgroundColor,
-  );
 
   Color get panelColor => Color.alphaBlend(
     hasDarkBackground ? const Color(0x0DFFFFFF) : const Color(0x99FFFFFF),
@@ -228,11 +215,6 @@ extension ReaderThemeColors on ReaderThemePreset {
 /// [ReaderThemePreset.index] for the 6×2 modern themes; columns 12..13 keep
 /// the legacy `white`/`night` fallback for custom backgrounds).
 abstract final class AppleBooksHighlightColors {
-  static const double pickerAlpha = 0.92;
-  static const Color noteSidebarText = Color(0xFF56819C);
-  static const Color noteStrikethrough = Color(0xFFD90B00);
-  static const Color noteBorder = Color(0x1A000000);
-
   static const int _legacyWhiteColumn = 12;
   static const int _legacyNightColumn = 13;
 

@@ -10,15 +10,9 @@ import '../wenku/wenku_ui.dart';
 
 /// Section title above a settings card.
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({
-    super.key,
-    required this.title,
-    required this.code,
-    this.subtitle = '',
-  });
+  const SettingsSection({super.key, required this.title, this.subtitle = ''});
 
   final String title;
-  final String code;
   final String subtitle;
 
   @override

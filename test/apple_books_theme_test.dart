@@ -56,6 +56,7 @@ void main() {
       expect(palette.tertiaryInk, const Color(0xFF6B6B70));
       expect(palette.separator, const Color(0x1F3C3C43));
       expect(palette.accent, const Color(0xFF009DDC));
+      expect(palette.brandKey, Colors.black);
       expect(palette.ctaFill, Colors.black);
       expect(palette.ctaOnFill, Colors.white);
     });
@@ -73,6 +74,7 @@ void main() {
       expect(palette.tertiaryInk, const Color(0xFF939398));
       expect(palette.separator, const Color(0x2E545458));
       expect(palette.accent, const Color(0xFF2A71A8));
+      expect(palette.brandKey, Colors.white);
       expect(palette.ctaFill, Colors.white);
       expect(palette.ctaOnFill, Colors.black);
     });

@@ -17,8 +17,6 @@ class ImportedBook {
   final String id;
   final String title;
   final String author;
-  final String format;
-  final DateTime addedAt;
   final List<Chapter> chapters;
   final String directory;
   final String? coverFile;
@@ -27,8 +25,6 @@ class ImportedBook {
     required this.id,
     required this.title,
     required this.author,
-    required this.format,
-    required this.addedAt,
     required this.directory,
     required this.coverFile,
     required List<Chapter> chapters,
@@ -39,8 +35,6 @@ class ImportedBook {
         id: dto.id,
         title: dto.title,
         author: dto.author,
-        format: dto.format,
-        addedAt: DateTime.fromMillisecondsSinceEpoch(dto.addedAtMs.toInt()),
         directory: dto.directory,
         coverFile: dto.coverFile,
         chapters: [
@@ -150,21 +144,6 @@ class ImportedBookStore {
       bookId: id,
     );
     return dto == null ? null : ImportedBook._fromDto(dto);
-  }
-
-  Future<List<ImportedBook>> books() async {
-    _requireRust();
-    final root = await _root();
-    final dtos = await rust.listImportedBooksNative(rootDir: root.path);
-    return [for (final dto in dtos) ImportedBook._fromDto(dto)];
-  }
-
-  /// Deletes one imported book and its private directory.
-  Future<bool> deleteBook(String id) async {
-    if (!isLocalBookId(id)) return false;
-    _requireRust();
-    final root = await _root();
-    return rust.deleteImportedBookNative(rootDir: root.path, bookId: id);
   }
 
   Future<String> chapterText(String bookId, String chapterId) async {

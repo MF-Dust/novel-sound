@@ -1311,9 +1311,6 @@ class LibraryStore implements ReaderStore {
     return out;
   }
 
-  Future<Map<String, Map<String, double>>> readTimeMap() async =>
-      readTimeSnapshot();
-
   /// The media kind recorded with each read-time identity, when known. Used by
   /// statistics to open read-time-only rows with the right content type.
   Map<String, String> readTimeKindSnapshot() {

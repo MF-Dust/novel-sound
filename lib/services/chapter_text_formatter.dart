@@ -53,8 +53,8 @@ final _htmlEntityPattern = RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);');
 
 /// Minimal HTML fallback used only when the Rust core is not initialized
 /// (e.g. HTTP-mocked tests); production chapter parsing runs in Rust.
-ChapterContent parseChapterContent(String source, {String? baseUrl}) {
-  final text = normalizeChapterText(source, baseUrl: baseUrl);
+ChapterContent parseChapterContent(String source) {
+  final text = normalizeChapterText(source);
   return ChapterContent.fromPlainText(text, illustrationsChecked: true);
 }
 
@@ -91,11 +91,7 @@ String _decodeBasicEntities(String input) {
   });
 }
 
-String normalizeChapterText(
-  String source, {
-  String? baseUrl,
-  bool includeImageAlt = false,
-}) {
+String normalizeChapterText(String source) {
   var cleaned = source.replaceAll(_hiddenSectionPattern, ' ');
   cleaned = cleaned.replaceAllMapped(_htmlTagPattern, (match) {
     final tagContent = match.group(0)!;

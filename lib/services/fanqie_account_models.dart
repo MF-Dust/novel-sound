@@ -60,8 +60,6 @@ class FanqieAccountIdentity {
   final String name;
   final String? avatarUrl;
 
-  bool get isEmpty => name.isEmpty && (avatarUrl ?? '').isEmpty;
-
   static FanqieAccountIdentity? fromPayload(Map<String, dynamic> payload) {
     final data = payload['data'];
     if (data is! Map) return null;
@@ -100,23 +98,6 @@ class FanqieFolder {
   final String id;
   final String name;
   final int itemCount;
-
-  static List<FanqieFolder> listFromPayload(Map<String, dynamic> payload) {
-    final data = payload['data'];
-    if (data is! Map) return const [];
-    final folders = data['folders'];
-    if (folders is! List) return const [];
-    return [
-      for (final raw in folders)
-        if (raw is Map)
-          if (int.tryParse('${raw['folder_id'] ?? ''}') case final id?)
-            FanqieFolder(
-              id: '$id',
-              name: '${raw['folder_name'] ?? ''}'.trim(),
-              itemCount: int.tryParse('${raw['item_count'] ?? 0}') ?? 0,
-            ),
-    ];
-  }
 }
 
 /// 一次推送的结果：成功新增/移除/改分组的条数。
@@ -126,8 +107,6 @@ class FanqiePushResult {
   final int added;
   final int removed;
   final int grouped;
-
-  bool get isEmpty => added == 0 && removed == 0 && grouped == 0;
 
   @override
   String toString() => '新增 $added · 移除 $removed · 分组 $grouped';

@@ -301,8 +301,6 @@ extension _ReaderPageSelection on _ReaderPageState {
         showListening: true,
         showBookmark: true,
         maxWidth: (view.width - 20).clamp(0.0, double.infinity),
-        isDark: preset.hasDarkBackground,
-        belowAnchor: below,
         onAction: (action) {
           unawaited(() async {
             await _applySelectionAction(action);

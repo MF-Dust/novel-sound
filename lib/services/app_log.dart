@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -11,7 +10,6 @@ import 'logging/log_file_store.dart';
 import 'logging/log_models.dart';
 
 export 'logging/log_codec.dart' show formatLogLines;
-export 'logging/log_file_store.dart' show FileLogWriter;
 export 'logging/log_models.dart';
 export 'logging/rust_log_source.dart';
 
@@ -30,7 +28,6 @@ class AppLog with WidgetsBindingObserver {
 
   static const int defaultCapacity = 1000;
   static const String logDirName = 'logs';
-  static const String logFileName = FileLogWriter.fileName;
 
   final ListQueue<LogEntry> _entries = ListQueue<LogEntry>();
 
@@ -42,18 +39,11 @@ class AppLog with WidgetsBindingObserver {
   LogLevel _minLevel = LogLevel.debug;
   final LogFileStore _files = LogFileStore(historyLimit: defaultCapacity);
 
-  DebugPrintCallback? _previousDebugPrint;
-  FlutterExceptionHandler? _previousOnError;
-  bool _observing = false;
-
   /// 当前可查看的日志 = 上次会话回读 + 本次会话内存缓冲（只读视图）。
   List<LogEntry> get entries => List.unmodifiable([..._history, ..._entries]);
 
-  /// 是否已被 [install] 接管（用于测试与幂等保护）。
-  bool installed = false;
-
-  int get capacity => _capacity;
-  LogLevel get minLevel => _minLevel;
+  /// 是否已被 [install] 接管。
+  bool _installed = false;
 
   // ── 安装与捕获 ─────────────────────────────────────────────────────────
 
@@ -64,13 +54,12 @@ class AppLog with WidgetsBindingObserver {
     int capacity = defaultCapacity,
     LogLevel minLevel = LogLevel.debug,
   }) {
-    if (installed) return;
-    installed = true;
+    if (_installed) return;
+    _installed = true;
     _capacity = capacity;
     _minLevel = minLevel;
 
     final previousDebugPrint = debugPrint;
-    _previousDebugPrint = previousDebugPrint;
     debugPrint = (String? message, {int? wrapWidth}) {
       // 链到旧实现，保持原有控制台行为。
       previousDebugPrint(message, wrapWidth: wrapWidth);
@@ -81,7 +70,6 @@ class AppLog with WidgetsBindingObserver {
     };
 
     final previousError = FlutterError.onError;
-    _previousOnError = previousError;
     FlutterError.onError = (FlutterErrorDetails details) {
       _emit(LogLevel.error, 'framework', details.toString());
       previousError?.call(details);
@@ -90,39 +78,15 @@ class AppLog with WidgetsBindingObserver {
     _attachLifecycle();
   }
 
-  /// 还原被接管的 [debugPrint] 与 [FlutterError.onError]。
-  ///
-  /// 生产不需要（进程结束即还原），主要为测试与热重启后的卫生服务。
-  void uninstall() {
-    _detachLifecycle();
-    _files.stopFlushing();
-    if (!installed) return;
-    if (_previousDebugPrint != null) debugPrint = _previousDebugPrint!;
-    FlutterError.onError = _previousOnError;
-    _previousDebugPrint = null;
-    _previousOnError = null;
-    installed = false;
-  }
-
   /// 监听应用生命周期，退到后台/被杀前把缓冲刷进文件。
   ///
   /// 纯 Dart 单测没有 WidgetsBinding，此时静默跳过。
   void _attachLifecycle() {
-    if (_observing) return;
     try {
       WidgetsBinding.instance.addObserver(this);
-      _observing = true;
     } catch (_) {
       // 无 binding 的环境（单元测试）：不影响内存日志与落盘。
     }
-  }
-
-  void _detachLifecycle() {
-    if (!_observing) return;
-    _observing = false;
-    try {
-      WidgetsBinding.instance.removeObserver(this);
-    } catch (_) {}
   }
 
   @override
@@ -239,15 +203,6 @@ class AppLog with WidgetsBindingObserver {
     flushInterval: flushInterval,
   );
 
-  /// Current file path, or null while logging only in memory.
-  String? get filePath => _files.currentPath;
-
   /// Drains the serialized write/flush queue before assertions or shutdown.
   Future<void> flush() => _files.flush();
-
-  // ── 导出与分享 ─────────────────────────────────────────────────────────
-
-  /// 导出为纯文本（可用作剪贴板/分享正文）。覆盖上次会话回读 + 本次会话。
-  Future<String> exportText({int? maxLines}) =>
-      formatLogLines(entries, maxLines: maxLines);
 }

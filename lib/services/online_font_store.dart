@@ -22,10 +22,6 @@ class OnlineFont {
     required this.title,
     required this.fileUrl,
     required this.fileName,
-    required this.family,
-    this.previewUrl,
-    this.sizeLabel,
-    this.vipOnly = false,
   });
 
   final int id;
@@ -37,18 +33,6 @@ class OnlineFont {
   /// ZIP 里字体文件的名字（`regular_file_name`）。
   final String fileName;
 
-  /// 上游声明的字族名，仅作展示；真正注册时用 Flutter 分配的临时 family。
-  final String family;
-
-  /// 字体预览图（官方在字体列表里展示的那张）。
-  final String? previewUrl;
-
-  /// 官方给的人类可读大小，例如 "3MB"。
-  final String? sizeLabel;
-
-  /// `font_vip_type != 0` 表示会员字体。
-  final bool vipOnly;
-
   bool get isUsable => id > 0 && title.isNotEmpty && fileUrl.isNotEmpty;
 
   static OnlineFont? fromJson(Map<String, dynamic> json) {
@@ -57,17 +41,11 @@ class OnlineFont {
     final url = '${json['file_url'] ?? ''}'.trim();
     final fileName = '${json['regular_file_name'] ?? ''}'.trim();
     if (id == null || id <= 0 || title.isEmpty || url.isEmpty) return null;
-    final preview = '${json['font_pic'] ?? ''}'.trim();
-    final size = '${json['file_size'] ?? ''}'.trim();
     return OnlineFont(
       id: id,
       title: title,
       fileUrl: url,
       fileName: fileName.isEmpty ? '$id.ttf' : fileName,
-      family: '${json['font_family'] ?? ''}'.trim(),
-      previewUrl: preview.isEmpty ? null : preview,
-      sizeLabel: size.isEmpty ? null : size,
-      vipOnly: (int.tryParse('${json['font_vip_type'] ?? '0'}') ?? 0) != 0,
     );
   }
 
@@ -109,17 +87,6 @@ class OnlineFontStore {
     final dir = Directory('${base.path}/reader_fonts');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
-  }
-
-  /// 已经下载并解出的字体文件路径；没有则 null。
-  Future<String?> cachedPath(OnlineFont font) async {
-    try {
-      final dir = await _root();
-      final path = '${dir.path}/${font.id}/${font.fileName}';
-      return await File(path).exists() ? path : null;
-    } catch (_) {
-      return null;
-    }
   }
 
   /// 确保字体已就绪，返回本地文件路径。
@@ -175,17 +142,6 @@ class OnlineFontStore {
       throw OnlineFontException('字体包下载失败（HTTP ${response.statusCode}）');
     }
     return response.bodyBytes;
-  }
-
-  /// 清掉某个字体的本地文件（重新下载时用）。
-  Future<void> evict(OnlineFont font) async {
-    try {
-      final dir = await _root();
-      final target = Directory('${dir.path}/${font.id}');
-      if (await target.exists()) await target.delete(recursive: true);
-    } catch (error, stack) {
-      AppLog.w('reader_font', '清理字体缓存失败', error: error, stack: stack);
-    }
   }
 
   /// 读取字体列表；失败返回空表，阅读设置继续用内置字体。

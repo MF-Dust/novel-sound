@@ -25,7 +25,6 @@ import '../models/shelf_view_state.dart';
 /// model; `contentKey` must be `ShelfIdentity.contentKeyOf(item)`.
 abstract interface class ShelfProjectable {
   String get contentKey;
-  String get contentId;
   String get kind;
   String get title;
   String get author;

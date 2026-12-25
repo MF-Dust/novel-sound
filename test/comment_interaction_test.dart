@@ -95,11 +95,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: DetailReviews(
-            page: BookCommentPage(
-              comments: [comment()],
-              totalCount: 1,
-            ),
-            bookId: '111',
+            page: BookCommentPage(comments: [comment()], totalCount: 1),
             onWriteReview: () => opened++,
           ),
         ),
@@ -117,11 +113,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: DetailReviews(
-            page: BookCommentPage(
-              comments: [comment()],
-              totalCount: 1,
-            ),
-            bookId: '111',
+            page: BookCommentPage(comments: [comment()], totalCount: 1),
           ),
         ),
       ),
@@ -173,7 +165,8 @@ void main() {
     expect(draft?.score, 8);
   });
 
-  testWidgets('tapping the same star clears the score', (tester) async {    await tester.pumpWidget(
+  testWidgets('tapping the same star clears the score', (tester) async {
+    await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Builder(

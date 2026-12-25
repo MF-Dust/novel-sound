@@ -420,7 +420,6 @@ extension _ReaderPagePreferences on _ReaderPageState {
         chapters: widget.chapters,
         currentIndex: _index,
         cachedIds: cachedIds,
-        bookId: widget.bookId,
         preset: preset,
       ),
     );

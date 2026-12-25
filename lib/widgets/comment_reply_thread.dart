@@ -21,7 +21,6 @@ class CommentReplyThread extends StatelessWidget {
   /// Detail page only: list background, border and avatar fill.
   final Color? surfaceColor;
   final Color? softColor;
-  final Color? lineColor;
 
   const CommentReplyThread({
     super.key,
@@ -31,7 +30,6 @@ class CommentReplyThread extends StatelessWidget {
     required this.mutedColor,
     this.surfaceColor,
     this.softColor,
-    this.lineColor,
   });
 
   bool get _detail => variant == CommentReplyVariant.detail;

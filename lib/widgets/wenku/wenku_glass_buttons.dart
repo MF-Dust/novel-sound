@@ -11,21 +11,9 @@ class GlassIconButton extends StatelessWidget {
     this.haptic = HapticCue.action,
     this.liveGlass = true,
     this.transparent = false,
-  }) : child = null;
+  });
 
-  const GlassIconButton.custom({
-    super.key,
-    required this.child,
-    required this.label,
-    required this.onPressed,
-    this.haptic = HapticCue.action,
-    this.liveGlass = true,
-    this.transparent = false,
-  }) : icon = null,
-       color = null;
-
-  final IconData? icon;
-  final Widget? child;
+  final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final Color? color;
@@ -39,15 +27,13 @@ class GlassIconButton extends StatelessWidget {
     final content = SizedBox(
       width: size.width,
       height: size.height,
-      child:
-          child ??
-          ArchiveIcon(
-            icon,
-            size: 21,
-            color:
-                color ??
-                (onPressed == null ? Theme.of(context).disabledColor : null),
-          ),
+      child: ArchiveIcon(
+        icon,
+        size: 21,
+        color:
+            color ??
+            (onPressed == null ? Theme.of(context).disabledColor : null),
+      ),
     );
     final semanticLabel = appText(context, label);
     final action = Semantics(
@@ -64,7 +50,6 @@ class GlassIconButton extends StatelessWidget {
         child: liveGlass
             ? LiquidGlass(
                 radius: 24,
-                elevated: false,
                 semanticLabel: semanticLabel,
                 onTap: onPressed,
                 haptic: haptic,
@@ -271,7 +256,6 @@ class GlassPillButton extends StatelessWidget {
       child: LiquidGlass(
         radius: height / 2,
         thickness: 16,
-        elevated: false,
         onTap: action,
         semanticLabel: label,
         child: SizedBox(
@@ -354,7 +338,6 @@ class GlassTextButton extends StatelessWidget {
         selected: selected,
         child: LiquidGlass(
           radius: 22,
-          elevated: false,
           tintColor: selected == true
               ? Color.lerp(
                   GlassAppearance.tintOf(

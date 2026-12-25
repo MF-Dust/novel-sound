@@ -152,7 +152,6 @@ class _TextReplacementPageState extends State<TextReplacementPage> {
     ];
     return SettingsArchivePage(
       title: '正文替换',
-      code: 'SYSTEM / TEXT REPLACEMENT',
       child: _loading
           ? const Center(child: CircularProgressIndicator())
           : Stack(

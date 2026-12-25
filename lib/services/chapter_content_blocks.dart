@@ -70,8 +70,6 @@ class ChapterBlkSpan {
   final int start;
   final int length;
   final int? startOffsetInPara;
-
-  int get end => start + length;
 }
 
 class ChapterImage extends ChapterBlock {

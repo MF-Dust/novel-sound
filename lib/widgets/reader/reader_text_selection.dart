@@ -35,7 +35,6 @@ class ReaderTextSelection {
     this.isWholeParagraph = false,
   });
 
-  int get length => end - start;
   bool get isValid => end > start;
 
   ReaderTextSelection copyWith({

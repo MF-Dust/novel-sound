@@ -26,8 +26,6 @@ class HomeTabBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final List<HomeCategory> categories;
 
-  /// Kept for caller compatibility; Apple Books pill tabs do not draw a bottom border.
-  final bool showBottomBorder;
   final double horizontalPadding;
 
   const HomeTabBar({
@@ -35,7 +33,6 @@ class HomeTabBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelect,
     this.categories = homeCategories,
-    this.showBottomBorder = true,
     this.horizontalPadding = sidePadding,
   });
 

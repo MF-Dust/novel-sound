@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../models/media_item.dart';
 import '../apple_books/apple_books_design.dart';
 
 /// 封面圆角。
@@ -13,29 +12,6 @@ const double homePanelRadius = 16.0;
 /// 网格卡片的字号。卡片和网格行高都从这里取，改一处两边同步。
 const double homeCardTitleSize = 14.5;
 const double homeCardMetaSize = 11;
-
-/// 等宽编号的文字样式。中文不走这条样式，只有 ASCII 编号和英文标题用它。
-TextStyle homeCodeStyle(
-  AppleBooksPalette palette, {
-  Color? color,
-  double size = 9,
-}) => TextStyle(
-  fontFamily: 'Home Mono',
-  fontFamilyFallback: const [
-    'Roboto Mono',
-    'Noto Sans Mono',
-    'SF Mono',
-    'Menlo',
-    'Consolas',
-    'Courier New',
-    'monospace',
-  ],
-  fontSize: size,
-  height: 1.35,
-  letterSpacing: 1.05,
-  fontWeight: FontWeight.w500,
-  color: color ?? palette.secondaryInk,
-);
 
 /// 衬线字：书脊与封面兜底图上的竖排书名用它。
 ///
@@ -70,7 +46,6 @@ TextStyle homeSerifStyle({
 class HomeSectionLabel extends StatelessWidget {
   const HomeSectionLabel({
     super.key,
-    required this.code,
     required this.title,
     this.action,
     this.gutter = 16,
@@ -78,8 +53,6 @@ class HomeSectionLabel extends StatelessWidget {
     this.showTopDivider,
   });
 
-  /// Kept for caller compatibility; no longer rendered in Apple Books style.
-  final String code;
   final String title;
   final Widget? action;
   final double gutter;
@@ -168,19 +141,4 @@ class HomeSectionAction extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 一本书的档案编号：媒介前缀 + id 的后五位（`NOV-12048`）。
-///
-/// 编号只是「同一本书始终得到同一串字」的稳定标识，不承担排序语义。
-String homeFileCode(MediaItem item) {
-  final prefix = switch (item.kind) {
-    'audio' => 'AUD',
-    _ => 'NOV',
-  };
-  final digits = item.id.replaceAll(RegExp(r'[^0-9]'), '');
-  final tail = digits.length >= 5
-      ? digits.substring(digits.length - 5)
-      : digits.padLeft(5, '0');
-  return '$prefix-$tail';
 }
