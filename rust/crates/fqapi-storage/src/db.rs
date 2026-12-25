@@ -15,13 +15,14 @@
 //!   `<path>.unreadable-<micros>` (kept for recovery, never deleted) and a fresh
 //!   database is created in its place.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use redb::{
-    Database, ReadTransaction, ReadableTable, ReadableTableMetadata, TableDefinition, TableError,
-    WriteTransaction,
+    Database, DatabaseError, ReadTransaction, ReadableTable, ReadableTableMetadata, StorageError,
+    TableDefinition, TableError, TransactionError, WriteTransaction,
 };
 use serde::de::DeserializeOwned;
 
@@ -168,6 +169,60 @@ impl std::fmt::Debug for EncryptedStore {
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum SchemaState {
+    Complete,
+    MissingTables,
+    /// No tables at all: creation was interrupted before the canary was
+    /// committed, so the file holds no records.
+    Empty,
+}
+
+/// Why an existing database file could not be opened.
+enum OpenFailure {
+    /// Locked by another instance or a transient I/O error; the data may be
+    /// intact, so the file must stay in place.
+    Unavailable(String),
+    /// Corrupt, or encrypted with a different key.
+    Unreadable(String),
+}
+
+impl OpenFailure {
+    fn from_open(error: DatabaseError) -> Self {
+        let unavailable = match &error {
+            DatabaseError::DatabaseAlreadyOpen => true,
+            DatabaseError::Storage(error) => Self::is_transient(error),
+            _ => false,
+        };
+        let reason = format!("打开数据库失败：{error}");
+        if unavailable {
+            Self::Unavailable(reason)
+        } else {
+            Self::Unreadable(reason)
+        }
+    }
+
+    fn from_storage(context: &str, error: StorageError) -> Self {
+        let reason = format!("{context}：{error}");
+        if Self::is_transient(&error) {
+            Self::Unavailable(reason)
+        } else {
+            Self::Unreadable(reason)
+        }
+    }
+
+    fn is_transient(error: &StorageError) -> bool {
+        // redb reports a malformed file as `InvalidData` / `UnexpectedEof`.
+        match error {
+            StorageError::Io(io) => {
+                !matches!(io.kind(), ErrorKind::InvalidData | ErrorKind::UnexpectedEof)
+            }
+            StorageError::PreviousIo | StorageError::LockPoisoned(_) => true,
+            _ => false,
+        }
+    }
+}
+
 /// Metadata key recording that `store_name` was migrated to this store.
 pub fn migration_marker_key(store_name: &str) -> String {
     format!("migrated:{store_name}")
@@ -204,13 +259,15 @@ impl EncryptedStore {
     ///   `false` fails closed and leaves the file untouched (Linux),
     ///   `true` renames it to `<path>.unreadable-<micros>` and creates a fresh
     ///   database (other platforms). The unreadable file is never deleted.
+    ///
+    /// A locked file or a transient I/O error always fails without renaming.
     pub fn open(db_path: &Path, key: &[u8], allow_quarantine: bool) -> Result<Self, String> {
         let key = key_from_bytes(key)?;
         let cipher = RecordCipher::new(&key)?;
 
         if db_path.exists() {
             match Self::open_verified(db_path, &cipher) {
-                Ok((db, all_tables_present)) => {
+                Ok((db, schema)) => {
                     let store = Self {
                         db,
                         cipher,
@@ -220,12 +277,18 @@ impl EncryptedStore {
                         underline_write_gate: Mutex::new(()),
                         underline_index: Mutex::new(None),
                     };
-                    if !all_tables_present {
-                        store.ensure_schema(false)?;
+                    if schema != SchemaState::Complete {
+                        store.ensure_schema(schema == SchemaState::Empty)?;
                     }
                     return Ok(store);
                 }
-                Err(reason) => {
+                Err(OpenFailure::Unavailable(reason)) => {
+                    return Err(format!(
+                        "加密存储暂时无法打开（未改动磁盘文件 {}）：{reason}",
+                        db_path.display()
+                    ));
+                }
+                Err(OpenFailure::Unreadable(reason)) => {
                     if !allow_quarantine {
                         return Err(format!(
                             "加密存储无法打开（失败关闭，未改动磁盘文件 {}）：{reason}",
@@ -266,41 +329,63 @@ impl EncryptedStore {
     }
 
     /// Opens an existing file and verifies the canary, keeping the handle local
-    /// so a failed attempt can be quarantined afterwards. Also checks whether
-    /// every schema table already exists so warm boots avoid a write tx/fsync.
-    fn open_verified(db_path: &Path, cipher: &RecordCipher) -> Result<(Database, bool), String> {
-        let db = Database::create(db_path).map_err(|e| format!("打开数据库失败：{e}"))?;
-        let all_tables_present;
+    /// so a failed attempt can be quarantined afterwards. Also reports missing
+    /// schema so warm boots avoid a write tx/fsync.
+    fn open_verified(
+        db_path: &Path,
+        cipher: &RecordCipher,
+    ) -> Result<(Database, SchemaState), OpenFailure> {
+        let unreadable = |reason: &str| OpenFailure::Unreadable(reason.to_string());
+        let db = Database::create(db_path).map_err(OpenFailure::from_open)?;
+        let schema;
         {
-            let read = db
-                .begin_read()
-                .map_err(|e| format!("开启读事务失败：{e}"))?;
+            let read = db.begin_read().map_err(|e| match e {
+                TransactionError::Storage(e) => OpenFailure::from_storage("开启读事务失败", e),
+                e => OpenFailure::Unavailable(format!("开启读事务失败：{e}")),
+            })?;
+            let is_empty = read
+                .list_tables()
+                .map_err(|e| OpenFailure::from_storage("读取表目录失败", e))?
+                .next()
+                .is_none();
+            if is_empty {
+                drop(read);
+                return Ok((db, SchemaState::Empty));
+            }
             let table = match read.open_table(META) {
                 Ok(table) => table,
                 Err(TableError::TableDoesNotExist(_)) => {
-                    return Err("canary 记录缺失（meta 表不存在）".to_string());
+                    return Err(unreadable("canary 记录缺失（meta 表不存在）"));
                 }
-                Err(e) => return Err(format!("打开 meta 表失败：{e}")),
+                Err(TableError::Storage(e)) => {
+                    return Err(OpenFailure::from_storage("打开 meta 表失败", e));
+                }
+                Err(e) => return Err(unreadable(&format!("打开 meta 表失败：{e}"))),
             };
             let guard = table
                 .get(CANARY_KEY)
-                .map_err(|e| format!("读取 canary 失败：{e}"))?;
+                .map_err(|e| OpenFailure::from_storage("读取 canary 失败", e))?;
             let Some(guard) = guard else {
-                return Err("canary 记录缺失".to_string());
+                return Err(unreadable("canary 记录缺失"));
             };
             let plain = cipher
                 .decrypt(TableId::Meta.name(), CANARY_KEY, guard.value())
-                .map_err(|e| format!("canary 无法解密（密钥不匹配）：{e}"))?;
+                .map_err(|e| unreadable(&format!("canary 无法解密（密钥不匹配）：{e}")))?;
             drop(guard);
             drop(table);
             if plain != CANARY_PLAINTEXT {
-                return Err("canary 校验失败".to_string());
+                return Err(unreadable("canary 校验失败"));
             }
-            all_tables_present = TableId::ALL
+            schema = if TableId::ALL
                 .iter()
-                .all(|t| read.open_table(t.definition()).is_ok());
+                .all(|t| read.open_table(t.definition()).is_ok())
+            {
+                SchemaState::Complete
+            } else {
+                SchemaState::MissingTables
+            };
         }
-        Ok((db, all_tables_present))
+        Ok((db, schema))
     }
 
     /// Creates every table (and, for a fresh file, the encrypted canary) in one
@@ -421,6 +506,28 @@ impl EncryptedStore {
         self.commit(tx)?;
         self.invalidate_index_for(table);
         Ok(())
+    }
+
+    /// Keys in `table` starting with `prefix`, without decrypting the values.
+    pub(crate) fn list_keys(&self, table: TableId, prefix: &str) -> Result<Vec<String>, String> {
+        let read = self.begin_read()?;
+        let handle = match read.open_table(table.definition()) {
+            Ok(handle) => handle,
+            Err(TableError::TableDoesNotExist(_)) => return Ok(Vec::new()),
+            Err(e) => return Err(format!("打开 {} 表失败：{e}", table.name())),
+        };
+        let range = handle
+            .range(prefix..)
+            .map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+        let mut keys = Vec::new();
+        for item in range {
+            let (key, _value) = item.map_err(|e| format!("扫描 {} 表失败：{e}", table.name()))?;
+            if !key.value().starts_with(prefix) {
+                break;
+            }
+            keys.push(key.value().to_string());
+        }
+        Ok(keys)
     }
 
     /// Range scan of all keys starting with `prefix`, values decrypted.

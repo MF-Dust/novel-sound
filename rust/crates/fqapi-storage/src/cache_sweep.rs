@@ -1,12 +1,14 @@
 //! Directory byte-budget LRU sweep for the image cache (`PosterCache`).
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// Deletes the oldest regular files directly inside `root_dir` until total size
 /// is at or below `limit_bytes`. Returns the number of deleted files.
-/// Best-effort: vanishes mid-sweep are ignored and the first delete error stops.
+/// Best-effort: files that vanish mid-sweep count as freed, and files that cannot
+/// be deleted (e.g. held open on Windows) are skipped.
 pub fn enforce_image_cache_budget(root_dir: &Path, limit_bytes: u64) -> u64 {
     let Ok(read_dir) = fs::read_dir(root_dir) else {
         return 0;
@@ -43,7 +45,10 @@ pub fn enforce_image_cache_budget(root_dir: &Path, limit_bytes: u64) -> u64 {
                 total = total.saturating_sub(size);
                 removed += 1;
             }
-            Err(_) => break,
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                total = total.saturating_sub(size);
+            }
+            Err(_) => continue,
         }
     }
     removed

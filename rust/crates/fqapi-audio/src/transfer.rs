@@ -93,7 +93,8 @@ fn map_transport(error: reqwest::Error) -> TransferError {
     if error.is_timeout() {
         TransferError::Timeout
     } else {
-        TransferError::Transport(error.to_string())
+        // Signed CDN URLs must not reach logs or the UI.
+        TransferError::Transport(error.without_url().to_string())
     }
 }
 
