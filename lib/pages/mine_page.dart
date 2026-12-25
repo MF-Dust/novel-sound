@@ -57,6 +57,7 @@ class _MinePageState extends State<MinePage> {
   bool _storeDirty = true;
   bool _metricsDirty = true;
   int _asyncGeneration = 0;
+  int _metricsGeneration = 0;
 
   @override
   void initState() {
@@ -195,7 +196,7 @@ class _MinePageState extends State<MinePage> {
   }
 
   Future<void> _reloadAsyncMetrics() async {
-    final generation = ++_asyncGeneration;
+    final generation = ++_metricsGeneration;
     int? noteCount;
     int? cachedBookCount;
     int? cachedBytes;
@@ -254,7 +255,7 @@ class _MinePageState extends State<MinePage> {
       cachedBytes = audioBytes;
     }
 
-    if (!mounted || generation != _asyncGeneration) return;
+    if (!mounted || generation != _metricsGeneration) return;
     if ((noteCount == null || noteCount == _noteCount) &&
         (cachedBookCount == null || cachedBookCount == _cachedBookCount) &&
         (cachedBytes == null || cachedBytes == _cachedBytes)) {

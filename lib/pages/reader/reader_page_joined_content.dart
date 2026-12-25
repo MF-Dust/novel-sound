@@ -168,6 +168,7 @@ extension _ReaderJoinedContent on _ReaderPageState {
       return null;
     }
     try {
+      if (!await _commentsAllowedByServer()) return null;
       return await _defaultIdeas(chapter.itemId);
     } catch (_) {
       return null;

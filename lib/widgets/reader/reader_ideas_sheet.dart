@@ -70,6 +70,7 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
   /// ([_MoreStatus.failed]).
   _MoreStatus _moreStatus = _MoreStatus.idle;
   BookCommentPage? _heldPage;
+  int _pageGeneration = 0;
 
   bool _loading = false;
   bool _failed = false;
@@ -148,7 +149,11 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
   Future<void> _load() async {
     final paragraph = _paragraph;
     if (paragraph == null || _loading) return;
+    // A reload restarts paging, so a page still in flight no longer fits.
+    _pageGeneration++;
+    _heldPage = null;
     setState(() {
+      _moreStatus = _MoreStatus.idle;
       _loading = true;
       _failed = false;
       _loadError = '';
@@ -182,13 +187,14 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
         _loading) {
       return;
     }
+    final generation = _pageGeneration;
     setState(() {
       _moreStatus = _MoreStatus.fetching;
       _moreError = '';
     });
     try {
       final next = await widget.loadComments(paragraph, '${page.nextOffset}');
-      if (!mounted) return;
+      if (!mounted || generation != _pageGeneration) return;
       if (Scrollable.recommendDeferredLoadingForContext(context) && _nearEnd) {
         // Still flinging fast: hold the rows so the append lands in an idle
         // frame. The spinner keeps turning as the "more coming" signal.
@@ -203,7 +209,7 @@ class _ReaderIdeasSheetState extends State<ReaderIdeasSheet> {
         _moreStatus = _MoreStatus.idle;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _pageGeneration) return;
       setState(() {
         _moreStatus = _MoreStatus.failed;
         _moreError = _commentErrorMessage(error);

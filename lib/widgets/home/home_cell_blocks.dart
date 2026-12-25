@@ -125,6 +125,7 @@ class _HomeRankCellState extends State<HomeRankCell> {
     final algos = homeRankAlgos(widget.cell);
     final loader = widget.loadBoard;
     final rankId = homeRankId(widget.cell);
+    final generation = ++_generation;
     setState(() {
       _index = index;
       _loading = false;
@@ -138,7 +139,6 @@ class _HomeRankCellState extends State<HomeRankCell> {
       widget.onMore();
       return;
     }
-    final generation = ++_generation;
     setState(() => _loading = true);
     try {
       final books = await loader(rankId, algos[index]);

@@ -93,6 +93,9 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
   bool _loading = false;
   String? _error;
 
+  /// 重载首屏时递增，让仍在途的旧分页作废。
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -125,7 +128,9 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
     final handler = widget.onWriteReview;
     if (handler == null) return;
     if (!await handler() || !mounted) return;
+    _generation++;
     setState(() {
+      _loading = false;
       _comments = [];
       _nextOffset = 0;
       _hasMore = true;
@@ -136,6 +141,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
 
   Future<void> _loadMore() async {
     if (_loading || !_hasMore) return;
+    final generation = _generation;
     setState(() {
       _loading = true;
       _error = null;
@@ -151,7 +157,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
           count: 20,
         );
       }
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _comments.addAll(page.comments);
         _total = page.totalCount > 0 ? page.totalCount : _total;
@@ -160,7 +166,7 @@ class _DetailReviewsSheetState extends State<DetailReviewsSheet> {
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _loading = false;
         _error = '加载书评失败，点击重试';

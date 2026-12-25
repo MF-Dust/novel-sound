@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/media_item.dart';
+import 'app_log.dart';
 import 'shelf_store.dart';
 
 /// 「加入书架」的共用动作（issue #103）。
@@ -29,9 +30,15 @@ Future<void> toggleShelf(
     }
     return;
   }
-  final added = await ShelfStore.instance.toggle(item);
+  String message;
+  try {
+    final added = await ShelfStore.instance.toggle(item);
+    message = added ? '已加入书架' : '已移出书架';
+  } catch (error, stack) {
+    AppLog.w('shelf', '书架保存失败', error: error, stack: stack);
+    message = '书架保存失败，请重试';
+  }
   if (!context.mounted) return;
-  final message = added ? '已加入书架' : '已移出书架';
   if (onMessage != null) {
     onMessage(message);
     return;
