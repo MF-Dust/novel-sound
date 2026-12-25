@@ -16,6 +16,7 @@ import '../services/audio_page_theme.dart' show fetchCoverPaletteHue;
 import '../services/fanqie_account_service.dart';
 import '../services/audio_history.dart';
 import '../services/book_open_preferences.dart';
+import '../services/app_log.dart';
 import '../services/catalogue_order_preferences.dart';
 import '../services/chapter_cache_store.dart';
 import '../services/chapter_download.dart';

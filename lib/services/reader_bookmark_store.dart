@@ -5,7 +5,6 @@ import 'package:hive_ce/hive.dart';
 
 import '../src/rust/api.dart' as rust;
 import '../src/rust/storage_audio_dto.dart';
-import 'app_log.dart';
 import 'encrypted_hive.dart';
 import 'rust_storage_bridge.dart';
 
@@ -85,6 +84,14 @@ class ReaderBookmarkStore {
   static bool hiveReady = false;
   static const _boxName = 'reader_bookmarks_v1';
   static const int maxEntries = 2000;
+
+  @visibleForTesting
+  static Future<bool> Function({
+    required String bookId,
+    required String chapterId,
+    required int sourceOffset,
+  })
+  deleteNative = rust.bookmarkDeleteNative;
 
   final HiveInterface _hive = Hive;
   final ValueNotifier<int> changes = ValueNotifier(0);
@@ -274,18 +281,14 @@ class ReaderBookmarkStore {
 
   Future<void> remove(String key) async {
     if (await _ensureNative()) {
-      try {
-        final decoded = jsonDecode(key);
-        if (decoded is List && decoded.length == 3) {
-          final deleted = await rust.bookmarkDeleteNative(
-            bookId: decoded[0] as String,
-            chapterId: decoded[1] as String,
-            sourceOffset: decoded[2] as int,
-          );
-          if (deleted) changes.value++;
-        }
-      } catch (error, stack) {
-        AppLog.w('bookmark', '删除书签失败', error: error, stack: stack);
+      final decoded = jsonDecode(key);
+      if (decoded is List && decoded.length == 3) {
+        final deleted = await deleteNative(
+          bookId: decoded[0] as String,
+          chapterId: decoded[1] as String,
+          sourceOffset: decoded[2] as int,
+        );
+        if (deleted) changes.value++;
       }
       return;
     }

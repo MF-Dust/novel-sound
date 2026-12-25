@@ -730,6 +730,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   Future<void> _prefetchChapterIdeas(Chapter chapter, int generation) async {
     if (_joined || widget.localOnly || widget.chapterCache != null) return;
     try {
+      if (!await _commentsAllowedByServer()) return;
       final ideas = await _defaultIdeas(
         chapter.itemId,
       ).timeout(const Duration(seconds: 2));

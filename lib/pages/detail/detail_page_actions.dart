@@ -28,7 +28,14 @@ extension _DetailPageActions on _DetailPageState {
                 : null,
             wordNumber: detail.wordNumber > 0 ? detail.wordNumber : null,
           );
-    final added = await ShelfStore.instance.toggle(item);
+    final bool added;
+    try {
+      added = await ShelfStore.instance.toggle(item);
+    } catch (error, stack) {
+      AppLog.w('shelf', '书架保存失败', error: error, stack: stack);
+      _snack('书架保存失败，请重试');
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

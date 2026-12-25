@@ -120,7 +120,17 @@ extension _AudioPageActions on _AudioPageState {
   Future<void> _toggleShelf() async {
     if (c._closed) return;
     final store = ShelfStore.instance;
-    final next = store.isReady ? await store.toggle(c._shelfItem) : !c._inShelf;
+    final bool next;
+    try {
+      next = store.isReady ? await store.toggle(c._shelfItem) : !c._inShelf;
+    } catch (error, stack) {
+      AppLog.w('shelf', '书架保存失败', error: error, stack: stack);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书架保存失败，请重试')));
+      return;
+    }
     if (!mounted || c._closed) return;
     c._update(() => c._inShelf = next);
     // The shelf flag is independent of playback, so it is written even when

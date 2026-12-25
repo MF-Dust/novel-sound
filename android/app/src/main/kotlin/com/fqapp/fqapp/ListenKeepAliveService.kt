@@ -61,6 +61,7 @@ class ListenKeepAliveService : Service() {
         Thread(runnable, "fqapp-listen-cover").apply { isDaemon = true }
     }
 
+    private var destroyed = false
     private var currentEpisode: String = ""
     private var isPlaying: Boolean = true
     private var hasPrev: Boolean = true
@@ -83,6 +84,7 @@ class ListenKeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
@@ -293,6 +295,8 @@ class ListenKeepAliveService : Service() {
             val bitmap = downloadCover(url)
             // 回到主线程再动通知 / 媒体会话。
             Handler(Looper.getMainLooper()).post {
+                // 服务已停：再发通知会让已关闭的媒体卡片重新出现。
+                if (destroyed) return@post
                 // 下载期间又换了书：丢掉这份结果（官方用 URL 比较做同一件事）。
                 if (!coverCache.accept(url, bitmap)) return@post
                 refreshNotification()
@@ -359,9 +363,9 @@ class ListenKeepAliveService : Service() {
         mediaSession?.let { return it }
         val session = MediaSessionCompat(this, MEDIA_SESSION_TAG)
         session.setCallback(object : MediaSessionCompat.Callback() {
-            override fun onPlay() = NativePlayerPlugin.dispatchNotificationAction(ACTION_NAME_PLAY_PAUSE)
+            override fun onPlay() = NativePlayerPlugin.dispatchNotificationAction(ACTION_NAME_PLAY)
 
-            override fun onPause() = NativePlayerPlugin.dispatchNotificationAction(ACTION_NAME_PLAY_PAUSE)
+            override fun onPause() = NativePlayerPlugin.dispatchNotificationAction(ACTION_NAME_PAUSE)
 
             override fun onSkipToPrevious() = NativePlayerPlugin.dispatchNotificationAction(ACTION_NAME_PREV)
 
@@ -461,6 +465,8 @@ class ListenKeepAliveService : Service() {
 
         /** Dart 侧 `_handleRemoteAction` 认识的动作名；通知按钮与媒体会话共用一份。 */
         private const val ACTION_NAME_PLAY_PAUSE = "playPause"
+        private const val ACTION_NAME_PLAY = "play"
+        private const val ACTION_NAME_PAUSE = "pause"
         private const val ACTION_NAME_PREV = "prev"
         private const val ACTION_NAME_NEXT = "next"
         private const val ACTION_NAME_STOP = "stop"

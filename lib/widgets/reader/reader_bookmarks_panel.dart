@@ -141,6 +141,8 @@ class _ReaderBookmarksPanelState extends State<ReaderBookmarksPanel> {
     } catch (_) {
       if (mounted && epoch == _epoch) {
         setState(() => _actionError = '云端书签同步失败，请稍后重试');
+        // 上传失败时云端书签可能已合入本地，仍要显示出来。
+        await _load();
       }
     } finally {
       if (mounted && epoch == _epoch) setState(() => _syncing = false);
