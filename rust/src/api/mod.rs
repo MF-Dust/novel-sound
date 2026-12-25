@@ -45,9 +45,9 @@ pub use crate::reader::{
 pub use crate::storage_audio_dto::{
     AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
     ChapterCacheBatchEntryDto, ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto,
-    HistoryStatsInputDto, ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto,
-    StoreKvEntryDto, StoreTableBatchDto, UnderlineRecordDto, VoiceSwitchCueInputDto,
-    VoiceSwitchMatchResultDto, VoiceSwitchPointInputDto, ZipEntryInputDto,
+    HistoryStatsInputDto, LogRecordDto, ReadTimeEntryInputDto, ReadingRankItemDto,
+    ReadingStatsSummaryDto, StoreKvEntryDto, StoreTableBatchDto, UnderlineRecordDto,
+    VoiceSwitchCueInputDto, VoiceSwitchMatchResultDto, VoiceSwitchPointInputDto, ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -329,6 +329,28 @@ pub async fn enforce_image_cache_budget_native(
 #[flutter_rust_bridge::frb(sync)]
 pub fn sanitize_log_text_sync(input: String) -> String {
     fqapi_reader::log_redact::sanitize_log_text(&input)
+}
+
+/// Parses persisted log text into redacted records, keeping the newest `max_entries`.
+pub async fn parse_log_text_native(
+    text: String,
+    max_entries: Option<u32>,
+) -> Result<Vec<LogRecordDto>, String> {
+    tokio::task::spawn_blocking(move || {
+        fqapi_reader::log_parse::parse_log_text(&text, max_entries.map(|n| n as usize))
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("parse_log_text task failed: {e}"))
+}
+
+/// Redacts formatted log entries and joins them with newlines for copy, share or export.
+pub async fn join_redacted_logs_native(entries: Vec<String>) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || fqapi_reader::log_parse::join_redacted(&entries))
+        .await
+        .map_err(|e| format!("join_redacted_logs task failed: {e}"))
 }
 
 /// Fetches, decrypts, and parses a chapter directly in Rust without a Dart JSON/HTML round-trip.
@@ -766,9 +788,13 @@ pub async fn chapter_cache_stats_native(
 pub async fn chapter_cache_list_books_native() -> Result<Vec<ChapterCacheBookSummaryDto>, String> {
     let store = get_storage().await?;
     tokio::task::spawn_blocking(move || {
-        store
-            .chapter_cache_list_books()
-            .map(|items| items.into_iter().map(Into::into).collect())
+        store.chapter_cache_list_books().map(|items| {
+            items
+                .into_iter()
+                .filter(|item| item.chapter_count > 0)
+                .map(Into::into)
+                .collect()
+        })
     })
     .await
     .map_err(|e| format!("chapter_cache_list_books task failed: {e}"))?

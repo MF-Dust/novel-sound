@@ -16,61 +16,28 @@ class LogCodec {
     return input;
   }
 
-  /// 解析落盘行：形态是 `[级别] ISO 标签: 消息`。消息可以多行，匹配不上的行
-  /// 按「上一条的续行」处理，多行异常栈回读后仍是同一条。
-  static List<LogEntry> parseLines(
-    List<String> lines, {
+  /// Parses persisted `[level] ISO tag: message` text in Rust
+  /// (`fqapi-reader::log_parse`), off the UI isolate. Entries come back redacted;
+  /// [maxEntries] keeps only the newest ones.
+  static Future<List<LogEntry>> parseText(
+    String text, {
     bool unzonedTimestampsAreUtc = false,
-  }) {
-    final result = <LogEntry>[];
-    LogLevel? level;
-    DateTime? time;
-    String? tag;
-    final message = StringBuffer();
-
-    void flushEntry() {
-      final l = level;
-      final t = time;
-      final g = tag;
-      if (l == null || t == null || g == null) return;
-      result.add(
-        LogEntry(
-          time: t,
-          level: l,
-          tag: sanitizeText(g),
-          message: sanitizeText(message.toString()),
+    int? maxEntries,
+  }) async => [
+    for (final record in await rust.parseLogTextNative(
+      text: text,
+      maxEntries: maxEntries,
+    ))
+      LogEntry(
+        time: _parseTimestamp(
+          record.timestamp,
+          unzonedTimestampsAreUtc: unzonedTimestampsAreUtc,
         ),
-      );
-    }
-
-    for (final line in lines) {
-      final match = _entryPattern.firstMatch(line);
-      if (match == null) {
-        // 续行接到上一条；文件开头的无主续行直接忽略。
-        if (level != null) {
-          if (message.isNotEmpty) message.write('\n');
-          message.write(line);
-        }
-        continue;
-      }
-      flushEntry();
-      level = _levelFromToken(match.group(1)!);
-      time = _parseTimestamp(
-        match.group(2)!,
-        unzonedTimestampsAreUtc: unzonedTimestampsAreUtc,
-      );
-      tag = match.group(3)!;
-      message
-        ..clear()
-        ..write(match.group(4)!);
-    }
-    flushEntry();
-    return result;
-  }
-
-  static final RegExp _entryPattern = RegExp(
-    r'^\[([DIWE])\] (\S+) ([^:]*): (.*)$',
-  );
+        level: _levelFromToken(record.level),
+        tag: record.tag,
+        message: record.message,
+      ),
+  ];
 
   static DateTime _parseTimestamp(
     String stamp, {
@@ -99,32 +66,20 @@ class LogCodec {
     'I' => LogLevel.info,
     _ => LogLevel.debug,
   };
-
-  /// A file's final newline is not a continuation of its last entry.
-  static List<LogEntry> parseText(
-    String text, {
-    bool unzonedTimestampsAreUtc = false,
-  }) {
-    final lines = text.split(RegExp(r'\r\n|\n|\r'));
-    while (lines.isNotEmpty && lines.last.isEmpty) {
-      lines.removeLast();
-    }
-    return parseLines(lines, unzonedTimestampsAreUtc: unzonedTimestampsAreUtc);
-  }
 }
 
 /// Formats the complete snapshot, or its latest [maxLines] entries.
 /// Redaction is repeated at this output boundary for caller-created entries.
-String formatLogLines(List<LogEntry> entries, {int? maxLines}) {
+Future<String> formatLogLines(List<LogEntry> entries, {int? maxLines}) async {
   if (maxLines != null && maxLines < 0) {
     throw ArgumentError.value(maxLines, 'maxLines', 'must not be negative');
   }
   final omitted = maxLines != null && entries.length > maxLines
       ? entries.length - maxLines
       : 0;
-  final lines = entries
-      .skip(omitted)
-      .map((entry) => LogCodec.sanitizeText(entry.format()));
-  final text = lines.join('\n');
+  final lines = [for (final entry in entries.skip(omitted)) entry.format()];
+  final text = RustLib.instance.initialized
+      ? await rust.joinRedactedLogsNative(entries: lines)
+      : lines.join('\n');
   return omitted == 0 ? text : '... 省略 $omitted 条 ...\n$text';
 }

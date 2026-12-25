@@ -353,7 +353,7 @@ extension _ReaderPageListening on _ReaderPageState {
     );
     final distance = (pixels - position.pixels).abs();
     if (distance < 1) return;
-    if (distance > viewport) {
+    if (distance > viewport || MediaQuery.disableAnimationsOf(context)) {
       _jumpScroll(target);
     } else {
       unawaited(

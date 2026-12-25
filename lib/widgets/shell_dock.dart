@@ -52,9 +52,11 @@ class ShellDock extends StatelessWidget {
     final BorderSide borderSide;
     final List<BoxShadow> shadows;
 
-    if (staticMaterial) {
+    if (staticMaterial || highContrast) {
       fillColor = palette.surface;
-      borderSide = BorderSide(color: palette.separator, width: 0.5);
+      borderSide = highContrast
+          ? BorderSide(color: palette.ink, width: 1)
+          : BorderSide(color: palette.separator, width: 0.5);
       shadows = const [
         BoxShadow(
           color: Color(0x45000000),
@@ -63,9 +65,7 @@ class ShellDock extends StatelessWidget {
         ),
       ];
     } else if (palette.dark) {
-      fillColor = const Color(
-        0xFF1C1C1E,
-      ).withValues(alpha: useBlur ? 0.86 : 0.96);
+      fillColor = const Color(0xFF1C1C1E).withValues(alpha: 0.86);
       borderSide = const BorderSide(color: Color(0x2EFFFFFF), width: 0.5);
       shadows = const [
         BoxShadow(
@@ -80,7 +80,7 @@ class ShellDock extends StatelessWidget {
         ),
       ];
     } else {
-      fillColor = Colors.white.withValues(alpha: useBlur ? 0.84 : 0.96);
+      fillColor = Colors.white.withValues(alpha: 0.84);
       borderSide = const BorderSide(color: Color(0x1F000000), width: 0.5);
       shadows = const [
         BoxShadow(
@@ -224,35 +224,41 @@ class _DockSegment extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = selected ? palette.brandKey : palette.secondaryInk;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox.expand(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 22, color: fg),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.15,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    letterSpacing: -0.1,
-                    color: fg,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: HomePressable(
+            onTap: onTap,
+            pressedScale: 0.92,
+            borderRadius: BorderRadius.circular(AppleBooksShape.pillRadius),
+            child: SizedBox.expand(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 22, color: fg),
+                  const SizedBox(height: 2),
+                  ExcludeSemantics(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.15,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: fg,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

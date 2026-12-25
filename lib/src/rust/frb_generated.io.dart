@@ -236,6 +236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<LogRecordDto> dco_decode_list_log_record_dto(dynamic raw);
+
+  @protected
   List<ParsedBlkSpan> dco_decode_list_parsed_blk_span(dynamic raw);
 
   @protected
@@ -307,6 +310,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LocalProxyCandidateDto dco_decode_local_proxy_candidate_dto(dynamic raw);
+
+  @protected
+  LogRecordDto dco_decode_log_record_dto(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -715,6 +721,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<LogRecordDto> sse_decode_list_log_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ParsedBlkSpan> sse_decode_list_parsed_blk_span(
     SseDeserializer deserializer,
   );
@@ -810,6 +821,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LocalProxyCandidateDto sse_decode_local_proxy_candidate_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  LogRecordDto sse_decode_log_record_dto(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -1323,6 +1337,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_log_record_dto(
+    List<LogRecordDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_parsed_blk_span(
     List<ParsedBlkSpan> self,
     SseSerializer serializer,
@@ -1444,6 +1464,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     LocalProxyCandidateDto self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_log_record_dto(LogRecordDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);

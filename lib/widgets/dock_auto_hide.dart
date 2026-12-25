@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
+
+import 'apple_books/apple_books_design.dart';
 
 /// 底栏滚动自动隐藏的控制器：value=true 表示当前收起。
 ///
@@ -107,12 +110,8 @@ class DockAutoHideSlide extends StatefulWidget {
   /// 与系统「减弱动态效果」同等对待，直接落位。
   /// 墨水屏已通过 disabledProbe 完全禁用收起（见 DockAutoHide），正常流程下
   /// hidden 始终为 false；reduceMotion 仅覆盖「进入 eink 时 reveal 旧 hidden
-  /// 态」这一过渡帧，让 offset 从 (0,1)→(0,0) 即时到位而不跑 500ms 平移。
+  /// 态」这一过渡帧，让 offset 从 (0,1)→(0,0) 即时到位而不跑弹簧平移。
   final bool reduceMotion;
-
-  /// 与 PiliPlus 同参：500ms、easeInOutCubicEmphasized
-  /// （main/view.dart 的 AnimatedSlide）。
-  static const Duration slideDuration = Duration(milliseconds: 500);
 
   /// 第 [index] 个实例的语义屏蔽层 Key（测试与多实例定位用）。
   static Key excludeKeyOf(int index) =>
@@ -125,18 +124,79 @@ class DockAutoHideSlide extends StatefulWidget {
   State<DockAutoHideSlide> createState() => _DockAutoHideSlideState();
 }
 
-class _DockAutoHideSlideState extends State<DockAutoHideSlide> {
+class _DockAutoHideSlideState extends State<DockAutoHideSlide>
+    with SingleTickerProviderStateMixin {
   static int _nextInstance = 0;
 
   /// 本实例序号：只用于给两屏蔽层的 Key 去重。
   late final int _instance = _nextInstance++;
+
+  /// 0 = 露出，1 = 完全滑出。
+  late final _slide = AnimationController.unbounded(
+    vsync: this,
+    value: widget.hide.value ? 1 : 0,
+  );
+
+  static final _offset = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(0, 1),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.hide.addListener(_settle);
+  }
+
+  @override
+  void didUpdateWidget(DockAutoHideSlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.hide, widget.hide)) {
+      oldWidget.hide.removeListener(_settle);
+      widget.hide.addListener(_settle);
+      _settle();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) && _slide.isAnimating) {
+      _settle();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.hide.removeListener(_settle);
+    _slide.dispose();
+    super.dispose();
+  }
+
+  /// 从当前位置和速度接着走：滑到一半反向滚动时不跳变，也不重新起步。
+  void _settle() {
+    final target = widget.hide.value ? 1.0 : 0.0;
+    if (widget.reduceMotion || MediaQuery.disableAnimationsOf(context)) {
+      _slide.value = target;
+      return;
+    }
+    _slide.animateWith(
+      SpringSimulation(
+        AppleBooksMotion.defaultSpring,
+        _slide.value,
+        target,
+        _slide.velocity,
+        snapToEnd: true,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: widget.hide,
       builder: (context, hidden, child) {
-        // AnimatedSlide 只平移绘制/命中区，Semantics 节点仍然挂在语义树里；
+        // SlideTransition 只平移绘制/命中区，Semantics 节点仍然挂在语义树里；
         // TalkBack/VoiceOver 用户可读到并激活「看不见」的 tab 按钮，产生无
         // 视觉来源的页面切换。hidden 时一并屏蔽语义与指针命中，只保留布局
         // 槽位（extendBody 下 dock 槽位高度不变）。
@@ -146,15 +206,12 @@ class _DockAutoHideSlideState extends State<DockAutoHideSlide> {
           child: IgnorePointer(
             key: DockAutoHideSlide.ignoreKeyOf(_instance),
             ignoring: hidden,
-            child: AnimatedSlide(
-              offset: Offset(0, hidden ? 1 : 0),
-              // 系统「减弱动态效果」或墨水屏下直接落位，不跑 500ms 滑出。
-              duration:
-                  MediaQuery.disableAnimationsOf(context) || widget.reduceMotion
-                  ? Duration.zero
-                  : DockAutoHideSlide.slideDuration,
-              curve: Curves.easeInOutCubicEmphasized,
-              child: child,
+            child: ExcludeFocus(
+              excluding: hidden,
+              child: SlideTransition(
+                position: _slide.drive(_offset),
+                child: child,
+              ),
             ),
           ),
         );

@@ -239,8 +239,15 @@ class LogViewerController extends ChangeNotifier {
     }
     if (_disposed || !_active || generation != _generation) return;
     if (text == _rustText) return;
+    final List<LogEntry> parsed;
+    try {
+      parsed = text == null ? const [] : await RustLogSource.parseText(text);
+    } catch (_) {
+      // `_rustText` stays unset, so the next poll retries the same text.
+      return;
+    }
+    if (_disposed || !_active || generation != _generation) return;
     _rustText = text;
-    final parsed = text == null ? <LogEntry>[] : RustLogSource.parseText(text);
     final previous = <(DateTime, LogLevel, String, String), Queue<LogEntry>>{};
     (DateTime, LogLevel, String, String) signature(LogEntry entry) =>
         (entry.time, entry.level, entry.tag, entry.message);

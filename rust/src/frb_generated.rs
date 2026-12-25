@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -259461932;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1971233855;
             
 
 // Section: executor
@@ -550,6 +550,15 @@ let api_allow_quarantine = <bool>::sse_decode(&mut deserializer);deserializer.en
                          let output_ok = crate::api::init_encrypted_store_native(api_db_path, api_key, api_allow_quarantine).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
+            }fn wire__crate__api__join_redacted_logs_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "join_redacted_logs_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_entries = <Vec<String>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::join_redacted_logs_native(api_entries).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
             }fn wire__crate__api__library_backup_decode_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "library_backup_decode_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -629,6 +638,16 @@ let api_max_length = <i32>::sse_decode(&mut deserializer);deserializer.end();
 let api_base_url = <Option<String>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
                     transform_result_sse::<_, String>((move || async move {
                          let output_ok = crate::api::parse_chapter_html_native(api_source, api_base_url).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+            }fn wire__crate__api__parse_log_text_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "parse_log_text_native", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_text = <String>::sse_decode(&mut deserializer);
+let api_max_entries = <Option<u32>>::sse_decode(&mut deserializer);deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, String>((move || async move {
+                         let output_ok = crate::api::parse_log_text_native(api_text, api_max_entries).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
             }fn wire__crate__api__prepare_chapter_native_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
@@ -1054,12 +1073,12 @@ return crate::storage_audio_dto::ChapterCacheBatchEntryDto{chapter_id: var_chapt
                 impl SseDecode for crate::storage_audio_dto::ChapterCacheBookSummaryDto {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_bookId = <String>::sse_decode(deserializer);
+let mut var_title = <String>::sse_decode(deserializer);
+let mut var_cover = <String>::sse_decode(deserializer);
+let mut var_directoryCount = <u64>::sse_decode(deserializer);
 let mut var_chapterCount = <u64>::sse_decode(deserializer);
 let mut var_byteCount = <u64>::sse_decode(deserializer);
-let mut var_lastAccessedUs = <i64>::sse_decode(deserializer);
-let mut var_hasPinned = <bool>::sse_decode(deserializer);
-let mut var_catalogJson = <Option<String>>::sse_decode(deserializer);
-return crate::storage_audio_dto::ChapterCacheBookSummaryDto{book_id: var_bookId, chapter_count: var_chapterCount, byte_count: var_byteCount, last_accessed_us: var_lastAccessedUs, has_pinned: var_hasPinned, catalog_json: var_catalogJson};}
+return crate::storage_audio_dto::ChapterCacheBookSummaryDto{book_id: var_bookId, title: var_title, cover: var_cover, directory_count: var_directoryCount, chapter_count: var_chapterCount, byte_count: var_byteCount};}
                 }
                 
                 impl SseDecode for crate::storage_audio_dto::ChapterCacheStatsDto {
@@ -1386,6 +1405,14 @@ return crate::reader::ImportedChapterDto{item_id: var_itemId, title: var_title, 
         return ans_;}
                 }
                 
+                impl SseDecode for Vec<crate::storage_audio_dto::LogRecordDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ { ans_.push(<crate::storage_audio_dto::LogRecordDto>::sse_decode(deserializer)); }
+        return ans_;}
+                }
+                
                 impl SseDecode for Vec<crate::reader::ParsedBlkSpan> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut len_ = <i32>::sse_decode(deserializer);
@@ -1543,6 +1570,15 @@ return crate::reader::ImportedChapterDto{item_id: var_itemId, title: var_title, 
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_url = <String>::sse_decode(deserializer);
 let mut var_label = <String>::sse_decode(deserializer);
 return crate::fanqie_dto::LocalProxyCandidateDto{url: var_url, label: var_label};}
+                }
+                
+                impl SseDecode for crate::storage_audio_dto::LogRecordDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_level = <String>::sse_decode(deserializer);
+let mut var_timestamp = <String>::sse_decode(deserializer);
+let mut var_tag = <String>::sse_decode(deserializer);
+let mut var_message = <String>::sse_decode(deserializer);
+return crate::storage_audio_dto::LogRecordDto{level: var_level, timestamp: var_timestamp, tag: var_tag, message: var_message};}
                 }
                 
                 impl SseDecode for Option<String> {
@@ -1944,40 +1980,42 @@ return crate::storage_audio_dto::ZipEntryInputDto{name: var_name, bytes: var_byt
 46 => wire__crate__api__import_local_book_from_bytes_native_impl(port, ptr, rust_vec_len, data_len),
 47 => wire__crate__api__init_impl(port, ptr, rust_vec_len, data_len),
 48 => wire__crate__api__init_encrypted_store_native_impl(port, ptr, rust_vec_len, data_len),
-49 => wire__crate__api__library_backup_decode_native_impl(port, ptr, rust_vec_len, data_len),
-50 => wire__crate__api__library_backup_encode_native_impl(port, ptr, rust_vec_len, data_len),
-51 => wire__crate__api__list_imported_books_native_impl(port, ptr, rust_vec_len, data_len),
-52 => wire__crate__api__load_imported_book_native_impl(port, ptr, rust_vec_len, data_len),
-55 => wire__crate__api__parse_chapter_cache_native_impl(port, ptr, rust_vec_len, data_len),
-56 => wire__crate__api__parse_chapter_html_native_impl(port, ptr, rust_vec_len, data_len),
-57 => wire__crate__api__prepare_chapter_native_impl(port, ptr, rust_vec_len, data_len),
-58 => wire__crate__api__read_imported_chapter_native_impl(port, ptr, rust_vec_len, data_len),
-59 => wire__crate__api__request_impl(port, ptr, rust_vec_len, data_len),
-61 => wire__crate__api__scan_dialogue_ranges_native_impl(port, ptr, rust_vec_len, data_len),
-63 => wire__crate__api__search_chapter_text_native_impl(port, ptr, rust_vec_len, data_len),
-65 => wire__crate__api__session_capability_impl(port, ptr, rust_vec_len, data_len),
-66 => wire__crate__api__set_device_pool_key_impl(port, ptr, rust_vec_len, data_len),
-67 => wire__crate__api__shutdown_impl(port, ptr, rust_vec_len, data_len),
-68 => wire__crate__api__split_sentences_native_impl(port, ptr, rust_vec_len, data_len),
-69 => wire__crate__api__status_impl(port, ptr, rust_vec_len, data_len),
-70 => wire__crate__api__store_commit_migration_native_impl(port, ptr, rust_vec_len, data_len),
-71 => wire__crate__api__store_is_migrated_native_impl(port, ptr, rust_vec_len, data_len),
-72 => wire__crate__api__store_kv_apply_batch_native_impl(port, ptr, rust_vec_len, data_len),
-73 => wire__crate__api__store_kv_apply_multi_batch_native_impl(port, ptr, rust_vec_len, data_len),
-74 => wire__crate__api__store_kv_clear_native_impl(port, ptr, rust_vec_len, data_len),
-75 => wire__crate__api__store_kv_delete_native_impl(port, ptr, rust_vec_len, data_len),
-76 => wire__crate__api__store_kv_get_native_impl(port, ptr, rust_vec_len, data_len),
-77 => wire__crate__api__store_kv_list_prefix_native_impl(port, ptr, rust_vec_len, data_len),
-78 => wire__crate__api__store_kv_put_native_impl(port, ptr, rust_vec_len, data_len),
-79 => wire__crate__api__synthesize_subtitles_native_impl(port, ptr, rust_vec_len, data_len),
-80 => wire__crate__api__underline_clear_book_native_impl(port, ptr, rust_vec_len, data_len),
-81 => wire__crate__api__underline_delete_native_impl(port, ptr, rust_vec_len, data_len),
-82 => wire__crate__api__underline_load_all_native_impl(port, ptr, rust_vec_len, data_len),
-83 => wire__crate__api__underline_load_book_native_impl(port, ptr, rust_vec_len, data_len),
-84 => wire__crate__api__underline_load_chapter_native_impl(port, ptr, rust_vec_len, data_len),
-85 => wire__crate__api__underline_save_native_impl(port, ptr, rust_vec_len, data_len),
-86 => wire__crate__api__validate_replacement_rules_native_impl(port, ptr, rust_vec_len, data_len),
-87 => wire__crate__api__version_impl(port, ptr, rust_vec_len, data_len),
+49 => wire__crate__api__join_redacted_logs_native_impl(port, ptr, rust_vec_len, data_len),
+50 => wire__crate__api__library_backup_decode_native_impl(port, ptr, rust_vec_len, data_len),
+51 => wire__crate__api__library_backup_encode_native_impl(port, ptr, rust_vec_len, data_len),
+52 => wire__crate__api__list_imported_books_native_impl(port, ptr, rust_vec_len, data_len),
+53 => wire__crate__api__load_imported_book_native_impl(port, ptr, rust_vec_len, data_len),
+56 => wire__crate__api__parse_chapter_cache_native_impl(port, ptr, rust_vec_len, data_len),
+57 => wire__crate__api__parse_chapter_html_native_impl(port, ptr, rust_vec_len, data_len),
+58 => wire__crate__api__parse_log_text_native_impl(port, ptr, rust_vec_len, data_len),
+59 => wire__crate__api__prepare_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+60 => wire__crate__api__read_imported_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+61 => wire__crate__api__request_impl(port, ptr, rust_vec_len, data_len),
+63 => wire__crate__api__scan_dialogue_ranges_native_impl(port, ptr, rust_vec_len, data_len),
+65 => wire__crate__api__search_chapter_text_native_impl(port, ptr, rust_vec_len, data_len),
+67 => wire__crate__api__session_capability_impl(port, ptr, rust_vec_len, data_len),
+68 => wire__crate__api__set_device_pool_key_impl(port, ptr, rust_vec_len, data_len),
+69 => wire__crate__api__shutdown_impl(port, ptr, rust_vec_len, data_len),
+70 => wire__crate__api__split_sentences_native_impl(port, ptr, rust_vec_len, data_len),
+71 => wire__crate__api__status_impl(port, ptr, rust_vec_len, data_len),
+72 => wire__crate__api__store_commit_migration_native_impl(port, ptr, rust_vec_len, data_len),
+73 => wire__crate__api__store_is_migrated_native_impl(port, ptr, rust_vec_len, data_len),
+74 => wire__crate__api__store_kv_apply_batch_native_impl(port, ptr, rust_vec_len, data_len),
+75 => wire__crate__api__store_kv_apply_multi_batch_native_impl(port, ptr, rust_vec_len, data_len),
+76 => wire__crate__api__store_kv_clear_native_impl(port, ptr, rust_vec_len, data_len),
+77 => wire__crate__api__store_kv_delete_native_impl(port, ptr, rust_vec_len, data_len),
+78 => wire__crate__api__store_kv_get_native_impl(port, ptr, rust_vec_len, data_len),
+79 => wire__crate__api__store_kv_list_prefix_native_impl(port, ptr, rust_vec_len, data_len),
+80 => wire__crate__api__store_kv_put_native_impl(port, ptr, rust_vec_len, data_len),
+81 => wire__crate__api__synthesize_subtitles_native_impl(port, ptr, rust_vec_len, data_len),
+82 => wire__crate__api__underline_clear_book_native_impl(port, ptr, rust_vec_len, data_len),
+83 => wire__crate__api__underline_delete_native_impl(port, ptr, rust_vec_len, data_len),
+84 => wire__crate__api__underline_load_all_native_impl(port, ptr, rust_vec_len, data_len),
+85 => wire__crate__api__underline_load_book_native_impl(port, ptr, rust_vec_len, data_len),
+86 => wire__crate__api__underline_load_chapter_native_impl(port, ptr, rust_vec_len, data_len),
+87 => wire__crate__api__underline_save_native_impl(port, ptr, rust_vec_len, data_len),
+88 => wire__crate__api__validate_replacement_rules_native_impl(port, ptr, rust_vec_len, data_len),
+89 => wire__crate__api__version_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -1993,11 +2031,11 @@ return crate::storage_audio_dto::ZipEntryInputDto{name: var_name, bytes: var_byt
                         2 => wire__crate__api__audio_strong_etag_sync_impl(ptr, rust_vec_len, data_len),
 4 => wire__crate__api__audio_uri_digest_sync_impl(ptr, rust_vec_len, data_len),
 10 => wire__crate__api__build_cue_index_sync_impl(ptr, rust_vec_len, data_len),
-53 => wire__crate__api__match_voice_switch_position_native_impl(ptr, rust_vec_len, data_len),
-54 => wire__crate__api__next_sentence_range_sync_impl(ptr, rust_vec_len, data_len),
-60 => wire__crate__api__sanitize_log_text_sync_impl(ptr, rust_vec_len, data_len),
-62 => wire__crate__api__scan_dialogue_ranges_sync_impl(ptr, rust_vec_len, data_len),
-64 => wire__crate__api__sentence_range_at_sync_impl(ptr, rust_vec_len, data_len),
+54 => wire__crate__api__match_voice_switch_position_native_impl(ptr, rust_vec_len, data_len),
+55 => wire__crate__api__next_sentence_range_sync_impl(ptr, rust_vec_len, data_len),
+62 => wire__crate__api__sanitize_log_text_sync_impl(ptr, rust_vec_len, data_len),
+64 => wire__crate__api__scan_dialogue_ranges_sync_impl(ptr, rust_vec_len, data_len),
+66 => wire__crate__api__sentence_range_at_sync_impl(ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -2169,11 +2207,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ChapterCacheBat
                 fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
                     [
                     self.book_id.into_into_dart().into_dart(),
+self.title.into_into_dart().into_dart(),
+self.cover.into_into_dart().into_dart(),
+self.directory_count.into_into_dart().into_dart(),
 self.chapter_count.into_into_dart().into_dart(),
-self.byte_count.into_into_dart().into_dart(),
-self.last_accessed_us.into_into_dart().into_dart(),
-self.has_pinned.into_into_dart().into_dart(),
-self.catalog_json.into_into_dart().into_dart()
+self.byte_count.into_into_dart().into_dart()
                 ].into_dart()
                 }
             }
@@ -2520,6 +2558,23 @@ self.label.into_into_dart().into_dart()
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::fanqie_dto::LocalProxyCandidateDto {}
 impl flutter_rust_bridge::IntoIntoDart<crate::fanqie_dto::LocalProxyCandidateDto> for crate::fanqie_dto::LocalProxyCandidateDto {
             fn into_into_dart(self) -> crate::fanqie_dto::LocalProxyCandidateDto {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::storage_audio_dto::LogRecordDto {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.level.into_into_dart().into_dart(),
+self.timestamp.into_into_dart().into_dart(),
+self.tag.into_into_dart().into_dart(),
+self.message.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::storage_audio_dto::LogRecordDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::LogRecordDto> for crate::storage_audio_dto::LogRecordDto {
+            fn into_into_dart(self) -> crate::storage_audio_dto::LogRecordDto {
                 self
             }
         }
@@ -3039,11 +3094,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ZipEntryInputDt
                 impl SseEncode for crate::storage_audio_dto::ChapterCacheBookSummaryDto {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.book_id, serializer);
+<String>::sse_encode(self.title, serializer);
+<String>::sse_encode(self.cover, serializer);
+<u64>::sse_encode(self.directory_count, serializer);
 <u64>::sse_encode(self.chapter_count, serializer);
-<u64>::sse_encode(self.byte_count, serializer);
-<i64>::sse_encode(self.last_accessed_us, serializer);
-<bool>::sse_encode(self.has_pinned, serializer);
-<Option<String>>::sse_encode(self.catalog_json, serializer);}
+<u64>::sse_encode(self.byte_count, serializer);}
                 }
                 
                 impl SseEncode for crate::storage_audio_dto::ChapterCacheStatsDto {
@@ -3317,6 +3372,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ZipEntryInputDt
         for item in self { <crate::fanqie_dto::LocalProxyCandidateDto>::sse_encode(item, serializer); }}
                 }
                 
+                impl SseEncode for Vec<crate::storage_audio_dto::LogRecordDto> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
+        for item in self { <crate::storage_audio_dto::LogRecordDto>::sse_encode(item, serializer); }}
+                }
+                
                 impl SseEncode for Vec<crate::reader::ParsedBlkSpan> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<i32>::sse_encode(self.len() as _, serializer);
@@ -3435,6 +3496,14 @@ impl flutter_rust_bridge::IntoIntoDart<crate::storage_audio_dto::ZipEntryInputDt
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.url, serializer);
 <String>::sse_encode(self.label, serializer);}
+                }
+                
+                impl SseEncode for crate::storage_audio_dto::LogRecordDto {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.level, serializer);
+<String>::sse_encode(self.timestamp, serializer);
+<String>::sse_encode(self.tag, serializer);
+<String>::sse_encode(self.message, serializer);}
                 }
                 
                 impl SseEncode for Option<String> {

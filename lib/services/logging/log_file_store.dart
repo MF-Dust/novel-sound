@@ -93,11 +93,20 @@ class LogFileStore {
   LogFileStore({
     FileLogWriter Function(Directory)? writerFactory,
     Future<List<LogEntry>> Function(Directory)? historyReader,
-  }) : _writerFactory = writerFactory ?? FileLogWriter.new,
-       _historyReader = historyReader ?? _readHistory;
+    this.historyLimit,
+  }) : _writerFactory = writerFactory ?? FileLogWriter.new {
+    _historyReader = historyReader ?? _readHistory;
+  }
+
+  /// How long startup waits for the redaction runtime before persisting anyway:
+  /// a core that never loads is exactly when the log file is needed.
+  static const Duration runtimeBudget = Duration(seconds: 3);
+
+  /// Newest entries restored from the previous session; null restores all.
+  final int? historyLimit;
 
   final FileLogWriter Function(Directory) _writerFactory;
-  final Future<List<LogEntry>> Function(Directory) _historyReader;
+  late final Future<List<LogEntry>> Function(Directory) _historyReader;
   final List<LogEntry> _startupEntries = [];
   FileLogWriter? _writer;
   Future<void>? _starting;
@@ -113,6 +122,7 @@ class LogFileStore {
     required Future<Directory?> Function() resolveDirectory,
     required List<LogEntry> Function() bufferedEntries,
     required void Function(List<LogEntry>) onHistory,
+    Future<void> Function()? runtimeReady,
     Duration flushInterval = const Duration(seconds: 5),
   }) {
     final closing = _closing;
@@ -122,6 +132,7 @@ class LogFileStore {
           resolveDirectory: resolveDirectory,
           bufferedEntries: bufferedEntries,
           onHistory: onHistory,
+          runtimeReady: runtimeReady,
           flushInterval: flushInterval,
         ),
       );
@@ -139,6 +150,7 @@ class LogFileStore {
         _generation,
         resolveDirectory,
         onHistory,
+        runtimeReady,
         flushInterval,
       ).whenComplete(() {
         if (identical(_starting, starting)) _starting = null;
@@ -152,12 +164,19 @@ class LogFileStore {
     int generation,
     Future<Directory?> Function() resolveDirectory,
     void Function(List<LogEntry>) onHistory,
+    Future<void> Function()? runtimeReady,
     Duration flushInterval,
   ) async {
     FileLogWriter? candidate;
     try {
       final directory = await resolveDirectory();
       if (directory == null || generation != _generation) return;
+      if (runtimeReady != null) {
+        try {
+          await runtimeReady().timeout(runtimeBudget);
+        } catch (_) {}
+        if (generation != _generation) return;
+      }
       candidate = _writerFactory(directory);
       await candidate.open();
       if (generation != _generation) return;
@@ -170,7 +189,15 @@ class LogFileStore {
       final backlog = List<LogEntry>.of(_startupEntries);
       _startupEntries.clear();
       for (final entry in backlog) {
-        _queueAppend(writer, entry);
+        _queueAppend(
+          writer,
+          LogEntry(
+            time: entry.time,
+            level: entry.level,
+            tag: LogCodec.sanitizeText(entry.tag),
+            message: LogCodec.sanitizeText(entry.message),
+          ),
+        );
       }
       onHistory(history);
       // Startup must observe an IO failure instead of attaching a dead sink.
@@ -266,10 +293,14 @@ class LogFileStore {
     _dirty = false;
   }
 
-  static Future<List<LogEntry>> _readHistory(Directory directory) async {
+  Future<List<LogEntry>> _readHistory(Directory directory) async {
     try {
       final file = File('${directory.path}/${FileLogWriter.fileName}');
-      return LogCodec.parseText(await file.readAsString());
+      // A crash can cut a multi-byte character; that must not drop the history.
+      return await LogCodec.parseText(
+        utf8.decode(await file.readAsBytes(), allowMalformed: true),
+        maxEntries: historyLimit,
+      );
     } catch (_) {
       // An unreadable history file never prevents this session from logging.
       return const [];

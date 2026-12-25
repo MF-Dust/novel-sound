@@ -169,6 +169,19 @@ Future<BigInt> enforceImageCacheBudgetNative({
 String sanitizeLogTextSync({required String input}) =>
     RustLib.instance.api.crateApiSanitizeLogTextSync(input: input);
 
+/// Parses persisted log text into redacted records, keeping the newest `max_entries`.
+Future<List<LogRecordDto>> parseLogTextNative({
+  required String text,
+  int? maxEntries,
+}) => RustLib.instance.api.crateApiParseLogTextNative(
+  text: text,
+  maxEntries: maxEntries,
+);
+
+/// Redacts formatted log entries and joins them with newlines for copy, share or export.
+Future<String> joinRedactedLogsNative({required List<String> entries}) =>
+    RustLib.instance.api.crateApiJoinRedactedLogsNative(entries: entries);
+
 /// Fetches, decrypts, and parses a chapter directly in Rust without a Dart JSON/HTML round-trip.
 Future<ParsedChapter> fetchAndParseChapterNative({
   required String requestId,

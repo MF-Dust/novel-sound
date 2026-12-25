@@ -1376,7 +1376,9 @@ class _HomePressableState extends State<HomePressable>
         AppleBooksMotion.defaultSpring,
         _scale.value,
         pressed ? widget.pressedScale : 1,
-        0,
+        // Carry the velocity so an interrupted press never kinks.
+        _scale.velocity,
+        snapToEnd: true,
       ),
     );
   }

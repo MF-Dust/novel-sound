@@ -157,10 +157,25 @@ class ChapterCacheStats {
 }
 
 class CachedBookSummary {
-  final CachedBook book;
+  final String id;
+  final String title;
+  final String cover;
+  final int directoryCount;
   final ChapterCacheStats stats;
 
-  const CachedBookSummary(this.book, this.stats);
+  const CachedBookSummary({
+    required this.id,
+    required this.title,
+    required this.cover,
+    required this.directoryCount,
+    required this.stats,
+  });
+
+  CachedBookSummary.of(CachedBook book, this.stats)
+    : id = book.id,
+      title = book.title,
+      cover = book.cover,
+      directoryCount = book.chapters.length;
 }
 
 /// Stores encrypted chapter bodies lazily and indexes only small metadata.
@@ -703,44 +718,26 @@ class ChapterCacheStore implements ChapterCache {
 
   Future<List<CachedBookSummary>> books() async {
     if (await _ensureNative()) {
-      final rows = await rust.chapterCacheListBooksNative();
-      final result = <CachedBookSummary>[];
-      for (final row in rows) {
-        if (row.chapterCount == BigInt.zero) continue;
-        CachedBook? book;
-        final catalogJson = row.catalogJson;
-        if (catalogJson != null) {
-          try {
-            book = CachedBook.fromMap(jsonDecode(catalogJson));
-          } catch (error, stack) {
-            AppLog.w(
-              'chapter_cache',
-              '解析缓存书籍目录失败，回退重建',
-              error: error,
-              stack: stack,
-            );
-          }
-        }
-        book ??= await cachedBook(row.bookId);
-        if (book == null) continue;
-        result.add(
+      return [
+        for (final row in await rust.chapterCacheListBooksNative())
           CachedBookSummary(
-            book,
-            ChapterCacheStats(
+            id: row.bookId,
+            title: row.title,
+            cover: row.cover,
+            directoryCount: row.directoryCount.toInt(),
+            stats: ChapterCacheStats(
               chapterCount: row.chapterCount.toInt(),
               byteCount: row.byteCount.toInt(),
             ),
           ),
-        );
-      }
-      return result;
+      ];
     }
     return _enqueue((box) async {
       final ids = _books.keys.toList()
         ..sort((a, b) => _books[b]!.lastWrite.compareTo(_books[a]!.lastWrite));
       return [
         for (final id in ids)
-          CachedBookSummary(_catalogue(box, id)!, _books[id]!.stats),
+          CachedBookSummary.of(_catalogue(box, id)!, _books[id]!.stats),
       ];
     });
   }

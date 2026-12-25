@@ -40,7 +40,7 @@ class AppLog with WidgetsBindingObserver {
 
   int _capacity = defaultCapacity;
   LogLevel _minLevel = LogLevel.debug;
-  final LogFileStore _files = LogFileStore();
+  final LogFileStore _files = LogFileStore(historyLimit: defaultCapacity);
 
   DebugPrintCallback? _previousDebugPrint;
   FlutterExceptionHandler? _previousOnError;
@@ -208,10 +208,14 @@ class AppLog with WidgetsBindingObserver {
 
   /// 开启文件轮换持久化；生产用应用私有目录。
   ///
+  /// [runtimeReady] 在 Rust 脱敏可用后完成；此前捕获的条目落盘前会补一次脱敏。
+  ///
   /// 任何失败都只退化为「内存模式」，绝不抛给调用方（启动路径）。
   Future<void> startPersistence({
     Duration flushInterval = const Duration(seconds: 5),
+    Future<void> Function()? runtimeReady,
   }) => _files.start(
+    runtimeReady: runtimeReady,
     resolveDirectory: () async {
       try {
         final support = await getApplicationSupportDirectory();
@@ -235,10 +239,6 @@ class AppLog with WidgetsBindingObserver {
     flushInterval: flushInterval,
   );
 
-  /// Parses restored application and core logs using the shared text contract.
-  static List<LogEntry> parseLogLines(List<String> lines) =>
-      LogCodec.parseLines(lines);
-
   /// Current file path, or null while logging only in memory.
   String? get filePath => _files.currentPath;
 
@@ -248,6 +248,6 @@ class AppLog with WidgetsBindingObserver {
   // ── 导出与分享 ─────────────────────────────────────────────────────────
 
   /// 导出为纯文本（可用作剪贴板/分享正文）。覆盖上次会话回读 + 本次会话。
-  String exportText({int? maxLines}) =>
+  Future<String> exportText({int? maxLines}) =>
       formatLogLines(entries, maxLines: maxLines);
 }

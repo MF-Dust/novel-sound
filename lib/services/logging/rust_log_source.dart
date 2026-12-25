@@ -21,7 +21,7 @@ class RustLogSource {
   /// core_log uses UTC but its legacy timestamp omits a timezone suffix.
   /// Keep that source rule here so polling and export agree without changing
   /// application history or timestamps that already carry an explicit zone.
-  static List<LogEntry> parseText(String text) =>
+  static Future<List<LogEntry>> parseText(String text) =>
       LogCodec.parseText(text, unzonedTimestampsAreUtc: true);
 
   static Future<String?> read() async {

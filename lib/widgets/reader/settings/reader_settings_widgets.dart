@@ -97,7 +97,9 @@ class ReaderSettingsSheetFrame extends StatelessWidget {
     );
     final sheet = AnimatedContainer(
       // 墨水屏：任何插值动画都会留残影，面板直接跳变。
-      duration: const Duration(milliseconds: 160),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
       decoration: ShapeDecoration(
         color: preset.sheetColor,
         shape: macosStyle

@@ -195,31 +195,33 @@ class ChapterCacheBatchEntryDto {
           text == other.text;
 }
 
+/// One cached book as shown in a list. The full directory stays in storage;
+/// `directory_count` is its size, or the cached chapter count without one.
 class ChapterCacheBookSummaryDto {
   final String bookId;
+  final String title;
+  final String cover;
+  final BigInt directoryCount;
   final BigInt chapterCount;
   final BigInt byteCount;
-  final PlatformInt64 lastAccessedUs;
-  final bool hasPinned;
-  final String? catalogJson;
 
   const ChapterCacheBookSummaryDto({
     required this.bookId,
+    required this.title,
+    required this.cover,
+    required this.directoryCount,
     required this.chapterCount,
     required this.byteCount,
-    required this.lastAccessedUs,
-    required this.hasPinned,
-    this.catalogJson,
   });
 
   @override
   int get hashCode =>
       bookId.hashCode ^
+      title.hashCode ^
+      cover.hashCode ^
+      directoryCount.hashCode ^
       chapterCount.hashCode ^
-      byteCount.hashCode ^
-      lastAccessedUs.hashCode ^
-      hasPinned.hashCode ^
-      catalogJson.hashCode;
+      byteCount.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -227,11 +229,11 @@ class ChapterCacheBookSummaryDto {
       other is ChapterCacheBookSummaryDto &&
           runtimeType == other.runtimeType &&
           bookId == other.bookId &&
+          title == other.title &&
+          cover == other.cover &&
+          directoryCount == other.directoryCount &&
           chapterCount == other.chapterCount &&
-          byteCount == other.byteCount &&
-          lastAccessedUs == other.lastAccessedUs &&
-          hasPinned == other.hasPinned &&
-          catalogJson == other.catalogJson;
+          byteCount == other.byteCount;
 }
 
 class ChapterCacheStatsDto {
@@ -303,6 +305,35 @@ class HistoryStatsInputDto {
           kind == other.kind &&
           timeMs == other.timeMs &&
           index == other.index;
+}
+
+class LogRecordDto {
+  /// One of `D`, `I`, `W`, `E`.
+  final String level;
+  final String timestamp;
+  final String tag;
+  final String message;
+
+  const LogRecordDto({
+    required this.level,
+    required this.timestamp,
+    required this.tag,
+    required this.message,
+  });
+
+  @override
+  int get hashCode =>
+      level.hashCode ^ timestamp.hashCode ^ tag.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LogRecordDto &&
+          runtimeType == other.runtimeType &&
+          level == other.level &&
+          timestamp == other.timestamp &&
+          tag == other.tag &&
+          message == other.message;
 }
 
 class ReadTimeEntryInputDto {

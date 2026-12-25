@@ -126,9 +126,11 @@ class _LogViewerPageState extends State<LogViewerPage>
   Future<void> _copy(List<LogEntry> entries) async {
     if (entries.isEmpty) return;
     try {
-      await Clipboard.setData(ClipboardData(text: formatLogLines(entries)));
+      await Clipboard.setData(
+        ClipboardData(text: await formatLogLines(entries)),
+      );
       _message('已复制 ${entries.length} 条日志');
-    } on PlatformException {
+    } catch (_) {
       _message('复制失败，请重试');
     }
   }
@@ -148,7 +150,7 @@ class _LogViewerPageState extends State<LogViewerPage>
     try {
       final target = await const PlatformTxtSink().saveText(
         fileName: snapshot.fileName,
-        text: snapshot.text(all: all),
+        text: await snapshot.text(all: all),
       );
       _message(
         '已导出 ${snapshot.entries.length} 条'
@@ -183,7 +185,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       }
       final target = await const PlatformTxtSink().saveText(
         fileName: snapshot.fileName,
-        text: snapshot.text,
+        text: await snapshot.text(),
       );
       _message(
         '已导出应用 ${snapshot.appEntries.length} 条 + 核心 ${snapshot.coreSummary}'
@@ -199,7 +201,7 @@ class _LogViewerPageState extends State<LogViewerPage>
   }
 
   Future<void> _share(List<LogEntry> entries, LogSource source) async {
-    final text = formatLogLines(entries, maxLines: 500);
+    final text = await formatLogLines(entries, maxLines: 500);
     // Large stacks can exceed Android's Intent size even below the entry cap.
     if (text.length > 100000) {
       _message('日志内容较多，请使用 TXT 导出');

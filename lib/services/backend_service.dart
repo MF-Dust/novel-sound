@@ -107,7 +107,7 @@ class BackendService {
     try {
       final file = await rustLogFile();
       if (!await file.exists()) return null;
-      return await file.readAsString();
+      return utf8.decode(await file.readAsBytes(), allowMalformed: true);
     } catch (_) {
       return null;
     }
