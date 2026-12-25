@@ -77,7 +77,9 @@ class _AudioBookCardState extends State<AudioBookCard> {
         width: width,
         height: height,
         child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
           child: KeyedSubtree(
             key: ValueKey<bool>(_showIntro),
             child: _showIntro

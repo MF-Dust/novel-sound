@@ -275,7 +275,7 @@ mixin _LibraryPageStateBase on State<LibraryPage>, WidgetsBindingObserver {
         }
         _cachedContentKeys = {
           for (final summary in books)
-            ShelfIdentity.contentKeyFor('book', summary.book.id),
+            ShelfIdentity.contentKeyFor('book', summary.id),
         };
         _cacheScanComplete = true;
         // Rebuild the rows: `cached` is folded into each entry at load time.

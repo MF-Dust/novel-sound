@@ -170,8 +170,7 @@ class _MyNotesPageState extends State<MyNotesPage> {
       }
       try {
         final cached = await ChapterCacheStore.instance.books();
-        for (final summary in cached) {
-          final book = summary.book;
+        for (final book in cached) {
           map.putIfAbsent(
             book.id,
             () => MediaItem(

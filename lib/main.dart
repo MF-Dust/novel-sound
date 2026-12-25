@@ -34,6 +34,7 @@ import 'services/audio_download_store.dart';
 import 'services/audio_floating_routes.dart';
 import 'services/audio_preferences.dart';
 import 'services/backend_service.dart';
+import 'services/backend_transport.dart';
 import 'services/chapter_cache_store.dart';
 import 'services/network_proxy_preferences.dart';
 import 'services/fanqie_account_service.dart';
@@ -101,7 +102,11 @@ Future<void> _prepareRuntime() async {
   // 应用内日志：接管 debugPrint 与 FlutterError.onError，未处理异步异常由
   // [main] 的 runZonedGuarded 捕获；文件持久化异步开启，失败只退回内存模式。
   AppLog.instance.install();
-  unawaited(AppLog.instance.startPersistence());
+  unawaited(
+    AppLog.instance.startPersistence(
+      runtimeReady: RustBackendTransport.ensureRuntime,
+    ),
+  );
   // 帧耗时采样（debug/profile）：真机上唯一能拿到 UI/raster 拆分的手段。
   // release 里 install() 直接返回，不产生任何开销。
   FrameStats.install();

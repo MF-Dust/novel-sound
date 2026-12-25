@@ -151,7 +151,7 @@ class _AudioSubtitleScrollerState extends State<AudioSubtitleScroller>
       // A paused seek may be the last update. Retarget in-flight animations
       // rather than depending on another player tick to catch up.
       final delta = target - _scroll.value;
-      if (delta.abs() < 0.5) {
+      if (delta.abs() < 0.5 || MediaQuery.disableAnimationsOf(context)) {
         _scroll.value = target;
       } else {
         _scroll.animateTo(

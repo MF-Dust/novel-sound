@@ -632,6 +632,10 @@ extension _ReaderPageProgress on _ReaderPageState {
       position.minScrollExtent,
       position.maxScrollExtent,
     );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(target);
+      return;
+    }
     await _scrollController.animateTo(
       target,
       duration: const Duration(milliseconds: 220),

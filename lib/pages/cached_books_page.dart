@@ -29,6 +29,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   List<CachedBookSummary> _books = [];
   bool _loading = true;
   bool _openingBook = false;
+  bool _preparingExport = false;
   String? _error;
   int _generation = 0;
   BookTxtExport? _export;
@@ -71,7 +72,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     }
   }
 
-  Future<void> _clear([CachedBook? book]) async {
+  Future<void> _clear([CachedBookSummary? book]) async {
     final confirmed = await showSettingsConfirmDialog(
       context: context,
       title: book == null ? '清空全部章节缓存' : '删除这本书的缓存',
@@ -91,11 +92,15 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     }
   }
 
-  Future<void> _open(CachedBook book) async {
+  Future<void> _open(CachedBookSummary item) async {
     if (_openingBook) return;
     _openingBook = true;
     try {
-      final opened = await openCachedBook(context, book: book, cache: _store);
+      final book = await _store.cachedBook(item.id);
+      if (!mounted) return;
+      final opened =
+          book != null &&
+          await openCachedBook(context, book: book, cache: _store);
       // 目录与章节对不上（章节已被逐出）时刷新列表，别让一行点不动又没反馈。
       if (!opened && mounted) await _reload();
     } catch (_) {
@@ -147,8 +152,26 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
 
   /// Starts one whole-book export at a time. Its row can cancel fetching, but
   /// must wait for the platform result once saving begins.
-  void _startExport(CachedBook book) {
-    if (_export != null) return;
+  Future<void> _startExport(CachedBookSummary item) async {
+    if (_export != null || _preparingExport) return;
+    _preparingExport = true;
+    CachedBook? book;
+    try {
+      book = await _store.cachedBook(item.id);
+    } catch (_) {
+      // Reported below together with a book that was evicted meanwhile.
+    } finally {
+      _preparingExport = false;
+    }
+    if (!mounted) return;
+    if (book == null) {
+      _snack('无法读取缓存，请重试');
+      return _reload();
+    }
+    _beginExport(book);
+  }
+
+  void _beginExport(CachedBook book) {
     late final BookTxtExport export;
     export = BookTxtExport(
       cachedChapters: book.chapters,
@@ -213,7 +236,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     AppleBooksPalette palette, {
     required Color deleteColor,
   }) {
-    final bookId = item.book.id;
+    final bookId = item.id;
     final progress = _exportBookId == bookId ? _export?.value : null;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -238,7 +261,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
           IconButton(
             key: Key('cached_book_export_$bookId'),
             tooltip: '导出 TXT 文件',
-            onPressed: _export == null ? () => _startExport(item.book) : null,
+            onPressed: _export == null ? () => _startExport(item) : null,
             icon: Icon(
               LucideIcons.download,
               size: 19,
@@ -248,8 +271,8 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
             ),
           ),
         IconButton(
-          tooltip: '删除《${item.book.title}》缓存',
-          onPressed: () => _clear(item.book),
+          tooltip: '删除《${item.title}》缓存',
+          onPressed: () => _clear(item),
           icon: Icon(LucideIcons.trash, size: 19, color: deleteColor),
         ),
       ],
@@ -257,7 +280,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   }
 
   Widget? _exportProgress(CachedBookSummary item, AppleBooksPalette palette) {
-    final bookId = item.book.id;
+    final bookId = item.id;
     final progress = _exportBookId == bookId ? _export?.value : null;
     if (progress == null) return null;
     final key = Key('cached_book_export_progress_$bookId');
@@ -284,7 +307,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
     );
   }
 
-  Widget _bookLeadingCover(CachedBook book, AppleBooksPalette palette) {
+  Widget _bookLeadingCover(CachedBookSummary book, AppleBooksPalette palette) {
     final cover = book.cover.trim();
     final placeholder = ColoredBox(
       color: palette.secondarySurface,
@@ -323,10 +346,10 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
   ) {
     final progress = _exportProgress(item, palette);
     return Material(
-      key: ValueKey('cached-book-row-${item.book.id}'),
+      key: ValueKey('cached-book-row-${item.id}'),
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _open(item.book),
+        onTap: () => _open(item),
         splashFactory: NoSplash.splashFactory,
         highlightColor: palette.ink.withValues(alpha: 0.04),
         child: Padding(
@@ -336,14 +359,14 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
             children: [
               Row(
                 children: [
-                  _bookLeadingCover(item.book, palette),
+                  _bookLeadingCover(item, palette),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppText(
-                          item.book.title,
+                          item.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -356,7 +379,7 @@ class _CachedBooksPageState extends State<CachedBooksPage> {
                         const SizedBox(height: 5),
                         AppText(
                           '${item.stats.chapterCount}/'
-                          '${item.book.chapters.length} 章'
+                          '${item.directoryCount} 章'
                           ' · ${formatCacheBytes(item.stats.byteCount)}',
                           style: TextStyle(
                             fontSize: 12.5,

@@ -16,11 +16,11 @@ class LogExportSnapshot {
   String get fileName =>
       'fqapp-${source.name}-logs-${time.microsecondsSinceEpoch}.txt';
 
-  String text({required bool all}) =>
+  Future<String> text({required bool all}) async =>
       'fqapp ${source.label}日志\n'
       '导出时间：${time.toIso8601String()}\n'
       '范围：${all ? '当前来源全部可用日志' : '当前筛选结果'}\n'
-      '共 ${entries.length} 条\n\n${formatLogLines(entries)}';
+      '共 ${entries.length} 条\n\n${await formatLogLines(entries)}';
 }
 
 /// Combined export keeps sources distinct and reports an unavailable core file.
@@ -44,14 +44,14 @@ class CombinedLogExportSnapshot {
       rustEntries == null ? '未获取（文件不存在或读取失败）' : '${rustEntries!.length} 条';
   String get fileName => 'fqapp-all-logs-${time.microsecondsSinceEpoch}.txt';
 
-  String get text =>
+  Future<String> text() async =>
       'fqapp 应用 + 核心日志\n'
       '导出时间：${time.toIso8601String()}\n'
       '范围：应用与核心全部可用日志，不受筛选影响\n'
       '应用日志：${appEntries.length} 条\n'
       '核心日志：$coreSummary\n\n'
       '===== 应用日志 =====\n'
-      '${formatLogLines(appEntries)}\n\n'
+      '${await formatLogLines(appEntries)}\n\n'
       '===== 核心日志 =====\n'
-      '${rustEntries == null ? coreSummary : formatLogLines(rustEntries!)}\n';
+      '${rustEntries == null ? coreSummary : await formatLogLines(rustEntries!)}\n';
 }
