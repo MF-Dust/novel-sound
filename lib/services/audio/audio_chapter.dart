@@ -399,6 +399,17 @@ extension _AudioChapter on _AudioPlaybackController {
   }) async {
     final bookId = _bookId;
     final preferred = _preferredToneIds;
+    // Automatic playback requests "0", but downloads are saved under the
+    // resolved voice. Keep this a local lookup only: a miss must still let
+    // the server choose a voice, and explicit preferences keep priority.
+    if (!refresh &&
+        toneId == '0' &&
+        _automaticTone &&
+        _toneId != '0' &&
+        preferred.isEmpty) {
+      final cached = await _localSource(itemId, _toneId);
+      if (cached != null) return cached;
+    }
     final fallback = _hasFixedTone
         ? _extras.tones.narratorTones.firstOrNull?.id
         : _firstSelectableTone();

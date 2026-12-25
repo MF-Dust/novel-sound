@@ -44,9 +44,10 @@ pub use crate::reader::{
 };
 pub use crate::storage_audio_dto::{
     AudioTransferParamsDto, AudioTransferProgressDto, AudioTransferResultDto, BookmarkRecordDto,
-    ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto, HistoryStatsInputDto,
-    ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto, StoreKvEntryDto,
-    StoreTableBatchDto, UnderlineRecordDto, ZipEntryInputDto,
+    ChapterCacheBatchEntryDto, ChapterCacheBookSummaryDto, ChapterCacheStatsDto, DayMinutesDto,
+    HistoryStatsInputDto, ReadTimeEntryInputDto, ReadingRankItemDto, ReadingStatsSummaryDto,
+    StoreKvEntryDto, StoreTableBatchDto, UnderlineRecordDto, VoiceSwitchCueInputDto,
+    VoiceSwitchMatchResultDto, VoiceSwitchPointInputDto, ZipEntryInputDto,
 };
 
 #[derive(Debug, Clone)]
@@ -665,6 +666,58 @@ pub async fn chapter_cache_write_native(
     })
     .await
     .map_err(|e| format!("chapter_cache_write task failed: {e}"))?
+}
+
+/// Atomically commits fresh pinned chapters for one book in a single `redb`
+/// write transaction, returning `false` on missing catalogue or collision.
+pub async fn chapter_cache_try_write_batch_native(
+    book_id: String,
+    entries: Vec<ChapterCacheBatchEntryDto>,
+    max_bytes: u64,
+    now_us: i64,
+) -> Result<bool, String> {
+    let store = get_storage().await?;
+    let converted: Vec<fqapi_storage::ChapterCacheBatchEntry> =
+        entries.into_iter().map(Into::into).collect();
+    tokio::task::spawn_blocking(move || {
+        store.chapter_cache_try_write_batch(&book_id, &converted, max_bytes, now_us)
+    })
+    .await
+    .map_err(|e| format!("chapter_cache_try_write_batch task failed: {e}"))?
+}
+
+/// Pure same-chapter voice-switch alignment in Rust (`fqapi-audio::playback`):
+/// prefers timepoints, then unique/split/merged subtitles, then duration ratio,
+/// else elapsed position.
+#[flutter_rust_bridge::frb(sync)]
+#[allow(clippy::too_many_arguments)]
+pub fn match_voice_switch_position_native(
+    from_points: Vec<VoiceSwitchPointInputDto>,
+    to_points: Vec<VoiceSwitchPointInputDto>,
+    from_cues: Vec<VoiceSwitchCueInputDto>,
+    to_cues: Vec<VoiceSwitchCueInputDto>,
+    old_position_ms: i64,
+    old_duration_ms: i64,
+    new_duration_ms: i64,
+    chapter_id: String,
+) -> VoiceSwitchMatchResultDto {
+    let fp: Vec<fqapi_audio::VoiceSwitchPointInput> =
+        from_points.into_iter().map(Into::into).collect();
+    let tp: Vec<fqapi_audio::VoiceSwitchPointInput> =
+        to_points.into_iter().map(Into::into).collect();
+    let fc: Vec<fqapi_audio::VoiceSwitchCueInput> = from_cues.into_iter().map(Into::into).collect();
+    let tc: Vec<fqapi_audio::VoiceSwitchCueInput> = to_cues.into_iter().map(Into::into).collect();
+    fqapi_audio::match_voice_switch_position(
+        &fp,
+        &tp,
+        &fc,
+        &tc,
+        old_position_ms,
+        old_duration_ms,
+        new_duration_ms,
+        &chapter_id,
+    )
+    .into()
 }
 
 pub async fn chapter_cache_ids_native(book_id: String) -> Result<Vec<String>, String> {

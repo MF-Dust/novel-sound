@@ -291,6 +291,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         backgroundColor: snackBarBackground,
         contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
+        closeIconColor: Colors.white,
       ),
     );
   }

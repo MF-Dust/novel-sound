@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fqapp/models/shelf_view_state.dart';
 import 'package:fqapp/pages/library_page.dart';
+import 'package:fqapp/services/app_theme.dart';
 import 'package:fqapp/services/encrypted_hive.dart';
 import 'package:fqapp/services/shelf_group_store.dart';
 import 'package:fqapp/services/shelf_store.dart';
@@ -12,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/library_stats_fixture.dart';
 
-Future<void> _mountShelf(WidgetTester tester) async {
+Future<void> _mountShelf(WidgetTester tester, {ThemeData? theme}) async {
   await tester.runAsync(() async {
     final shelf = await openTestShelf();
     await shelf.putAll({
@@ -36,6 +39,7 @@ Future<void> _mountShelf(WidgetTester tester) async {
   });
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: LibraryPage(
         connectivity: () async => (online: false, metered: false),
       ),
@@ -171,5 +175,65 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(titles(), isEmpty);
+  });
+
+  Future<void> removeFirstBook(WidgetTester tester, {ThemeData? theme}) async {
+    await _mountShelf(tester, theme: theme);
+    await tester.longPress(find.byKey(const ValueKey('shelf-book-book:1')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final changes = ShelfStore.instance.listenable;
+      final written = Completer<void>();
+      void onChanged() {
+        if (!written.isCompleted) written.complete();
+      }
+
+      changes.addListener(onChanged);
+      try {
+        await tester.tap(find.byKey(const Key('shelf-remove-action')));
+        await written.future.timeout(const Duration(seconds: 5));
+      } finally {
+        changes.removeListener(onChanged);
+      }
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('shelf-undo-button')), findsOneWidget);
+  }
+
+  testWidgets('移出书架提示 4 秒自动收起且可手动关闭不撤销（#934）', (tester) async {
+    await removeFirstBook(tester);
+    final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(snack.duration, const Duration(seconds: 4));
+    expect(snack.persist, isFalse);
+    expect(snack.showCloseIcon, isTrue);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.byIcon(Icons.close),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(ShelfStore.instance.records().map((r) => r.item.id), ['1']);
+  });
+
+  testWidgets('开启无障碍导航时移出提示延长至 10 秒并自动消失（#934）', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final dark = AppTheme.createTheme(Brightness.dark);
+    await removeFirstBook(tester, theme: dark);
+    final snack = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(snack.duration, const Duration(seconds: 10));
+    expect(snack.persist, isFalse);
+    expect(dark.snackBarTheme.closeIconColor, Colors.white);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('shelf-undo-button')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

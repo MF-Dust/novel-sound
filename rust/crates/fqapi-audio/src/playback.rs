@@ -16,6 +16,32 @@ pub struct AudioTimePointInput {
     pub is_title: bool,
 }
 
+/// Subtitle cue used when aligning playback position across TTS voices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoiceSwitchCueInput {
+    pub start_ms: i64,
+    pub text: String,
+}
+
+/// Timepoint entry used when aligning playback position across TTS voices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoiceSwitchPointInput {
+    pub start_ms: i64,
+    pub start_para: i64,
+    pub start_para_off: i64,
+    pub end_para: i64,
+    pub end_para_off: i64,
+    pub is_title: bool,
+    pub novel_item_id: String,
+}
+
+/// Result of aligning playback position when switching TTS voices in one chapter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoiceSwitchMatchResult {
+    pub position_ms: i64,
+    pub mode: String,
+}
+
 impl AudioTimePointInput {
     /// Returns `true` when this point addresses body text rather than the chapter title.
     pub fn is_body(&self) -> bool {
@@ -353,6 +379,245 @@ pub fn estimate_start_ms_for_paragraph(
         .or_else(|| estimate_start_ms_from_fraction(fraction, duration_ms))
 }
 
+fn cue_index_at(cues: &[VoiceSwitchCueInput], position_ms: i64) -> Option<usize> {
+    if cues.is_empty() || position_ms < 0 {
+        return None;
+    }
+    let mut found = None;
+    for (i, cue) in cues.iter().enumerate() {
+        if cue.start_ms <= position_ms {
+            found = Some(i);
+        } else {
+            break;
+        }
+    }
+    found
+}
+
+fn unique_cue_boundary(track: &[VoiceSwitchCueInput], sentence: &str) -> Option<usize> {
+    let mut found = None;
+    for (i, cue) in track.iter().enumerate() {
+        let first = cue.text.as_str();
+        if first.is_empty() || !sentence.starts_with(first) {
+            continue;
+        }
+        if first.len() < sentence.len() {
+            let Some(second) = track.get(i + 1).map(|c| c.text.as_str()) else {
+                continue;
+            };
+            if first.len() + second.len() != sentence.len() || &sentence[first.len()..] != second {
+                continue;
+            }
+        }
+        if found.is_some() {
+            return None;
+        }
+        found = Some(i);
+    }
+    found
+}
+
+fn matching_cue_start_ms(
+    from: &[VoiceSwitchCueInput],
+    position_ms: i64,
+    to: &[VoiceSwitchCueInput],
+) -> Option<i64> {
+    let index = cue_index_at(from, position_ms)?;
+    if to.is_empty() {
+        return None;
+    }
+    let text = from[index].text.as_str();
+    if text.is_empty() {
+        return None;
+    }
+    fn cue_line(track: &[VoiceSwitchCueInput], i: isize) -> Option<&str> {
+        if i < 0 {
+            None
+        } else {
+            track.get(i as usize).map(|c| c.text.as_str())
+        }
+    }
+    let before = cue_line(from, index as isize - 1);
+    let after = cue_line(from, index as isize + 1);
+    let context_matches = |track: &[VoiceSwitchCueInput], i: usize| -> bool {
+        before == cue_line(track, i as isize - 1) && after == cue_line(track, i as isize + 1)
+    };
+
+    let mut repeated = false;
+    for (i, cue) in from.iter().enumerate() {
+        if i != index && cue.text == text {
+            if context_matches(from, i) {
+                return None;
+            }
+            repeated = true;
+        }
+    }
+    let mut exact: Option<i64> = None;
+    let mut contextual: Option<i64> = None;
+    for (i, cue) in to.iter().enumerate() {
+        if cue.text != text {
+            continue;
+        }
+        if exact.is_some() {
+            repeated = true;
+        }
+        exact = Some(cue.start_ms);
+        if !context_matches(to, i) {
+            continue;
+        }
+        if contextual.is_some() {
+            return None;
+        }
+        contextual = Some(cue.start_ms);
+    }
+    if repeated || exact.is_some() {
+        return if repeated { contextual } else { exact };
+    }
+
+    // Some voices divide one sentence into two cues or merge two cues into one.
+    // Require the entire sentence on both sides at unique cue boundaries.
+    if text.chars().count() > 256 {
+        return None;
+    }
+    let grouped = |sentence: &str| -> Option<i64> {
+        if sentence.chars().count() < 8 {
+            return None;
+        }
+        let target = unique_cue_boundary(to, sentence)?;
+        if unique_cue_boundary(from, sentence)? != index {
+            return None;
+        }
+        Some(to[target].start_ms)
+    };
+
+    let split = grouped(text);
+    let Some(next) = after else {
+        return split;
+    };
+    if next.is_empty() || text.chars().count() + next.chars().count() > 256 {
+        return split;
+    }
+    let merged_sentence = format!("{text}{next}");
+    let merged = grouped(&merged_sentence);
+    if let (Some(a), Some(b)) = (split, merged) {
+        if a != b {
+            return None;
+        }
+    }
+    split.or(merged)
+}
+
+fn matching_point_start_ms(
+    from: &[VoiceSwitchPointInput],
+    position_ms: i64,
+    to: &[VoiceSwitchPointInput],
+    chapter_id: &str,
+) -> Option<i64> {
+    if from.is_empty() || to.is_empty() || position_ms < 0 {
+        return None;
+    }
+    let active = from
+        .iter()
+        .filter(|p| {
+            !p.is_title
+                && p.start_para >= 0
+                && p.start_para < TITLE_PARA_BASE
+                && p.start_ms >= 0
+                && p.start_ms <= position_ms
+                && (chapter_id.is_empty()
+                    || p.novel_item_id.is_empty()
+                    || p.novel_item_id == chapter_id)
+        })
+        .max_by_key(|p| p.start_ms)?;
+
+    let mut exact: Option<i64> = None;
+    let mut same_para: Option<i64> = None;
+    for candidate in to {
+        if candidate.is_title
+            || candidate.start_para < 0
+            || candidate.start_para >= TITLE_PARA_BASE
+            || candidate.start_ms < 0
+        {
+            continue;
+        }
+        if !chapter_id.is_empty()
+            && !candidate.novel_item_id.is_empty()
+            && candidate.novel_item_id != chapter_id
+        {
+            continue;
+        }
+        if candidate.start_para == active.start_para {
+            if same_para.is_none_or(|ms| candidate.start_ms < ms) {
+                same_para = Some(candidate.start_ms);
+            }
+            let covers_offset = active.start_para_off >= candidate.start_para_off
+                && (candidate.end_para > candidate.start_para
+                    || active.start_para_off <= candidate.end_para_off);
+            if covers_offset && exact.is_none_or(|ms| candidate.start_ms < ms) {
+                exact = Some(candidate.start_ms);
+            }
+        }
+    }
+    exact.or(same_para)
+}
+
+/// Resolves the target playback position when switching TTS voices inside the
+/// same unfinished chapter (port of upstream #927 matching logic):
+/// 1. `text_range` via `/timepoints` paragraph/offset alignment;
+/// 2. `subtitle` via exact/contextual/split/merged cue matching;
+/// 3. `chapter_fraction` via same-chapter duration ratio;
+/// 4. `elapsed` preserving `old_position_ms` when target duration is unknown.
+#[allow(clippy::too_many_arguments)]
+pub fn match_voice_switch_position(
+    from_points: &[VoiceSwitchPointInput],
+    to_points: &[VoiceSwitchPointInput],
+    from_cues: &[VoiceSwitchCueInput],
+    to_cues: &[VoiceSwitchCueInput],
+    old_position_ms: i64,
+    old_duration_ms: i64,
+    new_duration_ms: i64,
+    chapter_id: &str,
+) -> VoiceSwitchMatchResult {
+    let clamped_old = old_position_ms.max(0);
+    let clamp_new = |ms: i64| -> i64 {
+        let non_neg = ms.max(0);
+        if new_duration_ms > 0 {
+            non_neg.min(new_duration_ms)
+        } else {
+            non_neg
+        }
+    };
+    if let Some(ms) = matching_point_start_ms(from_points, clamped_old, to_points, chapter_id) {
+        if new_duration_ms <= 0 || ms < new_duration_ms {
+            return VoiceSwitchMatchResult {
+                position_ms: clamp_new(ms),
+                mode: "text_range".to_string(),
+            };
+        }
+    }
+    if let Some(ms) = matching_cue_start_ms(from_cues, clamped_old, to_cues) {
+        if ms >= 0 && (new_duration_ms <= 0 || ms < new_duration_ms) {
+            return VoiceSwitchMatchResult {
+                position_ms: clamp_new(ms),
+                mode: "subtitle".to_string(),
+            };
+        }
+    }
+    if old_duration_ms > 0 && new_duration_ms > 0 {
+        let fraction = (clamped_old as f64) / (old_duration_ms as f64);
+        if let Some(est) = estimate_start_ms_from_fraction(Some(fraction), new_duration_ms) {
+            return VoiceSwitchMatchResult {
+                position_ms: est,
+                mode: "chapter_fraction".to_string(),
+            };
+        }
+    }
+    VoiceSwitchMatchResult {
+        position_ms: clamp_new(clamped_old),
+        mode: "elapsed".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -484,5 +749,118 @@ mod tests {
             estimate_start_ms_for_paragraph(&[], None, -1, Some(1.5), 10_000),
             Some(10_000)
         );
+    }
+
+    fn cue(start_ms: i64, text: &str) -> VoiceSwitchCueInput {
+        VoiceSwitchCueInput {
+            start_ms,
+            text: text.to_string(),
+        }
+    }
+
+    fn vpoint(
+        start_ms: i64,
+        start_para: i64,
+        start_para_off: i64,
+        end_para: i64,
+        end_para_off: i64,
+        novel_item_id: &str,
+    ) -> VoiceSwitchPointInput {
+        VoiceSwitchPointInput {
+            start_ms,
+            start_para,
+            start_para_off,
+            end_para,
+            end_para_off,
+            is_title: false,
+            novel_item_id: novel_item_id.to_string(),
+        }
+    }
+
+    #[test]
+    fn match_voice_switch_prefers_timepoints_then_contextual_and_split_cues() {
+        // 1. Timepoints win over subtitles
+        let res = match_voice_switch_position(
+            &[
+                vpoint(20_000, 4, 0, 4, 9, "c1"),
+                vpoint(25_000, 4, 10, 4, 19, "c1"),
+            ],
+            &[
+                vpoint(38_000, 4, 0, 4, 9, "c1"),
+                vpoint(43_000, 4, 10, 4, 19, "c1"),
+            ],
+            &[cue(20_000, "旧句子")],
+            &[cue(35_000, "旧句子")],
+            25_552,
+            60_000,
+            120_000,
+            "c1",
+        );
+        assert_eq!(res.position_ms, 43_000);
+        assert_eq!(res.mode, "text_range");
+
+        // 2. Repeated cue uses surrounding context
+        let old = [
+            cue(1_000, "好"),
+            cue(20_000, "门开了"),
+            cue(25_000, "好"),
+            cue(30_000, "他走出门"),
+        ];
+        let target = [
+            cue(1_000, "好"),
+            cue(31_000, "门开了"),
+            cue(35_000, "好"),
+            cue(41_000, "他走出门"),
+        ];
+        let res =
+            match_voice_switch_position(&[], &[], &old, &target, 25_552, 60_000, 120_000, "c1");
+        assert_eq!(res.position_ms, 35_000);
+        assert_eq!(res.mode, "subtitle");
+
+        // 3. Ambiguous target falls back to chapter fraction
+        let ambig = [cue(0, "好"), cue(1_000, "好")];
+        let res =
+            match_voice_switch_position(&[], &[], &old, &ambig, 25_552, 60_000, 120_000, "c1");
+        assert_eq!(res.position_ms, 51_104);
+        assert_eq!(res.mode, "chapter_fraction");
+
+        // 4. Split 1->2 cues and merged 2->1 cues match exact sentence
+        let one = [cue(25_000, "打开窗户，远处传来一阵清脆的鸟鸣。")];
+        let two = [
+            cue(35_000, "打开窗户，"),
+            cue(36_800, "远处传来一阵清脆的鸟鸣。"),
+        ];
+        let res_split =
+            match_voice_switch_position(&[], &[], &one, &two, 25_552, 60_000, 120_000, "c1");
+        assert_eq!(res_split.position_ms, 35_000);
+        assert_eq!(res_split.mode, "subtitle");
+        let two_src = [
+            cue(25_000, "打开窗户，"),
+            cue(26_800, "远处传来一阵清脆的鸟鸣。"),
+        ];
+        let one_dst = [cue(35_000, "打开窗户，远处传来一阵清脆的鸟鸣。")];
+        let res_merged = match_voice_switch_position(
+            &[],
+            &[],
+            &two_src,
+            &one_dst,
+            25_552,
+            60_000,
+            120_000,
+            "c1",
+        );
+        assert_eq!(res_merged.position_ms, 35_000);
+        assert_eq!(res_merged.mode, "subtitle");
+
+        // 5. Different ending or repeated split falls back to fraction
+        let bad_end = [cue(35_000, "打开窗户，"), cue(36_800, "屋外下着大雨。")];
+        let res_bad =
+            match_voice_switch_position(&[], &[], &one, &bad_end, 25_552, 60_000, 120_000, "c1");
+        assert_eq!(res_bad.mode, "chapter_fraction");
+
+        // 6. Unknown new duration preserves elapsed time
+        let res_elapsed = match_voice_switch_position(&[], &[], &[], &[], 37_500, 60_000, 0, "c1");
+        assert_eq!(res_elapsed.position_ms, 37_500);
+        assert_eq!(res_elapsed.mode, "elapsed");
     }
 }

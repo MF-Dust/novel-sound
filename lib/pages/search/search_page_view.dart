@@ -215,7 +215,7 @@ extension _SearchPageView on _SearchPageState {
   }
 
   Widget _resultsView(BuildContext context, _SearchFeed feed) {
-    if (!feed.initialized && feed.loading) {
+    if (_waitingForResults(feed)) {
       // Upstream SearchSkeleton carries its own safe-top + 76 inset.
       return const SearchSkeleton();
     }
@@ -230,7 +230,13 @@ extension _SearchPageView on _SearchPageState {
         ),
       );
     }
-    final items = feed.items.where(_matchesFilters).toList(growable: false);
+    final authors = _resultAuthors(feed);
+    final filteredItems = feed.items
+        .where(_matchesFilters)
+        .toList(growable: false);
+    final items = authors.isEmpty
+        ? filteredItems
+        : [...authors, ...filteredItems];
     if (items.isEmpty) {
       final secondaryActive = _filtersEnabled && _filters.isActive;
       final ratingActive = _filtersEnabled && _minimumScore > 0;

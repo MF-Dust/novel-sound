@@ -46,4 +46,41 @@ void main() {
       expect(startMsForParagraph(AudioTimeTrack.empty, ordinal: 0), isNull);
     },
   );
+
+  test(
+    'novelChapterId filters multi-chapter narrator tracks while keeping untagged tracks',
+    () {
+      const multi = AudioTimeTrack([
+        AudioSyncPoint(
+          startTime: 1000,
+          startPara: 2,
+          startParaOff: 0,
+          endPara: 2,
+          endParaOff: 5,
+          novelItemId: 'ch-1',
+        ),
+        AudioSyncPoint(
+          startTime: 9000,
+          startPara: 2,
+          startParaOff: 0,
+          endPara: 2,
+          endParaOff: 5,
+          novelItemId: 'ch-2',
+        ),
+      ]);
+      expect(
+        startMsForParagraph(multi, novelChapterId: 'ch-2', ordinal: 2),
+        9000,
+      );
+      expect(
+        startMsForParagraph(multi, novelChapterId: 'ch-3', ordinal: 2),
+        isNull,
+      );
+      final untagged = AudioTimeTrack([point(2, 4200)]);
+      expect(
+        startMsForParagraph(untagged, novelChapterId: 'ch-1', ordinal: 2),
+        4200,
+      );
+    },
+  );
 }

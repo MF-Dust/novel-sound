@@ -123,6 +123,13 @@ extension _ReaderPageNavigation on _ReaderPageState {
     _readerPanelOpen = true;
     _setControlsVisible(false);
     final preset = _effectivePreset;
+    final sameChapter = _chapterFindChapterId == chapterId;
+    final previousMatch =
+        sameChapter &&
+            _chapterFindIndex >= 0 &&
+            _chapterFindIndex < _chapterFindMatches.length
+        ? _chapterFindMatches[_chapterFindIndex]
+        : null;
     final match = await showJellySheet<ReaderFindMatch>(
       context: context,
       reduceMotion: _reduceReaderMotion,
@@ -134,6 +141,15 @@ extension _ReaderPageNavigation on _ReaderPageState {
               ReaderFindParagraph(start: block.start, text: block.text),
         ],
         preset: preset,
+        autofocus: isMediaDesktop,
+        initialQuery: sameChapter ? _chapterFindQuery : '',
+        previousMatch: previousMatch,
+        onMatchSelected: (query, matches, selectedIndex) {
+          _chapterFindChapterId = chapterId;
+          _chapterFindQuery = query;
+          _chapterFindMatches = List.unmodifiable(matches);
+          _chapterFindIndex = selectedIndex;
+        },
       ),
     );
     if (!mounted || match == null || _chapter.itemId != chapterId) return;
@@ -147,6 +163,16 @@ extension _ReaderPageNavigation on _ReaderPageState {
       _showMessage('正文已更新，请重新查找');
       return;
     }
+    await _landAtOffset(match.start, end: match.end);
+  }
+
+  Future<void> _moveChapterFindMatch(int step) async {
+    final total = _chapterFindMatches.length;
+    if (total <= 1 || _chapterFindChapterId != _chapter.itemId) return;
+    final current = _chapterFindIndex < 0 ? 0 : _chapterFindIndex;
+    final next = (current + step) % total;
+    _chapterFindIndex = next;
+    final match = _chapterFindMatches[next];
     await _landAtOffset(match.start, end: match.end);
   }
 

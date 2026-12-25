@@ -61,6 +61,12 @@ class SearchPage extends StatefulWidget {
   /// 而不是把分类词当关键词只匹配书名。
   final String? initialTag;
   final Future<MediaItem?> Function(String id)? idSearchLoader;
+  final Future<List<SearchTab>> Function(
+    String query, {
+    required int tabType,
+    int offset,
+  })?
+  searchLoader;
   final SearchHistoryRepository? historyStore;
 
   /// 打开时选中的分类页签：分类页把用户所在频道带进来；缺省是「综合」。
@@ -71,6 +77,7 @@ class SearchPage extends StatefulWidget {
     this.initialQuery,
     this.initialTag,
     this.idSearchLoader,
+    this.searchLoader,
     this.historyStore,
     this.initialCategory = SearchCategory.general,
   });
@@ -108,6 +115,9 @@ class _SearchPageState extends State<SearchPage> {
   final Map<String, GlobalKey> _resultKeys = <String, GlobalKey>{};
   late List<_SearchFeed> _feeds = [for (final _ in _categories) _SearchFeed()];
   String _query = '';
+  // Only reusable within the submitted keyword. An empty list remembers a
+  // successful general lookup that had no exact matching author.
+  List<MediaItem>? _exactAuthors;
   String? _idQuery;
   int _tabIndex = 0;
   int _requestGeneration = 0;
@@ -132,9 +142,9 @@ class _SearchPageState extends State<SearchPage> {
   bool _scoreChosen = false;
   Future<void> _scoreWrite = Future<void>.value();
 
-  /// In-flight search / id-lookup. Superseded searches and page disposal cancel
-  /// it so a fast typist does not leave a queue of upstream requests behind.
-  BackendRequest? _activeRequest;
+  // The novel page and its general author lookup can be in flight together.
+  // Cancel the whole query when its generation changes, not on pagination.
+  BackendRequest _activeRequest = BackendRequest();
   List<String> _history = const [];
   bool _historyLoading = true;
   int _historyGeneration = 0;
@@ -287,6 +297,58 @@ class _SearchPageState extends State<SearchPage> {
   bool _matchesFilters(MediaItem item) =>
       _matchesScore(item) && (!_filtersEnabled || _filters.matches(item));
 
+  // Fanqie returns author cards in 综合, but often only unrelated titles in
+  // 小说. Share exact authors only; media and pagination stay in their tab.
+  bool get _bookKeywordSearch =>
+      _filtersEnabled &&
+      _filters.tag == null &&
+      _categories[_tabIndex] == SearchCategory.book;
+
+  int get _generalIndex => _categories.indexOf(SearchCategory.general);
+
+  bool _waitingForResults(_SearchFeed feed) {
+    if (!feed.initialized) return feed.loading;
+    if (!_bookKeywordSearch ||
+        feed.items.isNotEmpty ||
+        _resultAuthors(feed).isNotEmpty) {
+      return false;
+    }
+    final general = _feeds[_generalIndex];
+    return general.loading && !general.initialized;
+  }
+
+  List<MediaItem> _resultAuthors(_SearchFeed feed) {
+    final matches = _exactAuthors;
+    if (!_bookKeywordSearch || matches == null || matches.isEmpty) {
+      return const [];
+    }
+    return [
+      for (final author in matches)
+        if (!feed.seen.contains('${author.kind}:${author.id}')) author,
+    ];
+  }
+
+  void _lookUpBookAuthor(_SearchFeed books) {
+    final general = _feeds[_generalIndex];
+    if (_exactAuthors != null ||
+        general.loading ||
+        general.error != null ||
+        books.triedAuthorLookup ||
+        books.items.any((item) => item.kind == 'author')) {
+      return;
+    }
+    final query = _query.toLowerCase();
+    if (books.items.any(
+      (item) =>
+          normalizeSearchQuery(item.title).toLowerCase().contains(query) ||
+          normalizeSearchQuery(item.author).toLowerCase() == query,
+    )) {
+      return;
+    }
+    books.triedAuthorLookup = true;
+    unawaited(_loadTab(_generalIndex, forBookAuthors: true));
+  }
+
   /// 应用一组新的二次筛选,并在需要时补一次分页检查。
   ///
   /// 筛选会缩小可见集合,视图底部可能因此出现空档;这里复用滚动分页的
@@ -294,7 +356,12 @@ class _SearchPageState extends State<SearchPage> {
   /// 可见结果就停下”的规则补页,而不会无界连发请求。
   void _setFilters(SearchFilters next) {
     if (!mounted) return;
+    final clearedTag = _filters.tag != null && next.tag == null;
     setState(() => _filters = next);
+    if (clearedTag && _bookKeywordSearch) {
+      final books = _feeds[_tabIndex];
+      if (books.initialized) _lookUpBookAuthor(books);
+    }
     _scheduleLoadMoreIfNeeded(_tabIndex, _requestGeneration);
   }
 
@@ -319,8 +386,11 @@ class _SearchPageState extends State<SearchPage> {
   List<MediaItem> _visibleResultItems() {
     if (_query.isEmpty || _refining || _showSuggestions) return const [];
     final feed = _feeds[_tabIndex];
-    if (!feed.initialized || feed.items.isEmpty) return const [];
-    return feed.items.where(_matchesFilters).toList(growable: false);
+    if (!feed.initialized) return const [];
+    final authors = _resultAuthors(feed);
+    final items = feed.items.where(_matchesFilters).toList(growable: false);
+    if (authors.isEmpty) return items;
+    return [...authors, ...items];
   }
 
   RenderBox? _resultBox(MediaItem item) {
@@ -540,6 +610,12 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
+  void _resetRequests() {
+    ++_requestGeneration;
+    _activeRequest.cancel();
+    _activeRequest = BackendRequest();
+  }
+
   Future<void> _search(String q, {bool asKeyword = false}) async {
     final query = normalizeSearchQuery(q);
     if (query.isEmpty) return;
@@ -552,13 +628,14 @@ class _SearchPageState extends State<SearchPage> {
     }
     FocusManager.instance.primaryFocus?.unfocus();
     _rememberQuery(query);
-    ++_requestGeneration;
+    _resetRequests();
     // Picking a suggestion runs a different query than the text typed so far, so
     // the draft follows the executed query; otherwise the suggestion panel would
     // linger over the results it just produced.
     ++_suggestGeneration;
     setState(() {
       _query = query;
+      _exactAuthors = null;
       _draft = query;
       _suggestions = const [];
       _idQuery = asKeyword ? null : mediaIdFromSearch(query);
@@ -632,11 +709,11 @@ class _SearchPageState extends State<SearchPage> {
 
   void _showHistory() {
     _suggestDebounce?.cancel();
-    _activeRequest?.cancel();
-    ++_requestGeneration;
+    _resetRequests();
     ++_suggestGeneration;
     setState(() {
       _query = '';
+      _exactAuthors = null;
       _idQuery = null;
       _draft = '';
       _suggestions = const [];
@@ -657,10 +734,8 @@ class _SearchPageState extends State<SearchPage> {
       }
     });
     try {
-      _activeRequest?.cancel();
-      final request = _activeRequest = BackendRequest();
       final item = await ApiClient.instance.withCancellation(
-        request,
+        _activeRequest,
         () => (widget.idSearchLoader ?? ApiClient.instance.lookupMediaById)(id),
       );
       if (!mounted || generation != _requestGeneration) return;
@@ -691,7 +766,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   // Note: 分类来源、游标与请求隔离见 .agents/notes/implemented/bug-fix/2026-09-10-search-categories.md
-  Future<void> _loadTab(int index) async {
+  Future<void> _loadTab(int index, {bool forBookAuthors = false}) async {
     if (_idQuery != null) return _loadId(_idQuery!);
     final feed = _feeds[index];
     if (_query.isEmpty || feed.loading || (feed.initialized && !feed.hasMore)) {
@@ -707,15 +782,10 @@ class _SearchPageState extends State<SearchPage> {
     });
 
     try {
-      _activeRequest?.cancel();
-      final request = _activeRequest = BackendRequest();
+      final loader = widget.searchLoader ?? ApiClient.instance.searchTabs;
       final tabs = await ApiClient.instance.withCancellation(
-        request,
-        () => ApiClient.instance.searchTabs(
-          _query,
-          tabType: category.tabType,
-          offset: offset,
-        ),
+        _activeRequest,
+        () => loader(_query, tabType: category.tabType, offset: offset),
       );
       if (!mounted || generation != _requestGeneration) return;
 
@@ -744,6 +814,15 @@ class _SearchPageState extends State<SearchPage> {
           }
           if (feed.seen.add('${item.kind}:${item.id}')) feed.items.add(item);
         }
+        if (category == SearchCategory.general && offset == 0) {
+          final query = _query.toLowerCase();
+          _exactAuthors = [
+            for (final item in feed.items)
+              if (item.kind == 'author' &&
+                  normalizeSearchQuery(item.title).toLowerCase() == query)
+                item,
+          ];
+        }
         final next = page.nextOffset;
         feed.hasMore = page.hasMore != false && next != null && next > offset;
         if (feed.hasMore) feed.nextOffset = next!;
@@ -755,11 +834,17 @@ class _SearchPageState extends State<SearchPage> {
       if (feed.items.where(_matchesFilters).length > before) {
         _scheduleLoadMoreIfNeeded(index, generation);
       }
+      if (offset == 0 && index == _tabIndex && _bookKeywordSearch) {
+        _lookUpBookAuthor(feed);
+      }
     } catch (e) {
       if (!mounted || generation != _requestGeneration) return;
       setState(() {
         feed.loading = false;
-        feed.error = userFacingError(e);
+        // A failed background lookup must not poison a later visit to 综合.
+        if (!forBookAuthors || index == _tabIndex) {
+          feed.error = userFacingError(e);
+        }
       });
     }
   }
@@ -790,7 +875,7 @@ class _SearchPageState extends State<SearchPage> {
     if (isWindowsDesktop) DesktopShellState.exitSearch();
     ++_requestGeneration;
     ++_suggestGeneration;
-    _activeRequest?.cancel();
+    _activeRequest.cancel();
     _suggestDebounce?.cancel();
     _resultKeys.clear();
     _scrollController.dispose();
@@ -851,6 +936,7 @@ class _SearchPageState extends State<SearchPage> {
     if (!feed.initialized && feed.error == null) {
       _loadTab(index);
     } else {
+      if (_bookKeywordSearch && feed.initialized) _lookUpBookAuthor(feed);
       _scheduleLoadMoreIfNeeded(index, _requestGeneration);
     }
   }
@@ -896,6 +982,7 @@ class _SearchResultAnchor {
 class _SearchFeed {
   final items = <MediaItem>[];
   final seen = <String>{};
+  bool triedAuthorLookup = false;
   bool initialized = false;
   bool loading = false;
   bool hasMore = false;

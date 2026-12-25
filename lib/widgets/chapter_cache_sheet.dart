@@ -9,6 +9,7 @@ import '../services/chapter_download.dart';
 import '../services/chapter_text_formatter.dart';
 import '../services/reader_preferences.dart';
 import 'home/home_sheet.dart';
+import 'missing_text_chapters.dart';
 import 'reader/settings/reader_settings_widgets.dart';
 
 /// 章节缓存面板的外壳：听书页用通用 HomeSheetFrame，阅读器用阅读设置面板
@@ -221,6 +222,18 @@ class _ChapterCacheSheetState extends State<ChapterCacheSheet> {
         ),
       ],
       if (message != null) ...[const SizedBox(height: 12), Text(message)],
+      if (!running && state.missingTextChapters.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        MissingTextChapters(
+          chapters: state.missingTextChapters,
+          onRetry: state.incomplete
+              ? (chapter) => unawaited(_batch.retryMissingText(chapter))
+              : null,
+          onRetryAll: state.incomplete
+              ? () => unawaited(_batch.retryMissingText())
+              : null,
+        ),
+      ],
       const SizedBox(height: 12),
       Text(
         '关闭此面板会停止下载。「全部下载」的章节会一直保留；自动缓存的章节最多保留 '

@@ -146,6 +146,16 @@ extension _ReaderPageBuild on _ReaderPageState {
                     null) {
                   return KeyEventResult.ignored;
                 }
+                if (node.hasPrimaryFocus &&
+                    !_readerPanelOpen &&
+                    _chapterFindChapterId == _chapter.itemId &&
+                    _chapterFindMatches.length > 1) {
+                  final step = ReaderFindPanel.navigationStep(event);
+                  if (step != null) {
+                    unawaited(_moveChapterFindMatch(step));
+                    return KeyEventResult.handled;
+                  }
+                }
                 if (key == LogicalKeyboardKey.f11) {
                   unawaited(
                     DesktopPlatform.instance.setFullscreen(!fullscreen),

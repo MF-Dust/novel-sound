@@ -436,16 +436,13 @@ extension ApiBookMedia on ApiClient {
     final status = response.statusCode;
     final bytes = response.bodyBytes;
     final payload = _decodeEnvelope(status, bytes);
-    // [_decodeEnvelope] exempts "unavailable" codes because chapter ideas treat
-    // them as decoration. For a paragraph's comment list a business error is
-    // not "no comments": surfacing it lets the sheet show the real reason and
-    // retry, instead of an empty state pretending the paragraph has none.
-    final code = _envelopeCode(payload);
-    if (isUnavailableIdeaCode(code) || isUnavailableCode(code)) {
-      throw ApiException(
-        _envelopeMessage(payload),
-        upstreamCode: code is int ? code : int.tryParse('$code'),
-      );
+    // If the fallback also fails, the backend returns the original HTTP 200
+    // error envelope with code/Code (#829). Surface any non-success business
+    // code here so the sheet shows the real reason and offers a retry.
+    final rawCode = _envelopeCode(payload);
+    final code = rawCode is int ? rawCode : int.tryParse('$rawCode');
+    if (code != null && code != 0 && code != 200) {
+      throw ApiException(_envelopeMessage(payload), upstreamCode: code);
     }
     return decodeResponseBody(
       bytes.length,

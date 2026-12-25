@@ -171,6 +171,30 @@ class BookmarkRecordDto {
           createdAt == other.createdAt;
 }
 
+class ChapterCacheBatchEntryDto {
+  final String chapterId;
+  final String title;
+  final String text;
+
+  const ChapterCacheBatchEntryDto({
+    required this.chapterId,
+    required this.title,
+    required this.text,
+  });
+
+  @override
+  int get hashCode => chapterId.hashCode ^ title.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChapterCacheBatchEntryDto &&
+          runtimeType == other.runtimeType &&
+          chapterId == other.chapterId &&
+          title == other.title &&
+          text == other.text;
+}
+
 class ChapterCacheBookSummaryDto {
   final String bookId;
   final BigInt chapterCount;
@@ -503,6 +527,88 @@ class UnderlineRecordDto {
           text == other.text &&
           style == other.style &&
           createdAt == other.createdAt;
+}
+
+class VoiceSwitchCueInputDto {
+  final PlatformInt64 startMs;
+  final String text;
+
+  const VoiceSwitchCueInputDto({required this.startMs, required this.text});
+
+  @override
+  int get hashCode => startMs.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VoiceSwitchCueInputDto &&
+          runtimeType == other.runtimeType &&
+          startMs == other.startMs &&
+          text == other.text;
+}
+
+class VoiceSwitchMatchResultDto {
+  final PlatformInt64 positionMs;
+  final String mode;
+
+  const VoiceSwitchMatchResultDto({
+    required this.positionMs,
+    required this.mode,
+  });
+
+  @override
+  int get hashCode => positionMs.hashCode ^ mode.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VoiceSwitchMatchResultDto &&
+          runtimeType == other.runtimeType &&
+          positionMs == other.positionMs &&
+          mode == other.mode;
+}
+
+class VoiceSwitchPointInputDto {
+  final PlatformInt64 startMs;
+  final PlatformInt64 startPara;
+  final PlatformInt64 startParaOff;
+  final PlatformInt64 endPara;
+  final PlatformInt64 endParaOff;
+  final bool isTitle;
+  final String novelItemId;
+
+  const VoiceSwitchPointInputDto({
+    required this.startMs,
+    required this.startPara,
+    required this.startParaOff,
+    required this.endPara,
+    required this.endParaOff,
+    required this.isTitle,
+    required this.novelItemId,
+  });
+
+  @override
+  int get hashCode =>
+      startMs.hashCode ^
+      startPara.hashCode ^
+      startParaOff.hashCode ^
+      endPara.hashCode ^
+      endParaOff.hashCode ^
+      isTitle.hashCode ^
+      novelItemId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VoiceSwitchPointInputDto &&
+          runtimeType == other.runtimeType &&
+          startMs == other.startMs &&
+          startPara == other.startPara &&
+          startParaOff == other.startParaOff &&
+          endPara == other.endPara &&
+          endParaOff == other.endParaOff &&
+          isTitle == other.isTitle &&
+          novelItemId == other.novelItemId;
 }
 
 class ZipEntryInputDto {

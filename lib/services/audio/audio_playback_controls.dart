@@ -81,9 +81,11 @@ extension _AudioPlaybackControls on _AudioPlaybackController {
     _seekPreview.value = position;
   }
 
-  Future<void> _seekTo(Duration position) async {
+  Future<void> _seekTo(Duration position, {bool startPlayback = false}) async {
     final player = _player;
     if (!_ready || player == null) return;
+    final resume = startPlayback && !_wantPlay;
+    if (resume) _update(() => _wantPlay = true);
     final generation = _generation;
     final seekGeneration = ++_seekGeneration;
     final target = _AudioPlaybackController._boundedPosition(
@@ -103,6 +105,13 @@ extension _AudioPlaybackControls on _AudioPlaybackController {
       _seekPreview.value = null;
       _position.value = target;
       _publishReadAlong();
+      if (resume && _wantPlay) {
+        await _play(player, generation);
+        if (!_current(generation, player) ||
+            seekGeneration != _seekGeneration) {
+          return;
+        }
+      }
       await _persistProgress();
       _syncForeground(seeked: true);
     } catch (error) {

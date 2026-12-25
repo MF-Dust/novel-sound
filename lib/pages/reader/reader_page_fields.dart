@@ -20,6 +20,11 @@ mixin _ReaderPageFields on State<ReaderPage> {
   ({Map<int, ReaderHighlightStyle> ids, List<ReaderRangeUnderline> ranges})?
   _pendingTurnUnderlines;
 
+  String _chapterFindChapterId = '';
+  String _chapterFindQuery = '';
+  List<ReaderFindMatch> _chapterFindMatches = const [];
+  int _chapterFindIndex = -1;
+
   /// Background sliced layout pre-build state for neighbouring chapters.
   final _layoutPrebuildQueue = <Chapter>[];
   _PreparedLayoutJob? _preparedLayoutJob;

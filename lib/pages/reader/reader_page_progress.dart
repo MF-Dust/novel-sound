@@ -30,6 +30,7 @@ extension _ReaderPageProgress on _ReaderPageState {
     // builder alone would leave an empty gap at the paragraph end.
     final bubblesVisible = _preferences.showParagraphBubbles;
     final reusable =
+        _layoutMode != null &&
         _chapterLayout?.spec == spec &&
         _layoutIdeasRevision == _ideasRevision &&
         _layoutUnderlineRevision == _underlineRevision &&
@@ -395,6 +396,10 @@ extension _ReaderPageProgress on _ReaderPageState {
       page: layout.pages[_pageIndex.clamp(0, layout.pages.length - 1)],
       spec: layout.spec,
     );
+  }
+
+  void _cancelTurnIfScrolling() {
+    if (!_paged) _chapterTurnRequest = null;
   }
 
   /// The boundary slide finished: drop the overlay so the rebuilt pagination

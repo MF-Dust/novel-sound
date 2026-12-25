@@ -29,8 +29,9 @@ pub mod stats;
 pub use cache_sweep::enforce_image_cache_budget;
 
 pub use chapter_cache::{
-    chapter_cache_key, CachedChapterMeta, ChapterCacheBookSummary, ChapterCacheStats,
-    CHAPTER_CACHE_ACCESS_REFRESH_US, CHAPTER_CACHE_MAX_BYTES, CHAPTER_CACHE_MAX_ENTRIES,
+    chapter_cache_key, CachedChapterMeta, ChapterCacheBatchEntry, ChapterCacheBookSummary,
+    ChapterCacheStats, CHAPTER_CACHE_ACCESS_REFRESH_US, CHAPTER_CACHE_MAX_BYTES,
+    CHAPTER_CACHE_MAX_ENTRIES,
 };
 pub use crypto::{
     decrypt_value, encrypt_value, key_from_bytes, StorageKey, BLOB_VERSION, HEADER_LEN, KEY_LEN,
@@ -967,5 +968,75 @@ mod tests {
             store.chapter_cache_ids("book-b").expect("ids"),
             vec!["b1".to_string()]
         );
+    }
+
+    #[test]
+    fn chapter_cache_try_write_batch_is_atomic_and_rejects_collisions() {
+        let dir = TempDir::new("chapter-cache-batch");
+        let store = open_store(&dir.db(), &TEST_KEY, false);
+        let entry = |id: &str, text: &str| ChapterCacheBatchEntry {
+            chapter_id: id.to_string(),
+            title: format!("第{id}章"),
+            text: text.to_string(),
+        };
+
+        // Missing catalogue refuses the whole batch without writing bodies.
+        assert!(!store
+            .chapter_cache_try_write_batch("b1", &[entry("c1", "正文1")], 1024, 100)
+            .expect("no catalogue"));
+        assert!(store.chapter_cache_ids("b1").expect("ids").is_empty());
+
+        store
+            .chapter_cache_save_book("b1", r#"{"id":"b1"}"#)
+            .expect("save book");
+        store
+            .chapter_cache_write("b1", "c3", "第3章", "已有正文", false, 50)
+            .expect("seed c3");
+
+        // Collision leaves the batch untouched and preserves c3.
+        assert!(!store
+            .chapter_cache_try_write_batch(
+                "b1",
+                &[entry("c1", "正文1"), entry("c3", "新正文")],
+                1024,
+                100
+            )
+            .expect("collision"));
+        assert_eq!(
+            store.chapter_cache_read("b1", "c1", 100).expect("read c1"),
+            None
+        );
+        assert_eq!(
+            store.chapter_cache_read("b1", "c3", 100).expect("read c3"),
+            Some("已有正文".to_string())
+        );
+
+        // Fresh batch commits atomically, pins the book, and clears unpinned budget.
+        assert!(store
+            .chapter_cache_try_write_batch(
+                "b1",
+                &[entry("c1", "正文1"), entry("c2", "正文2")],
+                1024,
+                200
+            )
+            .expect("commit"));
+        assert_eq!(
+            store.chapter_cache_ids("b1").expect("ids"),
+            vec!["c1".to_string(), "c2".to_string(), "c3".to_string()]
+        );
+        assert_eq!(
+            store.chapter_cache_read("b1", "c1", 200).expect("read c1"),
+            Some("正文1".to_string())
+        );
+        assert_eq!(
+            store.chapter_cache_read("b1", "c2", 200).expect("read c2"),
+            Some("正文2".to_string())
+        );
+        assert_eq!(store.chapter_cache_clear(false).expect("clear unpinned"), 1);
+        assert_eq!(
+            store.chapter_cache_ids("b1").expect("ids"),
+            vec!["c1".to_string(), "c2".to_string()]
+        );
+        assert_eq!(store.chapter_cache_stats().expect("stats").chapter_count, 2);
     }
 }

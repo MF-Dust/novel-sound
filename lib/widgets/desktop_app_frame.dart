@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +17,27 @@ import 'app_nav_destinations.dart';
 import 'desktop_shell_scope.dart';
 import 'desktop_window_bar.dart';
 
-final desktopTab = ValueNotifier<int>(0);
+final desktopTab = DesktopTabs();
+
+/// 桌面端主导航用保活标签页，记录最近访问顺序以支持鼠标侧键后退。
+class DesktopTabs extends ValueNotifier<int> {
+  DesktopTabs() : super(0);
+
+  final _previous = <int>[];
+
+  @override
+  set value(int next) {
+    if (value == next) return;
+    _previous.remove(next);
+    _previous.add(value);
+    super.value = next;
+  }
+
+  void back() {
+    if (_previous.isEmpty) return;
+    super.value = _previous.removeLast();
+  }
+}
 
 class DesktopAppFrame extends StatelessWidget {
   const DesktopAppFrame({super.key, required this.child});
@@ -199,122 +221,143 @@ class DesktopAppFrame extends StatelessWidget {
     );
   }
 
+  void _onPointerDown(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.mouse ||
+        event.buttons != kBackMouseButton) {
+      return;
+    }
+    final nav = DesktopPlatform.navigatorKey.currentState;
+    if (nav != null && nav.canPop()) {
+      unawaited(nav.maybePop());
+    } else {
+      desktopTab.back();
+    }
+  }
+
   @override
   // MaterialApp.builder is above its Navigator. The frame's own tooltips need
   // an overlay here; the page Navigator below cannot host a sibling's tooltip.
   Widget build(BuildContext context) => Overlay.wrap(
-    child: _wrapDesktopCommands(
-      ValueListenableBuilder<bool>(
-        valueListenable: DesktopPlatform.fullscreen,
-        builder: (context, full, _) {
-          if (full) return child;
-          final palette = AppleBooksPalette.of(context);
-          return DesktopShellScope(
-            hasFrame: true,
-            child: ValueListenableBuilder<DesktopReaderChrome?>(
-              valueListenable: DesktopShellState.readerChrome,
-              builder: (context, readerChrome, _) {
-                final hideNavPane = readerChrome != null;
-                final frameCanvas =
-                    readerChrome?.barBackground ?? palette.sidebar;
-                final frameLine = readerChrome?.border ?? palette.separator;
-                return Material(
-                  color: frameCanvas,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final canExpand = constraints.maxWidth >= 1040;
-                      final compactRail = constraints.maxWidth < 680;
-                      final collapsedWidth = compactRail ? 56.0 : 68.0;
-                      const expandedWidth = 224.0;
-                      return ValueListenableBuilder<bool>(
-                        valueListenable: DesktopShellState.sidebarExpanded,
-                        builder: (context, userExpanded, _) {
-                          final expanded = canExpand && userExpanded;
-                          return Column(
-                            children: [
-                              DesktopWindowBar(
-                                canToggleSidebar: !hideNavPane && canExpand,
-                                sidebarExpanded: expanded,
-                                readerChrome: readerChrome,
-                              ),
-                              Expanded(
-                                child: hideNavPane
-                                    ? DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: frameCanvas,
-                                          border: Border(
-                                            top: BorderSide(
-                                              color: frameLine,
-                                              width: 0.5,
+    child: Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      child: _wrapDesktopCommands(
+        ValueListenableBuilder<bool>(
+          valueListenable: DesktopPlatform.fullscreen,
+          builder: (context, full, _) {
+            if (full) return child;
+            final palette = AppleBooksPalette.of(context);
+            return DesktopShellScope(
+              hasFrame: true,
+              child: ValueListenableBuilder<DesktopReaderChrome?>(
+                valueListenable: DesktopShellState.readerChrome,
+                builder: (context, readerChrome, _) {
+                  final hideNavPane = readerChrome != null;
+                  final frameCanvas =
+                      readerChrome?.barBackground ?? palette.sidebar;
+                  final frameLine = readerChrome?.border ?? palette.separator;
+                  return Material(
+                    color: frameCanvas,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final canExpand = constraints.maxWidth >= 1040;
+                        final compactRail = constraints.maxWidth < 680;
+                        final collapsedWidth = compactRail ? 56.0 : 68.0;
+                        const expandedWidth = 224.0;
+                        return ValueListenableBuilder<bool>(
+                          valueListenable: DesktopShellState.sidebarExpanded,
+                          builder: (context, userExpanded, _) {
+                            final expanded = canExpand && userExpanded;
+                            return Column(
+                              children: [
+                                DesktopWindowBar(
+                                  canToggleSidebar: !hideNavPane && canExpand,
+                                  sidebarExpanded: expanded,
+                                  readerChrome: readerChrome,
+                                ),
+                                Expanded(
+                                  child: hideNavPane
+                                      ? DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: frameCanvas,
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: frameLine,
+                                                width: 0.5,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        child: child,
-                                      )
-                                    : SideNavShell(
-                                        expanded: expanded,
-                                        collapsedWidth: collapsedWidth,
-                                        expandedWidth: expandedWidth,
-                                        reduceMotion:
-                                            MediaQuery.disableAnimationsOf(
-                                              context,
-                                            ),
-                                        sidebarBuilder:
-                                            (context, progress, visualWidth) =>
-                                                _DesktopNavPane(
-                                                  key: const Key(
-                                                    'desktop-nav-pane',
-                                                  ),
-                                                  compactRail: compactRail,
-                                                  progress: progress,
-                                                  collapsedWidth:
-                                                      collapsedWidth,
-                                                  expandedWidth: expandedWidth,
-                                                  palette: palette,
-                                                  onSelectTab: _select,
-                                                  onOpenSettings: _openSettings,
+                                          child: child,
+                                        )
+                                      : SideNavShell(
+                                          expanded: expanded,
+                                          collapsedWidth: collapsedWidth,
+                                          expandedWidth: expandedWidth,
+                                          reduceMotion:
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              ),
+                                          sidebarBuilder:
+                                              (
+                                                context,
+                                                progress,
+                                                visualWidth,
+                                              ) => _DesktopNavPane(
+                                                key: const Key(
+                                                  'desktop-nav-pane',
                                                 ),
-                                        content: DecoratedBox(
-                                          position:
-                                              DecorationPosition.foreground,
-                                          decoration: ShapeDecoration(
-                                            shape: RoundedSuperellipseBorder(
+                                                compactRail: compactRail,
+                                                progress: progress,
+                                                collapsedWidth: collapsedWidth,
+                                                expandedWidth: expandedWidth,
+                                                palette: palette,
+                                                onSelectTab: _select,
+                                                onOpenSettings: _openSettings,
+                                              ),
+                                          content: DecoratedBox(
+                                            position:
+                                                DecorationPosition.foreground,
+                                            decoration: ShapeDecoration(
+                                              shape: RoundedSuperellipseBorder(
+                                                borderRadius:
+                                                    const BorderRadius.only(
+                                                      topLeft: Radius.circular(
+                                                        12,
+                                                      ),
+                                                    ),
+                                                side: BorderSide(
+                                                  color: palette.separator,
+                                                  width: 0.5,
+                                                ),
+                                              ),
+                                            ),
+                                            child: ClipRSuperellipse(
                                               borderRadius:
                                                   const BorderRadius.only(
                                                     topLeft: Radius.circular(
                                                       12,
                                                     ),
                                                   ),
-                                              side: BorderSide(
-                                                color: palette.separator,
-                                                width: 0.5,
+                                              child: ColoredBox(
+                                                color: palette.canvas,
+                                                child: child,
                                               ),
                                             ),
                                           ),
-                                          child: ClipRSuperellipse(
-                                            borderRadius:
-                                                const BorderRadius.only(
-                                                  topLeft: Radius.circular(12),
-                                                ),
-                                            child: ColoredBox(
-                                              color: palette.canvas,
-                                              child: child,
-                                            ),
-                                          ),
                                         ),
-                                      ),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          );
-        },
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     ),
   );

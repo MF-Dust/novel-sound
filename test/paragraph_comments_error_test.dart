@@ -16,7 +16,7 @@ void main() {
     test(
       'business error codes throw ApiException instead of empty page',
       () async {
-        for (final code in [110001, 103001, 1301008]) {
+        for (final code in [110001, 103001, 1301008, 999999]) {
           final transport = MockClient(
             (_) async => http.Response.bytes(
               utf8.encode(jsonEncode({'code': code, 'message': '未知异常'})),

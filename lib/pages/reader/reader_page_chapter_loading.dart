@@ -5,6 +5,15 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
   TextReplacementStore get _replacementStore =>
       widget.replacementStore ?? TextReplacementStore.instance;
 
+  void _applyChapterReplacement(TextReplacementResult result) {
+    _replacement = result;
+    // An empty body shows the recovery actions instead of mounting a pager.
+    // No animation callback will arrive to release the outgoing page.
+    if (_chapterTurnRequest != null && result.bodyIsEmpty(_chapter.title)) {
+      _chapterTurnRequest = null;
+    }
+  }
+
   _PreparedChapterEntry? _findValidPreparedEntry({
     required String chapterId,
     required String version,
@@ -306,7 +315,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       }
       final (ideas, underlines) = _cachedDecorations(chapter);
       _setState(() {
-        _replacement = replacement;
+        _applyChapterReplacement(replacement);
         _content = text;
         _chapterContent = content;
         _savedPosition = saved;
@@ -564,7 +573,7 @@ extension _ReaderPageChapterLoading on _ReaderPageState {
       }
       _content = text;
       _chapterContent = content;
-      _replacement = replacement;
+      _applyChapterReplacement(replacement);
       _selection = null;
       _chapterLayout = null;
       _layoutMode = null;

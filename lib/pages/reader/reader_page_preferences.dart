@@ -97,6 +97,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     if (!mounted) return;
     _setState(() {
       _preferences = preferences;
+      _cancelTurnIfScrolling();
       _preferencesReady = true;
     });
     _syncDesktopShell();
@@ -293,6 +294,7 @@ extension _ReaderPagePreferences on _ReaderPageState {
     _setState(() {
       if (joinChanged) _chapterLayout = null;
       _preferences = preferences.normalized();
+      _cancelTurnIfScrolling();
     });
     _syncDesktopShell();
     _syncSystemBars();

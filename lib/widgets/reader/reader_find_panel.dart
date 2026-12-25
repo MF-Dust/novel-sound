@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/desktop_platform.dart' show isMediaDesktop;
 import '../../services/reader_preferences.dart';
 import '../../src/rust/api.dart' as rust;
 import '../../src/rust/frb_generated.dart';
@@ -82,10 +84,41 @@ class ReaderFindPanel extends StatefulWidget {
     super.key,
     required this.paragraphs,
     required this.preset,
+    this.autofocus = false,
+    this.initialQuery = '',
+    this.previousMatch,
+    this.onMatchSelected,
   });
 
   final List<ReaderFindParagraph> paragraphs;
   final ReaderThemePreset preset;
+  final bool autofocus;
+  final String initialQuery;
+  final ReaderFindMatch? previousMatch;
+  final void Function(
+    String query,
+    List<ReaderFindMatch> matches,
+    int selectedIndex,
+  )?
+  onMatchSelected;
+
+  /// The search field and desktop reader share Enter / Shift+Enter cycling.
+  /// Leave key repeats, modified shortcuts, and IME confirmation alone.
+  static int? navigationStep(KeyEvent event) {
+    if (!isMediaDesktop || event is! KeyDownEvent) return null;
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.enter &&
+        key != LogicalKeyboardKey.numpadEnter) {
+      return null;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return null;
+    }
+    return keyboard.isShiftPressed ? -1 : 1;
+  }
 
   /// Both debounce and explicit submission must wait for the IME to commit.
   static bool isComposing(TextEditingValue value) =>
@@ -97,6 +130,8 @@ class ReaderFindPanel extends StatefulWidget {
 
 class _ReaderFindPanelState extends State<ReaderFindPanel> {
   final _query = TextEditingController();
+  late final _queryFocus = FocusNode(onKeyEvent: _onFieldKey);
+  int? _pendingStep;
   final _scroll = ScrollController();
   Timer? _debounce;
   int _generation = 0;
@@ -108,6 +143,10 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
   void initState() {
     super.initState();
     _query.addListener(_edited);
+    if (widget.initialQuery.trim().isNotEmpty) {
+      _query.text = widget.initialQuery.trim();
+      _query.selection = TextSelection.collapsed(offset: _query.text.length);
+    }
   }
 
   @override
@@ -117,6 +156,7 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
   }
 
   void _edited() {
+    _pendingStep = null;
     _debounce?.cancel();
     _generation++;
     final term = _query.text.trim();
@@ -150,13 +190,58 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
         _searching = false;
       });
       if (_scroll.hasClients) _scroll.jumpTo(0);
+      final step = _pendingStep;
+      _pendingStep = null;
+      if (step != null && _queryFocus.hasPrimaryFocus) _openMatch(step);
     } catch (_) {
       if (!mounted || generation != _generation) return;
+      _pendingStep = null;
       setState(() {
         _failed = true;
         _searching = false;
       });
     }
+  }
+
+  KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
+    final step = ReaderFindPanel.navigationStep(event);
+    if (step == null || ReaderFindPanel.isComposing(_query.value)) {
+      return KeyEventResult.ignored;
+    }
+    if (_searching || _failed) {
+      _pendingStep = step;
+      if (_failed || _debounce?.isActive == true) unawaited(_search());
+    } else {
+      _openMatch(step);
+    }
+    return KeyEventResult.handled;
+  }
+
+  int get _currentIndex {
+    final previous = widget.previousMatch;
+    if (previous == null || _query.text.trim() != widget.initialQuery.trim()) {
+      return -1;
+    }
+    return _result.matches.indexWhere(
+      (m) => m.start == previous.start && m.end == previous.end,
+    );
+  }
+
+  void _selectIndex(int index) {
+    final match = _result.matches[index];
+    widget.onMatchSelected?.call(_query.text.trim(), _result.matches, index);
+    FocusScope.of(context).unfocus();
+    Navigator.pop(context, match);
+  }
+
+  void _openMatch(int step) {
+    final total = _result.matches.length;
+    if (total == 0 || ModalRoute.isCurrentOf(context) == false) return;
+    final current = _currentIndex;
+    final index = current < 0
+        ? (step > 0 ? 0 : total - 1)
+        : (current + step) % total;
+    _selectIndex(index);
   }
 
   String get _status {
@@ -167,6 +252,8 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
     if (_query.text.trim().length > 120) return '查找文字请控制在 120 字以内';
     if (_result.matches.isEmpty) return '本章没有匹配文字';
     if (_result.truncated) return '显示前 500 处匹配，请缩短查找范围';
+    final index = _currentIndex;
+    if (index >= 0) return '第 ${index + 1} / ${_result.matches.length} 处匹配';
     return '${_result.matches.length} 处匹配';
   }
 
@@ -174,6 +261,7 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
   void dispose() {
     _generation++;
     _debounce?.cancel();
+    _queryFocus.dispose();
     _query.dispose();
     _scroll.dispose();
     super.dispose();
@@ -217,17 +305,45 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
               children: [
                 AppSearchField(
                   inputKey: const ValueKey('reader-find-field'),
+                  focusNode: _queryFocus,
                   controller: _query,
                   hint: '查找当前章节文字',
+                  autofocus: widget.autofocus,
                   onSubmitted: (_) => _search(),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  _status,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _status,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    if (isMediaDesktop) ...[
+                      IconButton(
+                        key: const ValueKey('reader-find-previous'),
+                        tooltip: '上一个匹配项（Shift + Enter）',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: !_searching && _result.matches.isNotEmpty
+                            ? () => _openMatch(-1)
+                            : null,
+                        icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+                      ),
+                      IconButton(
+                        key: const ValueKey('reader-find-next'),
+                        tooltip: '下一个匹配项（Enter）',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: !_searching && _result.matches.isNotEmpty
+                            ? () => _openMatch(1)
+                            : null,
+                        icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                      ),
+                    ],
+                  ],
                 ),
                 if (_failed)
                   GlassTextButton(onPressed: _search, child: const Text('重试')),
@@ -258,10 +374,7 @@ class _ReaderFindPanelState extends State<ReaderFindPanel> {
                 }
                 return JellyTapSurface(
                   key: ValueKey('reader-find-result-$index'),
-                  onTap: () {
-                    FocusScope.of(context).unfocus();
-                    Navigator.pop(context, match);
-                  },
+                  onTap: () => _selectIndex(index),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,

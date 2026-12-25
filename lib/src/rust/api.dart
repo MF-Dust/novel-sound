@@ -325,6 +325,43 @@ Future<void> chapterCacheWriteNative({
   nowUs: nowUs,
 );
 
+/// Atomically commits fresh pinned chapters for one book in a single `redb`
+/// write transaction, returning `false` on missing catalogue or collision.
+Future<bool> chapterCacheTryWriteBatchNative({
+  required String bookId,
+  required List<ChapterCacheBatchEntryDto> entries,
+  required BigInt maxBytes,
+  required PlatformInt64 nowUs,
+}) => RustLib.instance.api.crateApiChapterCacheTryWriteBatchNative(
+  bookId: bookId,
+  entries: entries,
+  maxBytes: maxBytes,
+  nowUs: nowUs,
+);
+
+/// Pure same-chapter voice-switch alignment in Rust (`fqapi-audio::playback`):
+/// prefers timepoints, then unique/split/merged subtitles, then duration ratio,
+/// else elapsed position.
+VoiceSwitchMatchResultDto matchVoiceSwitchPositionNative({
+  required List<VoiceSwitchPointInputDto> fromPoints,
+  required List<VoiceSwitchPointInputDto> toPoints,
+  required List<VoiceSwitchCueInputDto> fromCues,
+  required List<VoiceSwitchCueInputDto> toCues,
+  required PlatformInt64 oldPositionMs,
+  required PlatformInt64 oldDurationMs,
+  required PlatformInt64 newDurationMs,
+  required String chapterId,
+}) => RustLib.instance.api.crateApiMatchVoiceSwitchPositionNative(
+  fromPoints: fromPoints,
+  toPoints: toPoints,
+  fromCues: fromCues,
+  toCues: toCues,
+  oldPositionMs: oldPositionMs,
+  oldDurationMs: oldDurationMs,
+  newDurationMs: newDurationMs,
+  chapterId: chapterId,
+);
+
 Future<List<String>> chapterCacheIdsNative({required String bookId}) =>
     RustLib.instance.api.crateApiChapterCacheIdsNative(bookId: bookId);
 

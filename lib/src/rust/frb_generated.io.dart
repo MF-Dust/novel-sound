@@ -96,6 +96,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CaptureIdentitiesDto dco_decode_capture_identities_dto(dynamic raw);
 
   @protected
+  ChapterCacheBatchEntryDto dco_decode_chapter_cache_batch_entry_dto(
+    dynamic raw,
+  );
+
+  @protected
   ChapterCacheBookSummaryDto dco_decode_chapter_cache_book_summary_dto(
     dynamic raw,
   );
@@ -181,6 +186,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BookmarkRecordDto> dco_decode_list_bookmark_record_dto(dynamic raw);
+
+  @protected
+  List<ChapterCacheBatchEntryDto> dco_decode_list_chapter_cache_batch_entry_dto(
+    dynamic raw,
+  );
 
   @protected
   List<ChapterCacheBookSummaryDto>
@@ -281,6 +291,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UnderlineRecordDto> dco_decode_list_underline_record_dto(dynamic raw);
+
+  @protected
+  List<VoiceSwitchCueInputDto> dco_decode_list_voice_switch_cue_input_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<VoiceSwitchPointInputDto> dco_decode_list_voice_switch_point_input_dto(
+    dynamic raw,
+  );
 
   @protected
   List<ZipEntryInputDto> dco_decode_list_zip_entry_input_dto(dynamic raw);
@@ -399,6 +419,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  VoiceSwitchCueInputDto dco_decode_voice_switch_cue_input_dto(dynamic raw);
+
+  @protected
+  VoiceSwitchMatchResultDto dco_decode_voice_switch_match_result_dto(
+    dynamic raw,
+  );
+
+  @protected
+  VoiceSwitchPointInputDto dco_decode_voice_switch_point_input_dto(dynamic raw);
+
+  @protected
   ZipEntryInputDto dco_decode_zip_entry_input_dto(dynamic raw);
 
   @protected
@@ -496,6 +527,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CaptureIdentitiesDto sse_decode_capture_identities_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ChapterCacheBatchEntryDto sse_decode_chapter_cache_batch_entry_dto(
     SseDeserializer deserializer,
   );
 
@@ -611,6 +647,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BookmarkRecordDto> sse_decode_list_bookmark_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ChapterCacheBatchEntryDto> sse_decode_list_chapter_cache_batch_entry_dto(
     SseDeserializer deserializer,
   );
 
@@ -747,6 +788,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UnderlineRecordDto> sse_decode_list_underline_record_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<VoiceSwitchCueInputDto> sse_decode_list_voice_switch_cue_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<VoiceSwitchPointInputDto> sse_decode_list_voice_switch_point_input_dto(
     SseDeserializer deserializer,
   );
 
@@ -903,6 +954,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  VoiceSwitchCueInputDto sse_decode_voice_switch_cue_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  VoiceSwitchMatchResultDto sse_decode_voice_switch_match_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  VoiceSwitchPointInputDto sse_decode_voice_switch_point_input_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZipEntryInputDto sse_decode_zip_entry_input_dto(SseDeserializer deserializer);
 
   @protected
@@ -1022,6 +1088,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_capture_identities_dto(
     CaptureIdentitiesDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_chapter_cache_batch_entry_dto(
+    ChapterCacheBatchEntryDto self,
     SseSerializer serializer,
   );
 
@@ -1169,6 +1241,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bookmark_record_dto(
     List<BookmarkRecordDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_chapter_cache_batch_entry_dto(
+    List<ChapterCacheBatchEntryDto> self,
     SseSerializer serializer,
   );
 
@@ -1340,6 +1418,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_underline_record_dto(
     List<UnderlineRecordDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_voice_switch_cue_input_dto(
+    List<VoiceSwitchCueInputDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_voice_switch_point_input_dto(
+    List<VoiceSwitchPointInputDto> self,
     SseSerializer serializer,
   );
 
@@ -1528,6 +1618,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_voice_switch_cue_input_dto(
+    VoiceSwitchCueInputDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_voice_switch_match_result_dto(
+    VoiceSwitchMatchResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_voice_switch_point_input_dto(
+    VoiceSwitchPointInputDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_zip_entry_input_dto(

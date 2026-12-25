@@ -35,6 +35,8 @@ import '../services/fair_memory.dart';
 import '../services/fanqie_account_service.dart';
 import '../src/rust/api.dart' as rust;
 import '../src/rust/frb_generated.dart';
+import '../src/rust/storage_audio_dto.dart'
+    show VoiceSwitchCueInputDto, VoiceSwitchPointInputDto;
 import '../services/library_store.dart';
 import '../services/listening_session.dart';
 import '../services/media_history_store.dart';

@@ -295,7 +295,7 @@ class _ReaderPageState extends State<ReaderPage>
     setState(() {
       _content = text;
       _chapterContent = content;
-      _replacement = result;
+      _applyChapterReplacement(result);
       _savedPosition = position;
       _setNarrationRange(null);
       _locationHighlight = null;

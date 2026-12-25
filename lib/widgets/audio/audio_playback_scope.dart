@@ -33,11 +33,13 @@ class AudioPlaybackScope extends StatefulWidget {
     String chapterId, {
     required int? paraIndex,
     required int ordinal,
+    bool autoplay = false,
   }) => ReaderAudioBridge.jumpToParagraph(
     context,
     chapterId,
     paraIndex: paraIndex,
     ordinal: ordinal,
+    autoplay: autoplay,
   );
 
   /// 把正在进行的朗读跳到 [position]（阅读页双击跳读用）。

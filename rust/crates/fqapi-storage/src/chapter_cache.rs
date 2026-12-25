@@ -11,7 +11,7 @@
 //!   book that was just written (`keep_book`), exactly like the Dart `_trim` /
 //!   sweep pair.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use redb::{ReadableTable, WriteTransaction};
 use serde::{Deserialize, Serialize};
@@ -51,6 +51,14 @@ pub struct ChapterCacheStats {
     pub chapter_count: u64,
     pub byte_count: u64,
     pub book_count: u64,
+}
+
+/// One new chapter submitted through [`EncryptedStore::chapter_cache_try_write_batch`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChapterCacheBatchEntry {
+    pub chapter_id: String,
+    pub title: String,
+    pub text: String,
 }
 
 /// Summary row for one book present in the chapter cache or saved catalogues.
@@ -459,6 +467,131 @@ impl EncryptedStore {
             }
         }
         Ok(())
+    }
+
+    /// Atomically commits fresh pinned chapters for `book_id` in one `redb`
+    /// write transaction.
+    ///
+    /// Returns `Ok(false)` without touching the database when the book has no
+    /// saved catalogue, any entry is blank/duplicate/oversized, or any chapter
+    /// is already cached — letting the caller re-read and merge per chapter.
+    pub fn chapter_cache_try_write_batch(
+        &self,
+        book_id: &str,
+        entries: &[ChapterCacheBatchEntry],
+        max_bytes: u64,
+        now_us: i64,
+    ) -> Result<bool, String> {
+        if book_id.trim().is_empty() || entries.is_empty() {
+            return Ok(false);
+        }
+
+        let _gate = self
+            .cache_write_gate
+            .lock()
+            .map_err(|_| "章节缓存写锁损坏".to_string())?;
+        self.ensure_cache_index()?;
+
+        if self.get(TableId::ChapterCacheBooks, book_id)?.is_none() {
+            return Ok(false);
+        }
+
+        let mut seen_ids = HashSet::with_capacity(entries.len());
+        {
+            let guard = self
+                .cache_index
+                .read()
+                .map_err(|_| "章节缓存索引锁损坏".to_string())?;
+            let idx = guard.as_ref().expect("populated above");
+            for entry in entries {
+                if entry.chapter_id.trim().is_empty()
+                    || entry.text.trim().is_empty()
+                    || !seen_ids.insert(entry.chapter_id.as_str())
+                {
+                    return Ok(false);
+                }
+                let bytes = entry.text.len() as u64;
+                if bytes > max_bytes {
+                    return Ok(false);
+                }
+                let storage_key = chapter_cache_key(book_id, &entry.chapter_id);
+                if idx.entries.contains_key(&storage_key) {
+                    return Ok(false);
+                }
+            }
+        }
+
+        // Encrypt every body and metadata row before opening the write tx.
+        let mut prepared = Vec::with_capacity(entries.len());
+        for (i, entry) in entries.iter().enumerate() {
+            let storage_key = chapter_cache_key(book_id, &entry.chapter_id);
+            let text_bytes = entry.text.as_bytes();
+            let bytes = text_bytes.len() as u64;
+            let body_blob = self.cipher_ref().encrypt(
+                TableId::ChapterCacheBody.name(),
+                &storage_key,
+                text_bytes,
+            )?;
+            let meta = CachedChapterMeta {
+                book_id: book_id.to_string(),
+                chapter_id: entry.chapter_id.clone(),
+                title: entry.title.clone(),
+                bytes,
+                accessed_at_us: now_us.saturating_add(i as i64),
+                pinned: true,
+            };
+            let payload =
+                serde_json::to_vec(&meta).map_err(|e| format!("序列化章节缓存元数据失败：{e}"))?;
+            let meta_blob = self.cipher_ref().encrypt(
+                TableId::ChapterCacheMeta.name(),
+                &storage_key,
+                &payload,
+            )?;
+            prepared.push((storage_key, meta, meta_blob, body_blob));
+        }
+
+        let tx = self.begin_write()?;
+        {
+            {
+                let mut bodies = tx
+                    .open_table(CHAPTER_CACHE_BODY)
+                    .map_err(|e| format!("打开 chapter_cache_body 表失败：{e}"))?;
+                for (storage_key, _, _, body_blob) in &prepared {
+                    bodies
+                        .insert(storage_key.as_str(), body_blob.as_slice())
+                        .map_err(|e| format!("写入章节缓存正文失败：{e}"))?;
+                }
+            }
+            {
+                let mut metas = tx
+                    .open_table(CHAPTER_CACHE_META)
+                    .map_err(|e| format!("打开 chapter_cache_meta 表失败：{e}"))?;
+                for (storage_key, _, meta_blob, _) in &prepared {
+                    metas
+                        .insert(storage_key.as_str(), meta_blob.as_slice())
+                        .map_err(|e| format!("写入章节缓存元数据失败：{e}"))?;
+                }
+            }
+        }
+        self.commit(tx)?;
+
+        if let Ok(mut guard) = self.cache_index.write() {
+            if let Some(idx) = guard.as_mut() {
+                for (storage_key, meta, _, _) in prepared {
+                    idx.upsert(
+                        storage_key,
+                        IndexedChapterMeta {
+                            book_id: meta.book_id,
+                            chapter_id: meta.chapter_id,
+                            bytes: meta.bytes,
+                            accessed_at_us: meta.accessed_at_us,
+                            pinned: meta.pinned,
+                        },
+                    );
+                }
+            }
+        }
+        Ok(true)
     }
 
     /// Reads a cached chapter and refreshes its `accessed_at_us` at most once

@@ -27,9 +27,90 @@ extension _AudioPageActions on _AudioPageState {
       await c._persistProgress();
       return;
     }
+    final oldPosition = c._player?.position ?? c._position.value;
+    var targetPosition = oldPosition;
+    if (c._mode == 'tts' &&
+        !c._completed &&
+        c._activeIndex == c._index &&
+        c._index < c._chapters.length &&
+        oldPosition > Duration.zero &&
+        RustLib.instance.initialized) {
+      final chapterId = c._chapters[c._index].itemId;
+      final cacheKey = '$chapterId|$toneId';
+      final fromSubtitles = c._subtitlesEstimated
+          ? SubtitleTrack.empty
+          : c._subtitles;
+      final fromPoints = c._timeTrack;
+      SubtitleTrack targetSubtitles =
+          c._cachedSubtitlesByTone[cacheKey] ?? SubtitleTrack.empty;
+      AudioTimeTrack targetPoints = AudioTimeTrack.empty;
+      if (!mounted || c._closed) return;
+      final generation = c._generation;
+      try {
+        final loads = await Future.wait<Object>([
+          c
+              ._loadTimePoints(chapterId, toneId)
+              .timeout(const Duration(seconds: 2))
+              .catchError((Object _) => AudioTimeTrack.empty),
+          targetSubtitles.isNotEmpty
+              ? Future.value(targetSubtitles)
+              : c
+                    ._loadSubtitles(chapterId, toneId)
+                    .timeout(const Duration(seconds: 2))
+                    .catchError((Object _) => SubtitleTrack.empty),
+        ]);
+        targetPoints = loads[0] as AudioTimeTrack;
+        targetSubtitles = loads[1] as SubtitleTrack;
+        if (targetSubtitles.isNotEmpty) {
+          c._cachedSubtitlesByTone[cacheKey] = targetSubtitles;
+        }
+      } catch (_) {
+        // Alignment degrades cleanly to ratio/elapsed when track fetches fail.
+      }
+      if (!mounted || !c._current(generation)) return;
+      final aligned = rust.matchVoiceSwitchPositionNative(
+        fromPoints: [
+          for (final p in fromPoints.points)
+            VoiceSwitchPointInputDto(
+              startMs: p.startTime,
+              startPara: p.startPara,
+              startParaOff: p.startParaOff,
+              endPara: p.endPara,
+              endParaOff: p.endParaOff,
+              isTitle: p.isTitle,
+              novelItemId: p.novelItemId,
+            ),
+        ],
+        toPoints: [
+          for (final p in targetPoints.points)
+            VoiceSwitchPointInputDto(
+              startMs: p.startTime,
+              startPara: p.startPara,
+              startParaOff: p.startParaOff,
+              endPara: p.endPara,
+              endParaOff: p.endParaOff,
+              isTitle: p.isTitle,
+              novelItemId: p.novelItemId,
+            ),
+        ],
+        fromCues: [
+          for (final cue in fromSubtitles.cues)
+            VoiceSwitchCueInputDto(startMs: cue.startMs, text: cue.text),
+        ],
+        toCues: [
+          for (final cue in targetSubtitles.cues)
+            VoiceSwitchCueInputDto(startMs: cue.startMs, text: cue.text),
+        ],
+        oldPositionMs: oldPosition.inMilliseconds,
+        oldDurationMs: c._duration.inMilliseconds,
+        newDurationMs: 0,
+        chapterId: chapterId,
+      );
+      targetPosition = Duration(milliseconds: aligned.positionMs);
+    }
     await c._openChapter(
       c._index,
-      position: c._player?.position ?? c._position.value,
+      position: targetPosition,
       toneId: toneId,
       autoplay: c._wantPlay,
       completed: c._completed,

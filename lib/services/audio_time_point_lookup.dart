@@ -12,9 +12,12 @@ import '../models/audio_time_track.dart';
 /// null，调用方落回章首——错位的时间轴比没有更糟，宁可从头播。
 int? startMsForParagraph(
   AudioTimeTrack track, {
+  String? novelChapterId,
   int? paraIndex,
   required int ordinal,
 }) {
+  final targetChapter = novelChapterId?.trim() ?? '';
+  final trackChapter = track.novelItemId.trim();
   // Match Rust's lookup_start_ms_for_paragraph even for unsorted input.
   // Only these three paragraph IDs can win, so no per-track map is needed.
   int? exact, direct, shifted;
@@ -22,6 +25,15 @@ int? startMsForParagraph(
     final id = point.startPara;
     final ms = point.startTime;
     if (!point.isBody || id < 0 || ms < 0) continue;
+    if (targetChapter.isNotEmpty) {
+      final pointChapter = point.novelItemId.trim();
+      final effectiveChapter = pointChapter.isEmpty
+          ? trackChapter
+          : pointChapter;
+      if (effectiveChapter.isNotEmpty && effectiveChapter != targetChapter) {
+        continue;
+      }
+    }
     if (id == paraIndex) {
       if (exact == null || ms < exact) exact = ms;
     } else if (ordinal >= 0 && id == ordinal) {

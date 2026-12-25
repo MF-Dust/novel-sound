@@ -97,6 +97,7 @@ abstract final class ReaderAudioBridge {
     String chapterId, {
     required int? paraIndex,
     required int ordinal,
+    bool autoplay = false,
   }) {
     final owner = _owner(context);
     if (owner == null) return false;
@@ -105,6 +106,7 @@ abstract final class ReaderAudioBridge {
       chapterId,
       paraIndex: paraIndex,
       ordinal: ordinal,
+      autoplay: autoplay,
     );
   }
 
@@ -539,6 +541,7 @@ abstract final class ReaderAudioBridge {
     String chapterId, {
     required int? paraIndex,
     required int ordinal,
+    required bool autoplay,
   }) {
     final session = owner._session;
     if (session == null || session._closed) return false;
@@ -549,6 +552,23 @@ abstract final class ReaderAudioBridge {
       (c) => c.itemId == audioChapterId,
     );
     if (index < 0) return false;
+    // Reopening the active chapter discards the very mapping needed to
+    // jump offline. Resolve against the requested text chapter, not just
+    // the paragraph number (one recording can span several chapters).
+    if (session._ready && index == session._index && ordinal >= 0) {
+      final ms = startMsForParagraph(
+        session._timeTrack,
+        novelChapterId: chapterId,
+        paraIndex: paraIndex,
+        ordinal: ordinal,
+      );
+      if (ms != null) {
+        unawaited(
+          session._seekTo(Duration(milliseconds: ms), startPlayback: autoplay),
+        );
+        return true;
+      }
+    }
     unawaited(
       session._openChapter(
         index,

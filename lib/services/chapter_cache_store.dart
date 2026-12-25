@@ -6,6 +6,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../models/media_item.dart';
 import '../src/rust/api.dart' as rust;
+import '../src/rust/storage_audio_dto.dart' show ChapterCacheBatchEntryDto;
 import 'app_log.dart';
 import 'chapter_cache_bytes.dart';
 import 'encrypted_hive.dart';
@@ -523,6 +524,41 @@ class ChapterCacheStore implements ChapterCache {
       }
       changes.value++;
     });
+  }
+
+  /// Commit fresh pinned chapters in one atomic Rust `redb` write transaction.
+  /// Returns `false` when native storage is unavailable, the book catalogue is
+  /// absent, or any chapter already exists (caller falls back per chapter).
+  Future<bool> tryWriteNewDownloads({
+    required String bookId,
+    required List<({Chapter chapter, String text})> entries,
+    required bool Function() isActive,
+    required bool Function() isEpochCurrent,
+  }) async {
+    if (!await _ensureNative() ||
+        !isActive() ||
+        !isEpochCurrent() ||
+        bookId.isEmpty ||
+        entries.isEmpty) {
+      return false;
+    }
+    final baseUs = _nextAccessTime();
+    _lastAccessTime = baseUs + entries.length - 1;
+    final saved = await rust.chapterCacheTryWriteBatchNative(
+      bookId: bookId,
+      entries: [
+        for (final (:chapter, :text) in entries)
+          ChapterCacheBatchEntryDto(
+            chapterId: chapter.itemId,
+            title: chapter.title,
+            text: text,
+          ),
+      ],
+      maxBytes: BigInt.from(maxBytes),
+      nowUs: baseUs,
+    );
+    if (saved) changes.value++;
+    return saved;
   }
 
   void _removeFromBudget(String key) {

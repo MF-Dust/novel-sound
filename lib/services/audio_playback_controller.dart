@@ -84,6 +84,7 @@ class _AudioPlaybackController extends ChangeNotifier
   // A selected version's family is known before its decorations arrive.
   bool? _versionHasFixedTone;
   SubtitleTrack _subtitles = SubtitleTrack.empty;
+  final Map<String, SubtitleTrack> _cachedSubtitlesByTone = {};
 
   /// 当前字幕轨是否由本地估算生成（服务端没有文稿时的兜底）。
   bool _subtitlesEstimated = false;
@@ -301,6 +302,9 @@ class _AudioPlaybackController extends ChangeNotifier
     }
     if (!_current(generation)) return;
     _subtitlesRecoveryPending = recoverableFailure;
+    if (!estimated && track.isNotEmpty) {
+      _cachedSubtitlesByTone['$itemId|$toneId'] = track;
+    }
     _subtitles = track;
     _subtitlesEstimated = estimated;
     _publishReadAlong();

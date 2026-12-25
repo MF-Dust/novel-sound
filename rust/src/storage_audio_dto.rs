@@ -101,6 +101,78 @@ impl From<fqapi_storage::BookmarkRecord> for BookmarkRecordDto {
 }
 
 #[derive(Debug, Clone)]
+pub struct VoiceSwitchCueInputDto {
+    pub start_ms: i64,
+    pub text: String,
+}
+
+impl From<VoiceSwitchCueInputDto> for fqapi_audio::VoiceSwitchCueInput {
+    fn from(v: VoiceSwitchCueInputDto) -> Self {
+        Self {
+            start_ms: v.start_ms,
+            text: v.text,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VoiceSwitchPointInputDto {
+    pub start_ms: i64,
+    pub start_para: i64,
+    pub start_para_off: i64,
+    pub end_para: i64,
+    pub end_para_off: i64,
+    pub is_title: bool,
+    pub novel_item_id: String,
+}
+
+impl From<VoiceSwitchPointInputDto> for fqapi_audio::VoiceSwitchPointInput {
+    fn from(v: VoiceSwitchPointInputDto) -> Self {
+        Self {
+            start_ms: v.start_ms,
+            start_para: v.start_para,
+            start_para_off: v.start_para_off,
+            end_para: v.end_para,
+            end_para_off: v.end_para_off,
+            is_title: v.is_title,
+            novel_item_id: v.novel_item_id,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VoiceSwitchMatchResultDto {
+    pub position_ms: i64,
+    pub mode: String,
+}
+
+impl From<fqapi_audio::VoiceSwitchMatchResult> for VoiceSwitchMatchResultDto {
+    fn from(v: fqapi_audio::VoiceSwitchMatchResult) -> Self {
+        Self {
+            position_ms: v.position_ms,
+            mode: v.mode,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ChapterCacheBatchEntryDto {
+    pub chapter_id: String,
+    pub title: String,
+    pub text: String,
+}
+
+impl From<ChapterCacheBatchEntryDto> for fqapi_storage::ChapterCacheBatchEntry {
+    fn from(v: ChapterCacheBatchEntryDto) -> Self {
+        Self {
+            chapter_id: v.chapter_id,
+            title: v.title,
+            text: v.text,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct ChapterCacheStatsDto {
     pub chapter_count: u64,
     pub byte_count: u64,
