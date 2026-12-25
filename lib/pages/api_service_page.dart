@@ -163,11 +163,7 @@ class _ApiServicePageState extends State<ApiServicePage> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsArchivePage(
-      title: '本地接口',
-      code: 'SYSTEM / LOCAL API',
-      child: _buildArchive(context),
-    );
+    return SettingsArchivePage(title: '本地接口', child: _buildArchive(context));
   }
 
   Widget _buildArchive(BuildContext context) {

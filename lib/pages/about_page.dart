@@ -57,7 +57,6 @@ class AboutPage extends StatelessWidget {
 
     return SettingsArchivePage(
       title: '关于',
-      code: 'SYSTEM / ABOUT',
       child: ListView(
         key: const ValueKey('about-scroll'),
         padding: featurePadding(context),
@@ -75,7 +74,7 @@ class AboutPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const SettingsSection(title: '应用信息', code: 'FQAPP / ABOUT'),
+          const SettingsSection(title: '应用信息'),
           const SizedBox(height: 14),
           const _AboutInfoCard(),
           const SizedBox(height: 20),

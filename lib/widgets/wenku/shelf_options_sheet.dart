@@ -11,8 +11,6 @@
 // - `setting_menu.dart` GlassSettingMenu is not ported: the frozen shelf sheet
 //   exposes the four modes, density, counts and repeat-fill only, so no
 //   secondary anchored menu is needed.
-// - `BookShelfContentPreferences` follow toggle is intentionally absent
-//   (decisions #9: followCollection is fixed true and the UI never exposes it).
 // - `showNovelFeedback` -> `shelf_feedback.dart`'s `showShelfFeedback`, which
 //   inserts into the root Overlay so the notice stays visible above the sheet.
 //
@@ -49,7 +47,6 @@ class ShelfViewOptions extends StatelessWidget {
     required this.onDensityChanged,
     this.preferences = const BookShelfPreferences.defaults(),
     this.onPreferencesChanged,
-    this.gridViewport,
     this.target = ShelfViewTarget.all,
     this.onShowLayoutOptions,
   });
@@ -59,7 +56,6 @@ class ShelfViewOptions extends StatelessWidget {
   final ValueChanged<BookGridDensity> onDensityChanged;
   final BookShelfPreferences preferences;
   final ValueChanged<BookShelfPreferences>? onPreferencesChanged;
-  final BookGridViewport? gridViewport;
   final ShelfViewTarget target;
   final VoidCallback? onShowLayoutOptions;
 
@@ -183,7 +179,6 @@ class ShelfViewOptions extends StatelessWidget {
           expanded: mode.isGrid,
           child: ShelfGridDensityOptions(
             value: density,
-            viewport: gridViewport,
             onChanged: onDensityChanged,
           ),
         ),
@@ -286,11 +281,9 @@ class ShelfGridDensityOptions extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    this.viewport,
   });
   final BookGridDensity value;
   final ValueChanged<BookGridDensity> onChanged;
-  final BookGridViewport? viewport;
 
   @override
   Widget build(BuildContext context) => Column(

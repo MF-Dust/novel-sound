@@ -503,16 +503,6 @@ class DownloadFiles {
   static bool _samePath(String a, String b) =>
       Platform.isWindows ? a.toLowerCase() == b.toLowerCase() : a == b;
 
-  Future<void> promote(int total) async {
-    if (await length(finalFile) != null) {
-      throw FileSystemException('Final file already exists', finalFile.path);
-    }
-    if (await length(part) != total) {
-      throw FileSystemException('Part file length conflict', part.path);
-    }
-    await part.rename(finalFile.path);
-  }
-
   Future<void> delete(File file) async {
     if (await length(file) != null) await file.delete();
     if (await length(file) != null) {

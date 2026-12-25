@@ -65,12 +65,9 @@ class DownloadRun {
 
   final DownloadKey key;
   final int generation;
-  final Completer<void> _terminal = Completer<void>();
-  Future<void> get terminal => _terminal.future;
-  bool get settled => _terminal.isCompleted;
+  bool settled = false;
   DownloadRunStage stage = DownloadRunStage.transferring;
   String? _cancelled;
-  bool discardRequested = false;
   Object? cleanupError;
   DownloadFiles? files;
   DownloadResumeEntry? entry;
@@ -84,14 +81,6 @@ class DownloadRun {
     return true;
   }
 
-  void discard() {
-    discardRequested = true;
-    if (stage == DownloadRunStage.transferring) {
-      _cancelled ??= 'discarded';
-      closeClient();
-    }
-  }
-
   void check() {
     if (_cancelled != null) throw DownloadCancelled();
   }
@@ -102,8 +91,6 @@ class DownloadRun {
       unawaited(rust.cancel(requestId: nativeId).catchError((_) => false));
     }
   }
-
-  void settle() => _terminal.complete();
 }
 
 class DownloadSource {

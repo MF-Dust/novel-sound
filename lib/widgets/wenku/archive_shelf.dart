@@ -24,7 +24,6 @@ class ArchiveFileCarousel extends StatefulWidget {
     required this.directReading,
     this.onLongPress,
     this.reduceMotion = false,
-    this.animateEntrance = false,
     this.repeatFill = true,
     this.showChrome = true,
     this.initialIndex = 0,
@@ -40,7 +39,6 @@ class ArchiveFileCarousel extends StatefulWidget {
   /// Whether shelf taps open directly into the reader.
   final bool directReading;
   final bool reduceMotion;
-  final bool animateEntrance;
   final bool repeatFill;
 
   /// Keeps the cover flow while omitting browsing labels and actions.

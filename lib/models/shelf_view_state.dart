@@ -2,13 +2,10 @@
 //
 // Ported from Wenku8_Flutter (revision ebcd7f1):
 // - `book_shelf_preferences.dart` -> [BookShelfPreferences]（逐字移植）
-// - `book_shelf_content_preferences.dart` -> [BookShelfContentPreferences]
-//   （只删掉死值 `history`，其余校验逐字保留）
 // - `book_collection_mode.dart` / `book_grid_density.dart` -> fqapp 已有的
 //   `lib/widgets/wenku/book_collection_layout.dart` 里的枚举
 //
 // Mechanical substitutions:
-// - 上游 `BookShelfContentSort` 改名 [ShelfContentSort]；
 // - 上游按页（书架页 / 本地页）持有偏好实例；这里集中成一个不可变
 //   [ShelfViewState]，由 `ShelfViewStore` 持有并持久化；
 // - 新增 [ShelfTabScope]，因为 fqapp 的三个 tab 共用一套版式但各自记住
@@ -87,9 +84,6 @@ enum ShelfSourceFilter {
   static ShelfSourceFilter parseOrDefault(Object? value) =>
       tryParse(value) ?? all;
 }
-
-/// 立体书架独立投影的排序（上游预留，UI 不暴露；followCollection 恒 true）。
-enum ShelfContentSort { original, recentRead, recentAdded, title }
 
 /// 立体书架的显示本数。数量不限制收藏本身，只决定书架区展示多少本。
 @immutable
@@ -174,110 +168,6 @@ class BookShelfPreferences {
   int get hashCode => Object.hash(minimumBooks, maximumBooks, repeatFill);
 }
 
-/// 立体书架独立投影偏好。`followCollection` 在持久化层被强制为 true
-/// （decisions #9：立体书架跟随下方列表），字段只为上游兼容保留。
-@immutable
-class BookShelfContentPreferences {
-  const BookShelfContentPreferences.defaults()
-    : followCollection = true,
-      category = ShelfCategory.all,
-      readingFilter = 'all',
-      sort = ShelfContentSort.recentRead,
-      source = 'all';
-
-  const BookShelfContentPreferences({
-    this.followCollection = true,
-    this.category = ShelfCategory.all,
-    this.readingFilter = 'all',
-    this.sort = ShelfContentSort.recentRead,
-    this.source = 'all',
-  });
-
-  static const Set<String> readingFilters = {
-    'all',
-    'recent',
-    'unread',
-    'reading',
-    'finished',
-  };
-  static const Set<String> sources = {'all', 'local', 'cached', 'online'};
-
-  final bool followCollection;
-  final String category;
-  final String readingFilter;
-  final ShelfContentSort sort;
-  final String source;
-
-  BookShelfContentPreferences copyWith({
-    bool? followCollection,
-    String? category,
-    String? readingFilter,
-    ShelfContentSort? sort,
-    String? source,
-  }) => BookShelfContentPreferences(
-    followCollection: followCollection ?? this.followCollection,
-    category: category ?? this.category,
-    readingFilter: readingFilter ?? this.readingFilter,
-    sort: sort ?? this.sort,
-    source: source ?? this.source,
-  );
-
-  Map<String, Object> toJson() => {
-    'followCollection': followCollection,
-    'category': category,
-    'readingFilter': readingFilter,
-    'sort': sort.name,
-    'source': source,
-  };
-
-  String get record => _encodeRecord(toJson());
-
-  static BookShelfContentPreferences? tryParse(Object? value) {
-    value = _decodeRecord(value);
-    if (value is! Map ||
-        value['followCollection'] is! bool ||
-        value['category'] is! String ||
-        (value['category'] as String).isEmpty ||
-        (value['category'] as String).length > 512 ||
-        !readingFilters.contains(value['readingFilter']) ||
-        !sources.contains(value['source'])) {
-      return null;
-    }
-    final sortName = value['sort'];
-    ShelfContentSort? sort;
-    for (final candidate in ShelfContentSort.values) {
-      if (candidate.name == sortName) {
-        sort = candidate;
-        break;
-      }
-    }
-    if (sort == null) return null;
-    return BookShelfContentPreferences(
-      followCollection: value['followCollection'] as bool,
-      category: value['category'] as String,
-      readingFilter: value['readingFilter'] as String,
-      sort: sort,
-      source: value['source'] as String,
-    );
-  }
-
-  static BookShelfContentPreferences parseOrDefault(Object? value) =>
-      tryParse(value) ?? const BookShelfContentPreferences.defaults();
-
-  @override
-  bool operator ==(Object other) =>
-      other is BookShelfContentPreferences &&
-      followCollection == other.followCollection &&
-      category == other.category &&
-      readingFilter == other.readingFilter &&
-      sort == other.sort &&
-      source == other.source;
-
-  @override
-  int get hashCode =>
-      Object.hash(followCollection, category, readingFilter, sort, source);
-}
-
 String _encodeRecord(Map<String, Object> value) => jsonEncode(value);
 
 Object? _decodeRecord(Object? value) {
@@ -300,7 +190,6 @@ class ShelfViewState {
     this.category = ShelfCategory.all,
     this.density = const BookGridDensity.auto(),
     this.shelfPreferences = const BookShelfPreferences.defaults(),
-    this.shelfContent = const BookShelfContentPreferences.defaults(),
     this.shelf3d = true,
   });
 
@@ -313,9 +202,6 @@ class ShelfViewState {
   final String category;
   final BookGridDensity density;
   final BookShelfPreferences shelfPreferences;
-
-  /// followCollection 恒为 true；数据模型按上游预留独立筛选字段。
-  final BookShelfContentPreferences shelfContent;
   final bool shelf3d;
 
   ShelfViewState copyWith({
@@ -326,7 +212,6 @@ class ShelfViewState {
     String? category,
     BookGridDensity? density,
     BookShelfPreferences? shelfPreferences,
-    BookShelfContentPreferences? shelfContent,
     bool? shelf3d,
   }) => ShelfViewState(
     mode: mode ?? this.mode,
@@ -336,7 +221,6 @@ class ShelfViewState {
     category: category ?? this.category,
     density: density ?? this.density,
     shelfPreferences: shelfPreferences ?? this.shelfPreferences,
-    shelfContent: shelfContent ?? this.shelfContent,
     shelf3d: shelf3d ?? this.shelf3d,
   );
 
@@ -350,7 +234,6 @@ class ShelfViewState {
       category == other.category &&
       density == other.density &&
       shelfPreferences == other.shelfPreferences &&
-      shelfContent == other.shelfContent &&
       shelf3d == other.shelf3d;
 
   @override
@@ -362,7 +245,6 @@ class ShelfViewState {
     category,
     density,
     shelfPreferences,
-    shelfContent,
     shelf3d,
   );
 }

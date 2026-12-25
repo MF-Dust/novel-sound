@@ -186,7 +186,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
           ],
           0,
           0,
-          preview.sourceCount - preview.validated.history.length,
           shelfIds: const {},
         );
       }
@@ -308,7 +307,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
       const SettingsSection(
         key: ValueKey('fanqie-sources-section'),
         title: '选择导入来源',
-        code: 'MIGRATION / SOURCE',
       ),
       const SizedBox(height: 14),
       SettingsCard(
@@ -360,7 +358,7 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
       ],
       if (capture != null) ...[
         const SizedBox(height: 28),
-        const SettingsSection(title: '最近一次采集', code: 'MIGRATION / CAPTURED'),
+        const SettingsSection(title: '最近一次采集'),
         const SizedBox(height: 14),
         SettingsCard(
           children: [
@@ -383,7 +381,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
         SettingsSection(
           key: _previewKey,
           title: '导入预览 · $_previewSource',
-          code: 'MIGRATION / PREVIEW',
           subtitle: parsed.records.isEmpty
               ? ''
               : '共 ${parsed.records.length} 本',
@@ -457,7 +454,6 @@ class _FanqieHistoryImportPageState extends State<FanqieHistoryImportPage> {
       canPop: !_busy,
       child: SettingsArchivePage(
         title: '导入番茄书架',
-        code: 'MIGRATION / FANQIE',
         actions: [if (!isLinuxDesktop) _loginActions(enabled)],
         child: Align(
           alignment: Alignment.topCenter,

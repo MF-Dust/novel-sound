@@ -38,7 +38,6 @@ class ShelfCollectionView extends StatelessWidget {
     this.storageKey,
     this.physics = const AlwaysScrollableScrollPhysics(),
     this.controller,
-    this.onGridViewport,
     this.maxContentWidth,
   });
   final BookCollectionMode mode;
@@ -55,7 +54,6 @@ class ShelfCollectionView extends StatelessWidget {
   final PageStorageKey<String>? storageKey;
   final ScrollPhysics? physics;
   final ScrollController? controller;
-  final ValueChanged<BookGridViewport>? onGridViewport;
   final double? maxContentWidth;
 
   @override
@@ -102,7 +100,6 @@ class ShelfCollectionView extends StatelessWidget {
           padding: effectivePadding,
           grid: mode.isGrid,
           gridDensity: density,
-          onGridViewport: onGridViewport,
           itemCount: itemCount + leading,
           leadingCount: leading,
           itemBuilder: (context, index) {

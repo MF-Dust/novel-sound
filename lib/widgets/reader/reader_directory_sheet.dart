@@ -94,7 +94,6 @@ class ReaderDirectorySheet extends StatefulWidget {
   final List<Chapter> chapters;
   final int currentIndex;
   final Set<String> cachedIds;
-  final String bookId;
 
   /// 阅读背景 preset：面板骨架、文字和控件配色都跟着它走。
   final ReaderThemePreset preset;
@@ -104,7 +103,6 @@ class ReaderDirectorySheet extends StatefulWidget {
     required this.chapters,
     required this.currentIndex,
     required this.cachedIds,
-    required this.bookId,
     this.preset = ReaderThemePreset.light,
   });
 

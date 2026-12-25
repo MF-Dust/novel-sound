@@ -9,10 +9,6 @@ import 'dart:convert';
 class ChapterCacheByteCounter {
   final _measured = Expando<int>();
 
-  /// Texts encoded to measure their size; exposed so a regression test can
-  /// assert that a reopened cache reuses the persisted measurement.
-  int encodes = 0;
-
   int bytesOf(Map entry) {
     final text = entry['text'] as String;
     // Reuse the measurement persisted with the record only when it can be the
@@ -32,7 +28,6 @@ class ChapterCacheByteCounter {
     }
     final cached = _measured[entry];
     if (cached != null) return cached;
-    encodes++;
     return _measured[entry] = utf8.encode(text).length;
   }
 

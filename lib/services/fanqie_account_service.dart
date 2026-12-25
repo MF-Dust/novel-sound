@@ -116,7 +116,6 @@ class FanqieAccountService extends ChangeNotifier {
 
   /// 当前登录用户的昵称与头像；未登录或尚未读到时为 null。
   FanqieAccountIdentity? get identity => _identity;
-  bool get identityLoading => _identityLoading;
 
   /// Human-readable capture/parse progress while [busy].
   String? get status => _status;

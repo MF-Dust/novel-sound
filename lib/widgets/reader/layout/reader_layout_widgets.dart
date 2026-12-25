@@ -1,7 +1,7 @@
 part of '../reader_chapter_layout.dart';
 
 class _MeasureScratch {
-  _MeasureScratch(this.spec)
+  _MeasureScratch(ReaderLayoutSpec spec)
     : bodyAlign = spec.justifyText ? TextAlign.justify : TextAlign.start,
       indentDim = ReaderChapterLayout._indentPlaceholder(spec.bodyStyle, spec),
       indentSpan = WidgetSpan(
@@ -17,7 +17,6 @@ class _MeasureScratch {
     );
   }
 
-  final ReaderLayoutSpec spec;
   final TextAlign bodyAlign;
   final PlaceholderDimensions indentDim;
   final WidgetSpan indentSpan;

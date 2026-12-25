@@ -84,7 +84,6 @@ class DesktopSystemSession extends ChangeNotifier {
   static final instance = DesktopSystemSession();
   bool locked = false;
   bool suspended = false;
-  bool serviceAvailable = false;
   bool get blocked => locked || suspended;
   void accept(dynamic event) {
     if (event is! Map || event['value'] is! bool) return;
@@ -97,7 +96,6 @@ class DesktopSystemSession extends ChangeNotifier {
         if (suspended == value) return;
         suspended = value;
       case 'service':
-        serviceAvailable = value;
         if (!value) AppLog.w('session', 'logind 不可用，无法保证锁屏/挂起通知');
       default:
         return;

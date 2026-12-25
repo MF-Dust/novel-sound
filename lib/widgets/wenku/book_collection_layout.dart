@@ -298,14 +298,12 @@ class BookCollectionSliver extends StatefulWidget {
     this.grid = false,
     this.gridDensity = const BookGridDensity.auto(),
     this.gridBottomInset = 0,
-    this.onGridViewport,
   });
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final bool grid;
   final BookGridDensity gridDensity;
   final double gridBottomInset;
-  final ValueChanged<BookGridViewport>? onGridViewport;
 
   /// Opt in only for clear controls in empty, separated row trailing lanes.
   /// Headings/featured content belong outside this input-sharing scope.
@@ -318,7 +316,7 @@ class BookCollectionSliver extends StatefulWidget {
 class _BookCollectionSliverState extends State<BookCollectionSliver> {
   Widget? _rows;
   int? _columns;
-  Object? _gridLayoutKey, _viewportKey;
+  Object? _gridLayoutKey;
   BookGridGeometry? _geometry;
 
   @override
@@ -366,12 +364,6 @@ class _BookCollectionSliverState extends State<BookCollectionSliver> {
           textScaler: MediaQuery.textScalerOf(context),
         );
         _geometry = viewport.resolve(widget.gridDensity);
-        if (_viewportKey != viewport.layoutKey) {
-          _viewportKey = viewport.layoutKey;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) widget.onGridViewport?.call(viewport);
-          });
-        }
       } else {
         _geometry = null;
       }
@@ -471,7 +463,6 @@ class BookCollectionView extends StatelessWidget {
     this.shareRowGlass = false,
     this.grid = false,
     this.gridDensity = const BookGridDensity.auto(),
-    this.onGridViewport,
   }) : assert(itemCount >= leadingCount + trailingCount);
   final int itemCount, leadingCount, trailingCount;
   final IndexedWidgetBuilder itemBuilder;
@@ -482,7 +473,6 @@ class BookCollectionView extends StatelessWidget {
   final ScrollController? controller;
   final bool grid;
   final BookGridDensity gridDensity;
-  final ValueChanged<BookGridViewport>? onGridViewport;
 
   /// Share backdrop input only across the ordinary collection's row controls.
   final bool shareRowGlass;
@@ -517,7 +507,6 @@ class BookCollectionView extends StatelessWidget {
                 grid: grid,
                 gridDensity: gridDensity,
                 gridBottomInset: padding.bottom,
-                onGridViewport: onGridViewport,
                 itemCount: itemCount - leadingCount - trailingCount,
                 itemBuilder: (context, index) =>
                     itemBuilder(context, index + leadingCount),

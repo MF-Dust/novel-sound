@@ -426,13 +426,6 @@ class RustBackendTransport implements BackendTransport {
     settleCore();
   }
 
-  Future<String> status() async {
-    if (!_coreRunning) return 'starting';
-    final attempt = _attempt;
-    final result = await _serialize(rust.status);
-    return identical(attempt, _attempt) && _coreRunning ? result : 'starting';
-  }
-
   Future<void> stop() {
     final attempt = _attempt;
     _attempt = null;

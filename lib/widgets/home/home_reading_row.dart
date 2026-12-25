@@ -8,11 +8,6 @@ import '../apple_books/apple_books_design.dart';
 import 'home_archive.dart';
 import 'home_media_card.dart';
 
-// 「继续阅读」——推荐页顶上的一张档案条，不是卡片。
-//
-// 用户 2026-10-30 拍板首屏密度优先、主视觉大图整个去掉；2026-11 重做时
-// 这条保留，只是换成档案版式：等宽编号行 + 书名 + 2dp 进度线 + 百分比。
-
 /// 阅读史里的「在读」一本书，这一条要用的文案在这里一次算好。
 class ReadingNow {
   final MediaItem item;
@@ -25,15 +20,11 @@ class ReadingNow {
 
   final double progress;
 
-  /// The fallback detail already contains the percentage when no chapter is saved.
-  final bool detailIsProgress;
-
   const ReadingNow({
     required this.item,
     required this.verb,
     required this.detail,
     required this.progress,
-    this.detailIsProgress = false,
   });
 
   factory ReadingNow.fromHistory(Map<String, dynamic> entry) {
@@ -61,7 +52,6 @@ class ReadingNow {
       verb: audio ? '继续收听' : '继续阅读',
       detail: detail,
       progress: value,
-      detailIsProgress: chapter.isEmpty && value > 0,
     );
   }
 }

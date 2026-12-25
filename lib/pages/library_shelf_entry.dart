@@ -11,7 +11,6 @@ class _ShelfEntry implements ShelfProjectable {
   /// 历史 / 删除 API 用的内容标识（`kind:contentId` 的 contentId 部分）：
   /// 历史条目取存储记录的 `contentId ?? id`（与 LibraryStore 的
   /// _historyIdentity 一致），书架条目取 `id`。
-  @override
   final String contentId;
 
   /// Last read time in milliseconds; null when the work has no history yet.
@@ -221,7 +220,6 @@ class _ShelfEntry implements ShelfProjectable {
     chapterLabel: readingText,
     totalChapters: _totalChapterCount,
     sourceLabel: archiveSourceLabel(item, local: isLocal),
-    local: isLocal,
     cached: cached,
     updated: _hasUpdate,
   );

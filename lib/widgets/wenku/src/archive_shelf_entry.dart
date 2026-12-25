@@ -19,7 +19,6 @@ class ArchiveShelfEntry {
     this.chapterLabel,
     this.totalChapters,
     this.sourceLabel,
-    this.local = false,
     this.cached = false,
     this.updated = false,
   });
@@ -40,7 +39,6 @@ class ArchiveShelfEntry {
 
   /// 番茄 / 本地 / …
   final String? sourceLabel;
-  final bool local;
   final bool cached;
   final bool updated;
 

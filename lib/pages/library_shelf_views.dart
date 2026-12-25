@@ -42,22 +42,16 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
             ? kListMaxContentWidth
             : kHomeMaxContentWidth,
         storageKey: PageStorageKey('shelf-$_tab'),
-        onGridViewport: (viewport) => _gridViewport = viewport,
       ),
     );
   }
 
-  /// 立体书架头部：条目顺序与下方列表一致（followCollection 恒 true），
+  /// 立体书架头部：条目顺序与下方列表一致，
   /// 只取 `BookShelfPreferences.featuredCount` 本。
   Widget? _carousel(List<_ShelfEntry> entries) {
     final preferences = ShelfViewStore.instance.shelfPreferences;
     final count = preferences.featuredCount(entries.length);
     if (count <= 0) return null;
-    if (!_carouselEntrancePlayed) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _carouselEntrancePlayed = true;
-      });
-    }
     final featured = [
       for (final entry in entries.take(count)) entry.toArchive(),
     ];
@@ -70,7 +64,6 @@ mixin _LibraryShelfViews on _LibraryShelfChrome {
         onLongPress: (entry) => _longPressItem(entry.item),
         directReading: BookOpenPreferences.instance.shelfDirectReader.value,
         reduceMotion: _reduceMotion,
-        animateEntrance: !_carouselEntrancePlayed,
         repeatFill: preferences.repeatFill,
         interactive: !_editing,
         selecting: _editing,

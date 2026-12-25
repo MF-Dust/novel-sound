@@ -93,8 +93,6 @@ class _FakeNativePlayer extends Fake implements NativePlayer {
   @override
   bool get buffering => false;
   @override
-  bool get completed => false;
-  @override
   Object? get lastError => null;
   @override
   Duration get position => _position;

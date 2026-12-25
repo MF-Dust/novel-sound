@@ -44,7 +44,6 @@ class ShelfViewStore extends ChangeNotifier {
   static const String sourceKey = 'shelfSourceFilter';
   static const String gridDensityKey = 'shelfGridDensity';
   static const String shelfPreferencesKey = 'shelfPreferences';
-  static const String shelfContentKey = 'shelfContent';
   static const String shelf3dKey = 'shelf3dEnabled';
   static const String legacyShelf3dKey = 'performanceShelf3d';
   static const String categoryKey = 'shelfCategory';
@@ -162,11 +161,6 @@ class ShelfViewStore extends ChangeNotifier {
       final shelfPreferences = BookShelfPreferences.parseOrDefault(
         prefs.get(shelfPreferencesKey),
       );
-      // followCollection is fixed true: the featured shelf follows the list
-      // below it (decisions #9). The field stays persisted for compatibility.
-      final shelfContent = _forceFollow(
-        BookShelfContentPreferences.parseOrDefault(prefs.get(shelfContentKey)),
-      );
       final shelf3d = _readShelf3d(prefs);
       final storedCategory = prefs.get(categoryKey);
       final category =
@@ -184,9 +178,6 @@ class ShelfViewStore extends ChangeNotifier {
       }
       if (_untouched(marks, 'shelfPreferences')) {
         next = next.copyWith(shelfPreferences: shelfPreferences);
-      }
-      if (_untouched(marks, 'shelfContent')) {
-        next = next.copyWith(shelfContent: shelfContent);
       }
       if (_untouched(marks, 'shelf3d')) next = next.copyWith(shelf3d: shelf3d);
       if (_untouched(marks, 'category:shelf')) {
@@ -215,10 +206,6 @@ class ShelfViewStore extends ChangeNotifier {
       AppLog.w('shelf_view', '读取书架视图偏好失败，保留当前值', error: error, stack: stack);
     }
   }
-
-  static BookShelfContentPreferences _forceFollow(
-    BookShelfContentPreferences value,
-  ) => value.followCollection ? value : value.copyWith(followCollection: true);
 
   static bool _readShelf3d(SharedPreferences prefs) {
     final current = prefs.get(shelf3dKey);

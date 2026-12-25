@@ -26,13 +26,11 @@ class SettingsArchivePage extends StatelessWidget {
   const SettingsArchivePage({
     super.key,
     required this.title,
-    required this.code,
     required this.child,
     this.actions = const [],
   });
 
   final String title;
-  final String code;
   final Widget child;
   final List<Widget> actions;
 
@@ -48,7 +46,7 @@ class SettingsArchivePage extends StatelessWidget {
                 onPressed: () => Navigator.maybePop(context),
               )
             : const SizedBox.shrink(),
-        title: ArchiveRouteTitle(title: title, code: code),
+        title: ArchiveRouteTitle(title: title),
         actions: actions,
       ),
       child: child,

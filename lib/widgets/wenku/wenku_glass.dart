@@ -52,14 +52,9 @@ class GlassAppearance extends InheritedWidget {
 }
 
 class Atmosphere extends StatelessWidget {
-  const Atmosphere({
-    super.key,
-    required this.child,
-    this.archiveBackdrop = true,
-  });
+  const Atmosphere({super.key, required this.child});
 
   final Widget child;
-  final bool archiveBackdrop;
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +265,6 @@ class WenkuPage extends StatelessWidget {
     required this.child,
     this.header,
     this.showHeader = true,
-    this.archiveBackdrop = true,
     this.resizeToAvoidBottomInset = true,
     this.extraHeight = 0,
     this.bottomNavigationBar,
@@ -279,7 +273,6 @@ class WenkuPage extends StatelessWidget {
   final Widget child;
   final Widget? header;
   final bool showHeader;
-  final bool archiveBackdrop;
   final bool resizeToAvoidBottomInset;
   final double extraHeight;
 
@@ -292,7 +285,6 @@ class WenkuPage extends StatelessWidget {
     backgroundColor: Colors.transparent,
     bottomNavigationBar: bottomNavigationBar,
     body: Atmosphere(
-      archiveBackdrop: archiveBackdrop,
       child: GlassHeaderLayout(
         showHeader: showHeader && header != null,
         header: header ?? const SizedBox.shrink(),
@@ -312,12 +304,10 @@ class LiquidGlass extends StatefulWidget {
     this.onTap,
     this.haptic = HapticCue.action,
     this.semanticLabel,
-    this.elevated = false,
     this.thickness = 20,
     this.blur,
     this.tintColor,
     this.activation = 0,
-    this.touchPosition = .5,
     this.preserveOptics = false,
     this.transparent = false,
     this.morph,
@@ -329,12 +319,10 @@ class LiquidGlass extends StatefulWidget {
   final VoidCallback? onTap;
   final HapticCue? haptic;
   final String? semanticLabel;
-  final bool elevated;
   final double thickness;
   final double? blur;
   final Color? tintColor;
   final double activation;
-  final double touchPosition;
   final bool preserveOptics;
   final bool transparent;
 
@@ -452,20 +440,17 @@ class ContentPanel extends StatefulWidget {
   const ContentPanel({
     super.key,
     required this.child,
-    this._padding,
-    this._radius,
+    this.padding,
+    this.radius,
     this.backgroundColor,
     this.onTap,
     this.haptic = HapticCue.action,
   });
 
   final Widget child;
-  final EdgeInsetsGeometry? _padding;
-  final double? _radius;
+  final EdgeInsetsGeometry? padding;
+  final double? radius;
 
-  /// Default geometry remains observable for callers without a theme scope.
-  EdgeInsetsGeometry get padding => _padding ?? const EdgeInsets.all(16);
-  double get radius => _radius ?? AppleBooksShape.cardRadius;
   final Color? backgroundColor;
   final VoidCallback? onTap;
   final HapticCue? haptic;
@@ -497,7 +482,7 @@ class _ContentPanelState extends State<ContentPanel> {
         color: widget.backgroundColor ?? Theme.of(context).colorScheme.surface,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(
-            widget._radius ?? AppleBooksShape.cardRadius,
+            widget.radius ?? AppleBooksShape.cardRadius,
           ),
           side: borderSide,
         ),
@@ -520,7 +505,7 @@ class _ContentPanelState extends State<ContentPanel> {
             pressed: _pressed,
             activation: _iconActivation,
             child: Padding(
-              padding: widget._padding ?? const EdgeInsets.all(16),
+              padding: widget.padding ?? const EdgeInsets.all(16),
               child: widget.child,
             ),
           ),

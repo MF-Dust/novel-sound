@@ -61,7 +61,6 @@ class _HomeSkeletonState extends State<HomeSkeleton>
                   gutter,
                   homeHeaderGap,
                 ),
-                // 分区头：编号细条 + 粗标题，和 HomeSectionLabel 同形。
                 child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -160,7 +159,6 @@ class _CardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 行高与 HomeMediaCard 的标题 / 编号 / 元信息三行对齐。
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

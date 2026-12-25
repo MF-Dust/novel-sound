@@ -17,7 +17,6 @@ class ReaderChapterProgress extends StatefulWidget {
     required this.preset,
     required this.fraction,
     required this.chapterLabel,
-    this.currentPage,
     this.totalPages,
     required this.onPreview,
     required this.onCommitted,
@@ -29,7 +28,6 @@ class ReaderChapterProgress extends StatefulWidget {
   final ReaderThemePreset preset;
   final double? fraction;
   final String chapterLabel;
-  final int? currentPage;
   final int? totalPages;
   final ValueChanged<double> onPreview;
   final ValueChanged<double> onCommitted;

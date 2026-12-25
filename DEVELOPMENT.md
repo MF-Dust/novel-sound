@@ -121,7 +121,7 @@ novel-sound/
 
 - 历史注释中的 `.agents/notes/...` 是维护者本地笔记，被 `.gitignore` 有意排除，不随源码分发；不是缺失的构建依赖，也不要求贡献者补齐这些文件。`docs/` 同样是本地资料目录，不能作为公开依据的唯一落点。
 - 新增或修改注释时，关键业务理由、边界条件和结论应在注释正文中用一两句话说明，不再新增只指向本地笔记的依据。需要展开时，链接仓库内已跟踪的文档、公开 issue/PR 或提交；私人日志、设备信息和取证材料不直接入库。
-- 现有引用暂不批量改写；维护相关代码时补齐自足说明，不把无关的注释清理混入功能改动。历史“为守住行数预算而拆分”等说明不代表当前规则：`scripts/check_line_budget.sh` 只报告体量，拆分应基于职责和可读性，不设固定行数门禁（#253）。
+- 现有引用暂不批量改写；维护相关代码时补齐自足说明，不把无关的注释清理混入功能改动。按职责和可读性拆分代码，不设固定行数门禁（#253）。
 
 ### Wenku8 界面移植边界
 
@@ -470,8 +470,8 @@ flutter test --no-pub test/reader_anchor_test.dart
 范围只说一次，免得误解：**这一段只作用于设备注册的第一步 `device_register`**。同一流程里
 `activate_premium` 仍写死 `version_code=61532&version_name=6.1.5.32`，`register_key` 写死
 `version_code=6.1.5.32` 且 UA 是光秃秃的 `com.dragon.read`，`sdk_version` 与 `package` 也是常量；
-正文 / 目录 / 搜索端点的查询串（`rust/src/endpoints/*.rs`）与通用请求的 UA
-（`rust/src/upstream/client.rs` 的 `DEFAULT_USER_AGENT`）同理。上游要动这些仍然得改代码。
+正文 / 目录 / 搜索端点的查询串（`rust/crates/fqapi-endpoints/src/endpoints/*.rs`）与通用请求的 UA
+（`rust/crates/fqapi-upstream/src/upstream/client.rs` 的 `DEFAULT_USER_AGENT`）同理。上游要动这些仍然得改代码。
 
 类型上：数字、布尔、`null` 都会被转成字符串（`null` 视作留空，走默认值）；数字写成 `71332`
 或 `"71332"` 等价，整数值的浮点写法（`71332.0`、`1e3`）也等价于 `71332`，真正的分数
@@ -608,7 +608,7 @@ Hive 主密钥与设备池密钥不再经过 `flutter_secure_storage`，改由�
 
 ## API 对接说明
 
-App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `rust/src/endpoints/`），首页推荐使用
+App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `rust/crates/fqapi-endpoints/src/endpoints/`），首页推荐使用
 `/api/v1/recommend/homepage`。听书使用现有音频播放接口。
 客户端模型同时兼容归一化结果及部分旧版响应结构：
 
@@ -649,7 +649,7 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
 **响应信封**：客户端接受 `code=200`（Web 桥接）或 `code=0`（上游兼容接口）的成功响应；
 其他显式状态码或 `success=false` 视为错误。
 
-**小说插图**：`ApiClient.chapterContent` 优先读取 v1 图文接口，失败时回退原纯文字正文。完整插图支持由 Rust 核心 `rust/src/endpoints/base.rs` 的解密实现提供，改动后运行 `scripts/build_rust_backend.ps1` 重建 `libfqapi_core.so`；上游的 `c=1` 是加密标志，密文来自 JSON `data.content`。核心没有解密成功标记时，客户端回退文字。该行为由 `rust/testdata/` 的离线黄金向量夹具保证一致。批量缓存保留已有插图并同步阅读器内存，纯文字回退会明确提示插图未更新。
+**小说插图**：`ApiClient.chapterContent` 优先读取 v1 图文接口，失败时回退原纯文字正文。完整插图支持由 Rust 核心 `rust/crates/fqapi-endpoints/src/endpoints/base.rs` 的解密实现提供，改动后运行 `scripts/build_rust_backend.ps1` 重建 `libfqapi_core.so`；上游的 `c=1` 是加密标志，密文来自 JSON `data.content`。核心没有解密成功标记时，客户端回退文字。该行为由 `rust/testdata/` 的离线黄金向量夹具保证一致。批量缓存保留已有插图并同步阅读器内存，纯文字回退会明确提示插图未更新。
 
 **搜索分类与分页**：搜索页使用 `/api/v1/search` 请求所选分类，再按条目实际 `kind` 筛选。
 综合保留小说等作品；短剧、漫剧与漫画条目在首页、搜索、书架、历史、榜单与 ID 查询里直接丢弃，听书只展示 `audio`。
@@ -857,16 +857,12 @@ App 通过 `ApiClient` 调用后端 **`/api/v1/*` 业务路由**（Rust 核心 `
   直接打包官方 `.so` 不可行（4 KiB 对齐不满足 16 KiB 页、私有许可、
   +15 MB/ABI）。要做应按 BS.1770 单遍流式归一，目标 -16 LUFS。
 
-  算法回归：`NATIVE_CC=gcc node --test test/native_atempo_test.cjs`
-  （时长比例、幅度、纯音保真度、拼接无爆音、窗口推导、重采样比例/音高/幅度）。
-
 > **听书页的「书评」与章评**：官方听书页的操作项是「章评」（章末讨论），但章评属于
 > 章节而不是正在收听的书；该面板展示的是整本书评，所以按实际内容标注为「书评」。
 > 章评与段评已由后端提供：`/api/v1/chapters/{id}/reviews` 走 item-ideas 服务，
 > 返回按段号索引的数量与评论 ID；正文需要再用评论列表端点按段落懒加载。
 
 ### 漫画（已下线）
-- 阅读器、`/api/v1/manga` 端点、图片解析、首页/搜索/书架/榜单入口和备份导入里的漫画分支已整体删除，`assets/filters/manga.js` 同步移除。
 - 只保留两处兼容：历史与备份里的旧 `kind=manga` 记录继续可读（不会被迁移或报错），归一化层仍能识别漫画条目以便各处统一丢弃。
 
 ### 我的（`mine_page.dart`）

@@ -35,10 +35,8 @@ class AudioSyncPoint {
     required this.startParaOff,
     required this.endPara,
     required this.endParaOff,
-    this.endTime,
     this.itemTitle = '',
     this.isTitle = false,
-    this.audioItemId = '',
     this.novelItemId = '',
     this.startElementIndex,
     this.startElementOffset,
@@ -46,11 +44,6 @@ class AudioSyncPoint {
 
   /// Audio start of this range. Milliseconds, matching the player position.
   final int startTime;
-
-  /// Audio end of this range (`end_time`), milliseconds, when the payload
-  /// carries one. Null means the upstream omitted it; the next point's start
-  /// is then the only known boundary.
-  final int? endTime;
 
   /// Title of the novel chapter this range addresses (`item_title`), when the
   /// payload carries it. Empty when absent.
@@ -89,7 +82,6 @@ class AudioSyncPoint {
   /// The point covers the chapter title rather than body text.
   final bool isTitle;
 
-  final String audioItemId;
   final String novelItemId;
 
   /// Paragraph ids at or above this are title rows (official `startPara <
@@ -106,15 +98,8 @@ class AudioSyncPoint {
     return fallback;
   }
 
-  /// Reads an optional non-negative integer; absent or negative yields null.
-  static int? _optionalInt(Map raw, String key) {
-    final value = raw[key];
-    final parsed = value is num ? value.toInt() : int.tryParse('$value');
-    return parsed == null || parsed < 0 ? null : parsed;
-  }
-
   /// Parses one point. Returns null when it cannot drive a highlight.
-  static AudioSyncPoint? fromPayload(dynamic raw, {String audioItemId = ''}) {
+  static AudioSyncPoint? fromPayload(dynamic raw) {
     if (raw is! Map) return null;
     final startTime = _int(raw, 'start_time');
     final startPara = _int(raw, 'start_para');
@@ -126,14 +111,12 @@ class AudioSyncPoint {
 
     return AudioSyncPoint(
       startTime: startTime,
-      endTime: _optionalInt(raw, 'end_time'),
       itemTitle: '${raw['item_title'] ?? ''}',
       startPara: startPara < 0 ? 0 : startPara,
       startParaOff: _int(raw, 'start_para_off', 0),
       endPara: endPara < 0 ? startPara : endPara,
       endParaOff: _int(raw, 'end_para_off', 0),
       isTitle: raw['is_title'] == true,
-      audioItemId: audioItemId,
       // The official model spells it `novel_item_id`; the measured live shape
       // used `item_id`. Prefer the former and keep the latter as a fallback.
       novelItemId: '${raw['novel_item_id'] ?? raw['item_id'] ?? ''}',
@@ -153,8 +136,6 @@ class AudioSyncPoint {
     if (value is String) return int.tryParse(value);
     return null;
   }
-
-  Duration get start => Duration(milliseconds: startTime);
 }
 
 /// All points for one chapter, sorted by start time.
@@ -186,7 +167,6 @@ class AudioTimeTrack {
   /// The novel chapter title carried by the points (`item_title`), if any.
   final String novelChapterTitle;
 
-  bool get isEmpty => points.isEmpty;
   bool get isNotEmpty => points.isNotEmpty;
 
   /// Index of the point covering [position], or `-1` before the first one.
@@ -255,7 +235,7 @@ class AudioTimeTrack {
 
     final parsed = <AudioSyncPoint>[];
     for (final raw in rawPoints) {
-      final point = AudioSyncPoint.fromPayload(raw, audioItemId: audioItemId);
+      final point = AudioSyncPoint.fromPayload(raw);
       if (point != null) parsed.add(point);
     }
     if (parsed.isEmpty) return empty;

@@ -19,7 +19,6 @@ class AuthorWork {
     this.category = '',
     this.creationStatus = -1,
     this.wordNumber = 0,
-    this.readCount = '',
   });
 
   final String id;
@@ -29,7 +28,6 @@ class AuthorWork {
   final String category;
   final int creationStatus;
   final int wordNumber;
-  final String readCount;
 
   String get statusLabel => switch (creationStatus) {
     0 => '完结',
@@ -63,7 +61,6 @@ class AuthorWork {
       category: _firstTag(raw['category']),
       creationStatus: _int(raw['creation_status'], fallback: -1),
       wordNumber: _int(raw['word_number']),
-      readCount: _string(raw['read_count']),
     );
   }
 

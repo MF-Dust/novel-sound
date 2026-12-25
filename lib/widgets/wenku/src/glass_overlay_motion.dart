@@ -58,8 +58,6 @@ class GlassMenuStretchRender extends RenderProxyBox {
 
   double get progress => Curves.easeOutCubic.transform(_animation.value);
 
-  Rect get anchor => _anchor;
-
   Rect get targetRect => MatrixUtils.transformRect(
     getTransformTo(_coordinateSpace),
     Offset.zero & size,

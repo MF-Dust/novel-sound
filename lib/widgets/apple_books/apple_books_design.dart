@@ -1450,9 +1450,8 @@ class ArchiveSection extends StatelessWidget {
 
 /// Centered route title in Apple Books style.
 class ArchiveRouteTitle extends StatelessWidget {
-  const ArchiveRouteTitle({super.key, required this.title, this.code = ''});
+  const ArchiveRouteTitle({super.key, required this.title});
   final String title;
-  final String code;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

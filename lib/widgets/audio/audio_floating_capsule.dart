@@ -3,14 +3,12 @@ part of '../../pages/audio_page.dart';
 /// The last-listened book offered by the idle capsule after a cold start.
 class RecentListen {
   const RecentListen({
-    required this.bookId,
     required this.title,
     required this.cover,
     required this.progress,
     required this.request,
   });
 
-  final String bookId;
   final String title;
   final String cover;
 
@@ -40,7 +38,6 @@ Future<RecentListen?> loadRecentListen() async {
   final title = entry['title']?.toString() ?? '';
   final cover = entry['cover']?.toString() ?? '';
   return RecentListen(
-    bookId: bookId,
     title: title,
     cover: cover,
     progress: progress.isFinite ? progress.clamp(0.0, 1.0) : 0,
@@ -314,7 +311,6 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
   Widget _buildCapsule(
     BuildContext context, {
     bool inReaderMenu = false,
-    bool monochrome = false,
     VoidCallback? onOpenBook,
   }) {
     final routes = _routes;
@@ -333,7 +329,6 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
           player = AudioFloatingPlayer(
             key: ObjectKey(session),
             inReaderMenu: inReaderMenu,
-            monochrome: monochrome,
             keyPrefix: inReaderMenu ? 'reader-menu' : 'audio-floating',
             title: session._title,
             cover: session._cover,
@@ -369,7 +364,6 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
           player = AudioFloatingPlayer(
             key: ObjectKey(tts),
             inReaderMenu: inReaderMenu,
-            monochrome: monochrome,
             keyPrefix: inReaderMenu ? 'reader-menu' : 'audio-floating',
             title: tts.book.title,
             cover: tts.book.coverUrl,
@@ -392,7 +386,6 @@ extension _AudioCapsule on _AudioPlaybackScopeState {
           player = AudioFloatingPlayer(
             key: ObjectKey(recent),
             inReaderMenu: inReaderMenu,
-            monochrome: monochrome,
             keyPrefix: inReaderMenu ? 'reader-menu' : 'audio-floating',
             title: recent.title,
             cover: recent.cover,

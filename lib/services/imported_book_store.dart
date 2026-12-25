@@ -17,8 +17,6 @@ class ImportedBook {
   final String id;
   final String title;
   final String author;
-  final String format;
-  final DateTime addedAt;
   final List<Chapter> chapters;
   final String directory;
   final String? coverFile;
@@ -27,8 +25,6 @@ class ImportedBook {
     required this.id,
     required this.title,
     required this.author,
-    required this.format,
-    required this.addedAt,
     required this.directory,
     required this.coverFile,
     required List<Chapter> chapters,
@@ -39,8 +35,6 @@ class ImportedBook {
         id: dto.id,
         title: dto.title,
         author: dto.author,
-        format: dto.format,
-        addedAt: DateTime.fromMillisecondsSinceEpoch(dto.addedAtMs.toInt()),
         directory: dto.directory,
         coverFile: dto.coverFile,
         chapters: [

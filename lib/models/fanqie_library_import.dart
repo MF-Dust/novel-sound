@@ -26,7 +26,6 @@ class FanqieLibraryImport {
       {};
   bool _hasShelfSource = false;
   bool _shelfSourceFailed = false;
-  int _serverTime = 0;
   int received = 0;
   int failed = 0;
   int skipped = 0;
@@ -74,8 +73,6 @@ class FanqieLibraryImport {
       if (data is Map && resource != 'folder_detail') {
         _readShelfGroups(resource, data);
         if (resource == 'shelf_list') {
-          final st = int.tryParse('${data['server_time'] ?? 0}') ?? 0;
-          if (st > _serverTime) _serverTime = st;
           final update = data['book_shelf_info_update'];
           if (update is Map && update['del_book_data'] is List) {
             for (final raw in update['del_book_data'] as List) {
@@ -291,16 +288,9 @@ class FanqieLibraryImport {
 
   Set<String> get shelfIds => Set<String>.unmodifiable(_shelfIds);
 
-  int get serverTime => _serverTime;
-
   bool get hasShelfSource => _hasShelfSource;
 
   bool get shelfSourceFailed => _shelfSourceFailed;
-
-  List<Map<String, dynamic>> get shelfRecords => [
-    for (final record in records)
-      if (_shelfIds.contains(shelfKeyOf(record))) record,
-  ];
 
   List<Map<String, dynamic>> get records => [
     for (final entry in _books.entries)

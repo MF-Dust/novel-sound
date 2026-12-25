@@ -20,7 +20,6 @@ class CommentReply {
     this.userAvatar = '',
     this.replyToUserName = '',
     this.subReplies = const [],
-    this.diggCount = 0,
     this.createdAt,
   });
 
@@ -31,7 +30,6 @@ class CommentReply {
   final String userAvatar;
   final String replyToUserName;
   final List<CommentReply> subReplies;
-  final int diggCount;
   final DateTime? createdAt;
 
   /// Relative publish time, matching the review list.
@@ -74,8 +72,6 @@ class CommentReply {
     final userMap = user is Map ? user : const {};
     final base = userMap['base_info'];
     final baseMap = base is Map ? base : const {};
-    final stat = raw['stat'];
-    final statMap = stat is Map ? stat : const {};
     return CommentReply(
       id: _string(raw['reply_id']),
       text: text,
@@ -92,7 +88,6 @@ class CommentReply {
       ]),
       replyToUserName: _replyToUserName(raw['reply_to_user_info']),
       subReplies: List.unmodifiable(subReplies),
-      diggCount: _int(statMap['digg_count']),
       createdAt: _timestamp(common['create_timestamp']),
     );
   }
@@ -127,7 +122,6 @@ class CommentReplyPage {
     this.replies = const [],
     this.totalCount = 0,
     this.hasMore = false,
-    this.cursor = '',
   });
 
   static const empty = CommentReplyPage();
@@ -135,7 +129,6 @@ class CommentReplyPage {
   final List<CommentReply> replies;
   final int totalCount;
   final bool hasMore;
-  final String cursor;
 
   bool get isEmpty => replies.isEmpty;
   static CommentReplyPage fromPayload(Map<String, dynamic> payload) {
@@ -158,7 +151,6 @@ class CommentReplyPage {
       replies: List.unmodifiable(replies),
       totalCount: _int(infoMap['total']),
       hasMore: infoMap['has_more'] == true,
-      cursor: _string(infoMap['cursor']),
     );
   }
 }

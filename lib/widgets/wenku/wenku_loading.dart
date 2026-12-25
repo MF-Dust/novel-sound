@@ -28,14 +28,8 @@ enum SkeletonLayout { detail, bookRow, actions, inline, cover }
 /// Static placeholders: no shimmer, repeating ticker, filter or loading mascot.
 /// Decorative shapes have one accessible loading label, not separate controls.
 class LoadingSkeleton extends StatelessWidget {
-  const LoadingSkeleton({
-    super.key,
-    required this.layout,
-    this.topInset = 0,
-    this.label = '正在加载',
-  });
+  const LoadingSkeleton({super.key, required this.layout, this.label = '正在加载'});
   final SkeletonLayout layout;
-  final double topInset;
   final String label;
 
   @override

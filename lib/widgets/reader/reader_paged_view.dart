@@ -125,14 +125,12 @@ class ReaderPagedView extends StatefulWidget {
 /// directly (drag turns), and the overlay reads it as-is.
 class _CurlTurn {
   final int direction;
-  final int fromIndex;
   final int toIndex;
   final Widget outgoing;
   final Widget incoming;
 
   const _CurlTurn({
     required this.direction,
-    required this.fromIndex,
     required this.toIndex,
     required this.outgoing,
     required this.incoming,
@@ -532,7 +530,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
         final fromIndex = current.round();
         final turn = _CurlTurn(
           direction: direction,
-          fromIndex: fromIndex,
           toIndex: target,
           outgoing: _pageWidget(fromIndex),
           incoming: _pageWidget(target),
@@ -974,7 +971,6 @@ class ReaderPagedViewState extends State<ReaderPagedView>
           setState(() {
             _curlTurn = _CurlTurn(
               direction: direction,
-              fromIndex: current,
               toIndex: target,
               outgoing: _pageWidget(current),
               incoming: _pageWidget(target),

@@ -60,8 +60,6 @@ class FanqieAccountIdentity {
   final String name;
   final String? avatarUrl;
 
-  bool get isEmpty => name.isEmpty && (avatarUrl ?? '').isEmpty;
-
   static FanqieAccountIdentity? fromPayload(Map<String, dynamic> payload) {
     final data = payload['data'];
     if (data is! Map) return null;
@@ -109,8 +107,6 @@ class FanqiePushResult {
   final int added;
   final int removed;
   final int grouped;
-
-  bool get isEmpty => added == 0 && removed == 0 && grouped == 0;
 
   @override
   String toString() => '新增 $added · 移除 $removed · 分组 $grouped';

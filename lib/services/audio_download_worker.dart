@@ -5,13 +5,13 @@ extension _AudioDownloadTransfer on AudioDownloader {
     run.check();
     if (!identical(_runs[key], run) ||
         !identical(_tasks[key], run.task) ||
-        run.task!.generation != run.generation) {
+        run.task.generation != run.generation) {
       throw DownloadCancelled();
     }
   }
 
   Future<void> _run(String key, _AudioRun run) async {
-    final task = run.task!;
+    final task = run.task;
     var recoveryCleanupFailed = false;
     try {
       final directory = await _store.directory();
@@ -101,9 +101,7 @@ extension _AudioDownloadTransfer on AudioDownloader {
         }
       }
       if (run.stage == DownloadRunStage.transferring) _check(key, run);
-      if (!run.discardRequested &&
-          identical(_tasks[key], task) &&
-          task.generation == run.generation) {
+      if (identical(_tasks[key], task) && task.generation == run.generation) {
         task.snapshot = task.snapshot.copyWith(
           status: AudioDownloadStatus.completed,
           received: run.completedBytes,
@@ -127,10 +125,6 @@ extension _AudioDownloadTransfer on AudioDownloader {
       try {
         run.closeClient();
         if (!recoveryCleanupFailed) run.cleanupError = null;
-        if (run.discardRequested) {
-          await _cleanup(run);
-          run.cleanupError = null;
-        }
       } catch (error) {
         run.cleanupError = error;
         _markCleanupBlocked(key, error);
@@ -146,7 +140,7 @@ extension _AudioDownloadTransfer on AudioDownloader {
       _enqueueReady(key);
     }
     if (run.cleanupError != null) _markCleanupBlocked(key, run.cleanupError!);
-    run.settle();
+    run.settled = true;
     _publishStructural();
     if (_tasks[key]?.snapshot.status == AudioDownloadStatus.completed &&
         !_runs.containsKey(key)) {
@@ -156,8 +150,8 @@ extension _AudioDownloadTransfer on AudioDownloader {
   }
 
   DownloadRecord _record(_AudioRun run, {int? durationMs}) => DownloadRecord(
-    title: run.task!.snapshot.title,
-    index: run.task!.snapshot.index,
+    title: run.task.snapshot.title,
+    index: run.task.snapshot.index,
     cachedAt: DateTime.now().millisecondsSinceEpoch,
     durationMs: durationMs,
   );
@@ -190,7 +184,7 @@ extension _AudioDownloadTransfer on AudioDownloader {
       return false;
     }
     final identity = entry.identity!;
-    if (identity.containerId != run.task!.snapshot.bookId) {
+    if (identity.containerId != run.task.snapshot.bookId) {
       throw const DownloadTransferFailure('断点记录与目录不匹配');
     }
     final full = entry.stage != DownloadResumeStage.receiving;
@@ -265,7 +259,7 @@ extension _AudioDownloadTransfer on AudioDownloader {
     await _store.saveChapter(promoted.audioChapter(files.finalFile.path));
 
     run.completedBytes = promoted.identity!.total;
-    if (!run.discardRequested) await _journal.remove(run.key);
+    await _journal.remove(run.key);
   }
 
   Future<void> _cleanup(_AudioRun run) async {

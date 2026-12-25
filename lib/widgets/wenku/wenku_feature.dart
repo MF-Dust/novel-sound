@@ -8,19 +8,17 @@ import 'wenku_glass.dart';
 import 'wenku_icons.dart';
 import 'src/archive_motion.dart';
 
-/// Archive feature page: milk paper, address code and the glass back affordance.
+/// Archive feature page: milk paper and the glass back affordance.
 class ArchiveFeaturePage extends StatelessWidget {
   const ArchiveFeaturePage({
     super.key,
     required this.title,
-    required this.code,
     required this.child,
     this.actions = const [],
     this.canPop,
   });
 
   final String title;
-  final String code;
   final Widget child;
   final List<Widget> actions;
   final bool? canPop;
@@ -35,7 +33,7 @@ class ArchiveFeaturePage extends StatelessWidget {
           label: '返回',
           onPressed: allowPop ? () => Navigator.pop(context) : null,
         ),
-        title: ArchiveRouteTitle(title: title, code: code),
+        title: ArchiveRouteTitle(title: title),
         actions: actions,
       ),
       child: child,

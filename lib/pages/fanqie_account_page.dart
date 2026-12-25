@@ -219,7 +219,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
             : '当前平台没有官方登录窗口；可在“备份与导入”里导入已保存的番茄历史文件。',
       ),
       const SizedBox(height: 24),
-      SettingsSection(title: '账号', code: 'ACCOUNT / SESSION'),
+      SettingsSection(title: '账号'),
       const SizedBox(height: 14),
       _statusCard(loggedIn: loggedIn, checking: _checking),
       if (_service.available) ...[
@@ -267,7 +267,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
         ),
         if (loggedIn) ...[
           const SizedBox(height: 24),
-          SettingsSection(title: '同步', code: 'ACCOUNT / SYNC'),
+          SettingsSection(title: '同步'),
           const SizedBox(height: 14),
           SettingsCard(
             children: [
@@ -318,7 +318,7 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
           // 收藏夹是独立功能，不是上面同步的普通书架分组。
           if (_service.loggedIn) ...[
             const SizedBox(height: 20),
-            SettingsSection(title: '番茄收藏夹', code: 'ACCOUNT / FOLDERS'),
+            SettingsSection(title: '番茄收藏夹'),
             const SizedBox(height: 14),
             _FolderSection(service: _service, enabled: !working),
           ],
@@ -372,7 +372,6 @@ class _FanqieAccountPageState extends State<FanqieAccountPage> {
     ];
     return SettingsArchivePage(
       title: '番茄账号',
-      code: 'ACCOUNT / FANQIE',
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

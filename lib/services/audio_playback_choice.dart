@@ -40,8 +40,6 @@ class AudioSkipPoints {
 
   static const none = AudioSkipPoints();
 
-  bool get isActive => introSeconds > 0 || outroSeconds > 0;
-
   /// 片头跳点：必须大于 0 且小于总时长，否则视为无效配置。
   Duration? introSeek(Duration duration) {
     if (introSeconds <= 0 || duration <= Duration.zero) return null;

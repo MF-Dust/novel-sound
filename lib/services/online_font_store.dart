@@ -22,10 +22,6 @@ class OnlineFont {
     required this.title,
     required this.fileUrl,
     required this.fileName,
-    required this.family,
-    this.previewUrl,
-    this.sizeLabel,
-    this.vipOnly = false,
   });
 
   final int id;
@@ -37,18 +33,6 @@ class OnlineFont {
   /// ZIP 里字体文件的名字（`regular_file_name`）。
   final String fileName;
 
-  /// 上游声明的字族名，仅作展示；真正注册时用 Flutter 分配的临时 family。
-  final String family;
-
-  /// 字体预览图（官方在字体列表里展示的那张）。
-  final String? previewUrl;
-
-  /// 官方给的人类可读大小，例如 "3MB"。
-  final String? sizeLabel;
-
-  /// `font_vip_type != 0` 表示会员字体。
-  final bool vipOnly;
-
   bool get isUsable => id > 0 && title.isNotEmpty && fileUrl.isNotEmpty;
 
   static OnlineFont? fromJson(Map<String, dynamic> json) {
@@ -57,17 +41,11 @@ class OnlineFont {
     final url = '${json['file_url'] ?? ''}'.trim();
     final fileName = '${json['regular_file_name'] ?? ''}'.trim();
     if (id == null || id <= 0 || title.isEmpty || url.isEmpty) return null;
-    final preview = '${json['font_pic'] ?? ''}'.trim();
-    final size = '${json['file_size'] ?? ''}'.trim();
     return OnlineFont(
       id: id,
       title: title,
       fileUrl: url,
       fileName: fileName.isEmpty ? '$id.ttf' : fileName,
-      family: '${json['font_family'] ?? ''}'.trim(),
-      previewUrl: preview.isEmpty ? null : preview,
-      sizeLabel: size.isEmpty ? null : size,
-      vipOnly: (int.tryParse('${json['font_vip_type'] ?? '0'}') ?? 0) != 0,
     );
   }
 

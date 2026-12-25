@@ -21,7 +21,6 @@ import '../models/chapter_ideas.dart';
 import '../models/audio_extra.dart';
 import '../models/comment_reply.dart';
 import '../models/media_item.dart';
-import '../models/book_detail.dart';
 import '../services/backend_transport.dart' show BackendRequest;
 import '../widgets/reader/reader_listen_button.dart';
 import '../services/api_client.dart';
@@ -102,7 +101,6 @@ typedef _LoadedChapter = ({String text, bool fetched});
 
 class _PreparedChapterEntry {
   const _PreparedChapterEntry({
-    required this.chapterId,
     required this.version,
     required this.text,
     required this.content,
@@ -116,7 +114,6 @@ class _PreparedChapterEntry {
     required this.dialogueRanges,
   });
 
-  final String chapterId;
   final String version;
   final String text;
   final ChapterContent content;
@@ -161,8 +158,6 @@ class _PreparedLayoutJob {
   final Map<int, ReaderHighlightStyle> underlines;
   final Map<int, List<(int, int)>>? dialogueRanges;
   final ReaderChapterLayoutBuilder builder;
-
-  String get key => '$chapterId@$version@${spec.hashCode}@$bubblesVisible';
 }
 
 String _replacementBlockText(ChapterBlock block) =>
@@ -212,7 +207,6 @@ class ReaderPage extends StatefulWidget {
   /// 加入书架时用的条目（issue #103）。详情页传入原 `MediaItem`，书架卡片因此
   /// 保留作者/徽标等字段；其他入口省略，按 [bookId]/[title]/[cover] 兜底成小说。
   final MediaItem? shelfItem;
-  final BookDetail? bookDetail;
 
   /// 是否在阅读器菜单里提供「书籍详情」。
   ///
@@ -237,7 +231,6 @@ class ReaderPage extends StatefulWidget {
     this.readerDevice,
     this.imageProviderFactory,
     this.shelfItem,
-    this.bookDetail,
     this.showBookDetail = false,
     this.underlineStore,
     this.replacementStore,

@@ -174,19 +174,7 @@ extension _HomeFeedSlivers on _HomePageState {
   }
 
   Widget _gridHeader(HomeState state, {required double gutter}) =>
-      HomeSectionLabel(
-        code: _gridCode(state),
-        title: _gridTitle(state),
-        gutter: gutter,
-      );
-
-  /// 分区编号：排行榜占了 01，网格就是 02；没有排行榜时网格自己从 01 起。
-  String _gridCode(HomeState state) {
-    final hasRank = _cellsOfCurrentTab(
-      state,
-    ).any((cell) => cell.showType == kHomeCellRank);
-    return hasRank ? '02 / FOR YOU' : '01 / FOR YOU';
-  }
+      HomeSectionLabel(title: _gridTitle(state), gutter: gutter);
 
   /// One book grid: cover, title, one meta line, nothing else.
   Widget _gridBody(
@@ -213,7 +201,6 @@ extension _HomeFeedSlivers on _HomePageState {
               coverWidth: cardWidth,
               radius: homeCoverRadius,
               titleSize: homeCardTitleSize,
-              archiveCode: homeFileCode(item),
               onTap: () => _openItem(item),
             ),
           );

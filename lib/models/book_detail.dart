@@ -13,60 +13,30 @@ library;
 
 /// One entry of the book's rank history (`book_rank_info`).
 class BookRankInfo {
-  const BookRankInfo({required this.text, this.url = ''});
+  const BookRankInfo({required this.text});
 
   final String text;
-  final String url;
 
   static BookRankInfo? fromRaw(dynamic raw) {
     if (raw is! Map) return null;
     final text = _string(raw['text']);
     if (text.isEmpty) return null;
-    return BookRankInfo(text: text, url: _string(raw['url']));
+    return BookRankInfo(text: text);
   }
 }
 
 /// The book's author, as shown in the author row of the detail page.
 class BookAuthor {
-  const BookAuthor({
-    this.name = '',
-    this.id = '',
-    this.avatar = '',
-    this.title = '',
-    this.canFollow = false,
-  });
+  const BookAuthor({this.name = '', this.id = ''});
 
   final String name;
   final String id;
-  final String avatar;
-
-  /// The level badge supplied by the upstream as `title_text`, e.g. `作家Lv.5`.
-  final String title;
-  final bool canFollow;
 
   static BookAuthor fromRaw(dynamic raw) {
     if (raw is! Map) return const BookAuthor();
-    // `user_title_infos` is a list of {title, title_text}; the human-readable
-    // badge is `title_text` (e.g. author_level_5 -> 作家Lv.5).
-    var title = '';
-    final titles = raw['user_title_infos'];
-    if (titles is List) {
-      for (final entry in titles) {
-        if (entry is! Map) continue;
-        final text = _string(entry['title_text']);
-        if (text.isNotEmpty) {
-          title = text;
-          break;
-        }
-      }
-    }
-    if (title.isEmpty) title = _string(raw['author_role']);
     return BookAuthor(
       name: _string(raw['user_name']),
       id: _string(raw['user_id']),
-      avatar: _string(raw['user_avatar']),
-      title: title,
-      canFollow: raw['can_follow'] == true,
     );
   }
 }
@@ -84,15 +54,12 @@ class BookDetail {
     this.wordNumber = 0,
     this.serialCount = 0,
     this.readCount = '',
-    this.readCountAll = '',
     this.score = '',
     this.tags = const [],
-    this.original = false,
     this.subInfo = '',
     this.lastChapterTitle = '',
     this.rankTitle = '',
     this.rank = const [],
-    this.source = '',
   });
 
   final String bookId;
@@ -113,20 +80,16 @@ class BookDetail {
   /// formatted for display; [subInfo] may already be a display string such as
   /// `8万人在读` and takes precedence when present.
   final String readCount;
-  final String readCountAll;
 
   /// Rating on a 0-10 scale, e.g. `8.9`. Empty when the book has no rating.
   final String score;
 
   final List<String> tags;
 
-  /// `authorize_type == "1"` marks an original work.
-  final bool original;
   final String subInfo;
   final String lastChapterTitle;
   final String rankTitle;
   final List<BookRankInfo> rank;
-  final String source;
 
   String get statusLabel => switch (creationStatus) {
     0 => '完结',
@@ -200,15 +163,12 @@ class BookDetail {
         fallback: _int(data['content_chapter_number']),
       ),
       readCount: _string(data['read_count']),
-      readCountAll: _string(data['read_count_all']),
       score: _string(data['score']),
       tags: tags,
-      original: _string(data['authorize_type']) == '1',
       subInfo: _string(data['sub_info']),
       lastChapterTitle: _string(data['last_chapter_title']),
       rankTitle: _string(data['rank_title']),
       rank: _rankList(data['book_rank_info']),
-      source: _string(data['source']),
     );
   }
 
