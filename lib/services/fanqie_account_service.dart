@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1309,6 +1310,23 @@ class FanqieAccountService extends ChangeNotifier {
     }
   }
 
+  /// 逐页读完整本书的云端书签（每页 50 条）；任何一页失败都视为整体失败，
+  /// 否则没读到的书签会被当成云端缺失而重复上传。
+  Future<List<Map<String, dynamic>>> _fetchAllBookmarks(String bookId) async {
+    final rows = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    while (true) {
+      final page = await _fetchBookmarks(bookId, offset: rows.length);
+      if (page == null) throw StateError('读取云端书签失败');
+      var fresh = false;
+      for (final row in page) {
+        fresh |= seen.add('${row['item_id'] ?? ''}:${row['line_pos'] ?? 0}');
+      }
+      rows.addAll(page);
+      if (page.length < 50 || !fresh) return rows;
+    }
+  }
+
   /// 同步书签增删（官方 `POST /reading/reader/bookmark/sync/`）。
   Future<bool> syncBookmarks({
     List<Map<String, dynamic>> add = const [],
@@ -1342,8 +1360,7 @@ class FanqieAccountService extends ChangeNotifier {
     final cleanBookId = bookId.trim();
     if (!available || !isAsciiDigits(cleanBookId)) return 0;
     if (!ReaderBookmarkStore.instance.isReady) return 0;
-    final remote = await _fetchBookmarks(cleanBookId);
-    if (remote == null) throw StateError('读取云端书签失败');
+    final remote = await _fetchAllBookmarks(cleanBookId);
     final local = await ReaderBookmarkStore.instance.loadBook(cleanBookId);
     final remoteKeys = <String>{
       for (final row in remote)
@@ -1366,8 +1383,11 @@ class FanqieAccountService extends ChangeNotifier {
             'is_public': false,
           },
     ];
-    if (toUpload.isNotEmpty) {
-      await syncBookmarks(add: toUpload);
+    var uploaded = true;
+    for (var start = 0; uploaded && start < toUpload.length; start += 20) {
+      uploaded = await syncBookmarks(
+        add: toUpload.sublist(start, min(start + 20, toUpload.length)),
+      );
     }
     var addedLocal = 0;
     for (final row in remote) {
@@ -1408,6 +1428,7 @@ class FanqieAccountService extends ChangeNotifier {
         AppLog.w('fanqie_account', '跳过异常云端书签条目', error: error, stack: stack);
       }
     }
+    if (!uploaded) throw StateError('上传本地书签失败');
     return addedLocal;
   }
 
