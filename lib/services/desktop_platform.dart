@@ -179,8 +179,8 @@ class DesktopPlatform with WindowListener {
       _smtc = SMTCWindows();
       _smtc!.buttonPressStream.listen((button) {
         final action = switch (button) {
-          PressedButton.play => 'playPause',
-          PressedButton.pause => 'playPause',
+          PressedButton.play => 'play',
+          PressedButton.pause => 'pause',
           PressedButton.next => 'next',
           PressedButton.previous => 'prev',
           PressedButton.stop => 'stop',

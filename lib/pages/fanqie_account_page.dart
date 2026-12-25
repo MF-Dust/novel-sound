@@ -470,7 +470,7 @@ class _FolderSectionState extends State<_FolderSection> {
 
   Future<void> _create() async {
     final name = await _askName();
-    if (name == null || name.trim().isEmpty) return;
+    if (!mounted || name == null || name.trim().isEmpty) return;
     setState(() => _busy = true);
     try {
       final result = await widget.service.createFolder(name);
