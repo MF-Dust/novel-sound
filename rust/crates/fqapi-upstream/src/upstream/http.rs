@@ -205,7 +205,7 @@ impl HttpTransport {
         let resp = match builder.send().await {
             Ok(resp) => resp,
             Err(e) => {
-                return Err(TransportError::Network(e.to_string()));
+                return Err(TransportError::Network(e.without_url().to_string()));
             }
         };
         let status = resp.status().as_u16();
@@ -227,7 +227,7 @@ impl HttpTransport {
             let chunk = match chunk {
                 Ok(chunk) => chunk,
                 Err(e) => {
-                    return Err(TransportError::Network(e.to_string()));
+                    return Err(TransportError::Network(e.without_url().to_string()));
                 }
             };
             if let Some(limit) = body_limit {

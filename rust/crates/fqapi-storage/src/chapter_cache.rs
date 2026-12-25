@@ -801,11 +801,7 @@ impl EncryptedStore {
 
     fn chapter_cache_keys(&self, book_id: &str) -> Result<Vec<String>, String> {
         let prefix = format!("{book_id}{SEP}");
-        Ok(self
-            .list_prefix(TableId::ChapterCacheMeta, &prefix)?
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect())
+        self.list_keys(TableId::ChapterCacheMeta, &prefix)
     }
 
     /// Counters over the whole cache (pinned chapters included).

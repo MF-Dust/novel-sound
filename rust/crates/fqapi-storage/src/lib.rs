@@ -210,6 +210,72 @@ mod tests {
         );
     }
 
+    #[test]
+    fn locked_database_is_never_quarantined() {
+        let dir = TempDir::new("locked");
+        let path = dir.db();
+        let store = open_store(&path, &TEST_KEY, true);
+        store.put(TableId::Meta, "note", b"live").expect("write");
+
+        assert!(EncryptedStore::open(&path, &TEST_KEY, true).is_err());
+        assert!(path.exists());
+        assert!(dir.unreadable().is_empty());
+
+        drop(store);
+        let reopened = open_store(&path, &TEST_KEY, true);
+        assert_eq!(
+            reopened.get(TableId::Meta, "note").expect("get").unwrap(),
+            b"live".to_vec()
+        );
+    }
+
+    #[test]
+    fn corrupt_file_is_still_quarantined() {
+        let dir = TempDir::new("corrupt");
+        let path = dir.db();
+        std::fs::write(&path, vec![0x7fu8; 8192]).expect("write garbage");
+
+        assert!(EncryptedStore::open(&path, &TEST_KEY, false).is_err());
+        assert!(dir.unreadable().is_empty());
+        open_store(&path, &TEST_KEY, true);
+        assert_eq!(dir.unreadable().len(), 1);
+    }
+
+    #[test]
+    fn interrupted_creation_is_completed_on_next_open() {
+        let dir = TempDir::new("interrupted");
+        let path = dir.db();
+        drop(redb::Database::create(&path).expect("create bare db"));
+
+        drop(open_store(&path, &TEST_KEY, false));
+        open_store(&path, &TEST_KEY, false);
+        assert!(dir.unreadable().is_empty());
+    }
+
+    #[test]
+    fn deleting_a_book_tolerates_an_undecryptable_meta_row() {
+        let dir = TempDir::new("bad-meta");
+        let path = dir.db();
+        let key = chapter_cache_key("b1", "c1");
+        drop(open_store(&path, &TEST_KEY, false));
+        {
+            let db = redb::Database::create(&path).expect("raw db");
+            let tx = db.begin_write().expect("tx");
+            tx.open_table(CHAPTER_CACHE_META)
+                .expect("table")
+                .insert(key.as_str(), [0u8; 4].as_slice())
+                .expect("insert");
+            tx.commit().expect("commit");
+        }
+
+        let store = open_store(&path, &TEST_KEY, false);
+        assert_eq!(store.chapter_cache_delete_book("b1").expect("delete"), 1);
+        assert!(store
+            .get(TableId::ChapterCacheMeta, &key)
+            .expect("get")
+            .is_none());
+    }
+
     // -- 3. migration ---------------------------------------------------
 
     #[test]

@@ -656,9 +656,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn transport_errors_do_not_expose_the_signed_url() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        drop(listener);
+
+        let dir = TempDir::new("redact");
+        let key = DownloadKey::audio_with_default_tone("ch_redact").expect("key");
+        let url =
+            url::Url::parse(&format!("http://127.0.0.1:{port}/a.m4a?sign=topsecret")).expect("url");
+        let params = AudioTransferParams::new(key, AudioSource::new(url, "c", "k"), dir.path());
+        let (_cancel_tx, cancel_rx) = watch::channel(false);
+        let err = transfer_audio_file(params, cancel_rx, |_| {})
+            .await
+            .expect_err("nothing listens on the port");
+        assert!(matches!(err, TransferError::Transport(_)), "{err:?}");
+        assert!(!err.to_string().contains("topsecret"), "{err}");
+    }
+
+    #[tokio::test]
     async fn mid_stream_cancellation_preserves_part_for_resume() {
         let dir = TempDir::new("cancel");
-        let first_half_len = 270_000usize;
+        let first_half_len = 262_144usize;
         let payload = Arc::new(make_payload(307_200, 57));
         let server_payload = Arc::clone(&payload);
 
@@ -792,7 +811,7 @@ mod tests {
         let dir = TempDir::new("manager");
         let payload_a = Arc::new(make_payload(300 * 1024, 71));
         let payload_small = Arc::new(make_payload(4096, 83));
-        let a_prefix_len = 270_000usize;
+        let a_prefix_len = 262_144usize;
 
         let tracker = Arc::new(Tracker {
             active: AtomicUsize::new(0),
