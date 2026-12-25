@@ -319,47 +319,6 @@ impl From<fqapi_storage::ChapterCacheBookSummary> for ChapterCacheBookSummaryDto
     }
 }
 
-#[cfg(test)]
-mod chapter_cache_summary_tests {
-    use super::*;
-
-    fn summary(catalog_json: Option<&str>) -> ChapterCacheBookSummaryDto {
-        fqapi_storage::ChapterCacheBookSummary {
-            book_id: "b1".into(),
-            chapter_count: 2,
-            byte_count: 10,
-            last_accessed_us: 1,
-            has_pinned: false,
-            catalog_json: catalog_json.map(Into::into),
-        }
-        .into()
-    }
-
-    #[test]
-    fn reads_the_header_and_counts_valid_chapters() {
-        let got = summary(Some(
-            r#"{"id":"b1","title":"T","cover":"c","chapters":[{"itemId":"1"},{"itemId":""},{"x":1},{"itemId":"2"},{"itemId":"3"}]}"#,
-        ));
-        assert_eq!((got.title.as_str(), got.cover.as_str()), ("T", "c"));
-        assert_eq!((got.directory_count, got.chapter_count), (3, 2));
-    }
-
-    #[test]
-    fn unusable_catalogues_fall_back_to_cached_chapters() {
-        for json in [
-            None,
-            Some("{broken"),
-            Some(r#"{"id":"b1","chapters":[]}"#),
-            Some(r#"{"id":1,"chapters":[{"itemId":"1"}]}"#),
-        ] {
-            let got = summary(json);
-            assert_eq!((got.title.as_str(), got.directory_count), ("b1", 2));
-        }
-        let untitled = summary(Some(r#"{"id":"b1","chapters":[{"itemId":"1"}]}"#));
-        assert_eq!(untitled.title, "未知书籍");
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct ReadTimeEntryInputDto {
     pub day_key: String,
@@ -405,4 +364,45 @@ pub struct ReadingStatsSummaryDto {
     pub heatmap_window_active_days: u32,
     pub heatmap_max_minutes: f64,
     pub rolling_7_averages: Vec<f64>,
+}
+
+#[cfg(test)]
+mod chapter_cache_summary_tests {
+    use super::*;
+
+    fn summary(catalog_json: Option<&str>) -> ChapterCacheBookSummaryDto {
+        fqapi_storage::ChapterCacheBookSummary {
+            book_id: "b1".into(),
+            chapter_count: 2,
+            byte_count: 10,
+            last_accessed_us: 1,
+            has_pinned: false,
+            catalog_json: catalog_json.map(Into::into),
+        }
+        .into()
+    }
+
+    #[test]
+    fn reads_the_header_and_counts_valid_chapters() {
+        let got = summary(Some(
+            r#"{"id":"b1","title":"T","cover":"c","chapters":[{"itemId":"1"},{"itemId":""},{"x":1},{"itemId":"2"},{"itemId":"3"}]}"#,
+        ));
+        assert_eq!((got.title.as_str(), got.cover.as_str()), ("T", "c"));
+        assert_eq!((got.directory_count, got.chapter_count), (3, 2));
+    }
+
+    #[test]
+    fn unusable_catalogues_fall_back_to_cached_chapters() {
+        for json in [
+            None,
+            Some("{broken"),
+            Some(r#"{"id":"b1","chapters":[]}"#),
+            Some(r#"{"id":1,"chapters":[{"itemId":"1"}]}"#),
+        ] {
+            let got = summary(json);
+            assert_eq!((got.title.as_str(), got.directory_count), ("b1", 2));
+        }
+        let untitled = summary(Some(r#"{"id":"b1","chapters":[{"itemId":"1"}]}"#));
+        assert_eq!(untitled.title, "未知书籍");
+    }
 }
