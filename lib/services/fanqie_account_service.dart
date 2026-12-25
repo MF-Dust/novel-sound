@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/value_guards.dart';
 import '../src/rust/api.dart' as rust;
+import '../src/rust/fanqie_dto.dart' show FanqiePushResultDto;
 import '../src/rust/frb_generated.dart';
 import 'app_log.dart';
 import 'api_client.dart';
@@ -509,12 +510,12 @@ class FanqieAccountService extends ChangeNotifier {
     if (!available) throw StateError('当前平台不支持番茄账号同步');
     if (_busy) throw StateError('同步正在进行');
     final run = request ?? BackendRequest();
-    final cookie = await _sessionCookie();
-    if (cookie == null) throw const FanqieNotLoggedInException();
     _busy = true;
-    _status = '正在读取番茄账号…';
-    notifyListeners();
     try {
+      final cookie = await _sessionCookie();
+      if (cookie == null) throw const FanqieNotLoggedInException();
+      _status = '正在读取番茄账号…';
+      notifyListeners();
       void report(String message) {
         _status = message;
         progress?.call(message);
@@ -661,8 +662,10 @@ class FanqieAccountService extends ChangeNotifier {
                 add: currentAdd,
                 remove: currentRemove,
               );
-              added += part.added;
-              removed += part.removed;
+              added += part.result.added;
+              removed += part.result.removed;
+              // Retrying at once would spin; the next push or sync retries.
+              if (part.retained) break;
             } catch (error, stack) {
               _retainPendingPush(add: currentAdd, remove: currentRemove);
               await _persist();
@@ -694,41 +697,45 @@ class FanqieAccountService extends ChangeNotifier {
     return code == null || code == 0;
   }
 
-  Future<FanqiePushResult> _pushShelfNow({
+  Future<({FanqiePushResult result, bool retained})> _pushShelfNow({
     required List<String> add,
     required List<String> remove,
   }) async {
-    if (!available) return const FanqiePushResult(0, 0, 0);
+    const nothing = FanqiePushResult(0, 0, 0);
+    if (!available) return (result: nothing, retained: false);
     final cookie = await _sessionCookie();
-    if (cookie == null) {
+    if (cookie == null || !RustLib.instance.initialized) {
       _retainPendingPush(add: add, remove: remove);
-      return const FanqiePushResult(0, 0, 0);
+      await _persist();
+      return (result: nothing, retained: true);
     }
     final generation = _sessionGeneration;
-    final remoteAdd = remoteBookIds(add);
-    final remoteRemove = remoteBookIds(remove);
-    if (!RustLib.instance.initialized) {
-      _retainPendingPush(add: remoteAdd, remove: remoteRemove);
-      return const FanqiePushResult(0, 0, 0);
+    final FanqiePushResultDto res;
+    try {
+      res = await rust.fanqiePushShelfNative(
+        cookie: cookie,
+        deviceId: _deviceId,
+        xTtToken: _xTtToken,
+        addIds: remoteBookIds(add),
+        removeIds: remoteBookIds(remove),
+        modifyTimeMs: DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (_) {
+      // Never carry one account's failed changes over to the next one.
+      if (!_isCurrentSession(cookie)) return (result: nothing, retained: false);
+      rethrow;
     }
-    final res = await rust.fanqiePushShelfNative(
-      cookie: cookie,
-      deviceId: _deviceId,
-      xTtToken: _xTtToken,
-      addIds: remoteAdd,
-      removeIds: remoteRemove,
-      modifyTimeMs: DateTime.now().millisecondsSinceEpoch,
-    );
-    if (!_isCurrentSession(cookie)) {
-      return FanqiePushResult(res.added, res.removed, 0);
-    }
+    final result = FanqiePushResult(res.added, res.removed, 0);
+    if (!_isCurrentSession(cookie)) return (result: result, retained: false);
     await _rememberSession(res.deviceId, res.xTtToken, generation: generation);
-    if (res.failedAddIds.isNotEmpty || res.failedRemoveIds.isNotEmpty) {
+    final failed =
+        res.failedAddIds.isNotEmpty || res.failedRemoveIds.isNotEmpty;
+    if (failed) {
       _retainPendingPush(add: res.failedAddIds, remove: res.failedRemoveIds);
     }
     await _persist();
     notifyListeners();
-    return FanqiePushResult(res.added, res.removed, 0);
+    return (result: result, retained: failed);
   }
 
   void _retainPendingPush({
@@ -1265,12 +1272,16 @@ class FanqieAccountService extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> listBookmarks(
     String bookId, {
     int offset = 0,
+  }) async => await _fetchBookmarks(bookId, offset: offset) ?? const [];
+
+  /// 读取失败返回 null，与「云端没有书签」区分开。
+  Future<List<Map<String, dynamic>>?> _fetchBookmarks(
+    String bookId, {
+    int offset = 0,
   }) async {
-    if (!available || !isAsciiDigits(bookId.trim())) {
-      return const [];
-    }
+    if (!available || !isAsciiDigits(bookId.trim())) return null;
     final cookie = await _sessionCookie();
-    if (cookie == null) return const [];
+    if (cookie == null) return null;
     try {
       final generation = _sessionGeneration;
       final payload = await ApiClient.instance.fanqieLibraryResource(
@@ -1283,7 +1294,7 @@ class FanqieAccountService extends ChangeNotifier {
       );
       _rememberDevice(payload, generation: generation);
       await _rememberToken(payload, generation: generation);
-      if (!_isRemoteSuccess(payload)) return const [];
+      if (!_isRemoteSuccess(payload)) return null;
       final inner = payload['payload'];
       final data = inner is Map ? inner['data'] : null;
       final list = data is Map ? data['bookmark_data'] : null;
@@ -1294,7 +1305,7 @@ class FanqieAccountService extends ChangeNotifier {
       ];
     } catch (error, stack) {
       AppLog.w('fanqie_account', '读取番茄书签列表失败', error: error, stack: stack);
-      return const [];
+      return null;
     }
   }
 
@@ -1331,7 +1342,8 @@ class FanqieAccountService extends ChangeNotifier {
     final cleanBookId = bookId.trim();
     if (!available || !isAsciiDigits(cleanBookId)) return 0;
     if (!ReaderBookmarkStore.instance.isReady) return 0;
-    final remote = await listBookmarks(cleanBookId);
+    final remote = await _fetchBookmarks(cleanBookId);
+    if (remote == null) throw StateError('读取云端书签失败');
     final local = await ReaderBookmarkStore.instance.loadBook(cleanBookId);
     final remoteKeys = <String>{
       for (final row in remote)
