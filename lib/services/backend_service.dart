@@ -78,15 +78,6 @@ class BackendService {
   String get baseUrl =>
       _transport.baseUrl.isNotEmpty ? _transport.baseUrl : fallbackBaseUrl;
 
-  /// Whether the Rust FFI transport is in use (as opposed to the HTTP adapter).
-  bool get usesRustTransport => _transport is RustBackendTransport;
-
-  /// Whether the backend core is currently running.
-  bool get isRunning => _running;
-
-  /// Recent backend log lines (for diagnostics).
-  List<String> get logLines => List.unmodifiable(_logLines);
-
   /// Path of the directory where backend files live.
   Future<Directory> _backendDir() async {
     final dir = await _supportDirectory();

@@ -34,9 +34,6 @@ class CommentReply {
   final int diggCount;
   final DateTime? createdAt;
 
-  bool get isEmpty =>
-      text.trim().isEmpty && imageUrls.isEmpty && subReplies.isEmpty;
-
   /// Relative publish time, matching the review list.
   String relativeTime({DateTime? now}) {
     final created = createdAt;
@@ -141,10 +138,6 @@ class CommentReplyPage {
   final String cursor;
 
   bool get isEmpty => replies.isEmpty;
-  bool get isNotEmpty => replies.isNotEmpty;
-
-  String get headerLabel => totalCount > 0 ? '共 $totalCount 条回复' : '回复';
-
   static CommentReplyPage fromPayload(Map<String, dynamic> payload) {
     final code = payload['code'];
     if (code != null && code != 0 && code != 200) return empty;

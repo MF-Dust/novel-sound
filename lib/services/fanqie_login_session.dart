@@ -81,14 +81,10 @@ class FanqieLoginSession {
 
   Future<void> writeToken(String token) => _writeKey(_tokenKey, token);
 
-  Future<void> clearToken() => _deleteKey(_tokenKey);
-
   Future<String?> readDeviceId() => _readKey(_deviceIdKey);
 
   Future<void> writeDeviceId(String deviceId) =>
       _writeKey(_deviceIdKey, deviceId);
-
-  Future<void> clearDeviceId() => _deleteKey(_deviceIdKey);
 
   Future<void> clear() async {
     await _deleteKey(_key);

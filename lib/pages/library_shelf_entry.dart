@@ -105,8 +105,7 @@ class _ShelfEntry implements ShelfProjectable {
       item: item,
       contentId: id,
       addedAt: 0,
-      finishedOverride:
-          overrides[ShelfIdentity.contentKeyFor(item.kind, id)],
+      finishedOverride: overrides[ShelfIdentity.contentKeyFor(item.kind, id)],
       readTime: _timeOf(history),
       progress: _progressOf(history),
       episode: _episodeOf(history),
@@ -212,13 +211,6 @@ class _ShelfEntry implements ShelfProjectable {
     final detail = metaText;
     return detail == null || detail == label ? label : '$label · $detail';
   }
-
-  String? get infoText =>
-      readingText ?? _relativeTime(readTime) ?? _shelfKindLabel(item.kind);
-
-  String? get subtitleText => item.author.trim().isEmpty
-      ? _shelfKindLabel(item.kind)
-      : item.author.trim();
 
   /// 立体书架行模型：整书进度直接透传，不在这里重算。
   ArchiveShelfEntry toArchive() => ArchiveShelfEntry(

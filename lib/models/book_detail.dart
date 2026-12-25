@@ -18,8 +18,6 @@ class BookRankInfo {
   final String text;
   final String url;
 
-  bool get isEmpty => text.trim().isEmpty;
-
   static BookRankInfo? fromRaw(dynamic raw) {
     if (raw is! Map) return null;
     final text = _string(raw['text']);
@@ -45,8 +43,6 @@ class BookAuthor {
   /// The level badge supplied by the upstream as `title_text`, e.g. `作家Lv.5`.
   final String title;
   final bool canFollow;
-
-  bool get isEmpty => name.isEmpty;
 
   static BookAuthor fromRaw(dynamic raw) {
     if (raw is! Map) return const BookAuthor();
@@ -131,10 +127,6 @@ class BookDetail {
   final String rankTitle;
   final List<BookRankInfo> rank;
   final String source;
-
-  bool get isEmpty => bookId.isEmpty && title.isEmpty;
-
-  bool get finished => creationStatus == 0;
 
   String get statusLabel => switch (creationStatus) {
     0 => '完结',

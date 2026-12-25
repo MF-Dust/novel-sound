@@ -71,10 +71,6 @@ class ShelfViewStore extends ChangeNotifier {
   BookCollectionMode get mode => _state.mode;
   BookShelfPreferences get shelfPreferences => _state.shelfPreferences;
 
-  /// Compatibility getter used by page code (design §1.3 #8); same value as
-  /// [shelfPreferences].
-  BookShelfPreferences get preferences => _state.shelfPreferences;
-
   /// The persisted category on the shelf tab; history/collection remember
   /// their own in memory and default to 全部.
   String categoryOf(ShelfTabScope scope) => scope == ShelfTabScope.shelf
@@ -286,24 +282,6 @@ class ShelfViewStore extends ChangeNotifier {
     await _writeString(shelfPreferencesKey, value.record);
   }
 
-  /// Forces `followCollection = true` both in memory and on disk.
-  Future<void> setShelfContent(BookShelfContentPreferences value) async {
-    _touch('shelfContent');
-    final next = _forceFollow(value);
-    if (_state.shelfContent == next) return;
-    _state = _state.copyWith(shelfContent: next);
-    notifyListeners();
-    await _writeString(shelfContentKey, next.record);
-  }
-
-  Future<void> setShelf3d(bool value) async {
-    _touch('shelf3d');
-    if (_state.shelf3d == value) return;
-    _state = _state.copyWith(shelf3d: value);
-    notifyListeners();
-    await _writeBool(shelf3dKey, value);
-  }
-
   /// Persists the shelf tab's category; history/collection keep theirs in
   /// memory only.
   Future<void> setCategoryOf(ShelfTabScope scope, String value) async {
@@ -326,12 +304,6 @@ class ShelfViewStore extends ChangeNotifier {
   Future<void> _writeString(String key, String value) => _enqueue(() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = await prefs.setString(key, value);
-    if (!saved) throw const FormatException('书架视图偏好保存失败');
-  });
-
-  Future<void> _writeBool(String key, bool value) => _enqueue(() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = await prefs.setBool(key, value);
     if (!saved) throw const FormatException('书架视图偏好保存失败');
   });
 

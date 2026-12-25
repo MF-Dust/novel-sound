@@ -17,17 +17,13 @@ class FileLogWriter {
   final Directory dir;
   final int maxBytes;
   final int maxBackups;
-  File? _current;
   IOSink? _sink;
   int _size = 0;
-
-  String get currentPath => _current?.path ?? '';
 
   Future<void> open() async {
     if (_sink != null) return;
     if (!dir.existsSync()) dir.createSync(recursive: true);
     final file = File('${dir.path}/$fileName');
-    _current = file;
     _size = file.existsSync() ? file.lengthSync() : 0;
     _sink = _openSink(file, FileMode.append);
   }
@@ -67,7 +63,6 @@ class FileLogWriter {
     }
     _size = 0;
     final fresh = File('${dir.path}/$fileName');
-    _current = fresh;
     _sink = _openSink(fresh, FileMode.write);
   }
 
@@ -115,8 +110,6 @@ class LogFileStore {
   Timer? _flushTimer;
   bool _dirty = false;
   int _generation = 0;
-
-  String? get currentPath => _writer?.currentPath;
 
   Future<void> start({
     required Future<Directory?> Function() resolveDirectory,

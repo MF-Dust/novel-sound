@@ -291,8 +291,6 @@ class FanqieLibraryImport {
 
   Set<String> get shelfIds => Set<String>.unmodifiable(_shelfIds);
 
-  Set<String> get deletedShelfIds => Set<String>.unmodifiable(_deletedShelfIds);
-
   int get serverTime => _serverTime;
 
   bool get hasShelfSource => _hasShelfSource;

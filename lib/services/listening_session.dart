@@ -12,9 +12,7 @@ class ListeningSession extends ChangeNotifier {
 
   String? bookId;
   String? chapterId;
-  String? chapterTitle;
   Duration position = Duration.zero;
-  Duration duration = Duration.zero;
   bool playing = false;
 
   /// 真人讲书的别名：会话按音频（专辑）id 发布，阅读页按原著 id 打开。
@@ -43,8 +41,6 @@ class ListeningSession extends ChangeNotifier {
     return novel != null && novel.isNotEmpty ? novel : chapterId;
   }
 
-  /// System TTS reports character progress, never a fabricated audio duration.
-  double? textProgress;
   int? textReplacementRevision;
 
   /// The sentence currently being spoken, in TTS-text coordinates (offsets
@@ -84,23 +80,10 @@ class ListeningSession extends ChangeNotifier {
   bool matches(String bookId, String chapterId) =>
       playing && matchesBook(bookId) && matchesChapter(chapterId);
 
-  /// Estimated chapter progress (0..1), from text position for system TTS or
-  /// elapsed audio time for recordings. Reader page following is proportional.
-  double get progress =>
-      textProgress ??
-      (duration > Duration.zero
-          ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
-          : 0);
-
-  /// Publishes a state change. Position updates arrive far more often than the
-  /// reader needs, so notifications are throttled to one per second unless
-  /// something structural changed (chapter, playing).
-
   /// 当前正在朗读的那句文本，来自听书字幕（智能朗读 / 真人讲书）。
   ///
   /// 系统朗读走 [sentenceRange]（引擎上报字符范围）；音频朗读没有这种回调，
-  /// 只有逐句时间轴，所以由播放器把 `SubtitleTrack.cueAt(position).text`
-  /// 报上来，阅读页再拿它在正文里定位。
+  /// 播放器根据字幕时间轴上报当前句的文本，阅读页再在正文里定位。
   String? cue;
 
   /// 当前这句朗读结束的时刻（媒体毫秒）。null = 无字幕或取不到。
@@ -113,32 +96,6 @@ class ListeningSession extends ChangeNotifier {
   ///
   /// 只在换章时变；日常 tick 传的是同一个引用，不会触发额外通知。
   SubtitleTrack? subtitles;
-
-  /// 当前正在朗读的段落区间，官方 AudioTimePoint 直出的坐标。
-  ///
-  /// `(段落号, 段内字符偏移)`，段落号从正文第一段（不含标题）数起。与
-  /// [sentenceRange] 是两套坐标系，不能混用：那个是 TTS 文本偏移。有这个
-  /// 时高亮不需要在正文里做句子匹配，直接映射到布局偏移。
-
-  /// 迷你听书栏的「跳到播放位置」：由阅读页注册，指向正在读的那一句。
-  ///
-  /// 放在会话上是因为迷你栏在 AudioPlaybackScope 里，不认识阅读页；注册方
-  /// 换页/退出时要负责清掉。
-  ///
-  /// 用 [ValueNotifier] 存而不是普通字段：迷你栏挂在 Overlay 上，只随
-  /// AudioPlaybackScope 的结构性重建刷新 —— 「先起播、再打开书」时它压根
-  /// 不重建，阅读页注册完按钮还是灰的。值没变不通知，不会每帧刷。
-  final ValueNotifier<void Function()?> _jumpToPlaybackHandler =
-      ValueNotifier<void Function()?>(null);
-
-  /// 迷你栏监听这个来知道按钮该不该可点。
-  ValueListenable<void Function()?> get jumpToPlaybackHandlerListenable =>
-      _jumpToPlaybackHandler;
-
-  void Function()? get jumpToPlaybackHandler => _jumpToPlaybackHandler.value;
-
-  set jumpToPlaybackHandler(void Function()? handler) =>
-      _jumpToPlaybackHandler.value = handler;
 
   /// 当前正在用的音色 id（智能朗读的音色、或真人讲书的 narrator id）。
   ///
@@ -188,11 +145,8 @@ class ListeningSession extends ChangeNotifier {
   void update({
     required String bookId,
     required String chapterId,
-    required String chapterTitle,
     required Duration position,
-    required Duration duration,
     required bool playing,
-    double? textProgress,
     int? textReplacementRevision,
     ({int start, int end})? sentenceRange,
     int spokenTitleLength = 0,
@@ -229,11 +183,9 @@ class ListeningSession extends ChangeNotifier {
         this.audioParaRange != audioParaRange;
     this.bookId = bookId;
     this.chapterId = chapterId;
-    this.chapterTitle = chapterTitle;
     this.novelBookId = novelBookId;
     this.novelChapterId = novelChapterId;
     this.position = position;
-    this.duration = duration;
     this.playing = playing;
     // 官方默认跟随：播放开始 / 继续播放 / 换了一本正在播的书，都重新开跟随。
     // 同一段播放里的 tick 不会重开，手动翻页退出跟随才站得住。
@@ -245,7 +197,6 @@ class ListeningSession extends ChangeNotifier {
       followArmed = true;
     }
     if (playing) completed = false;
-    this.textProgress = textProgress;
     this.textReplacementRevision = textReplacementRevision;
     this.sentenceRange = sentenceRange;
     this.spokenTitleLength = spokenTitleLength;
@@ -267,13 +218,10 @@ class ListeningSession extends ChangeNotifier {
     if (!playing && bookId == null && chapterId == null) return;
     bookId = null;
     chapterId = null;
-    chapterTitle = null;
     novelBookId = null;
     novelChapterId = null;
     position = Duration.zero;
-    duration = Duration.zero;
     playing = false;
-    textProgress = null;
     textReplacementRevision = null;
     sentenceRange = null;
     spokenTitleLength = 0;

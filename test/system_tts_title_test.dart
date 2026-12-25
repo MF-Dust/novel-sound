@@ -161,20 +161,20 @@ void main() {
   });
 
   group('ListeningSession spokenTitleLength', () {
-    tearDown(ListeningSession.instance.clear);
-
-    test('publishes and clears the spoken title prefix length', () {
-      final session = ListeningSession.instance;
+    final session = ListeningSession.instance;
+    setUp(() {
       session.update(
         bookId: 'book-1',
         chapterId: 'chapter-1',
-        chapterTitle: '第一章',
         position: Duration.zero,
-        duration: Duration.zero,
         playing: true,
         sentenceRange: (start: 0, end: 4),
         spokenTitleLength: 3,
       );
+    });
+    tearDown(session.clear);
+
+    test('publishes and clears the spoken title prefix length', () {
       expect(session.sentenceRange, (start: 0, end: 4));
       expect(session.spokenTitleLength, 3);
 
@@ -194,17 +194,6 @@ void main() {
         title: '第一章',
         content: ChapterContent(blocks: const [ChapterParagraph('正文。')]),
         spec: spec,
-      );
-      final session = ListeningSession.instance;
-      session.update(
-        bookId: 'book-1',
-        chapterId: 'chapter-1',
-        chapterTitle: '第一章',
-        position: Duration.zero,
-        duration: Duration.zero,
-        playing: true,
-        sentenceRange: (start: 0, end: 4),
-        spokenTitleLength: 3,
       );
       final range = session.sentenceRange!;
       expect(

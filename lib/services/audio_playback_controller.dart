@@ -403,9 +403,7 @@ class _AudioPlaybackController extends ChangeNotifier
     ListeningSession.instance.update(
       bookId: _bookId,
       chapterId: chapter.itemId,
-      chapterTitle: chapter.title,
       position: position,
-      duration: _duration,
       playing: playing && !_completed,
       // 当前音色：阅读页「从本页播放」要沿用它重新起播。
       toneId: _toneId,

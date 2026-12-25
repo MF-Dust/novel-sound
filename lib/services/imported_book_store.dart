@@ -152,21 +152,6 @@ class ImportedBookStore {
     return dto == null ? null : ImportedBook._fromDto(dto);
   }
 
-  Future<List<ImportedBook>> books() async {
-    _requireRust();
-    final root = await _root();
-    final dtos = await rust.listImportedBooksNative(rootDir: root.path);
-    return [for (final dto in dtos) ImportedBook._fromDto(dto)];
-  }
-
-  /// Deletes one imported book and its private directory.
-  Future<bool> deleteBook(String id) async {
-    if (!isLocalBookId(id)) return false;
-    _requireRust();
-    final root = await _root();
-    return rust.deleteImportedBookNative(rootDir: root.path, bookId: id);
-  }
-
   Future<String> chapterText(String bookId, String chapterId) async {
     _requireRust();
     final root = await _root();

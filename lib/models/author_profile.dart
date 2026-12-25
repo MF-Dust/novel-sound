@@ -31,10 +31,6 @@ class AuthorWork {
   final int wordNumber;
   final String readCount;
 
-  bool get isEmpty => id.isEmpty && title.isEmpty;
-
-  bool get finished => creationStatus == 0;
-
   String get statusLabel => switch (creationStatus) {
     0 => '完结',
     1 => '连载中',

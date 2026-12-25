@@ -237,20 +237,13 @@ class ArchiveIconContact extends InheritedWidget {
 }
 
 class ArchiveIconResponse extends StatefulWidget {
-  const ArchiveIconResponse({
-    super.key,
-    required this.child,
-    this.enabled = true,
-    this.haptic = HapticCue.action,
-  }) : builder = null;
   const ArchiveIconResponse.builder({
     super.key,
     required this.builder,
     this.enabled = true,
     this.haptic = HapticCue.action,
-  }) : child = null;
-  final Widget? child;
-  final Widget Function(BuildContext, VoidCallback)? builder;
+  });
+  final Widget Function(BuildContext, VoidCallback) builder;
   final bool enabled;
   final HapticCue? haptic;
   @override
@@ -286,7 +279,7 @@ class _ArchiveIconResponseState extends State<ArchiveIconResponse> {
     child: ArchiveIconContact(
       pressed: widget.enabled && _pressed,
       activation: _activation,
-      child: widget.builder?.call(context, _activate) ?? widget.child!,
+      child: widget.builder(context, _activate),
     ),
   );
 }
@@ -878,7 +871,7 @@ class _ArchiveGlyphPainter extends CustomPainter {
         : 1.72;
     void draw(_IconPose pose, double opacity) {
       if (opacity <= 0) return;
-      final drawing = ArchiveIconArt._build(pose, gesture: motion);
+      final drawing = _foldDrawing(pose, motion);
       for (final stroke in drawing.strokes) {
         final paint = Paint()
           ..isAntiAlias = true

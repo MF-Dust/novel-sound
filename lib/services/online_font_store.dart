@@ -111,17 +111,6 @@ class OnlineFontStore {
     return dir;
   }
 
-  /// 已经下载并解出的字体文件路径；没有则 null。
-  Future<String?> cachedPath(OnlineFont font) async {
-    try {
-      final dir = await _root();
-      final path = '${dir.path}/${font.id}/${font.fileName}';
-      return await File(path).exists() ? path : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// 确保字体已就绪，返回本地文件路径。
   ///
   /// 同一个字体的并发请求共享一次下载。失败抛出，由调用方显示错误——字体
@@ -175,17 +164,6 @@ class OnlineFontStore {
       throw OnlineFontException('字体包下载失败（HTTP ${response.statusCode}）');
     }
     return response.bodyBytes;
-  }
-
-  /// 清掉某个字体的本地文件（重新下载时用）。
-  Future<void> evict(OnlineFont font) async {
-    try {
-      final dir = await _root();
-      final target = Directory('${dir.path}/${font.id}');
-      if (await target.exists()) await target.delete(recursive: true);
-    } catch (error, stack) {
-      AppLog.w('reader_font', '清理字体缓存失败', error: error, stack: stack);
-    }
   }
 
   /// 读取字体列表；失败返回空表，阅读设置继续用内置字体。

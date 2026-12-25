@@ -65,9 +65,6 @@ enum BookCollectionMode {
     'grid' => grid,
     _ => null,
   };
-
-  static BookCollectionMode parseOrDefault(Object? value) =>
-      tryParse(value) ?? shelfList;
 }
 
 enum BookGridSize { small, medium, large }

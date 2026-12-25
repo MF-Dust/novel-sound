@@ -25,8 +25,6 @@ class RankTab {
   final int algo;
   final List<RankCategory> subCategories;
 
-  bool get isEmpty => name.isEmpty;
-
   /// Drama boards (短剧榜 / 漫剧榜) arrive in the same catalogue, but the
   /// catalogue carries no kind field, so this follows the upstream rank
   /// naming. Their entries are series, not books, and the novel
@@ -75,8 +73,6 @@ class RankEntry {
   /// 行副标题（`secondary_info_list` 的 content），与 [MediaItem.rankTags]
   /// 同源——榜单响应的行里同样带「多人二刷 / 9320万热度」。
   final List<String> tags;
-
-  bool get isEmpty => id.isEmpty && title.isEmpty;
 
   String get statusLabel => switch (creationStatus) {
     0 => '完结',

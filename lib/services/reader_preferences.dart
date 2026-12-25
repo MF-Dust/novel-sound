@@ -105,7 +105,6 @@ class ReaderPreferences {
   static Future<void>? _writes;
 
   static const double defaultFontSize = 24;
-  static const double minFontSize = 13, maxFontSize = 44;
   static final fontSizes = List<double>.unmodifiable(
     AppleBooksZhFontCurves.sans.map((p) => p.$1),
   );

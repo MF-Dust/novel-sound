@@ -285,10 +285,7 @@ extension ApiDiscovery on ApiClient {
             data['content'] is! String) {
           throw const ApiException('图文正文尚未解密');
         }
-        final content = parseChapterContent(
-          data['content'] as String,
-          baseUrl: baseUrl,
-        );
+        final content = parseChapterContent(data['content'] as String);
         if (content.isEmpty) throw const ApiException('正文为空');
         return content;
       });

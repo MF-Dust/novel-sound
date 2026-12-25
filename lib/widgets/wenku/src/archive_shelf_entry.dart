@@ -66,19 +66,6 @@ class ArchiveShelfEntry {
     return status == null ? author : '$author · $status';
   }
 
-  /// The narrow caption's second line. Always carries reading progress.
-  String get detailLine => chapterLabel ?? subtitleLine;
-
-  /// FQ- file code, matching the search result tiles' convention.
-  String get fileCode {
-    final id = item.id.trim();
-    final numeric = int.tryParse(id);
-    if (numeric != null) {
-      return 'FQ-${numeric.toString().padLeft(5, '0')}';
-    }
-    return id.isEmpty ? 'FQ-UNFILED' : 'FQ-$id';
-  }
-
   /// 尚未开始阅读 / 已读完 / chapterLabel / 共 N 章.
   ///
   /// A read entry with neither a chapter label nor a chapter total has no

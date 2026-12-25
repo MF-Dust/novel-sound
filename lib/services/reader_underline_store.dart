@@ -125,16 +125,6 @@ class ReaderRangeUnderline {
     this.style = ReaderHighlightStyle.underline,
   });
 
-  bool get isEmpty => end <= start;
-
-  /// True when this record marks exactly [start]..[end] — the 删除划线 state.
-  bool coversExactly(int start, int end) =>
-      this.start == start && this.end == end;
-
-  /// True when the selection sits entirely inside this mark, so removing it
-  /// cannot cut through an unrelated underline.
-  bool contains(int start, int end) => this.start <= start && end <= this.end;
-
   String get key => ReaderUnderlineStore.rangeKeyFor(
     bookId: bookId,
     chapterId: chapterId,
@@ -451,59 +441,6 @@ class ReaderUnderlineStore {
     }, onUnavailable: const {});
   }
 
-  /// Book-wide reads for the notes panel. Unlike the chapter paint path,
-  /// unavailable storage is an error, so it is never presented as no notes.
-  Future<List<ReaderUnderline>> loadBook(String bookId) async {
-    if (await _ensureNative()) {
-      final rows = await rust.underlineLoadBookNative(bookId: bookId);
-      return [
-        for (final row in rows)
-          if (!row.isRange) _toParagraph(row),
-      ];
-    }
-    return _serialize(
-      (box) async {
-        final out = <ReaderUnderline>[];
-        for (final raw in box.values) {
-          final entry = ReaderUnderline.fromMap(raw);
-          final range = ReaderRangeUnderline.fromMap(raw);
-          if (entry == null && range == null) {
-            throw const FormatException('划线记录无法读取');
-          }
-          if (entry?.bookId == bookId) out.add(entry!);
-        }
-        return out;
-      },
-      onUnavailable: const [],
-      failWhenUnavailable: true,
-    );
-  }
-
-  Future<List<ReaderRangeUnderline>> loadBookRanges(String bookId) async {
-    if (await _ensureNative()) {
-      final rows = await rust.underlineLoadBookNative(bookId: bookId);
-      return [
-        for (final row in rows)
-          if (row.isRange) _toRange(row),
-      ];
-    }
-    return _serialize(
-      (box) async {
-        final out = <ReaderRangeUnderline>[];
-        for (final raw in box.values) {
-          final entry = ReaderRangeUnderline.fromMap(raw);
-          if (entry == null && ReaderUnderline.fromMap(raw) == null) {
-            throw const FormatException('划线记录无法读取');
-          }
-          if (entry?.bookId == bookId) out.add(entry!);
-        }
-        return out;
-      },
-      onUnavailable: const [],
-      failWhenUnavailable: true,
-    );
-  }
-
   Future<
     ({List<ReaderUnderline> paragraphs, List<ReaderRangeUnderline> ranges})
   >
@@ -673,25 +610,5 @@ class ReaderUnderlineStore {
       onUnavailable: null,
       failWhenUnavailable: true,
     );
-  }
-
-  Future<void> clearBook(String bookId) async {
-    if (await _ensureNative()) {
-      await rust.underlineClearBookNative(bookId: bookId);
-      changes.value++;
-      return;
-    }
-    return _serialize((box) async {
-      final doomed = <dynamic>[];
-      for (final key in box.keys) {
-        final raw = box.get(key);
-        final book =
-            ReaderUnderline.fromMap(raw)?.bookId ??
-            ReaderRangeUnderline.fromMap(raw)?.bookId;
-        if (book == bookId) doomed.add(key);
-      }
-      if (doomed.isNotEmpty) await box.deleteAll(doomed);
-      changes.value++;
-    }, onUnavailable: null);
   }
 }

@@ -14,29 +14,6 @@ const double homePanelRadius = 16.0;
 const double homeCardTitleSize = 14.5;
 const double homeCardMetaSize = 11;
 
-/// 等宽编号的文字样式。中文不走这条样式，只有 ASCII 编号和英文标题用它。
-TextStyle homeCodeStyle(
-  AppleBooksPalette palette, {
-  Color? color,
-  double size = 9,
-}) => TextStyle(
-  fontFamily: 'Home Mono',
-  fontFamilyFallback: const [
-    'Roboto Mono',
-    'Noto Sans Mono',
-    'SF Mono',
-    'Menlo',
-    'Consolas',
-    'Courier New',
-    'monospace',
-  ],
-  fontSize: size,
-  height: 1.35,
-  letterSpacing: 1.05,
-  fontWeight: FontWeight.w500,
-  color: color ?? palette.secondaryInk,
-);
-
 /// 衬线字：书脊与封面兜底图上的竖排书名用它。
 ///
 /// 字体在 `pubspec.yaml` 里声明为 `Home Serif`（思源宋体 SC 子集，GB2312

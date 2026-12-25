@@ -3,7 +3,6 @@ import '../models/media_item.dart';
 import 'api_client.dart';
 
 typedef BookDirectoryLoader = Future<List<Chapter>> Function(String bookId);
-typedef BookChapterCountLoader = Future<int> Function(String bookId);
 
 Future<List<Chapter>> loadBookDirectory(String bookId) async =>
     (await ApiClient.instance.directoryChapters(

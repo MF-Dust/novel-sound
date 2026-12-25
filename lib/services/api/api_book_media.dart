@@ -62,17 +62,7 @@ extension ApiBookMedia on ApiClient {
     return _payloadRows(await _decodeAsync(r));
   }
 
-  /// Book directory — returns data.data.chapterListWithVolume.
-  Future<Map<String, dynamic>> directory(
-    String bookId, {
-    String tab = '小说',
-  }) async {
-    final r = await _get(_directoryUrl(bookId, tab));
-    return _decodeAsync(r);
-  }
-
-  /// Directory variant that performs decode + chapter normalization in the
-  /// same background isolate.
+  /// Decode and normalize chapters in the same background isolate.
   Future<List<List<Chapter>>> directoryChapters(
     String bookId, {
     String tab = '小说',
@@ -86,15 +76,8 @@ extension ApiBookMedia on ApiClient {
     );
   }
 
-  String _contentUrl(String itemId, {String? toneId}) => _url(
-    '/api/v1/chapters/${Uri.encodeComponent(itemId)}',
-    {'tone_id': ?toneId},
-  );
-
-  Future<Map<String, dynamic>> content(String itemId, {String? toneId}) async {
-    final r = await _get(_contentUrl(itemId, toneId: toneId));
-    return _decodeAsync(r);
-  }
+  String _contentUrl(String itemId) =>
+      _url('/api/v1/chapters/${Uri.encodeComponent(itemId)}', {});
 
   /// Resolve the playable audio model for [itemId].
   ///

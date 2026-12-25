@@ -46,9 +46,6 @@ extension ApiFanqie on ApiClient {
 
     /// `bookmark_sync` 待删除的书签 ID 列表。
     List<String> delBookmarkIds = const [],
-
-    /// `topping_report` 的置顶记录数组（官方 `ReportBookShelfToppingRequest.datas`）。
-    List<Map<String, dynamic>> toppingDatas = const [],
   }) async {
     final response = await _get(
       '$_base/api/v1/account/fanqie/library',
@@ -78,7 +75,6 @@ extension ApiFanqie on ApiClient {
             if (addBookmarkData.isNotEmpty)
               'add_bookmark_data': addBookmarkData,
             if (delBookmarkIds.isNotEmpty) 'del_bookmark_ids': delBookmarkIds,
-            if (toppingDatas.isNotEmpty) 'topping_datas': toppingDatas,
           }),
         ),
       ),
@@ -94,39 +90,6 @@ extension ApiFanqie on ApiClient {
           _url('/api/v1/books/${Uri.encodeComponent(bookId)}/detail', {}),
         ),
       );
-
-  /// Read-only upstream operation. POST keeps the temporary login cookie out
-  /// of URLs; the Rust adapter only permits the fixed upstream history GET.
-  Future<Map<String, dynamic>> fanqieHistoryPage({
-    required String cookie,
-    required int offset,
-    required int lastMinReadTimestampMs,
-    required bool firstLoad,
-    String? deviceId,
-    String? xTtToken,
-    int bookType = 0,
-    bool fullField = true,
-  }) async {
-    final response = await _get(
-      '$_base/api/v1/account/fanqie/history',
-      method: 'POST',
-      body: Uint8List.fromList(
-        utf8.encode(
-          jsonEncode({
-            'cookie': cookie,
-            'offset': offset,
-            'last_min_read_timestamp_ms': lastMinReadTimestampMs,
-            'is_first_load': firstLoad,
-            'device_id': ?deviceId,
-            if (xTtToken != null && xTtToken.isNotEmpty) 'x_tt_token': xTtToken,
-            'book_type': bookType,
-            'full_field': fullField,
-          }),
-        ),
-      ),
-    );
-    return _decodeAsync(response);
-  }
 
   /// 账号资料与会员状态（`resource` 取 `info` 或 `vip` 或 `user`）。
   Future<Map<String, dynamic>> fanqieAccountProfile({

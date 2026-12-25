@@ -100,23 +100,6 @@ class FanqieFolder {
   final String id;
   final String name;
   final int itemCount;
-
-  static List<FanqieFolder> listFromPayload(Map<String, dynamic> payload) {
-    final data = payload['data'];
-    if (data is! Map) return const [];
-    final folders = data['folders'];
-    if (folders is! List) return const [];
-    return [
-      for (final raw in folders)
-        if (raw is Map)
-          if (int.tryParse('${raw['folder_id'] ?? ''}') case final id?)
-            FanqieFolder(
-              id: '$id',
-              name: '${raw['folder_name'] ?? ''}'.trim(),
-              itemCount: int.tryParse('${raw['item_count'] ?? 0}') ?? 0,
-            ),
-    ];
-  }
 }
 
 /// 一次推送的结果：成功新增/移除/改分组的条数。

@@ -29,9 +29,6 @@ class HomeRankShelf extends StatefulWidget {
   /// 墨水屏 / 减少动效：不做 3D 透视倾斜，保持平面齐整切换。
   final bool stepped;
 
-  /// 保留进程级降级标记以兼容外部调用方。
-  static bool degraded = false;
-
   static double loadingHeight(BuildContext context, double width) =>
       width >= _wideRankBreakpoint ? 304.0 : 356.0;
 

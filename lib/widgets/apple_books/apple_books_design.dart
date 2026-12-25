@@ -27,29 +27,10 @@ class AppleBooksPalette {
 
   Color _pair(int light, int night) => Color(dark ? night : light);
   Color get brandKey => _pair(0xff000000, 0xffffffff);
-  Color get brandCharcoal => _pair(0xff262626, 0xffffffff);
-  Color get booksCyan => accent;
-  Color get booksRed => _pair(0xffc83c3c, 0xff943434);
-  Color get booksOrange => _pair(0xffff9500, 0xffb35d12);
-  Color get booksGreen => _pair(0xff369462, 0xff286346);
-  Color get booksBlue => _pair(0xff07478e, 0xff1d4675);
-  Color get booksPurple => _pair(0xff545494, 0xff3f3f6e);
-  Color get booksMagenta => _pair(0xffef274c, 0xffc93c4d);
-  Color get tableSelection => _pair(0x2604040f, 0x1febebf5);
-  Color get axSeparator => _pair(0x733c3c43, 0x59ebebf5);
-  Color get toolbarTitle => _pair(0xFF4D4D4D, 0xFFE5E5E5);
-  Color get sliderFill => _pair(0xB2000000, 0x33FFFFFF);
-  Color get readingStreakBackground => _pair(0x4D3C3C43, 0xFF333333);
   Color get readingStreakControl => _pair(0xFFE5E5E5, 0xFF333333);
-  Color get readingStreakPreviousDayBorder => _pair(0x26000000, 0x26FFFFFF);
-  Color get highlightedRow => _pair(0xFFDAD9D8, 0x29F9F9FC);
   Color get searchField => _pair(0xFFF2F2F7, 0xFF1C1C1E);
   // Light #66666B on #F2F2F7 = 5.12:1; Dark #AEAEB2 on #1C1C1E = 7.69:1.
   Color get searchFieldPlaceholder => _pair(0xFF66666B, 0xFFAEAEB2);
-  Color get booksIconBackground => _pair(0xFF000000, 0x99EBEBF5);
-  Color get booksSecondaryIconBackground => _pair(0xFF000000, 0x38EBEBF5);
-  Color get widgetOverlayTop => _pair(0x00000000, 0x1FFFFFFF);
-  Color get widgetOverlayBottom => _pair(0x0F000000, 0x00FFFFFF);
 
   Color get canvas => dark ? Colors.black : Colors.white;
   Color get groupedCanvas => dark ? Colors.black : const Color(0xFFF2F2F7);
@@ -141,21 +122,6 @@ abstract final class AppleBooksLayout {
 
   static bool isMacOS(BuildContext context) =>
       styleOf(context) == AppleBooksStyle.macos;
-
-  static bool isIOS(BuildContext context) => !isMacOS(context);
-
-  static double gutterOf(BuildContext context) =>
-      isMacOS(context) ? AppleBooksGutter.regular : AppleBooksGutter.compact;
-
-  static double pageMarginOf(BuildContext context) {
-    final size = MediaQuery.maybeSizeOf(context);
-    if (size == null) {
-      return isMacOS(context) ? 32.0 : 16.0;
-    }
-    if (size.width >= 1000 && size.height >= macosMinHeight) return 40.0;
-    if (styleForSize(size) == AppleBooksStyle.macos) return 32.0;
-    return size.width >= kCompactWidthBreakpoint ? 24.0 : 16.0;
-  }
 }
 
 const kAppleBooksBookAspectRatio = 1 / 1.56;
@@ -177,25 +143,6 @@ abstract final class AppleBooksTypography {
     fontFamily: 'Home Serif',
     fontSize: 17,
     fontWeight: FontWeight.w600,
-  );
-
-  /// `BooksUI.FontConstants.SectionHeader.preheader` / `Hero.eyebrow`.
-  static const eyebrow = TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.2,
-  );
-
-  /// `BooksUI.FontConstants.GridItem.title` / `subtitle`.
-  static const gridItemTitle = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w700,
-    height: 1.25,
-  );
-  static const gridItemSubtitle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w400,
-    height: 1.25,
   );
   static const chartNumber = TextStyle(
     fontFamily: 'Home Serif',
@@ -242,11 +189,6 @@ abstract final class AppleBooksTypography {
       );
 }
 
-/// `BooksUI.SizeConstants.Gutter` (macOS 27.3 Books.app v9.0).
-abstract final class AppleBooksGutter {
-  static const compact = 16.0, regular = 24.0, s = 10.0, m = 25.0, l = 28.0;
-}
-
 abstract final class AppleBooksMotion {
   static const defaultSpring = SpringDescription(
     mass: 1,
@@ -267,12 +209,6 @@ abstract final class AppleBooksMotion {
   static const flipCurve = Cubic(0.395, 0.005, 0.399, 1);
   static const pushCurve = Cubic(0.497, 0, 0.498, 0.996);
 
-  /// `_BEChromeScaleDuration = 0.25s`, `_BKScrubberFadeInDuration = 0.25s`,
-  /// `_BKScrubberFadeOutDuration = 0.5s`, `playLabelAnimationDuration = 0.3s`.
-  static const chromeScaleDuration = Duration(milliseconds: 250);
-  static const scrubberFadeInDuration = Duration(milliseconds: 250);
-  static const scrubberFadeOutDuration = Duration(milliseconds: 500);
-  static const playLabelDuration = Duration(milliseconds: 300);
   // Shared interaction & route transition timings (consolidated from legacy WenkuMotion).
   static const contact = Duration(milliseconds: 120);
   static const enter = Duration(milliseconds: 420);
@@ -280,11 +216,6 @@ abstract final class AppleBooksMotion {
   static const ease = Curves.easeOutCubic;
   static const retract = Curves.easeInCubic;
   static const settle = Cubic(.2, 1.08, .34, 1);
-  static const spring = SpringDescription(
-    mass: .64,
-    stiffness: 270,
-    damping: 19,
-  );
 }
 
 class AppleBooksFinishedBadge extends StatefulWidget {
@@ -349,7 +280,6 @@ abstract final class AppleBooksShape {
   static const double largeCoverRadius = 10.0;
 
   /// `BooksUI.SizeConstants.CornerRadius.smallButton = 8.0`.
-  static const double smallButtonRadius = 8.0;
   static const double cardRadius = 16.0;
 
   /// `BooksUI.SizeConstants.CornerRadius.sheet = 32.0` (iOS / Liquid Glass sheet).

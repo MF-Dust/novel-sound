@@ -46,8 +46,6 @@ class BookComment {
   /// Upstream scores are 0-10; the五角星 row shows halves of that.
   double get stars => (score.clamp(0, 10)) / 2;
 
-  bool get isEmpty => text.trim().isEmpty && imageUrls.isEmpty;
-
   /// Relative publish time (`1天前`), matching the official list.
   String relativeTime({DateTime? now}) {
     final created = createdAt;

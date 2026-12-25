@@ -46,9 +46,6 @@ class ChapterSummary {
 
   final Map<String, String> byItemId;
 
-  bool get isEmpty => byItemId.isEmpty;
-  bool get isNotEmpty => byItemId.isNotEmpty;
-
   String? forItem(String itemId) {
     final text = byItemId[itemId];
     return text == null || text.isEmpty ? null : text;

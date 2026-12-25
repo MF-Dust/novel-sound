@@ -768,11 +768,8 @@ class SystemTtsPlayback extends ChangeNotifier with WidgetsBindingObserver {
     ListeningSession.instance.update(
       bookId: book.bookId,
       chapterId: chapter.itemId,
-      chapterTitle: chapter.title,
       position: Duration.zero,
-      duration: Duration.zero,
       playing: wantPlay && !loading && error == null,
-      textProgress: progress,
       textReplacementRevision: book.replacementSnapshot.revision,
       sentenceRange: sentenceHighlightRange(
         _text,
